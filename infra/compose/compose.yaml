@@ -9,7 +9,7 @@ name: pos-saas
 # No service sets restart, so the stack does not take up RAM until someone starts it.
 services:
   postgres:
-    image: postgres:16.15@sha256:5db6dac2ef5dcff512f4f00a009c3c332b9f2f28f24277175bf3e4a3d02ef83a
+    image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     profiles: [core]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
@@ -30,7 +30,7 @@ services:
 
   # Its data lives in the keycloak database of PostgreSQL, so it needs no volume of its own.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
+    image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     profiles: [core]
     # --import-realm loads the realm of keycloak/ only when it does not exist yet (ADR 0039).
     command: ["start-dev", "--import-realm"]
@@ -68,7 +68,7 @@ services:
       start_period: 60s
 
   redis:
-    image: redis:8.10.3-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     profiles: [core]
     command:
       - redis-server
@@ -90,7 +90,7 @@ services:
       retries: 20
 
   redpanda:
-    image: redpandadata/redpanda:v26.2.6@sha256:8b1076e0d61bfceb66594dc01536427ce0b529f8ead35fdab9763ab6085891ce
+    image: redpandadata/redpanda:v26.3.1@sha256:260532f70fd840bf2159106bd4ef900f199c1f5ca2a23cb362642320513b90f5
     profiles: [core]
     # Other containers use redpanda:9092. Programs on this PC use localhost:19092.
     command:
