@@ -4,7 +4,7 @@ Actualizado: 2026-11-26. Estados: Pendiente, En curso, En revisión, Terminada, 
 
 ## Estado actual
 - **Tarea en curso:** ninguna. La caja ya reemplaza a Eleventa en lo diario: venta, cobro, caja con fondo y corte, devoluciones, inventario, proveedores y pedidos, listas de precios, resumen, estado de resultados y reportes, y captura de días atrasados retomando la caja sin corte (E1-60, E1-61), y productos dados de baja que liberan sus códigos (E1-62). Las tareas de E1-48 a E1-63 están en revisión hasta que Mauricio las pruebe en la tienda; lo que falta está en `docs/plan/pendiente.md`.
-- **Siguiente:** instalar en la tienda la caja 0.2.15 (E1-58 a E1-63 y F2-07) y recorrer la lista de pruebas de abajo; revisar con el contador la factura global (E1-32) y los motivos de cancelación (E1-33); crear las cuentas de Google Cloud, Supabase y Cloudflare y correr `terraform apply` según `docs/despliegue-en-la-nube.md` (F0-24 y F0-25 ya están en `main`, sin nada en producción); después, la Entrega 2.
+- **Siguiente:** instalar en la tienda la caja 0.2.15 (E1-58 a E1-63 y F2-07) y recorrer la lista de pruebas de abajo; revisar con el contador la factura global (E1-32) y los motivos de cancelación (E1-33); crear las cuentas de Google Cloud, Supabase y Cloudflare y correr `terraform apply` según `docs/despliegue-en-la-nube.md` (F0-24 y F0-25 ya están en `main`, sin nada en producción); después, F2-04 y F2-05 (clientes) y F2-08 a F2-10 (apartados, crédito y abonos). La Entrega 2 se canceló (ADR 0085).
 - **Rellenos temporales:** ninguno. E1-05 quitó `ci-smoke`.
 - **Bloqueos:** exportación de Eleventa sin probar; lista de Issues sin aprobar; E1-01 sin probar en Windows 10, porque la PC de la tienda no está a la mano. Los pendientes de la tienda están en una nota local, fuera de Git.
 
@@ -226,18 +226,18 @@ No detienen el tramo de caja, pero deben estar resueltos antes de vender en para
 | E1-63 | Productos equivalentes entre catálogos de proveedores | 8 | En revisión |
 | E1-62 | Productos dados de baja liberan nombre y códigos | 4 | En revisión |
 
-## Entrega 2
+## Entrega 2 (cancelada, ADR 0085)
 | Tarea | Título | Horas | Estado |
 | --- | --- | --- | --- |
-| E2-01 | Spike de la terminal real | 2 | Pendiente |
-| E2-02 | Aplicación y cliente de Mercado Pago | 4 | Pendiente |
-| E2-03 | Crear orden en la terminal | 4 | Pendiente |
-| E2-04 | Webhook con firma | 4 | Pendiente |
-| E2-05 | Avisos a la caja y consulta puntual | 5 | Pendiente |
-| E2-06 | Espera, cancelación y sin cobro doble | 5 | Pendiente |
-| E2-07 | Reembolsos | 3 | Pendiente |
-| E2-08 | Conciliación | 4 | Pendiente |
-| E2-09 | Cobro real y piloto | 3 | Pendiente |
+| E2-01 | Spike de la terminal real | 2 | Cancelada (ADR 0085) |
+| E2-02 | Aplicación y cliente de Mercado Pago | 4 | Cancelada (ADR 0085) |
+| E2-03 | Crear orden en la terminal | 4 | Cancelada (ADR 0085) |
+| E2-04 | Webhook con firma | 4 | Cancelada (ADR 0085) |
+| E2-05 | Avisos a la caja y consulta puntual | 5 | Cancelada (ADR 0085) |
+| E2-06 | Espera, cancelación y sin cobro doble | 5 | Cancelada (ADR 0085) |
+| E2-07 | Reembolsos | 3 | Cancelada (ADR 0085) |
+| E2-08 | Conciliación | 4 | Cancelada (ADR 0085) |
+| E2-09 | Cobro real y piloto | 3 | Cancelada (ADR 0085) |
 
 ## Fase 2
 | Tarea | Título | Horas | Estado |
@@ -451,3 +451,4 @@ No detienen el tramo de caja, pero deben estar resueltos antes de vender en para
 | 2026-11-26 | E1-33 en revisión, en modo automático (ADR 0082). Un CFDI timbrado nunca se borra: se cancela ante el SAT con motivo. El núcleo (V18) guarda en `invoice` y `global_invoice` el estado de la cancelación (`requested`, `pending` si el cliente debe aceptarla, `accepted`, `rejected`, `failed`), el motivo y el UUID sustituto; la factura individual admite 01, 02 y 03 y la global 02, 03 y 04. Motivo 01: primero se timbra la sustituta (`POST /invoices` con `replacesInvoiceId`, relación 04) y luego se cancela la original con su UUID, que se comprueba. Una cancelación aceptada marca la factura `superseded_at` (la venta se puede volver a facturar) o libera las ventas de la global (la global corregida ya no lleva la venta facturada aparte). La petición se guarda antes de llamar a Facturapi y una respuesta perdida se lee en Facturapi antes de repetirla. «Consultar cancelación» lee si el cliente respondió; sin webhooks todavía. Nota de crédito (`credit_note`, tipo E, relación 01, clave 84111506) por devolución de una venta facturada, a la factura del cliente o a la global timbrada antes de la devolución; una por devolución. Bitácora `invoice.cancellation.*` y `credit_note.*`. Cancelar es solo del dueño (`invoice.cancel`). Panel: «Facturas» (`/invoices`) con cancelar, sustituir, consultar y notas de crédito, y «Cancelar» en «Factura global». Pruebas Java con PostgreSQL real y Vitest del panel. Sin probar con la llave real de Facturapi ni con el contador | Revisar los motivos con el contador y seguir con E1-37 |
 | 2026-11-26 | F0-24 fusionada en `b73d01e` (PR 112), con ADR 0081. F0-25 en revisión, en modo automático (ADR 0083): `Deploy` (WIF sin llaves, imagen a Artifact Registry, Flyway 12.11 antes de la revisión, prueba de humo de `/actuator/health` y regreso a la revisión anterior si falla, entorno `production` con aprobación), `Backups` (diario a las 03:17: `pg_dump` 17 del esquema `public`, cifrado con `age`, a `daily/` y el día primero a `monthly/` en R2) y `Uptime` (cada hora). Los tres se saltan sin fallar mientras falten variables, secretos o la llave pública. La prueba de ida y vuelta restaura en otro PostgreSQL 17 y compara 32 tablas, 30 políticas, 16 migraciones y RLS. Guía, pasos 10 a 13 | El dueño crea las cuentas, aplica Terraform y llena GitHub; ensayar el simulacro de restauración |
 | 2026-11-25 | E1-62 en revisión, en modo automático (ADR 0084). Caja 0.2.15: dar de baja un producto libera sus códigos: salen de `product_barcode` y pasan a `product_code_history` (migración local 27, de solo agregar), con quién y cuándo, en la misma transacción; un producto nuevo puede usar el mismo código y el mismo nombre. El producto guarda `given_up_at` y `given_up_by` (la migración los rellena desde la bitácora y mueve los códigos de lo que ya estaba dado de baja). La búsqueda de ventas por código junta todos los productos que tuvieron el código. «Reactivar producto» abre un diálogo que recupera los códigos libres, muestra el dueño de un código ocupado sin quitárselo (`code_taken`) y pide otro nombre si uno activo tiene el mismo (`name_taken`). El panel (F10) tiene F6 «Dados de baja»: dueño o PIN del dueño, con fecha, quién, último precio, costo, existencia (aviso si no es cero), códigos liberados y «Reactivar». Núcleo V19: `product_code_history` con RLS y sin borrado; inactivar o borrar libera los códigos y reactivar con un código lo marca recuperado. El contrato no cambia (`barcodesRemoved` y `barcodesAdded` ya existían). Vitest, Java y Playwright de dar de baja, crear otro con el mismo código y reactivar desde la lista | Probar en la tienda dar de baja un producto con ventas y reusar su código |
+| 2026-12-05 | Entrega 2 cancelada (ADR 0085) por decisión del dueño: «prefiero que los trabajadores tecleen la cantidad manualmente». La tarjeta se sigue cobrando tecleada con folio (E1-12); RF-041 a RF-045 cancelados, `card_pending` deja de estar planeado y F4-01 ya no depende de E2-09. `pendiente.md` cuenta 169 tareas (760 h) y 79 por hacer (371 h) | F2-04 y F2-05, después F2-08 a F2-10 |
