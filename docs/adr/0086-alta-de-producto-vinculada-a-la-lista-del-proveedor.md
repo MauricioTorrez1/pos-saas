@@ -1,4 +1,4 @@
-# ADR 0085: Un producto nuevo con el código de una lista de proveedor se ofrece vincular
+# ADR 0086: Un producto nuevo con el código de una lista de proveedor se ofrece vincular
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta E1-66. Se apoya en los ADR 0011 (escalas del dinero), 0057 (alta de productos en la caja), 0067 (proveedores en el producto), 0068 (listas de precios de proveedores), 0074 (modificar el proveedor de un producto) y 0084 (productos dados de baja liberan sus códigos).
 
