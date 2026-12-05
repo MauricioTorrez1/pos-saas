@@ -1,6 +1,6 @@
 import type { EntryMode } from './quantity-entry';
 
-/** Where this register keeps the products last sold by amount. One register, one list (ADR 0085). */
+/** Where this register keeps the products last sold by amount. One register, one list (ADR 0086). */
 const STORAGE_KEY = 'pos.amount-entry-products';
 
 /** Enough for every product sold by weight, length or volume in a hardware store, and small enough to read at once. */

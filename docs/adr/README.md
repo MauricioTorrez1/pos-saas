@@ -15,7 +15,7 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0009](0009-logica-local-typescript.md) | Lógica local en TypeScript con casos compartidos | Aceptada |
 | [0010](0010-guardar-antes-de-cobrar.md) | Guardar la venta antes de cobrar | Aceptada |
 | [0011](0011-precision-monetaria.md) | Centavos en totales y mayor escala en unitarios | Aceptada |
-| [0012](0012-entregas-y-factura.md) | Factura en la Entrega 1 y terminal integrada en la 2 | Aceptada |
+| [0012](0012-entregas-y-factura.md) | Factura en la Entrega 1 y terminal integrada en la 2 | Aceptada; la Entrega 2 la cancela el [0085](0085-cancelar-la-entrega-2.md) |
 | [0013](0013-stack-completo.md) | Stack completo desde el inicio | Aceptada, precio por confirmar |
 | [0014](0014-maven-uv-junit.md) | Maven, uv y JUnit 6 | Aceptada |
 | [0015](0015-escaneo-de-seguridad.md) | Gitleaks, OSV-Scanner y Dependabot | Aceptada |
@@ -87,4 +87,5 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0082](0082-cancelacion-y-nota-de-credito.md) | Cancelación de CFDI con estado asíncrono y nota de crédito por devolución: estado en la misma fila con consulta bajo demanda, motivos por tipo de CFDI, sustituta timbrada antes del motivo 01, índice parcial de una factura viva por venta, nada se borra y una nota de crédito por devolución ligada a la factura o a la global | Aceptada |
 | [0083](0083-despliegue-automatico-y-respaldos-cifrados.md) | Despliegue automático con Workload Identity Federation, Flyway en el workflow, aprobación manual y regreso a la revisión anterior; respaldo diario cifrado con `age` en R2 con retención por ciclo de vida, prueba de restauración en CI y monitoreo cada hora | Aceptada |
 | [0084](0084-productos-dados-de-baja-liberan-nombre-y-codigos.md) | Un producto dado de baja libera sus códigos a un historial de solo agregar, el nombre sigue sin ser único, reactivar nunca roba un código y pide otro nombre si choca, y la pantalla «Dados de baja» solo para el dueño | Aceptada |
-| [0085](0085-vender-por-importe-lo-que-se-mide.md) | Vender por importe lo que se pesa o se mide: la cantidad más grande cuyo importe de línea no pasa lo pedido, al precio que cobra la línea, F3 cambia entre cantidad e importe y la caja recuerda el modo por producto | Aceptada |
+| [0085](0085-cancelar-la-entrega-2.md) | Se cancela la Entrega 2 (terminal de tarjeta integrada): la tarjeta se sigue tecleando en la terminal en modo normal con folio, RF-041 a RF-045 cancelados y F4-01 deja de depender de E2-09 | Aceptada |
+| [0086](0086-vender-por-importe-lo-que-se-mide.md) | Vender por importe lo que se pesa o se mide: la cantidad más grande cuyo importe de línea no pasa lo pedido, al precio que cobra la línea, F3 cambia entre cantidad e importe y la caja recuerda el modo por producto | Aceptada |

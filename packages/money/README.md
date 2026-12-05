@@ -5,7 +5,7 @@ Money and quantity logic in TypeScript, using integers only, as defined in [ADR 
 | Function | What it does | Example |
 | --- | --- | --- |
 | `lineAmountCents(unitPriceE4, quantity)` | Amount of a sale line, rounded half up | `125000` × 3.275 m is `4094` |
-| `quantityForAmount(amountCents, unitPriceE4, unit)` | The largest quantity whose line amount does not pass an amount, for selling by amount ([ADR 0085](../../docs/adr/0085-vender-por-importe-lo-que-se-mide.md)). Pieces are whole | `1000` cents at `480000` per kg is 0.208 kg, charged `998` |
+| `quantityForAmount(amountCents, unitPriceE4, unit)` | The largest quantity whose line amount does not pass an amount, for selling by amount ([ADR 0086](../../docs/adr/0086-vender-por-importe-lo-que-se-mide.md)). Pieces are whole | `1000` cents at `480000` per kg is 0.208 kg, charged `998` |
 | `sumCents(amountsCents)` | Total of the lines of a sale | `[4094, 107]` is `4201` |
 | `quantityOf(milli, unit)` | A checked quantity. Pieces are whole | `quantityOf(3275, "meter")` |
 | `parseQuantity(text, unit)` | Reads a typed quantity, up to 3 decimals | `"3.275"` is `3275` |

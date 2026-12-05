@@ -1,4 +1,4 @@
-# ADR 0085: Vender por importe lo que se pesa o se mide
+# ADR 0086: Vender por importe lo que se pesa o se mide
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta E1-64. Extiende el ADR 0028 (cantidades medidas, E1-08) y se apoya en los ADR 0011 (precisión monetaria), 0022 (librería de dinero) y la venta a otro precio de E1-48.
 

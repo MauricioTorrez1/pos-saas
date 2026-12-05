@@ -7,7 +7,7 @@ import { requireNonNegativeInteger } from "./value-limits.js";
 const MILLI_PER_PIECE = 1000n;
 
 /**
- * Works out how much of a product a customer gets for an amount of money, such as $10.00 of oakum (E1-64, ADR 0085).
+ * Works out how much of a product a customer gets for an amount of money, such as $10.00 of oakum (E1-64, ADR 0086).
  *
  * The result is the largest quantity, in thousandths of the unit (whole pieces for `piece`), whose line amount, rounded
  * half up by {@link lineAmountCents}, does not pass the amount asked for. So the customer is never charged more than

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Quantity for an amount cases",
-  "description": "Cases for selling a measured product by the amount of money the customer asks for (E1-64, ADR 0085): the quantity is the largest one, in thousandths of the unit (whole pieces for piece), whose line amount round_half_up(unit_price_e4 * quantity_milli / 100000) does not pass amount_cents, that is floor((amount_cents * 100000 + 49999) / unit_price_e4).",
+  "description": "Cases for selling a measured product by the amount of money the customer asks for (E1-64, ADR 0086): the quantity is the largest one, in thousandths of the unit (whole pieces for piece), whose line amount round_half_up(unit_price_e4 * quantity_milli / 100000) does not pass amount_cents, that is floor((amount_cents * 100000 + 49999) / unit_price_e4).",
   "type": "object",
   "required": ["conversions", "rejections"],
   "additionalProperties": false,

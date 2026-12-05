@@ -16,7 +16,7 @@ export const TYPICAL_MAX_MILLI: Readonly<Record<Exclude<CatalogProduct['unit'], 
 
 /**
  * What the cashier types in the quantity dialog: the quantity itself, or the amount of money the customer asks for, such
- * as $10.00 of oakum (E1-64, ADR 0085).
+ * as $10.00 of oakum (E1-64, ADR 0086).
  */
 export type EntryMode = 'quantity' | 'amount';
 
@@ -79,7 +79,7 @@ export function readQuantity(text: string, product: CatalogProduct): QuantityRea
 
 /**
  * Reads the amount of money typed for a measured product and works out the quantity it buys: the largest quantity whose
- * line amount does not pass it, so the customer is never charged more than they asked (ADR 0085).
+ * line amount does not pass it, so the customer is never charged more than they asked (ADR 0086).
  *
  * @param text what the cashier typed, such as "10" or "10.50"
  * @param product the product being measured, with the price its line is charged at

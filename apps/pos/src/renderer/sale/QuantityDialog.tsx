@@ -21,7 +21,7 @@ interface QuantityDialogProps {
  * kg, or the Enter that ends a barcode scan, cannot add a wrong line without the cashier noticing (E1-08).
  *
  * F3 switches between typing the quantity and typing the amount the customer asks for, such as $10.00 of oakum: then the
- * dialog shows the quantity that amount buys and what the line costs, which never passes it (E1-64, ADR 0085). It opens
+ * dialog shows the quantity that amount buys and what the line costs, which never passes it (E1-64, ADR 0086). It opens
  * the way the product was last added on this register.
  *
  * @param props.product the product being measured

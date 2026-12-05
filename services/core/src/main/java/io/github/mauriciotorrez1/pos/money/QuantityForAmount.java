@@ -3,7 +3,7 @@ package io.github.mauriciotorrez1.pos.money;
 import java.util.Objects;
 
 /**
- * Works out how much of a product a customer gets for an amount of money, such as $10.00 of oakum (E1-64, ADR 0085).
+ * Works out how much of a product a customer gets for an amount of money, such as $10.00 of oakum (E1-64, ADR 0086).
  *
  * <p>The register does the same calculation in TypeScript, and the cases in packages/contracts keep both equal.
  */

@@ -671,7 +671,7 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Conceptos:** [Redondeo hacia abajo con tope], [Inversa de una función con redondeo], [Casos de contrato compartidos], [Preferencia local contra dato del negocio]
 - **Claude / tú:** Claude escribe la regla en TypeScript y Java, los casos compartidos, el diálogo con los dos modos y las pruebas. Tú vendes $10 de estopa y $20 de alambre en la tienda y revisas que la cantidad cuadre con la báscula.
 - **Pruebas:** casos de contrato (ejemplo de la estopa, metros, litros, precio especial, precio único, piezas, rechazos) en Vitest y en Java; Vitest de la lectura del importe, los mensajes, que nunca cobre de más, la memoria del modo y el diálogo con F3; Playwright de vender $10 de clavo y revisar 0.222 kg y $9.99.
-- **Criterios:** ADR 0085; nunca se cobra más de lo pedido; la línea sigue siendo cantidad × precio; respeta el precio especial de la línea; rechaza cero, negativos y lo que no alcanza 0.001 de la unidad con un mensaje claro; dinero en enteros.
+- **Criterios:** ADR 0086; nunca se cobra más de lo pedido; la línea sigue siendo cantidad × precio; respeta el precio especial de la línea; rechaza cero, negativos y lo que no alcanza 0.001 de la unidad con un mensaje claro; dinero en enteros.
 - **Depende de:** E1-08, E1-48 · **Estimación:** 3 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Cómo inviertes `redondeo_mitad_arriba(p × q / 100000)` para hallar la q más grande que no pasa un importe? (2) ¿Por qué guardar la cantidad y no el importe que pidió el cliente?
