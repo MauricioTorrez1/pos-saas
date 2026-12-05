@@ -666,6 +666,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar el día de una sesión en una columna en lugar de calcularlo en cada consulta? (2) ¿Cómo corriges un registro inmutable, como un corte de caja, sin editarlo?
 
+### E1-64 · Vender por importe lo que se pesa o se mide
+- **Objetivo:** cuando el cliente pide «$10 de estopa», la cajera escribe el importe y la caja muestra los kilos (o metros, o litros) que alcanzan y lo que se cobra, sin pasarse de lo pedido; F3 cambia entre cantidad e importe y la caja recuerda el modo de cada producto.
+- **Conceptos:** [Redondeo hacia abajo con tope], [Inversa de una función con redondeo], [Casos de contrato compartidos], [Preferencia local contra dato del negocio]
+- **Claude / tú:** Claude escribe la regla en TypeScript y Java, los casos compartidos, el diálogo con los dos modos y las pruebas. Tú vendes $10 de estopa y $20 de alambre en la tienda y revisas que la cantidad cuadre con la báscula.
+- **Pruebas:** casos de contrato (ejemplo de la estopa, metros, litros, precio especial, precio único, piezas, rechazos) en Vitest y en Java; Vitest de la lectura del importe, los mensajes, que nunca cobre de más, la memoria del modo y el diálogo con F3; Playwright de vender $10 de clavo y revisar 0.222 kg y $9.99.
+- **Criterios:** ADR 0085; nunca se cobra más de lo pedido; la línea sigue siendo cantidad × precio; respeta el precio especial de la línea; rechaza cero, negativos y lo que no alcanza 0.001 de la unidad con un mensaje claro; dinero en enteros.
+- **Depende de:** E1-08, E1-48 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Cómo inviertes `redondeo_mitad_arriba(p × q / 100000)` para hallar la q más grande que no pasa un importe? (2) ¿Por qué guardar la cantidad y no el importe que pidió el cliente?
+
 ### E1-63 · Productos equivalentes entre catálogos de proveedores
 - **Objetivo:** el dueño compara el precio de un mismo producto aunque cada proveedor lo escriba distinto y con otro código («BROCAS HSS 1/4"» y «Broca de alta velocidad 6.35 mm»): la caja propone grupos equivalentes sin internet, la IA ayuda si hay conexión, el dueño aprueba cada uno y el comparador los muestra juntos; el lector de catálogos en papel acepta también PDF escaneados.
 - **Conceptos:** [Normalización de texto], [Diccionario de sinónimos], [Extracción de atributos], [IDF y coeficiente de Dice], [Bloqueo para no comparar todo contra todo], [Union-find], [Decisiones de solo agregar], [Humano en el ciclo]

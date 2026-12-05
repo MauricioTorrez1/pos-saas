@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Quantity for an amount cases",
+  "description": "Cases for selling a measured product by the amount of money the customer asks for (E1-64, ADR 0085): the quantity is the largest one, in thousandths of the unit (whole pieces for piece), whose line amount round_half_up(unit_price_e4 * quantity_milli / 100000) does not pass amount_cents, that is floor((amount_cents * 100000 + 49999) / unit_price_e4).",
+  "type": "object",
+  "required": ["conversions", "rejections"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "conversions": {
+      "description": "Amounts that must give a quantity, and the line amount that quantity is charged.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/conversion_case" }
+    },
+    "rejections": {
+      "description": "Inputs that must fail instead of giving a quantity.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rejection_case" }
+    }
+  },
+  "$defs": {
+    "conversion_case": {
+      "type": "object",
+      "required": ["name", "amount_cents", "unit_price_e4", "unit", "expected_quantity_milli", "expected_line_amount_cents"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "amount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 1 },
+        "unit_price_e4": { "$ref": "values.schema.json#/$defs/unit_price_e4", "minimum": 1 },
+        "unit": { "$ref": "values.schema.json#/$defs/unit" },
+        "expected_quantity_milli": { "$ref": "values.schema.json#/$defs/quantity_milli", "minimum": 1 },
+        "expected_line_amount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 }
+      }
+    },
+    "rejection_case": {
+      "type": "object",
+      "required": ["name", "amount_cents", "unit_price_e4", "unit", "expected_error"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "amount_cents": { "type": "integer" },
+        "unit_price_e4": { "type": "integer" },
+        "unit": { "type": "string" },
+        "expected_error": { "enum": ["negative_input", "unknown_unit", "zero_price", "amount_too_small", "overflow"] }
+      }
+    },
+    "case_name": {
+      "description": "Shown when the case fails, so it says what the case protects.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

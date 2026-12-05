@@ -10,7 +10,9 @@ export type MoneyErrorCode =
   | "overflow"
   | "invalid_format"
   | "too_many_decimals"
-  | "invalid_tax_rate";
+  | "invalid_tax_rate"
+  | "zero_price"
+  | "amount_too_small";
 
 /** Tells why a money or quantity value could not be used. */
 export class MoneyError extends RangeError {

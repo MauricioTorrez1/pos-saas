@@ -13,7 +13,9 @@ public enum MoneyErrorCode {
     OVERFLOW,
     INVALID_FORMAT,
     TOO_MANY_DECIMALS,
-    INVALID_TAX_RATE;
+    INVALID_TAX_RATE,
+    ZERO_PRICE,
+    AMOUNT_TOO_SMALL;
 
     /**
      * Returns the code as the shared cases and TypeScript write it.

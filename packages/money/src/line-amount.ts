@@ -3,11 +3,11 @@ import { quantityOf, type Quantity } from "./quantity.js";
 import { requireNonNegativeInteger } from "./value-limits.js";
 
 /** Ten-thousandths of a peso times thousandths of a unit, per cent (ADR 0011). */
-const SCALE_PER_CENT = 100_000n;
-const HALF_CENT = SCALE_PER_CENT / 2n;
+export const SCALE_PER_CENT = 100_000n;
+export const HALF_CENT = SCALE_PER_CENT / 2n;
 
 /** The largest value of a Java long. Java fails above it, so TypeScript must fail too. */
-const MAX_INTERMEDIATE = 2n ** 63n - 1n;
+export const MAX_INTERMEDIATE = 2n ** 63n - 1n;
 
 /**
  * Calculates the amount of a sale line, rounding half up, as defined in ADR 0011. Each line is rounded on its own,
