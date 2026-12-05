@@ -29,7 +29,7 @@ Hoy la familia cubre los roles de la tienda. Cada persona entra con su PIN para 
 | --- | --- | --- |
 | 0. Base | Base técnica y catálogo | Repositorio, CI, stack completo, modelo de datos, usuarios, catálogo, importación, panel mínimo |
 | 1. Entrega 1 | Reemplaza a Eleventa | Venta sin internet, efectivo, transferencia y tarjeta tecleada, ticket y cajón, inventario recortado, corte diario, factura individual y global, reportes básicos |
-| 1. Entrega 2 | Terminal integrada | Spike de la terminal, Orders API, webhook, reembolsos y conciliación |
+| 1. Entrega 2 | Cancelada (ADR 0085) | La tarjeta se sigue tecleando en la terminal en modo normal |
 | 2. Operación completa | Tienda completa | Autofactura, complementos de pago, cotizaciones, apartados, crédito, compras, taller, clientes, lealtad |
 | 3. Venta en línea | Más canales | Tienda web, WhatsApp, reservas, links de pago, promociones, redes sociales |
 | 4. SaaS | Segundo negocio | Alta en autoservicio, planes, sucursales, roles, módulos por giro, recetas para la heladería, caja web |

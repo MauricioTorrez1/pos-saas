@@ -12,12 +12,11 @@ flowchart TB
   customer["Cliente final"] --> sys
   admin["Administrador del SaaS (F4)"] --> sys
   sys["Sistema de punto de venta"]
-  sys --> mp["Mercado Pago: Orders API"]
+  sys --> mp["Mercado Pago: links de pago (F3)"]
   sys --> fac["Facturapi: CFDI 4.0"]
   sys --> mail["Correo transaccional"]
   sys --> meta["WhatsApp y Graph API (F3)"]
   sys --> claude["API de Claude (F5)"]
-  mp --> terminal["Terminal Point Smart 2"]
 ```
 
 ## 2. C4: contenedores
@@ -93,11 +92,6 @@ Base: `https://api.<dominio>/api/v1`. El token OIDC define `tenant_id`; la caja 
 | `POST /invoices/global` | Factura global de un periodo | Factura | E1 |
 | `POST /invoices/{id}/cancel` | Cancelar | Estado | E1 |
 | `GET /reports/sales` | Reporte de ventas | Agregados | E1 |
-| `POST /card-orders` | Crear orden en la terminal | Orden | E2 |
-| `GET /card-orders/{id}` | Consulta puntual | Estado | E2 |
-| `POST /card-orders/{id}/cancel` | Pedir cancelación | 202 y estado | E2 |
-| `POST /webhooks/mercadopago` | Aviso de Mercado Pago | 200 rápido | E2 |
-| `GET /registers/{id}/events` | Avisos en tiempo real (SSE) | Flujo de eventos | E2 |
 
 ## 5. Sincronización sin internet
 La venta se guarda primero en SQLite, junto con una fila en `sync_outbox`, dentro de la misma transacción.
@@ -136,19 +130,8 @@ La caja envía su último `cursor`, una secuencia global de cambios por negocio,
 - El orden lo da `device_seq`, no el reloj. `occurred_at` es informativo, y se marca si difiere mucho de `received_at`.
 - El servidor acepta la versión actual del protocolo y la anterior, y avisa a las cajas viejas.
 
-## 6. Mercado Pago Point (Entrega 2)
-Hasta la Entrega 2, la terminal queda en su modo normal y el cajero captura el folio.
-
-1. **Spike previo.** Con la terminal real, comprobar si en modo PDV acepta cobros tecleados y cómo volver a `STANDALONE`. La [configuración documentada](https://www.mercadopago.com.mx/developers/en/docs/mp-point/configure-terminal.md) cubre el cambio a PDV con `PATCH /terminals/v1/setup` y reinicio, pero no responde esas dos dudas.
-2. **Cobro.** La caja llama a `POST /card-orders`, y el núcleo crea la orden en `POST /v1/orders` con `X-Idempotency-Key`. La venta pasa a `card_pending`.
-3. **Resultado.** El webhook de `orders` se valida con `x-signature` y responde en menos de 22 segundos. El núcleo avisa a la caja por SSE.
-4. **Sin aviso.** Como los reintentos son cada 15 minutos, si pasan 30 segundos sin resultado, la caja pide una consulta puntual de `GET /v1/orders/{id}`, sin hacer sondeo continuo.
-5. **Cancelación.** `POST /v1/orders/{id}/cancel` con `x-allow-cancelable-status: at_terminal` responde 202 y es asíncrona. Solo el webhook confirma: la terminal puede terminar un pago ya en curso.
-6. **Expiración.** Se usa `expiration_time` de 2 minutos para acotar la espera, frente a los 15 minutos por defecto en PDV.
-7. **Reembolso.** `POST /v1/orders/{id}/refund`, total o parcial, hasta 90 días.
-8. **Pruebas.** En CI se usan un cliente falso y el [simulador de estados](https://www.mercadopago.com.mx/developers/en/docs/mp-point/integration-test.md) con dispositivo virtual. Antes de producción, un cobro real pequeño con reembolso, porque las cuentas de prueba no procesan pagos reales.
-
-Cada negocio tendrá sus propias credenciales cifradas (RF-080). En la Entrega 2 solo existen las de la tienda.
+## 6. Tarjeta tecleada (la Entrega 2 se canceló)
+La terminal Mercado Pago Point Smart 2 se queda en su modo normal (`STANDALONE`): el cajero teclea el monto, cobra y captura el folio, y la caja guarda el pago como `card_manual` (RF-016, ADR 0028). La integración por la Orders API, el webhook, los avisos por SSE, el estado `card_pending`, los reembolsos por API y la conciliación se cancelaron en el [ADR 0085](../adr/0085-cancelar-la-entrega-2.md): el dueño prefiere teclear la cantidad.
 
 ## 7. Facturapi
 - **Una organización por negocio.** Su llave secreta se guarda cifrada por `tenant_id`, nunca en el repositorio. Se usa `sk_test_*` hasta tener CSD.
@@ -193,7 +176,7 @@ La condición se evalúa con JSON Logic en TypeScript y en Java. El reparto de l
 | Cajón RJ11 | `CashDrawer` | Comando `ESC p` por la impresora | Se abre después de guardar la venta |
 | Báscula Rhino BAR-7 | `ScaleProvider` | `ManualScaleProvider` | Sin puerto de datos: captura manual con confirmación |
 | Etiquetas | `LabelPrinter` | PDF en F0 | La 3nStar RPT001 aparece como impresora de tickets; no comprar hasta definir modelo |
-| Terminal | `CardTerminal` | `ManualTerminal` en E1, `MercadoPagoTerminal` en E2 | La tarjeta nunca toca el sistema |
+| Terminal | `CardTerminal` | `ManualTerminal` (tecleada); la integrada se canceló (ADR 0085) | La tarjeta nunca toca el sistema |
 
 ```ts
 /** Reads a weight in thousandths of the base unit. */

@@ -10,7 +10,7 @@ Duración estimada: 110 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Claude / tú:** Claude da el andamiaje. Tú escribes alta, datos iniciales y usuario dueño.
 - **Pruebas:** alta completa, repetida y aislamiento.
 - **Criterios:** cumple RF-070 en la creación.
-- **Depende de:** E2-09 · **Estimación:** 6 h
+- **Depende de:** E1-38 (antes E2-09; la Entrega 2 se canceló, ADR 0085) · **Estimación:** 6 h
 - **Autoevaluación:** (1) ¿Qué se crea al inicio? (2) ¿Qué pasa si falla a la mitad? (3) ¿Cómo evitas abuso?
 - **Entrevista:** (1) ¿Cómo aprovisionas un nuevo tenant? (2) ¿Cómo manejas fallas entre dos sistemas?
 
