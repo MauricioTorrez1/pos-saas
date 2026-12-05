@@ -3,6 +3,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEven
 
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
+import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
 import type { PurchasingApi } from '../../shared/supplier-order';
 import type { PricingApi } from '../../shared/pricing';
 import { actionOf, comboLabel, DEFAULT_KEYMAP, type KeyAction, type Keymap, type ToolsApi } from '../../shared/register-tools';
@@ -80,6 +81,8 @@ interface SaleScreenProps {
   readonly onOpenSupplierOrder?: () => void;
   /** The suppliers and their orders, for «Pedir más» in the product panel (E1-50). */
   readonly purchasingApi?: PurchasingApi;
+  /** The price lists of the suppliers: a new product whose code is in one is offered the link (E1-66). */
+  readonly catalogApi?: Pick<SupplierCatalogApi, 'findCodeMatches'>;
   /** Called after a sale was collected, so the cash of the register is read again. */
   readonly onCashChanged: () => void;
   /** False while nobody opened the cash, as in «Solo administrar»: the sale is rung up, but it cannot be charged (E1-54). */
@@ -142,7 +145,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -693,6 +696,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           initialValues={newProduct.initial}
           onCreated={finishNewProduct}
           onCancel={() => setNewProduct(null)}
+          {...(catalogApi === undefined || !isOwner ? {} : { catalogApi })}
         />
       )}
       {productPanel !== null && productApi !== undefined && (

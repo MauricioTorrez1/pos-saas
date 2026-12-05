@@ -133,6 +133,8 @@ export interface CatalogItem {
    * worked out with the pieces of the description. Only for items not tied to a product, which cannot be ordered.
    */
   readonly piecesFromDescription?: boolean;
+  /** The barcode the list gave for the item, when it had that column (E1-66). */
+  readonly barcode?: string | null;
 }
 
 /** The current list of a supplier. */
@@ -245,6 +247,11 @@ export interface SupplierCatalogApi {
   confirmCart(request: CartRequest): Promise<ConfirmCartResult>;
   /** Saves the PDF of the cart with the cheapest option of each line and two charts. */
   exportCartPdf(request: CartRequest): Promise<ExportCartResult>;
+  /**
+   * The items of every active supplier's list whose supplier code or barcode is this code and that no active product has
+   * yet (E1-66), so a new product with that code can be linked to one of them.
+   */
+  findCodeMatches(code: string): Promise<CatalogItem[]>;
   /** The equivalent products across catalogs (E1-63), when the register offers them. */
   readonly equivalences?: EquivalenceApi;
 }
@@ -258,7 +265,11 @@ export const SUPPLIER_CATALOG_CHANNELS = {
   compareItems: 'supplier-catalog:compare',
   confirmCart: 'supplier-catalog:confirm-cart',
   exportCartPdf: 'supplier-catalog:export-cart',
+  findCodeMatches: 'supplier-catalog:code-matches',
 } as const;
+
+/** The most items a code may match across the lists of every supplier. */
+export const MAX_CODE_MATCHES = 20;
 
 /** The most lines the comparator's cart may have. */
 export const MAX_CART_LINES = 200;

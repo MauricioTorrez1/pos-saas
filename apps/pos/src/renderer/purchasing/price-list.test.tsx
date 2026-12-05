@@ -78,6 +78,7 @@ function catalogApi(): SupplierCatalogApi {
     compareItems: vi.fn(() => Promise.resolve(compareCatalogItems([CHEAP, DEAR]))),
     confirmCart: vi.fn(() => Promise.resolve({ status: 'created' as const, orders: [{ orderId: 'o', folio: 3, supplierName: 'Eléctrica del Norte', lineCount: 1, totalCents: 3_000 }] })),
     exportCartPdf: vi.fn(() => Promise.resolve({ status: 'saved' as const, path: 'C:/pedido.pdf' })),
+    findCodeMatches: vi.fn(() => Promise.resolve([])),
   };
 }
 

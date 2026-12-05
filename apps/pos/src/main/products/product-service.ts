@@ -3,6 +3,7 @@ import type { StatementSync } from 'node:sqlite';
 import { formatUnitPriceE4, isUnit, quantityOf, type TaxRate, type Unit } from '@pos-saas/money';
 
 import { MAX_UNIT_PRICE_E4 } from '../../shared/pricing';
+import type { CatalogItem } from '../../shared/supplier-catalog';
 import {
   formatUnitCost,
   isValidTaxRate,
@@ -37,6 +38,17 @@ const PANEL_SEARCH_LIMIT = 20;
 /** The most movements the panel shows under a product. */
 const PANEL_MOVEMENTS = 10;
 
+/**
+ * The price lists of the suppliers, as a new product links to an item with its code (E1-66, ADR 0085). `SupplierCatalogService`
+ * is the one the register uses.
+ */
+export interface NewProductCatalogLinks {
+  /** The item, while it can still be linked, or null. */
+  offerableItem(itemId: string): CatalogItem | null;
+  /** Writes the link, inside the transaction that creates the product. */
+  linkNewProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string }, userId: string): void;
+}
+
 /** The source of the opening balance a new product starts with, so a product never posts it twice. */
 export const NEW_PRODUCT_STOCK_SOURCE = 'product_creation';
 
@@ -58,6 +70,7 @@ export class ProductService {
   readonly #reader: ProductReader;
   readonly #catalog: ProductCatalog;
   readonly #movements: Pick<InventoryService, 'kardex'>;
+  readonly #catalogLinks: NewProductCatalogLinks | null;
   readonly #insertProduct: StatementSync;
   readonly #insertBarcode: StatementSync;
   readonly #deleteBarcode: StatementSync;
@@ -74,6 +87,7 @@ export class ProductService {
    * @param reader reads the products whole
    * @param catalog finds products, the given up ones too when asked
    * @param movements reads the latest movements of a product
+   * @param catalogLinks the price lists a new product can be linked to, when the register has them
    */
   constructor(
     store: LocalStore,
@@ -83,6 +97,7 @@ export class ProductService {
     reader: ProductReader,
     catalog: ProductCatalog,
     movements: Pick<InventoryService, 'kardex'>,
+    catalogLinks: NewProductCatalogLinks | null = null,
   ) {
     this.#store = store;
     this.#tenantId = tenantId;
@@ -94,6 +109,7 @@ export class ProductService {
     this.#reader = reader;
     this.#catalog = catalog;
     this.#movements = movements;
+    this.#catalogLinks = catalogLinks;
     this.#insertProduct = store.prepare(`
       INSERT INTO product (id, tenant_id, name, base_unit, unit_price_e4, tax_factor, tax_rate_bp, unit_cost_e6, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -152,7 +168,8 @@ export class ProductService {
    *
    * @param request what the form collected, with the PIN of an owner when a cashier asks
    * @returns `created` with the product, or why nothing was written. A code that another product already has, a wrong PIN, a
-   *   lock and a missing PIN are answers, and the last three are written in the audit log.
+   *   lock, a missing PIN and an item of a price list that can no longer be linked are answers, and the PIN ones are written
+   *   in the audit log.
    * @throws Error if nobody is signed in
    * @throws RangeError if the request breaks a rule the screen checks too, such as an empty name or a price of zero
    */
@@ -170,6 +187,10 @@ export class ProductService {
       if (owner !== null) {
         return { status: 'duplicate_code', code, ...owner };
       }
+    }
+    const catalogItem = request.catalogItemId === undefined ? null : (this.#catalogLinks?.offerableItem(request.catalogItemId) ?? null);
+    if (request.catalogItemId !== undefined && catalogItem === null) {
+      return { status: 'catalog_item_gone' };
     }
     const approval = this.#gate.authorize({
       user,
@@ -223,6 +244,9 @@ export class ProductService {
         entityId: productId,
         detail: describeNewProduct(name, request, codes, approval.ownerId),
       });
+      if (catalogItem !== null) {
+        this.#catalogLinks?.linkNewProductWithinTransaction(catalogItem, { id: productId, name }, user.id);
+      }
       this.#outbox.enqueue(
         'product.created',
         {
