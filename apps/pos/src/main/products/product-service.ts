@@ -39,7 +39,7 @@ const PANEL_SEARCH_LIMIT = 20;
 const PANEL_MOVEMENTS = 10;
 
 /**
- * The price lists of the suppliers, as a new product links to an item with its code (E1-66, ADR 0087). `SupplierCatalogService`
+ * The price lists of the suppliers, as a new product links to an item with its code (E1-66, ADR 0088). `SupplierCatalogService`
  * is the one the register uses.
  */
 export interface NewProductCatalogLinks {

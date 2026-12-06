@@ -13,6 +13,10 @@ const MOMENT_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', time
 const INK = '#1b2328';
 const SOFT_INK = '#55626b';
 const GOOD = '#15803d';
+function withAndWithoutVat(withVat: string, withoutVat: string): string {
+  return `${withVat}<small>${withoutVat} sin IVA</small>`;
+}
+
 /** The note every draft made from the comparator carries, so the owner knows where it came from. */
 export const CART_ORDER_NOTE = 'Armado en el comparador de precios';
 
@@ -89,6 +93,7 @@ const PDF_STYLES = `
   th, td { padding: 3px 5px; border-bottom: 1px solid #bfc7cd; text-align: left; vertical-align: top; }
   td.number { text-align: right; white-space: nowrap; }
   td.best { color: ${GOOD}; font-weight: 600; }
+  td small { display: block; color: ${SOFT_INK}; font-weight: 400; }
   thead th { border-bottom: 2px solid ${INK}; }
   tr { page-break-inside: avoid; }
 `;
@@ -96,7 +101,7 @@ const PDF_STYLES = `
 /**
  * Builds the page that becomes the PDF of the cart: one row per product with the chosen price and supplier next to the
  * lowest price and its supplier, the total and the possible savings, and two bar charts drawn as SVG (products and spend
- * per supplier). Every text is escaped, because descriptions come from the suppliers' files, and the page carries a policy
+ * per supplier). Every price and amount leads with VAT and says the figure before VAT under it (E1-65). Every text is escaped, because descriptions come from the suppliers' files, and the page carries a policy
  * that blocks scripts and the network.
  *
  * @param report the cart with today's prices
@@ -107,28 +112,30 @@ const PDF_STYLES = `
 export function cartHtml(report: CartReport, businessName: string, generatedAt: Date): string {
   const rows = report.lines
     .map((line) => {
-      const isBest = line.chosen.baseUnitCostE6 === line.cheapest.baseUnitCostE6;
+      const isBest = line.chosen.baseUnitCostWithVatE6 === line.cheapest.baseUnitCostWithVatE6;
       return (
         `<tr><td>${escapeHtml(line.productCode ?? line.chosen.supplierCode)}</td><td>${escapeHtml(line.productName)}</td>` +
         `<td class="number">${milliText(line.quantityMilli)}</td>` +
-        `<td class="number${isBest ? ' best' : ''}">${formatUnitCost(line.chosen.baseUnitCostE6)}</td><td>${escapeHtml(line.chosen.supplierName)}</td>` +
-        `<td class="number best">${formatUnitCost(line.cheapest.baseUnitCostE6)}</td><td>${escapeHtml(line.cheapest.supplierName)}</td>` +
-        `<td class="number">${formatCents(line.chosenCents)}</td></tr>`
+        `<td class="number${isBest ? ' best' : ''}">${withAndWithoutVat(formatUnitCost(line.chosen.baseUnitCostWithVatE6), formatUnitCost(line.chosen.baseUnitCostE6))}</td>` +
+        `<td>${escapeHtml(line.chosen.supplierName)}</td>` +
+        `<td class="number best">${withAndWithoutVat(formatUnitCost(line.cheapest.baseUnitCostWithVatE6), formatUnitCost(line.cheapest.baseUnitCostE6))}</td>` +
+        `<td>${escapeHtml(line.cheapest.supplierName)}</td>` +
+        `<td class="number">${withAndWithoutVat(formatCents(line.chosenWithVatCents), formatCents(line.chosenCents))}</td></tr>`
       );
     })
     .join('');
   const parts = [
     `<h1>${escapeHtml(businessName)}</h1>`,
-    '<p>Pedido armado en el comparador de precios · precios por unidad, antes de IVA</p>',
+    '<p>Pedido armado en el comparador de precios · precios por unidad con IVA; debajo, sin IVA</p>',
     `<p>Generado el ${escapeHtml(MOMENT_FORMAT.format(generatedAt))}</p>`,
-    `<div class="kpis"><div class="kpi"><strong>${formatCents(report.totalCents)}</strong>total del pedido</div>` +
+    `<div class="kpis"><div class="kpi"><strong>${formatCents(report.totalCents)}</strong>total del pedido con IVA (${formatCents(report.totalWithoutVatCents)} sin IVA)</div>` +
       `<div class="kpi"><strong>${formatCents(report.cheapestTotalCents)}</strong>comprando todo con el más barato</div>` +
       `<div class="kpi good"><strong>${formatCents(report.possibleSavingsCents)}</strong>ahorro posible</div></div>`,
     '<h2>Productos</h2>',
-    `<table><thead><tr><th>Código</th><th>Producto</th><th>Cantidad</th><th>Precio elegido</th><th>Proveedor elegido</th><th>Precio más bajo</th><th>Proveedor más barato</th><th>Importe</th></tr></thead><tbody>${rows}</tbody></table>`,
+    `<table><thead><tr><th>Código</th><th>Producto</th><th>Cantidad</th><th>Precio elegido con IVA</th><th>Proveedor elegido</th><th>Precio más bajo con IVA</th><th>Proveedor más barato</th><th>Importe con IVA</th></tr></thead><tbody>${rows}</tbody></table>`,
     '<h2>Productos por proveedor</h2>',
     `<figure>${horizontalBars(report.suppliers.map((share) => ({ label: share.supplierName, value: share.productCount })))}</figure>`,
-    '<h2>Gasto por proveedor</h2>',
+    '<h2>Gasto por proveedor, con IVA</h2>',
     `<figure>${horizontalBars(report.suppliers.map((share) => ({ label: share.supplierName, value: share.spendCents, valueText: formatCents(share.spendCents) })))}</figure>`,
   ];
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>Pedido del comparador</title><style>${PDF_STYLES}</style></head><body>${parts.join('')}</body></html>`;

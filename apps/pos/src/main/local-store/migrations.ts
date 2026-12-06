@@ -1198,8 +1198,24 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 28,
+    name: 'record_the_vat_basis_of_price_lists',
+    // Each item of a price list remembers whether its list was written with VAT or before it (E1-65, ADR 0087), so the
+    // comparator shows every cost with and without VAT at the rate of the product it is tied to instead of assuming 16 %.
+    // list_cost_e6 keeps meaning what E1-51 stored: the cost before VAT, taking out 16 % when the list included it. The
+    // lists imported before this migration take the choice the owner made for that supplier at import.
+    sql: `
+      ALTER TABLE supplier_catalog_item ADD COLUMN costs_include_vat INTEGER NOT NULL DEFAULT 0 CHECK (costs_include_vat IN (0, 1));
+
+      UPDATE supplier_catalog_item SET costs_include_vat = coalesce((
+        SELECT settings.costs_include_vat FROM supplier_price_list_settings AS settings
+        WHERE settings.tenant_id = supplier_catalog_item.tenant_id AND settings.supplier_id = supplier_catalog_item.supplier_id
+      ), 0);
+    `,
+  },
+  {
+    version: 29,
     name: 'find_price_list_items_by_code',
-    // A new product whose code is in a supplier's list is offered the link to that item (E1-66, ADR 0087). The barcode of a
+    // A new product whose code is in a supplier's list is offered the link to that item (E1-66, ADR 0088). The barcode of a
     // list was only read to link at import time; now it is kept, and both codes are looked up across every supplier.
     sql: `
       ALTER TABLE supplier_catalog_item ADD COLUMN barcode TEXT CHECK (barcode IS NULL OR length(trim(barcode)) BETWEEN 1 AND 64);

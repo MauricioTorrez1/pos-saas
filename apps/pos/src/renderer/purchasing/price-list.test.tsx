@@ -40,6 +40,11 @@ const ITEM: CatalogItem = {
   piecesPerUnitMilli: 10_000,
   listCostE6: 85_500_000,
   baseUnitCostE6: 8_550_000,
+  baseUnitCostWithVatE6: 9_918_000,
+  costsIncludeVat: false,
+  taxRate: { factor: 'rate', rateBp: 1600 },
+  productUnitPriceE4: null,
+  productCostE6: null,
   productId: null,
   productName: null,
   productUnit: null,
@@ -49,8 +54,27 @@ const ITEM: CatalogItem = {
   source: 'paper',
 };
 
-const CHEAP: CatalogItem = { ...ITEM, productId: PRODUCT.productId, productName: PRODUCT.name, productUnit: 'piece', linkOrigin: 'manual' };
-const DEAR: CatalogItem = { ...CHEAP, id: '019a5f2e-7c40-7b1a-9d2e-ddddddddddd2', supplierId: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa2', supplierName: 'Eléctrica del Norte', supplierCode: 'N-1', baseUnitCostE6: 10_000_000 };
+const CHEAP: CatalogItem = {
+  ...ITEM,
+  productId: PRODUCT.productId,
+  productName: PRODUCT.name,
+  productUnit: 'piece',
+  linkOrigin: 'manual',
+  productUnitPriceE4: 180_000,
+  productCostE6: 10_000_000,
+};
+const DEAR: CatalogItem = {
+  ...CHEAP,
+  id: '019a5f2e-7c40-7b1a-9d2e-ddddddddddd2',
+  supplierId: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa2',
+  supplierName: 'Eléctrica del Norte',
+  supplierCode: 'N-1',
+  baseUnitCostE6: 10_000_000,
+  baseUnitCostWithVatE6: 11_600_000,
+  costsIncludeVat: true,
+  listDate: '2026-06-01',
+};
+const TODAY = new Date(2026, 11, 5, 10, 0, 0);
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -58,7 +82,10 @@ beforeAll(() => {
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function purchasing(): PurchasingApi {
   return {
@@ -72,7 +99,7 @@ function catalogApi(): SupplierCatalogApi {
   return {
     pickPriceList: vi.fn(() => Promise.resolve({ status: 'picked' as const, preview: PREVIEW })),
     importPriceList: vi.fn(() => Promise.resolve({ status: 'imported' as const, summary: { itemCount: 1, linkedCount: 0, skippedCount: 0, skipped: [] } })),
-    priceListSummary: vi.fn(() => Promise.resolve({ supplierId: SUPPLIER.id, listDate: '2026-11-17', source: 'paper' as const, itemCount: 1, linkedCount: 0 })),
+    priceListSummary: vi.fn(() => Promise.resolve({ supplierId: SUPPLIER.id, listDate: '2026-11-17', source: 'paper' as const, itemCount: 1, linkedCount: 0, costsIncludeVat: false })),
     listCatalogItems: vi.fn(() => Promise.resolve([ITEM])),
     linkCatalogItem: vi.fn(() => Promise.resolve({ status: 'linked' as const, item: { ...ITEM, productId: PRODUCT.productId, productName: PRODUCT.name, linkOrigin: 'manual' as const } })),
     compareItems: vi.fn(() => Promise.resolve(compareCatalogItems([CHEAP, DEAR]))),
@@ -103,7 +130,7 @@ describe('the price list of a supplier', () => {
     const catalog = catalogApi();
     await openSupplier(catalog, true);
     fireEvent.click(await screen.findByRole('button', { name: /Lista de precios/ }));
-    await screen.findByText(/1 artículos, 0 ligados/);
+    await screen.findByText(/1 artículos, 0 ligados a tus productos, costos sin IVA/);
 
     fireEvent.click(screen.getByRole('button', { name: /Importar lista/ }));
     await screen.findByText(/catálogo en papel: ya reconocí sus columnas/);
@@ -121,25 +148,50 @@ describe('the price list of a supplier', () => {
 });
 
 describe('the price comparator', () => {
-  it('marks the cheapest and the most expensive, adds the cheapest, lets the owner switch supplier and creates the orders', async () => {
+  it('leads with the cost with VAT, highlights the cheapest, sums up the savings, and builds the cart with VAT', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(TODAY);
     const catalog = catalogApi();
     await openSupplier(catalog, true);
     fireEvent.click(await screen.findByRole('button', { name: /Comparar precios/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Buscar en las listas' }), { target: { value: 'cinta de aislar' } });
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Buscar en las listas' }), { key: 'Enter' });
-    const cheapRow = (await screen.findByText('CA-34')).closest('tr')!;
-    expect(cheapRow.className).toBe('price-cheapest');
-    expect(cheapRow.textContent).toContain('El más barato');
-    const dearRow = screen.getByText('N-1').closest('tr')!;
-    expect(dearRow.className).toBe('price-highest');
-    expect(dearRow.textContent).toContain('+$1.45 (+17 %)');
+
+    const cheapRow = (await screen.findByText(/^CA-34 ·/)).closest('tr')!;
+    expect(cheapRow.className).toContain('comparison-cheapest');
+    expect(cheapRow.textContent).toContain('Más barato');
+    expect(cheapRow.textContent).toContain('$9.918');
+    expect(cheapRow.textContent).toContain('$8.55 sin IVA');
+    expect(cheapRow.textContent).toContain('−$1.682 (−14.5 %)');
+    expect(cheapRow.textContent).toContain('lista sin IVA');
+    expect(cheapRow.textContent).not.toContain('Lista vieja');
+    const dearRow = screen.getByText(/^N-1 ·/).closest('tr')!;
+    expect(dearRow.className).toContain('comparison-highest');
+    expect(dearRow.textContent).toContain('$11.60');
+    expect(dearRow.textContent).toContain('+$1.682 (+17 %)');
+    expect(dearRow.textContent).toContain('Igual que hoy');
+    expect(dearRow.textContent).toContain('lista con IVA');
+    expect(dearRow.textContent).toContain('Lista vieja');
+
+    const summary = screen.getByLabelText('Resumen de la comparación').textContent;
+    expect(summary).toContain('1 salen más baratos con otro proveedor');
+    expect(summary).toContain('$1.682');
+    expect(summary).toContain('El más barato en 1 de 1 productos');
+    expect(screen.getByText(/Conviene cambiar a Ferretera del Centro/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Solo donde conviene cambiar' }));
+    expect(screen.getByRole('table', { name: `Precios de ${PRODUCT.name}` })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Proveedor' }), { target: { value: DEAR.supplierId } });
+    expect(screen.getByRole('table', { name: `Precios de ${PRODUCT.name}` })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: `Agregar ${PRODUCT.name}` }));
     const supplierBox = screen.getByRole('combobox', { name: `Proveedor de ${PRODUCT.name}` }) as HTMLSelectElement;
     expect(supplierBox.value).toBe(CHEAP.id);
     fireEvent.change(screen.getByRole('textbox', { name: `Cantidad de ${PRODUCT.name}` }), { target: { value: '3' } });
     fireEvent.change(supplierBox, { target: { value: DEAR.id } });
-    expect(screen.getByRole('status', { name: 'Total del carrito' }).textContent).toContain('ahorro posible: $4.35');
+    const total = screen.getByRole('status', { name: 'Total del carrito' }).textContent;
+    expect(total).toContain('Total con IVA: $34.80 (sin IVA: $30.00)');
+    expect(total).toContain('ahorro posible: $5.05');
 
     fireEvent.click(screen.getByRole('button', { name: /PDF del pedido/ }));
     await screen.findByText(/PDF guardado en C:\/pedido.pdf/);

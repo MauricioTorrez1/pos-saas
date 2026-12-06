@@ -27,6 +27,11 @@ const PLIERS: CatalogItem = {
   listDate: '2026-12-01',
   source: 'file',
   barcode: '7501112223334',
+  baseUnitCostWithVatE6: 232_000_000,
+  costsIncludeVat: true,
+  taxRate: SIXTEEN,
+  productUnitPriceE4: null,
+  productCostE6: null,
 };
 const NORTH: CatalogItem = { ...PLIERS, id: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d03', supplierName: 'Eléctrica del Norte', supplierCode: '7501112223334', listCostE6: 190_000_000, baseUnitCostE6: 190_000_000 };
 const CREATED = { id: 'new', name: 'Pinza', barcodes: ['7501112223334'] } as unknown as ProductDetail;

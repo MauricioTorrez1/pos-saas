@@ -190,7 +190,7 @@ describe('importing a list', () => {
     const items = catalog.list({ supplierId: supplier.id, onlyUnlinked: false, text: '' });
     const tape = items.find((item) => item.supplierCode === '7501234567890');
     expect(tape).toMatchObject({ listCostE6: 85_500_000, piecesPerUnitMilli: 10_000, baseUnitCostE6: 8_550_000, productId: tapeId, linkOrigin: 'barcode', listDate: '2026-11-17', source: 'file' });
-    expect(catalog.summary(supplier.id)).toEqual({ supplierId: supplier.id, listDate: '2026-11-17', source: 'file', itemCount: 2, linkedCount: 1 });
+    expect(catalog.summary(supplier.id)).toEqual({ supplierId: supplier.id, listDate: '2026-11-17', source: 'file', itemCount: 2, linkedCount: 1, costsIncludeVat: false });
   });
 
   it('replaces the previous list of the supplier in one go, with an audit entry each time', () => {
@@ -310,10 +310,12 @@ describe('comparing suppliers (E1-52)', () => {
   it('lists every supplier of a product in its base unit, the cheapest first, with the difference in pesos and percent', () => {
     const groups = catalog.compare('cinta de aislar');
     const tape = groups.find((group) => group.productId === tapeId)!;
-    expect(tape.options.map((option) => [option.item.supplierName, option.item.baseUnitCostE6, option.isCheapest, option.isMostExpensive, option.differenceE6, option.differenceBp])).toEqual([
-      ['Ferretera del Centro', 8_500_000, true, false, 0, 0],
-      // Found because it is tied to the same product, though its description says «plástica».
-      ['Eléctrica del Norte', 10_000_000, false, true, 1_500_000, 1765],
+    expect(
+      tape.options.map((option) => [option.item.supplierName, option.item.baseUnitCostWithVatE6, option.item.baseUnitCostE6, option.isCheapest, option.isMostExpensive, option.differenceE6, option.differenceBp]),
+    ).toEqual([
+      ['Ferretera del Centro', 9_860_000, 8_500_000, true, false, 0, 0],
+      // Found because it is tied to the same product, though its description says «plástica». The difference is with VAT.
+      ['Eléctrica del Norte', 11_600_000, 10_000_000, false, true, 1_740_000, 1765],
     ]);
     expect(percentText(1765)).toBe('17.7 %');
     // The item without a product is the last group.
@@ -373,17 +375,59 @@ describe('comparing suppliers (E1-52)', () => {
     if ('status' in report) {
       throw new Error(report.status);
     }
-    expect(report).toMatchObject({ totalCents: 4_000, cheapestTotalCents: 3_400, possibleSavingsCents: 600, suppliers: [{ supplierName: 'Eléctrica del Norte', productCount: 1, spendCents: 4_000 }] });
+    // 4 pieces at $11.60 with VAT against 4 at $9.86; before VAT, $40.00.
+    expect(report).toMatchObject({
+      totalCents: 4_640,
+      cheapestTotalCents: 3_944,
+      possibleSavingsCents: 696,
+      totalWithoutVatCents: 4_000,
+      suppliers: [{ supplierName: 'Eléctrica del Norte', productCount: 1, spendCents: 4_640 }],
+    });
+    expect(report.lines[0]).toMatchObject({ chosenCents: 4_000, chosenWithVatCents: 4_640, cheapestCents: 3_400, cheapestWithVatCents: 3_944 });
     const html = cartHtml(report, 'Tlapalería <La Esquina>', new Date('2026-11-18T12:00:00Z'));
     expect(html).toContain('Tlapalería &lt;La Esquina&gt;');
     expect(html).not.toContain('<script>');
     expect(html).toContain("default-src 'none'");
-    for (const heading of ['Código', 'Producto', 'Precio elegido', 'Proveedor elegido', 'Precio más bajo', 'Proveedor más barato', 'ahorro posible', 'Productos por proveedor', 'Gasto por proveedor']) {
+    for (const heading of ['Código', 'Producto', 'Precio elegido con IVA', 'Proveedor elegido', 'Precio más bajo con IVA', 'Proveedor más barato', 'ahorro posible', 'Productos por proveedor', 'Gasto por proveedor, con IVA']) {
       expect(html).toContain(heading);
     }
     expect(html.match(/<svg /g)).toHaveLength(2);
     expect(html).toContain('7501234567890');
-    expect(html).toContain('$6.00');
+    expect(html).toContain('$6.96');
+    expect(html).toContain('$46.40<small>$40.00 sin IVA</small>');
+    expect(html).toContain('$11.60<small>$10.00 sin IVA</small>');
+  });
+
+  it('works out with and without VAT at the rate of the product, whatever the basis of each list (E1-65)', () => {
+    // The second list is written with VAT: $11.60 a piece is $10.00 before VAT at 16 %.
+    const preview = catalog.preview(other.id, 'lista.csv', parseCsv('codigo,descripcion,costo,piezas,barras\nN-1,Cinta plástica negra,11.60,1,7501234567890\n'));
+    catalog.import({ token: preview.token, supplierId: other.id, mapping: preview.mapping, costsIncludeVat: true, listDate: '2026-11-18', source: 'file' }, owner.id);
+    expect(catalog.summary(other.id).costsIncludeVat).toBe(true);
+    const sixteen = catalog.compare('cinta').find((group) => group.productId === tapeId)!;
+    expect(sixteen.options.map((option) => [option.item.supplierCode, option.item.costsIncludeVat, option.item.baseUnitCostWithVatE6, option.item.baseUnitCostE6])).toEqual([
+      ['CA-34', false, 9_860_000, 8_500_000],
+      ['N-1', true, 11_600_000, 10_000_000],
+    ]);
+
+    // The tape turns out to be at 0 %: the list «con IVA» costs what it says, and the list «sin IVA» adds nothing.
+    store.prepare("UPDATE product SET tax_factor = 'rate', tax_rate_bp = 0 WHERE id = ?").run(tapeId);
+    const zero = catalog.compare('cinta').find((group) => group.productId === tapeId)!;
+    expect(zero.options.map((option) => [option.item.supplierCode, option.item.baseUnitCostWithVatE6, option.item.baseUnitCostE6])).toEqual([
+      ['CA-34', 8_500_000, 8_500_000],
+      ['N-1', 11_600_000, 11_600_000],
+    ]);
+  });
+
+  it('compares each offer with what the product costs today and the margin at its sale price', () => {
+    // The tape sells at $12.50 with VAT and costs $9.00 before VAT today ($10.44 with VAT).
+    store.prepare('UPDATE product SET unit_cost_e6 = 9000000 WHERE id = ?').run(tapeId);
+    const tape = catalog.compare('cinta').find((group) => group.productId === tapeId)!;
+    expect(tape).toMatchObject({ productUnitPriceE4: 125_000, currentCostE6: 9_000_000, currentCostWithVatE6: 10_440_000 });
+    expect(tape.options.map((option) => [option.item.supplierCode, option.versusCurrentE6, option.versusCurrentBp, option.marginBp])).toEqual([
+      // $12.50 is $10.7759 before VAT; at $8.50 it leaves 21.12 %, at $10.00 it leaves 7.2 %.
+      ['CA-34', -580_000, -556, 2112],
+      ['N-1', 1_160_000, 1111, 720],
+    ]);
   });
 
   it('saves the PDF where the owner chooses, and says when it was cancelled', async () => {

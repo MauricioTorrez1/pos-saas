@@ -1,6 +1,7 @@
-import type { Unit } from '@pos-saas/money';
+import type { TaxRate, Unit } from '@pos-saas/money';
 
 import type { EquivalenceApi } from './catalog-equivalence';
+import { costWithTaxE6, costWithoutTaxE6, marginBasisPoints } from './pricing';
 import { readUnitCost } from './product-admin';
 import type { OwnerRefusalResult } from './supplier-order';
 
@@ -117,6 +118,16 @@ export interface CatalogItem {
   readonly listCostE6: number;
   /** The cost of one base unit of the product before VAT, in millionths of a peso. */
   readonly baseUnitCostE6: number;
+  /** The cost of one base unit of the product with VAT, in millionths of a peso: the figure the comparator leads with (E1-65). */
+  readonly baseUnitCostWithVatE6: number;
+  /** Whether the supplier wrote this list with VAT («con IVA») or before it («sin IVA»), as the owner said at import. */
+  readonly costsIncludeVat: boolean;
+  /** The VAT the costs are worked out with: the one of the linked product, else the general 16 %. */
+  readonly taxRate: TaxRate;
+  /** The price the linked product sells at today, with VAT, in ten-thousandths of a peso. */
+  readonly productUnitPriceE4: number | null;
+  /** What the linked product costs the store today before VAT: the cost the owner typed, else the last one received. */
+  readonly productCostE6: number | null;
   readonly productId: string | null;
   readonly productName: string | null;
   readonly productUnit: Unit | null;
@@ -145,6 +156,8 @@ export interface PriceListSummary {
   readonly source: PriceListSource | null;
   readonly itemCount: number;
   readonly linkedCount: number;
+  /** Whether the list was written with VAT, as the owner said at import; null when there is no list. */
+  readonly costsIncludeVat: boolean | null;
 }
 
 export interface ListCatalogItemsRequest {
@@ -166,15 +179,21 @@ export type LinkCatalogItemResult =
   | { readonly status: 'not_found' }
   | { readonly status: 'product_not_found' };
 
-/** One supplier's offer for a product, against the cheapest of its group. */
+/** One supplier's offer for a product, against the cheapest of its group and against what the product costs today. */
 export interface ComparisonOption {
   readonly item: CatalogItem;
   readonly isCheapest: boolean;
   readonly isMostExpensive: boolean;
-  /** How much more than the cheapest one base unit costs, in millionths of a peso. */
+  /** How much more than the cheapest one base unit costs with VAT, in millionths of a peso. */
   readonly differenceE6: number;
   /** The same difference in hundredths of a percent, or null when the cheapest costs nothing. */
   readonly differenceBp: number | null;
+  /** This cost with VAT minus what the product costs today with VAT; negative is cheaper. Null without a cost today. */
+  readonly versusCurrentE6: number | null;
+  /** The same difference in hundredths of a percent of today's cost, or null. */
+  readonly versusCurrentBp: number | null;
+  /** The margin the product would leave at today's sale price buying it here, in hundredths of a percent, or null. */
+  readonly marginBp: number | null;
 }
 
 /**
@@ -189,6 +208,11 @@ export interface ComparisonGroup {
   /** The approved group of equivalent products, when the group comes from one. */
   readonly equivalenceGroupId: string | null;
   readonly equivalenceName: string | null;
+  /** The price the product of the group sells at today, with VAT, in ten-thousandths of a peso. */
+  readonly productUnitPriceE4: number | null;
+  /** What the product of the group costs today, before and with VAT, in millionths of a peso. */
+  readonly currentCostE6: number | null;
+  readonly currentCostWithVatE6: number | null;
   readonly options: readonly ComparisonOption[];
 }
 
@@ -274,19 +298,58 @@ export const MAX_CODE_MATCHES = 20;
 /** The most lines the comparator's cart may have. */
 export const MAX_CART_LINES = 200;
 
-function optionsOf(items: readonly CatalogItem[]): ComparisonOption[] {
-  const sorted = [...items].sort((left, right) => left.baseUnitCostE6 - right.baseUnitCostE6 || left.supplierName.localeCompare(right.supplierName));
-  const lowest = sorted[0]?.baseUnitCostE6 ?? 0;
-  const highest = sorted[sorted.length - 1]?.baseUnitCostE6 ?? 0;
+/**
+ * Works out a difference as hundredths of a percent of a base, rounded half away from zero. Integers only.
+ *
+ * @param differenceE6 the difference, which may be negative
+ * @param baseE6 what it is a share of
+ * @returns the share, such as 1250 for 12.5 %, or null when the base is not above zero
+ */
+export function shareBp(differenceE6: number, baseE6: number): number | null {
+  if (baseE6 <= 0) {
+    return null;
+  }
+  const magnitude = BigInt(Math.abs(differenceE6));
+  const rounded = Number((magnitude * 20_000n + BigInt(baseE6)) / (BigInt(baseE6) * 2n));
+  return differenceE6 < 0 ? -rounded : rounded;
+}
+
+/** What the product of a comparison group sells and costs at today, taken from the item tied to it. */
+interface GroupReference {
+  readonly productUnitPriceE4: number | null;
+  readonly taxRate: TaxRate;
+  readonly currentCostE6: number | null;
+  readonly currentCostWithVatE6: number | null;
+}
+
+function referenceOf(product: CatalogItem | undefined): GroupReference {
+  const taxRate = product?.taxRate ?? GENERAL_VAT;
+  const currentCostE6 = product?.productCostE6 ?? null;
+  return {
+    productUnitPriceE4: product?.productUnitPriceE4 ?? null,
+    taxRate,
+    currentCostE6,
+    currentCostWithVatE6: currentCostE6 === null ? null : costWithTaxE6(currentCostE6, taxRate),
+  };
+}
+
+function optionsOf(items: readonly CatalogItem[], reference: GroupReference): ComparisonOption[] {
+  const sorted = [...items].sort((left, right) => left.baseUnitCostWithVatE6 - right.baseUnitCostWithVatE6 || left.supplierName.localeCompare(right.supplierName));
+  const lowest = sorted[0]?.baseUnitCostWithVatE6 ?? 0;
+  const highest = sorted[sorted.length - 1]?.baseUnitCostWithVatE6 ?? 0;
   const differs = sorted.length > 1 && highest > lowest;
   return sorted.map((item) => {
-    const differenceE6 = item.baseUnitCostE6 - lowest;
+    const differenceE6 = item.baseUnitCostWithVatE6 - lowest;
+    const versusCurrentE6 = reference.currentCostWithVatE6 === null ? null : item.baseUnitCostWithVatE6 - reference.currentCostWithVatE6;
     return {
       item,
-      isCheapest: differs && item.baseUnitCostE6 === lowest,
-      isMostExpensive: differs && item.baseUnitCostE6 === highest,
+      isCheapest: differs && item.baseUnitCostWithVatE6 === lowest,
+      isMostExpensive: differs && item.baseUnitCostWithVatE6 === highest,
       differenceE6,
-      differenceBp: lowest === 0 ? null : Number((BigInt(differenceE6) * 20_000n + BigInt(lowest)) / (BigInt(lowest) * 2n)),
+      differenceBp: shareBp(differenceE6, lowest),
+      versusCurrentE6,
+      versusCurrentBp: versusCurrentE6 === null || reference.currentCostWithVatE6 === null ? null : shareBp(versusCurrentE6, reference.currentCostWithVatE6),
+      marginBp: reference.productUnitPriceE4 === null ? null : marginBasisPoints(reference.productUnitPriceE4, reference.taxRate, item.baseUnitCostE6),
     };
   });
 }
@@ -354,13 +417,17 @@ export function compareCatalogItems(items: readonly CatalogItem[]): ComparisonGr
     .map(([key, group]) => {
       const product = key === 'unlinked' ? undefined : mainProductOf(group);
       const equivalent = group.find((item) => (item.equivalenceGroupId ?? null) !== null);
+      const reference = referenceOf(product);
       return {
         productId: product?.productId ?? null,
         productName: product?.productName ?? null,
         productUnit: product?.productUnit ?? null,
         equivalenceGroupId: equivalent?.equivalenceGroupId ?? null,
         equivalenceName: equivalent?.equivalenceName ?? null,
-        options: optionsOf(group),
+        productUnitPriceE4: reference.productUnitPriceE4,
+        currentCostE6: reference.currentCostE6,
+        currentCostWithVatE6: reference.currentCostWithVatE6,
+        options: optionsOf(group, reference),
       };
     })
     .sort((left, right) => {
@@ -371,19 +438,46 @@ export function compareCatalogItems(items: readonly CatalogItem[]): ComparisonGr
 }
 
 /**
- * Writes a difference in hundredths of a percent as people read it, with one decimal.
+ * Writes a difference in hundredths of a percent as people read it, with one decimal. A negative one keeps its sign.
  *
  * @param basisPoints the difference, such as 1250 for 12.5 %
  * @returns text such as "12.5 %"
  */
 export function percentText(basisPoints: number): string {
-  const tenths = Math.round(basisPoints / 10);
+  const tenths = Math.round(Math.abs(basisPoints) / 10);
   const fraction = tenths % 10;
-  return `${Math.floor(tenths / 10)}${fraction === 0 ? '' : `.${fraction}`} %`;
+  return `${basisPoints < 0 && tenths > 0 ? '-' : ''}${Math.floor(tenths / 10)}${fraction === 0 ? '' : `.${fraction}`} %`;
 }
 
 const THOUSANDTHS = 1000n;
 const VAT_PERCENT = 116n;
+/** The general VAT of Mexico: the one a list «con IVA» was taken out with at import, and the one of items without a product. */
+export const GENERAL_VAT: TaxRate = { factor: 'rate', rateBp: 1600 };
+
+/** A cost of a list before and with VAT, in millionths of a peso. */
+export interface CostWithAndWithoutVat {
+  readonly withoutVatE6: number;
+  readonly withVatE6: number;
+}
+
+/**
+ * Works out a stored list cost before and with VAT at the rate of the product (E1-65). The cost is stored before VAT; when
+ * the list was written with VAT, 16 % was taken out at import (E1-51), so the cost the list said is put back first and the
+ * VAT of the product is taken out of that instead. A list «sin IVA» adds the VAT of the product. Integers only, rounded
+ * half up.
+ *
+ * @param storedCostE6 the cost as supplier_catalog_item keeps it, before VAT at 16 %
+ * @param costsIncludeVat whether the list was written with VAT
+ * @param taxRate the VAT of the product the item is tied to
+ * @returns the cost before and with that VAT
+ */
+export function listCostsE6(storedCostE6: number, costsIncludeVat: boolean, taxRate: TaxRate): CostWithAndWithoutVat {
+  if (!costsIncludeVat) {
+    return { withoutVatE6: storedCostE6, withVatE6: costWithTaxE6(storedCostE6, taxRate) };
+  }
+  const listedE6 = costWithTaxE6(storedCostE6, GENERAL_VAT);
+  return { withoutVatE6: costWithoutTaxE6(listedE6, taxRate), withVatE6: listedE6 };
+}
 
 /**
  * Works out the cost of one base unit of the product from the cost of the purchase unit, rounded half up. A box of 12 at

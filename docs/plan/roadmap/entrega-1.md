@@ -679,9 +679,9 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 ### E1-66 · Vincular un producto nuevo con la lista del proveedor que tiene su código
 - **Objetivo:** al dar de alta un producto (desde la venta o con F5), si su código de barras o interno está en una lista de proveedor ya importada, la caja avisa «Este código pertenece a «…» del catálogo de … (lista del …), costo $X con IVA. ¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo y deja el producto ligado a ese proveedor con su código; con varias listas, el dueño elige una o ninguna.
 - **Conceptos:** [Búsqueda por código entre catálogos], [Una sola transacción para el alta y el vínculo], [Volver a validar en el servidor lo que ofreció la pantalla], [Costo por unidad base con enteros], [No pisar lo que tecleó la persona]
-- **Claude / tú:** Claude escribe la migración local 28 (código de barras de la lista e índices), la búsqueda, el vínculo dentro del alta, la alerta, el ADR y las pruebas. Tú das de alta en la tienda un producto que venga en una lista real y revisas proveedor y costo.
+- **Claude / tú:** Claude escribe la migración local 29 (código de barras de la lista e índices), la búsqueda, el vínculo dentro del alta, la alerta, el ADR y las pruebas. Tú das de alta en la tienda un producto que venga en una lista real y revisas proveedor y costo.
 - **Pruebas:** Vitest de la búsqueda (código de barras, código del proveedor sin mayúsculas, varios proveedores, proveedor inactivo, artículo de un producto a la venta, artículo de un producto dado de baja cuyo código quedó libre), del vínculo (artículo, código del proveedor con costo por pieza, bitácora, la lista siguiente lo vuelve a ligar, `catalog_item_gone` sin escribir nada), del canal solo para el dueño, del costo con IVA y de la alerta (Sí, No, elegir entre varias); Playwright de importar una lista con IVA, escanear un código que no existe, contestar «Sí» y ver costo y proveedor, y contestar «No» con otro código.
-- **Criterios:** ADR 0087; dinero en enteros; nada se escribe hasta guardar y todo en una transacción; solo el dueño ve los costos de las listas; nunca se reemplaza un nombre tecleado.
+- **Criterios:** ADR 0088; dinero en enteros; nada se escribe hasta guardar y todo en una transacción; solo el dueño ve los costos de las listas; nunca se reemplaza un nombre tecleado.
 - **Depende de:** E1-42, E1-51, E1-62 · **Estimación:** 3 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué volver a leer el artículo en el servicio si la pantalla ya lo encontró? (2) ¿Qué ganas al escribir el producto y su vínculo en la misma transacción en lugar de en dos llamadas?
@@ -705,3 +705,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-43 · **Estimación:** 4 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué mover los códigos a un historial en lugar de usar un índice único parcial «solo activos»? (2) ¿Cómo evitas que reactivar un producto le quite en silencio un código a otro?
+
+### E1-65 · Comparador de proveedores con IVA y más gráfico
+- **Objetivo:** en «Comparar precios» el dueño ve cada costo con IVA (y debajo sin IVA) a la tasa de cada producto, sabe si cada lista venía con o sin IVA, y lee la comparación de un vistazo: resumen con ahorro posible y mejor proveedor, una barra por proveedor con el más barato en verde, diferencias contra el más barato y contra su costo de hoy, margen a su precio de venta y listas viejas marcadas; el carrito y el PDF también van con IVA.
+- **Conceptos:** [IVA incluido contra IVA agregado], [Redondeo con enteros], [Base de un dato guardada junto al dato], [Rellenar datos en una migración], [Gráfica de barras horizontales accesible], [El color nunca va solo]
+- **Claude / tú:** Claude escribe la migración local 28, la conversión de IVA, el resumen, los filtros, la tarjeta con barras, el carrito y el PDF con IVA, y las pruebas. Tú comparas en la tienda un producto con dos listas reales (una con IVA y otra sin IVA) contra la factura del proveedor.
+- **Pruebas:** Vitest de la conversión en los dos sentidos (16 %, 8 %, 0 % y exento, con y sin IVA, redondeo y montos grandes), del porcentaje con signo, del ahorro, del resumen, del orden y los filtros, de las listas viejas, de la migración y del servicio (tasa del producto, costo de hoy y margen, carrito y PDF con IVA); de la pantalla (con y sin IVA, el más barato, resumen, filtros y carrito); Playwright de importar una lista con IVA y otra sin IVA, ver con y sin IVA y el más barato en el comparador, y el carrito con IVA.
+- **Criterios:** ADR 0087; dinero en enteros; los pedidos guardan el costo sin IVA; accesible con teclado y sin depender del color.
+- **Depende de:** E1-52, E1-63 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué guardar si una lista venía con IVA en lugar de solo el costo ya convertido? (2) ¿Cómo comparas precios con IVA de productos con tasas distintas sin usar números de punto flotante?

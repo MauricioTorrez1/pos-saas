@@ -1,13 +1,15 @@
 import type { StatementSync } from 'node:sqlite';
 
-import { quantityOf, type Unit } from '@pos-saas/money';
+import { quantityOf, type TaxFactor, type Unit } from '@pos-saas/money';
 
 import {
   MAX_CART_LINES,
   MAX_CODE_MATCHES,
   MAX_PRICE_LIST_ITEMS,
+  GENERAL_VAT,
   baseUnitCostE6,
   compareCatalogItems,
+  listCostsE6,
   type CartLineRequest,
   type CartProblem,
   type CatalogItem,
@@ -50,8 +52,12 @@ export interface CartReportLine {
   readonly quantityMilli: number;
   readonly chosen: CatalogItem;
   readonly cheapest: CatalogItem;
+  /** The amounts before VAT, which the draft orders carry. */
   readonly chosenCents: number;
   readonly cheapestCents: number;
+  /** The same amounts with VAT, which the screen and the PDF lead with (E1-65). */
+  readonly chosenWithVatCents: number;
+  readonly cheapestWithVatCents: number;
 }
 
 /** What a supplier gets in the cart. */
@@ -59,16 +65,20 @@ export interface CartSupplierShare {
   readonly supplierId: string;
   readonly supplierName: string;
   readonly productCount: number;
+  /** What the cart spends with the supplier, with VAT. */
   readonly spendCents: number;
 }
 
 /** The cart with the prices of the lists of today, worked out in the main process. */
 export interface CartReport {
   readonly lines: readonly CartReportLine[];
+  /** The cart with VAT. */
   readonly totalCents: number;
-  /** What the cart would cost buying every line from its cheapest supplier. */
+  /** What the cart would cost with VAT buying every line from its cheapest supplier. */
   readonly cheapestTotalCents: number;
   readonly possibleSavingsCents: number;
+  /** The same total before VAT. */
+  readonly totalWithoutVatCents: number;
   readonly suppliers: readonly CartSupplierShare[];
 }
 
@@ -90,6 +100,11 @@ export interface ItemRow {
   readonly source: PriceListSource;
   readonly equivalence_group_id: string | null;
   readonly equivalence_name: string | null;
+  readonly costs_include_vat: number;
+  readonly product_tax_factor: TaxFactor | null;
+  readonly product_tax_rate_bp: number | null;
+  readonly product_unit_price_e4: number | null;
+  readonly product_cost_e6: number | null;
   readonly barcode: string | null;
 }
 
@@ -105,6 +120,13 @@ export const ITEM_SELECT = `
     item.pieces_per_unit_milli, item.list_cost_e6, item.product_id, product.name AS product_name, product.base_unit AS product_unit,
     (SELECT code FROM product_barcode WHERE product_barcode.tenant_id = item.tenant_id AND product_barcode.product_id = item.product_id ORDER BY code LIMIT 1) AS product_barcode,
     item.link_origin, item.list_date, item.source, member.group_id AS equivalence_group_id, group_name.name AS equivalence_name,
+    item.costs_include_vat, product.tax_factor AS product_tax_factor, product.tax_rate_bp AS product_tax_rate_bp,
+    product.unit_price_e4 AS product_unit_price_e4,
+    coalesce(product.unit_cost_e6, (
+      SELECT movement.unit_cost_e6 FROM stock_movement AS movement
+      WHERE movement.tenant_id = item.tenant_id AND movement.product_id = item.product_id AND movement.unit_cost_e6 IS NOT NULL
+      ORDER BY movement.rowid DESC LIMIT 1
+    )) AS product_cost_e6,
     item.barcode
   FROM supplier_catalog_item AS item
   JOIN supplier ON supplier.id = item.supplier_id
@@ -121,6 +143,8 @@ export const ITEM_SELECT = `
  * @returns the item as the screens read it
  */
 export function toCatalogItem(row: ItemRow): CatalogItem {
+  const taxRate = row.product_tax_factor === null || row.product_tax_rate_bp === null ? GENERAL_VAT : { factor: row.product_tax_factor, rateBp: row.product_tax_rate_bp };
+  const costs = listCostsE6(row.list_cost_e6, row.costs_include_vat === 1, taxRate);
   return {
     id: row.id,
     supplierId: row.supplier_id,
@@ -129,8 +153,13 @@ export function toCatalogItem(row: ItemRow): CatalogItem {
     description: row.description,
     purchaseUnit: row.purchase_unit,
     piecesPerUnitMilli: row.pieces_per_unit_milli,
-    listCostE6: row.list_cost_e6,
-    baseUnitCostE6: baseUnitCostE6(row.list_cost_e6, row.pieces_per_unit_milli),
+    listCostE6: costs.withoutVatE6,
+    baseUnitCostE6: baseUnitCostE6(costs.withoutVatE6, row.pieces_per_unit_milli),
+    baseUnitCostWithVatE6: baseUnitCostE6(costs.withVatE6, row.pieces_per_unit_milli),
+    costsIncludeVat: row.costs_include_vat === 1,
+    taxRate,
+    productUnitPriceE4: row.product_id === null ? null : row.product_unit_price_e4,
+    productCostE6: row.product_id === null ? null : row.product_cost_e6,
     productId: row.product_id,
     productName: row.product_name,
     productUnit: row.product_unit,
@@ -162,7 +191,13 @@ export function withPiecesFromDescription(item: CatalogItem, index?: SynonymInde
     return item;
   }
   const piecesPerUnitMilli = packCount * 1000;
-  return { ...item, piecesPerUnitMilli, baseUnitCostE6: baseUnitCostE6(item.listCostE6, piecesPerUnitMilli), piecesFromDescription: true };
+  return {
+    ...item,
+    piecesPerUnitMilli,
+    baseUnitCostE6: baseUnitCostE6(item.listCostE6, piecesPerUnitMilli),
+    baseUnitCostWithVatE6: baseUnitCostE6(listCostsE6(item.listCostE6, false, item.taxRate).withVatE6, piecesPerUnitMilli),
+    piecesFromDescription: true,
+  };
 }
 
 /**
@@ -219,8 +254,8 @@ export class SupplierCatalogService {
     this.#deleteItems = store.prepare('DELETE FROM supplier_catalog_item WHERE tenant_id = ? AND supplier_id = ?');
     this.#insertItem = store.prepare(`
       INSERT INTO supplier_catalog_item
-        (id, tenant_id, supplier_id, supplier_code, description, purchase_unit, pieces_per_unit_milli, list_cost_e6, product_id, link_origin, list_date, source, barcode)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, tenant_id, supplier_id, supplier_code, description, purchase_unit, pieces_per_unit_milli, list_cost_e6, product_id, link_origin, list_date, source, costs_include_vat, barcode)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#manualLinkOf = store.prepare(`
       SELECT link.product_id FROM supplier_catalog_link AS link JOIN product ON product.id = link.product_id AND product.is_active = 1
@@ -235,7 +270,8 @@ export class SupplierCatalogService {
       WHERE barcode.tenant_id = ? AND barcode.code = ?
     `);
     this.#summaryOf = store.prepare(`
-      SELECT count(*) AS item_count, count(product_id) AS linked_count, max(list_date) AS list_date, max(source) AS source
+      SELECT count(*) AS item_count, count(product_id) AS linked_count, max(list_date) AS list_date, max(source) AS source,
+        max(costs_include_vat) AS costs_include_vat
       FROM supplier_catalog_item WHERE tenant_id = ? AND supplier_id = ?
     `);
     this.#listItems = store.prepare(`
@@ -417,6 +453,7 @@ export class SupplierCatalogService {
           link?.origin ?? null,
           request.listDate,
           request.source,
+          request.costsIncludeVat ? 1 : 0,
           item.barcode,
         );
       }
@@ -440,8 +477,21 @@ export class SupplierCatalogService {
    * @returns its date, source and counts, with a null date when it has none
    */
   summary(supplierId: string): PriceListSummary {
-    const row = this.#summaryOf.get(this.#tenantId, supplierId) as unknown as { item_count: number; linked_count: number; list_date: string | null; source: PriceListSource | null };
-    return { supplierId, listDate: row.list_date, source: row.source, itemCount: row.item_count, linkedCount: row.linked_count };
+    const row = this.#summaryOf.get(this.#tenantId, supplierId) as unknown as {
+      item_count: number;
+      linked_count: number;
+      list_date: string | null;
+      source: PriceListSource | null;
+      costs_include_vat: number | null;
+    };
+    return {
+      supplierId,
+      listDate: row.list_date,
+      source: row.source,
+      itemCount: row.item_count,
+      linkedCount: row.linked_count,
+      costsIncludeVat: row.costs_include_vat === null ? null : row.costs_include_vat === 1,
+    };
   }
 
   /**
@@ -558,7 +608,7 @@ export class SupplierCatalogService {
       if (!Number.isSafeInteger(line.quantityMilli) || line.quantityMilli <= 0 || line.quantityMilli > MAX_ORDER_QUANTITY_MILLI || !isWholeQuantity(line.quantityMilli, chosen.productUnit)) {
         return { status: 'bad_quantity', productId: line.productId };
       }
-      const cheapest = this.#optionsOf(line.productId).reduce((best, item) => (item.baseUnitCostE6 < best.baseUnitCostE6 ? item : best), chosen);
+      const cheapest = this.#optionsOf(line.productId).reduce((best, item) => (item.baseUnitCostWithVatE6 < best.baseUnitCostWithVatE6 ? item : best), chosen);
       report.push({
         productId: line.productId,
         productName: chosen.productName,
@@ -569,20 +619,23 @@ export class SupplierCatalogService {
         cheapest,
         chosenCents: orderLineCents(chosen.baseUnitCostE6, line.quantityMilli),
         cheapestCents: orderLineCents(cheapest.baseUnitCostE6, line.quantityMilli),
+        chosenWithVatCents: orderLineCents(chosen.baseUnitCostWithVatE6, line.quantityMilli),
+        cheapestWithVatCents: orderLineCents(cheapest.baseUnitCostWithVatE6, line.quantityMilli),
       });
     }
     const shares = new Map<string, CartSupplierShare>();
     for (const line of report) {
       const share = shares.get(line.chosen.supplierId) ?? { supplierId: line.chosen.supplierId, supplierName: line.chosen.supplierName, productCount: 0, spendCents: 0 };
-      shares.set(line.chosen.supplierId, { ...share, productCount: share.productCount + 1, spendCents: share.spendCents + line.chosenCents });
+      shares.set(line.chosen.supplierId, { ...share, productCount: share.productCount + 1, spendCents: share.spendCents + line.chosenWithVatCents });
     }
-    const totalCents = report.reduce((total, line) => total + line.chosenCents, 0);
-    const cheapestTotalCents = report.reduce((total, line) => total + line.cheapestCents, 0);
+    const totalCents = report.reduce((total, line) => total + line.chosenWithVatCents, 0);
+    const cheapestTotalCents = report.reduce((total, line) => total + line.cheapestWithVatCents, 0);
     return {
       lines: report,
       totalCents,
       cheapestTotalCents,
       possibleSavingsCents: totalCents - cheapestTotalCents,
+      totalWithoutVatCents: report.reduce((total, line) => total + line.chosenCents, 0),
       suppliers: [...shares.values()].sort((left, right) => right.spendCents - left.spendCents),
     };
   }
