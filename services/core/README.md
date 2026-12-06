@@ -224,7 +224,7 @@ The cancellation state is `requested` (asked, outcome unknown), `pending` (the r
 
 
 ### Self-invoicing portal (`/public/self-invoice`)
-A buyer invoices their own ticket without a session ([ADR 0088](../../docs/adr/0088-portal-de-autofactura.md), RF-057). The ticket prints a 12-character code: the last 60 bits of the sale id in Crockford base 32, computed by the register offline and by the generated column `sale.self_invoice_code` (V20). A transaction with no business pinned sees only the sales whose code it set in `app.self_invoice_code` (policy `sale_self_invoice_lookup`); the core then pins that sale's business and stamps through `IndividualInvoiceService`.
+A buyer invoices their own ticket without a session ([ADR 0089](../../docs/adr/0089-portal-de-autofactura.md), RF-057). The ticket prints a 12-character code: the last 60 bits of the sale id in Crockford base 32, computed by the register offline and by the generated column `sale.self_invoice_code` (V20). A transaction with no business pinned sees only the sales whose code it set in `app.self_invoice_code` (policy `sale_self_invoice_lookup`); the core then pins that sale's business and stamps through `IndividualInvoiceService`.
 
 | Endpoint | What it does |
 | --- | --- |

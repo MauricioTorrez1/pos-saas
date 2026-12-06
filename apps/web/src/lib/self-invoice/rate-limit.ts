@@ -1,5 +1,5 @@
 /**
- * Counts requests per visitor in fixed windows (rate limiting) for the public portal (ADR 0088). The panel is the
+ * Counts requests per visitor in fixed windows (rate limiting) for the public portal (ADR 0089). The panel is the
  * only part that sees the visitor's address, so the limit per address lives here; the core adds its own limits per
  * ticket code and the bot challenge. It is in memory: enough for one panel instance, and bounded so a flood of
  * addresses cannot exhaust it.

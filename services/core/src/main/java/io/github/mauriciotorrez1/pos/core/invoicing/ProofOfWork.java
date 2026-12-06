@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * The bot check of the public portal (ADR 0088), run by the core itself instead of a third-party CAPTCHA. The core
+ * The bot check of the public portal (ADR 0089), run by the core itself instead of a third-party CAPTCHA. The core
  * hands out a signed challenge; the browser must find a nonce whose {@code SHA-256(challenge + ":" + nonce)} starts
  * with a number of zero bits. That costs a person's browser about a second and makes every automated request cost
  * the same, while the core checks it with one hash. A challenge expires and works once.

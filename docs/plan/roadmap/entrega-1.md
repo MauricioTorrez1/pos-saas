@@ -676,6 +676,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Cómo inviertes `redondeo_mitad_arriba(p × q / 100000)` para hallar la q más grande que no pasa un importe? (2) ¿Por qué guardar la cantidad y no el importe que pidió el cliente?
 
+### E1-66 · Vincular un producto nuevo con la lista del proveedor que tiene su código
+- **Objetivo:** al dar de alta un producto (desde la venta o con F5), si su código de barras o interno está en una lista de proveedor ya importada, la caja avisa «Este código pertenece a «…» del catálogo de … (lista del …), costo $X con IVA. ¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo y deja el producto ligado a ese proveedor con su código; con varias listas, el dueño elige una o ninguna.
+- **Conceptos:** [Búsqueda por código entre catálogos], [Una sola transacción para el alta y el vínculo], [Volver a validar en el servidor lo que ofreció la pantalla], [Costo por unidad base con enteros], [No pisar lo que tecleó la persona]
+- **Claude / tú:** Claude escribe la migración local 29 (código de barras de la lista e índices), la búsqueda, el vínculo dentro del alta, la alerta, el ADR y las pruebas. Tú das de alta en la tienda un producto que venga en una lista real y revisas proveedor y costo.
+- **Pruebas:** Vitest de la búsqueda (código de barras, código del proveedor sin mayúsculas, varios proveedores, proveedor inactivo, artículo de un producto a la venta, artículo de un producto dado de baja cuyo código quedó libre), del vínculo (artículo, código del proveedor con costo por pieza, bitácora, la lista siguiente lo vuelve a ligar, `catalog_item_gone` sin escribir nada), del canal solo para el dueño, del costo con IVA y de la alerta (Sí, No, elegir entre varias); Playwright de importar una lista con IVA, escanear un código que no existe, contestar «Sí» y ver costo y proveedor, y contestar «No» con otro código.
+- **Criterios:** ADR 0088; dinero en enteros; nada se escribe hasta guardar y todo en una transacción; solo el dueño ve los costos de las listas; nunca se reemplaza un nombre tecleado.
+- **Depende de:** E1-42, E1-51, E1-62 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué volver a leer el artículo en el servicio si la pantalla ya lo encontró? (2) ¿Qué ganas al escribir el producto y su vínculo en la misma transacción en lugar de en dos llamadas?
+
 ### E1-63 · Productos equivalentes entre catálogos de proveedores
 - **Objetivo:** el dueño compara el precio de un mismo producto aunque cada proveedor lo escriba distinto y con otro código («BROCAS HSS 1/4"» y «Broca de alta velocidad 6.35 mm»): la caja propone grupos equivalentes sin internet, la IA ayuda si hay conexión, el dueño aprueba cada uno y el comparador los muestra juntos; el lector de catálogos en papel acepta también PDF escaneados.
 - **Conceptos:** [Normalización de texto], [Diccionario de sinónimos], [Extracción de atributos], [IDF y coeficiente de Dice], [Bloqueo para no comparar todo contra todo], [Union-find], [Decisiones de solo agregar], [Humano en el ciclo]

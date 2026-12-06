@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The public self-invoicing portal (F2-01, RF-057, ADR 0088): real PostgreSQL with row-level security, the real HTTP
+ * The public self-invoicing portal (F2-01, RF-057, ADR 0089): real PostgreSQL with row-level security, the real HTTP
  * layer without any session, and a fake provider.
  */
 @SpringBootTest(classes = CoreApplication.class, properties = {

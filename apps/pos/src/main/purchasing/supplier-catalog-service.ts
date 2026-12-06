@@ -4,6 +4,7 @@ import { quantityOf, type TaxFactor, type Unit } from '@pos-saas/money';
 
 import {
   MAX_CART_LINES,
+  MAX_CODE_MATCHES,
   MAX_PRICE_LIST_ITEMS,
   GENERAL_VAT,
   baseUnitCostE6,
@@ -104,6 +105,7 @@ export interface ItemRow {
   readonly product_tax_rate_bp: number | null;
   readonly product_unit_price_e4: number | null;
   readonly product_cost_e6: number | null;
+  readonly barcode: string | null;
 }
 
 interface PendingFile {
@@ -124,7 +126,8 @@ export const ITEM_SELECT = `
       SELECT movement.unit_cost_e6 FROM stock_movement AS movement
       WHERE movement.tenant_id = item.tenant_id AND movement.product_id = item.product_id AND movement.unit_cost_e6 IS NOT NULL
       ORDER BY movement.rowid DESC LIMIT 1
-    )) AS product_cost_e6
+    )) AS product_cost_e6,
+    item.barcode
   FROM supplier_catalog_item AS item
   JOIN supplier ON supplier.id = item.supplier_id
   LEFT JOIN product ON product.id = item.product_id
@@ -166,6 +169,7 @@ export function toCatalogItem(row: ItemRow): CatalogItem {
     source: row.source,
     equivalenceGroupId: row.equivalence_group_id,
     equivalenceName: row.equivalence_name,
+    barcode: row.barcode,
   };
 }
 
@@ -227,6 +231,9 @@ export class SupplierCatalogService {
   readonly #itemsOfProduct: StatementSync;
   readonly #itemsOfGroup: StatementSync;
   readonly #ownerSynonyms: StatementSync;
+  readonly #codeMatches: StatementSync;
+  readonly #offerableItem: StatementSync;
+  readonly #insertSupplierCode: StatementSync;
 
   /**
    * @param store the open local database
@@ -247,8 +254,8 @@ export class SupplierCatalogService {
     this.#deleteItems = store.prepare('DELETE FROM supplier_catalog_item WHERE tenant_id = ? AND supplier_id = ?');
     this.#insertItem = store.prepare(`
       INSERT INTO supplier_catalog_item
-        (id, tenant_id, supplier_id, supplier_code, description, purchase_unit, pieces_per_unit_milli, list_cost_e6, product_id, link_origin, list_date, source, costs_include_vat)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, tenant_id, supplier_id, supplier_code, description, purchase_unit, pieces_per_unit_milli, list_cost_e6, product_id, link_origin, list_date, source, costs_include_vat, barcode)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#manualLinkOf = store.prepare(`
       SELECT link.product_id FROM supplier_catalog_link AS link JOIN product ON product.id = link.product_id AND product.is_active = 1
@@ -292,6 +299,68 @@ export class SupplierCatalogService {
     this.#itemsOfProduct = store.prepare(`${ITEM_SELECT} WHERE item.tenant_id = ? AND item.product_id = ? AND supplier.is_active = 1`);
     this.#itemsOfGroup = store.prepare(`${ITEM_SELECT} WHERE item.tenant_id = ? AND member.group_id = ? AND supplier.is_active = 1`);
     this.#ownerSynonyms = store.prepare('SELECT term, canonical FROM catalog_synonym WHERE tenant_id = ? ORDER BY term');
+    // An item is offered while no product that can be sold has it: an item of a given-up product is free again (ADR 0084).
+    const offerable = 'supplier.is_active = 1 AND (item.product_id IS NULL OR product.is_active = 0)';
+    this.#codeMatches = store.prepare(`
+      ${ITEM_SELECT}
+      WHERE item.tenant_id = ? AND (item.supplier_code = ? OR item.barcode = ?) AND ${offerable}
+      ORDER BY supplier.name COLLATE NOCASE, item.description COLLATE NOCASE
+      LIMIT ${MAX_CODE_MATCHES}
+    `);
+    this.#offerableItem = store.prepare(`${ITEM_SELECT} WHERE item.tenant_id = ? AND item.id = ? AND ${offerable}`);
+    this.#insertSupplierCode = store.prepare(`
+      INSERT INTO supplier_product_code (tenant_id, supplier_id, product_id, supplier_code, list_cost_e6, purchase_unit) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (tenant_id, supplier_id, product_id, supplier_code) DO NOTHING
+    `);
+  }
+
+  /**
+   * Finds the items of the lists whose supplier code or barcode is a code a new product is getting (E1-66), so the owner
+   * can link the product to one of them. Only active suppliers, and only items that no product for sale has: a code that a
+   * given-up product released does not hide its item. The supplier code is compared without caring about capitals.
+   *
+   * @param code a barcode or internal code of the new product
+   * @returns the items, by supplier, at most 20; none for an empty code
+   */
+  codeMatches(code: string): CatalogItem[] {
+    const trimmed = code.trim();
+    if (trimmed === '') {
+      return [];
+    }
+    return (this.#codeMatches.all(this.#tenantId, trimmed, trimmed) as unknown as ItemRow[]).map(toCatalogItem);
+  }
+
+  /**
+   * Reads an item a new product may still be linked to: it exists, its supplier is active and no product for sale has it.
+   *
+   * @param itemId the item the owner chose
+   * @returns the item, or null when the list changed or another product took it since it was offered
+   */
+  offerableItem(itemId: string): CatalogItem | null {
+    const row = this.#offerableItem.get(this.#tenantId, itemId) as unknown as ItemRow | undefined;
+    return row === undefined ? null : toCatalogItem(row);
+  }
+
+  /**
+   * Links a product being created to an item of a list (E1-66), inside the transaction that creates it: the item points at
+   * the product, as an import links by supplier code, and the product gets the supplier code with the cost of one base unit
+   * before VAT, as the supplier screen (E1-50, E1-58) keeps it. Because the code is the supplier's, the next list of the same
+   * supplier links it again by itself. It goes in the audit log.
+   *
+   * @param item the item, as `offerableItem` read it
+   * @param product the new product
+   * @param userId who creates it
+   */
+  linkNewProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string }, userId: string): void {
+    this.#setLink.run(product.id, 'supplier_code', this.#tenantId, item.id);
+    this.#insertSupplierCode.run(this.#tenantId, item.supplierId, product.id, item.supplierCode, item.baseUnitCostE6, item.purchaseUnit);
+    this.#audit.record({
+      userId,
+      action: 'supplier_catalog.link',
+      entity: 'supplier',
+      entityId: item.supplierId,
+      detail: `${item.supplierName} ${item.supplierCode} (${item.description}) of the list of ${item.listDate} tied to the new product ${product.name}, cost ${item.baseUnitCostE6}e6 per base unit before VAT`,
+    });
   }
 
   /**
@@ -385,6 +454,7 @@ export class SupplierCatalogService {
           request.listDate,
           request.source,
           request.costsIncludeVat ? 1 : 0,
+          item.barcode,
         );
       }
       this.#upsertSettings.run(this.#tenantId, supplier.id, JSON.stringify(request.mapping), request.costsIncludeVat ? 1 : 0, new Date().toISOString());

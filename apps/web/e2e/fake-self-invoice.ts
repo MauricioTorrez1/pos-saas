@@ -1,5 +1,5 @@
 /**
- * The public self-invoicing endpoints of the core (ADR 0088), in memory, for the Playwright tests: one ticket that
+ * The public self-invoicing endpoints of the core (ADR 0089), in memory, for the Playwright tests: one ticket that
  * can be invoiced, the same answer for an unknown code and a wrong total, an RFC the SAT refuses, and the download.
  * The challenge asks for zero bits, so any nonce solves it.
  */

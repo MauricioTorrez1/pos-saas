@@ -89,7 +89,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 - El rol se lee de la base de datos en cada petición, no del token de inicio de sesión: un cambio de rol aplica de inmediato.
 - Una persona desactivada, o con sesión pero sin registro en el negocio, no puede llamar nada protegido; solo `GET /me`.
 - `POST /registers/enroll` no pide sesión: el código de enrolamiento es la credencial, dura 15 minutos y sirve una sola vez.
-- Los cuatro `/public/self-invoice/**` no piden sesión: son el portal de autofactura (ADR 0088). Cada búsqueda y cada timbrado piden un reto anti-bots resuelto, el código del ticket y su total; la descarga usa un enlace firmado que dura un día.
+- Los cuatro `/public/self-invoice/**` no piden sesión: son el portal de autofactura (ADR 0089). Cada búsqueda y cada timbrado piden un reto anti-bots resuelto, el código del ticket y su total; la descarga usa un enlace firmado que dura un día.
 - Cinco PIN incorrectos seguidos bloquean ese PIN cinco minutos.
 - Las cajas se identifican con su credencial de dispositivo, no con estos roles: `POST /sync/push` y `GET /sync/pull` solo los abre una caja enrolada (ninguna persona, ni el dueño) y una caja dada de baja deja de enviar.
 
