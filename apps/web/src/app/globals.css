@@ -142,6 +142,11 @@ p {
   text-align: center;
 }
 
+.home__card--wide {
+  width: min(100%, 720px);
+  text-align: left;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;

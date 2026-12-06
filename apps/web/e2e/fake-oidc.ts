@@ -10,6 +10,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { SignJWT, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
 
 const PORT = Number(process.env.FAKE_OIDC_PORT ?? 4017);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -235,6 +236,17 @@ const server = createServer(async (request, response) => {
     if (await handleCatalog(request, url, catalogContext)) {
       return;
     }
+    const portalIo = {
+      send: (status: number, body?: unknown) => send(response, status, body),
+      sendRaw: (status: number, contentType: string, body: string) => {
+        response.writeHead(status, { 'Content-Type': contentType, 'Content-Disposition': 'attachment; filename="factura-e2e"' });
+        response.end(body);
+      },
+      readBody: () => readBody(request),
+    };
+    if (await handleSelfInvoice(request, url, portalIo)) {
+      return;
+    }
     if (url.pathname === '/__control' && request.method === 'POST') {
       const { reset, seed, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
         reset?: boolean;
@@ -245,6 +257,7 @@ const server = createServer(async (request, response) => {
         stats = { logins: 0, refreshes: 0, logouts: 0, pkceChecks: 0, pagesRead: 0 };
         refreshTokens.clear();
         resetCatalog();
+        resetSelfInvoice();
       }
       if (seed) {
         seedProducts(seed.count, seed.prefix, seed.price);

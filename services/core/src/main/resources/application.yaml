@@ -66,6 +66,12 @@ facturapi:
 invoicing:
   # ZIP code of the place of issue, the address of the generic receiver of the global invoice (ADR 0080). Not secret.
   issuer-zip-code: ${INVOICING_ISSUER_ZIP_CODE:}
+self-invoice:
+  # Signs the bot challenges and the download links of the public self-invoicing portal (ADR 0088). Secret: at least
+  # 32 characters, from the environment only. Empty means a random key per start, so links die on restart.
+  secret: ${SELF_INVOICE_SECRET:}
+  # Leading zero bits the browser must find before each request; about 65 000 tries on average at 16.
+  proof-of-work-bits: ${SELF_INVOICE_POW_BITS:16}
 resend:
   # E-mail provider of the cash cut reports (ADR 0052). The key comes only from the environment; without it
   # the core starts and the reports are skipped with a warning.
