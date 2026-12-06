@@ -12,6 +12,7 @@ export const SYNC_OPERATION_TYPES = [
   'supplier.upserted',
   'supplier_product.upserted',
   'purchase_order.sent',
+  'reorder_level.set',
 ] as const;
 
 /** One of the kinds of operation. */

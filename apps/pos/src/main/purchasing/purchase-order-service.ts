@@ -14,6 +14,8 @@ import {
   type DiscardOrderResult,
   type MarkOrderSentResult,
   type OrderActionRequest,
+  type CreateSuggestedOrdersRequest,
+  type CreateSuggestedOrdersResult,
   type OrderCandidate,
   type OrderLine,
   type OrderLineRequest,
@@ -21,14 +23,20 @@ import {
   type OrderMoreResult,
   type PurchaseOrder,
   type PurchaseOrderSummary,
+  type ReorderGroup,
+  type ReorderLine,
+  type ReorderReport,
   type SaveOrderRequest,
   type SaveOrderResult,
   type SearchOrderProductsRequest,
   type SetReorderLevelRequest,
   type SetReorderLevelResult,
+  type Supplier,
   type SupplierCode,
+  type SuggestedOrderRef,
 } from '../../shared/supplier-order';
 import type { AuditLog } from '../audit/audit-log';
+import type { UserSummary } from '../../shared/auth';
 import type { AuthService } from '../auth/auth-service';
 import { isRefusal, OwnerGate } from '../auth/owner-gate';
 import type { LocalStore } from '../local-store/local-store';
@@ -45,6 +53,11 @@ const MILLI_PER_UNIT = 1000;
 const SEARCH_LIMIT = 20;
 /** The most products the suggestion lists. */
 const SUGGESTION_LIMIT = 100;
+/** The most products the reorder report lists. */
+const REPORT_LIMIT = 1000;
+/** The days of sales the report averages. */
+const SALES_WINDOW_DAYS = 30;
+const DAY_MS = 86_400_000;
 
 interface OrderRow {
   readonly id: string;
@@ -89,7 +102,35 @@ interface CodeRow {
 
 interface LevelRow {
   readonly minimum_milli: number;
+  readonly reorder_point_milli: number | null;
   readonly maximum_milli: number | null;
+}
+
+interface LowRow {
+  readonly product_id: string;
+  readonly minimum_milli: number;
+  readonly reorder_point_milli: number | null;
+  readonly maximum_milli: number | null;
+}
+
+interface OfferRow {
+  readonly product_id: string;
+  readonly supplier_id: string;
+  readonly supplier_code: string;
+  readonly list_cost_e6: number | null;
+  readonly supplier_name: string;
+}
+
+/** The supplier chosen for a low product, with the code and cost it gives. */
+interface ChosenOffer {
+  readonly supplierId: string;
+  readonly supplierCode: string;
+  readonly listCostE6: number | null;
+}
+
+/** An approval of the owner gate: who approved. */
+interface Approval {
+  readonly ownerId: string;
 }
 
 /** A line of a request, checked against its product and ready to be written. */
@@ -105,20 +146,34 @@ interface PreparedLine {
 }
 
 /**
- * What to order to get a product back to its reorder level: up to the maximum, or up to twice the minimum when there is no
- * maximum. It is a suggestion the owner can change, and a product with no level, or above its minimum, has none.
+ * What to order to get a product back to its reorder level: up to the maximum, or up to twice the reorder point when there
+ * is no maximum. The reorder point is the minimum unless one was set (F2-12). It is a suggestion the owner can change, and a
+ * product with no level, or above its reorder point, has none. A negative stock asks for more on purpose (ADR 0003).
  *
  * @param stockMilli what the ledger says there is, which may be negative
- * @param minimumMilli the level that triggers an order, or null if none was set
+ * @param minimumMilli the safety stock, or null if no level was set
  * @param maximumMilli the level to fill up to, or null
+ * @param reorderPointMilli the level that triggers an order, or null to use the minimum
  * @returns the quantity in thousandths, or null when there is nothing to suggest
  */
-export function suggestedQuantity(stockMilli: number, minimumMilli: number | null, maximumMilli: number | null): number | null {
-  if (minimumMilli === null || stockMilli > minimumMilli) {
+export function suggestedQuantity(stockMilli: number, minimumMilli: number | null, maximumMilli: number | null, reorderPointMilli: number | null = null): number | null {
+  const threshold = reorderPointMilli ?? minimumMilli;
+  if (threshold === null || stockMilli > threshold) {
     return null;
   }
-  const target = maximumMilli ?? minimumMilli * 2;
+  const target = maximumMilli ?? threshold * 2;
   return Math.min(target - stockMilli, MAX_ORDER_QUANTITY_MILLI);
+}
+
+/**
+ * The average of a total over some days, rounded half up with integers.
+ *
+ * @param totalMilli what was sold in the window, zero or more
+ * @param days the length of the window, above zero
+ * @returns thousandths per day
+ */
+export function dailyAverageMilli(totalMilli: number, days: number): number {
+  return totalMilli <= 0 ? 0 : Math.floor((totalMilli * 2 + days) / (days * 2));
 }
 
 /**
@@ -155,6 +210,10 @@ export class PurchaseOrderService {
   readonly #productHasCodeOf: StatementSync;
   readonly #upsertLevel: StatementSync;
   readonly #latestDraftOf: StatementSync;
+  readonly #lowForReport: StatementSync;
+  readonly #offers: StatementSync;
+  readonly #soldSince: StatementSync;
+  readonly #productsInDraftsOf: StatementSync;
 
   /**
    * @param store the open local database
@@ -232,20 +291,38 @@ export class PurchaseOrderService {
         AND product.is_active = 1
       ORDER BY product.name
     `);
-    this.#levelOf = store.prepare('SELECT minimum_milli, maximum_milli FROM product_reorder_level WHERE tenant_id = ? AND product_id = ?');
-    this.#lowProducts = store.prepare(`
-      SELECT level.product_id
+    this.#levelOf = store.prepare('SELECT minimum_milli, reorder_point_milli, maximum_milli FROM product_reorder_level WHERE tenant_id = ? AND product_id = ?');
+    const lowSql = (limit: number): string => `
+      SELECT level.product_id, level.minimum_milli, level.reorder_point_milli, level.maximum_milli
       FROM product_reorder_level AS level JOIN product ON product.id = level.product_id AND product.is_active = 1
       WHERE level.tenant_id = ?
-        AND (SELECT coalesce(sum(quantity_milli), 0) FROM stock_movement WHERE tenant_id = level.tenant_id AND product_id = level.product_id) <= level.minimum_milli
+        AND (SELECT coalesce(sum(quantity_milli), 0) FROM stock_movement WHERE tenant_id = level.tenant_id AND product_id = level.product_id)
+          <= coalesce(level.reorder_point_milli, level.minimum_milli)
       ORDER BY product.name COLLATE NOCASE
-      LIMIT ${SUGGESTION_LIMIT}
+      LIMIT ${limit}
+    `;
+    this.#lowProducts = store.prepare(lowSql(SUGGESTION_LIMIT));
+    this.#lowForReport = store.prepare(lowSql(REPORT_LIMIT));
+    this.#offers = store.prepare(`
+      SELECT code.product_id, code.supplier_id, code.supplier_code, code.list_cost_e6, supplier.name AS supplier_name
+      FROM supplier_product_code AS code JOIN supplier ON supplier.id = code.supplier_id AND supplier.is_active = 1
+      WHERE code.tenant_id = ?
+    `);
+    this.#soldSince = store.prepare(`
+      SELECT product_id, -sum(quantity_milli) AS sold_milli FROM stock_movement
+      WHERE tenant_id = ? AND type IN ('sale', 'return') AND occurred_at >= ?
+      GROUP BY product_id
+    `);
+    this.#productsInDraftsOf = store.prepare(`
+      SELECT DISTINCT line.product_id FROM purchase_order_line AS line JOIN purchase_order ON purchase_order.id = line.order_id
+      WHERE purchase_order.tenant_id = ? AND purchase_order.supplier_id = ? AND purchase_order.status = 'draft'
     `);
     this.#supplierHasLinks = store.prepare('SELECT 1 AS found FROM supplier_product_code WHERE tenant_id = ? AND supplier_id = ? LIMIT 1');
     this.#productHasCodeOf = store.prepare('SELECT 1 AS found FROM supplier_product_code WHERE tenant_id = ? AND supplier_id = ? AND product_id = ? LIMIT 1');
     this.#upsertLevel = store.prepare(`
-      INSERT INTO product_reorder_level (tenant_id, product_id, minimum_milli, maximum_milli, updated_at) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (tenant_id, product_id) DO UPDATE SET minimum_milli = excluded.minimum_milli, maximum_milli = excluded.maximum_milli, updated_at = excluded.updated_at
+      INSERT INTO product_reorder_level (tenant_id, product_id, minimum_milli, reorder_point_milli, maximum_milli, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (tenant_id, product_id) DO UPDATE SET minimum_milli = excluded.minimum_milli, reorder_point_milli = excluded.reorder_point_milli,
+        maximum_milli = excluded.maximum_milli, updated_at = excluded.updated_at
     `);
   }
 
@@ -311,14 +388,14 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Sets when a product counts as low and how far to fill it. It is kept in the register until the core takes it over
-   * (F2-16), so it is audited but not sent.
+   * Sets when a product counts as low and how far to fill it. It is audited and sent to the core as `reorder_level.set` in the
+   * same transaction (F2-11, ADR 0089).
    *
    * @param request the product, the levels and the PIN of an owner when a cashier asks
    * @returns `saved` with the product as the order screen shows it, or why nothing was written
    * @throws Error if nobody is signed in
-   * @throws RangeError if a level is not a whole quantity of the unit of the product, the minimum is not above zero, or the
-   *   maximum is not above the minimum
+   * @throws RangeError if a level is not a whole quantity of the unit of the product, the minimum is not above zero, the
+   *   reorder point is below the minimum, or the maximum is not above the minimum and the reorder point
    */
   setReorderLevel(request: SetReorderLevelRequest): SetReorderLevelResult {
     const user = this.#auth.currentUser();
@@ -329,13 +406,8 @@ export class PurchaseOrderService {
     if (product === null) {
       return { status: 'product_not_found' };
     }
-    assertLevel(request.minimumMilli, product.unit, 'minimum');
-    if (request.maximumMilli !== null) {
-      assertLevel(request.maximumMilli, product.unit, 'maximum');
-      if (request.maximumMilli <= request.minimumMilli) {
-        throw new RangeError('The maximum must be above the minimum');
-      }
-    }
+    const reorderPointMilli = request.reorderPointMilli ?? null;
+    assertLevels(request.minimumMilli, reorderPointMilli, request.maximumMilli, product.unit);
     const approval = this.#gate.authorize({
       user,
       ownerPin: request.ownerPin,
@@ -348,15 +420,28 @@ export class PurchaseOrderService {
       return approval;
     }
     const previous = this.#levelOf.get(this.#tenantId, product.id) as unknown as LevelRow | undefined;
+    const now = new Date().toISOString();
     this.#store.transaction(() => {
-      this.#upsertLevel.run(this.#tenantId, product.id, request.minimumMilli, request.maximumMilli, new Date().toISOString());
+      this.#upsertLevel.run(this.#tenantId, product.id, request.minimumMilli, reorderPointMilli, request.maximumMilli, now);
       this.#audit.record({
         userId: user.id,
         action: 'reorder_level.set',
         entity: 'product',
         entityId: product.id,
-        detail: `${product.name}: minimum ${previous?.minimum_milli ?? 'none'} -> ${request.minimumMilli}, maximum ${previous?.maximum_milli ?? 'none'} -> ${request.maximumMilli ?? 'none'} thousandths; approved by ${approval.ownerId}`,
+        detail: `${product.name}: minimum ${previous?.minimum_milli ?? 'none'} -> ${request.minimumMilli}, reorder point ${previous?.reorder_point_milli ?? 'none'} -> ${reorderPointMilli ?? 'none'}, maximum ${previous?.maximum_milli ?? 'none'} -> ${request.maximumMilli ?? 'none'} thousandths; approved by ${approval.ownerId}`,
       });
+      this.#outbox.enqueue(
+        'reorder_level.set',
+        {
+          productId: product.id,
+          minimumMilli: request.minimumMilli,
+          reorderPointMilli,
+          maximumMilli: request.maximumMilli,
+          savedBy: user.id,
+          authorizedBy: approval.ownerId,
+        },
+        now,
+      );
     });
     return { status: 'saved', candidate: this.#candidate(product.id, null, 'name', null)! };
   }
@@ -473,7 +558,147 @@ export class PurchaseOrderService {
     if (isRefusal(approval)) {
       return approval;
     }
+    return { status: 'saved', order: this.#writeDraft(current, supplier, notes, lines, user, approval) };
+  }
 
+  /**
+   * Lists every product at or below its reorder point, grouped by the supplier that would bring it: among the active
+   * suppliers that have codes for the product, the one with the lowest list cost (a supplier without a cost comes last, and
+   * a tie goes by name). The products no supplier has codes for come last, in a group without a supplier. Each line says
+   * what was sold per day over the last 30 days and how many days the stock lasts at that pace (RF-049, F2-12).
+   *
+   * @returns the groups, by supplier name, with their lines by product name
+   */
+  reorderReport(): ReorderReport {
+    const low = this.#lowForReport.all(this.#tenantId) as unknown as LowRow[];
+    const offers = this.#chooseOffers();
+    const since = new Date(Date.now() - SALES_WINDOW_DAYS * DAY_MS).toISOString();
+    const sold = new Map(
+      (this.#soldSince.all(this.#tenantId, since) as unknown as { product_id: string; sold_milli: number }[]).map((row) => [row.product_id, row.sold_milli]),
+    );
+    const draftsOf = new Map<string, Set<string>>();
+    const groups = new Map<string | null, ReorderLine[]>();
+    for (const level of low) {
+      const product = this.#reader.detail(level.product_id);
+      if (product === null) {
+        continue;
+      }
+      const suggestedMilli = suggestedQuantity(product.stockMilli, level.minimum_milli, level.maximum_milli, level.reorder_point_milli);
+      if (suggestedMilli === null) {
+        continue;
+      }
+      const offer = offers.get(product.id) ?? null;
+      if (offer !== null && !draftsOf.has(offer.supplierId)) {
+        draftsOf.set(offer.supplierId, this.#productsInDrafts(offer.supplierId));
+      }
+      const unitCostE6 = offer?.listCostE6 ?? product.effectiveCostE6;
+      const dailySalesMilli = dailyAverageMilli(sold.get(product.id) ?? 0, SALES_WINDOW_DAYS);
+      const line: ReorderLine = {
+        productId: product.id,
+        name: product.name,
+        unit: product.unit,
+        stockMilli: product.stockMilli,
+        minimumMilli: level.minimum_milli,
+        reorderPointMilli: level.reorder_point_milli,
+        maximumMilli: level.maximum_milli,
+        suggestedMilli,
+        urgent: product.stockMilli <= level.minimum_milli,
+        dailySalesMilli,
+        daysOfStock: dailySalesMilli === 0 || product.stockMilli <= 0 ? null : Math.floor(product.stockMilli / dailySalesMilli),
+        supplierCode: offer?.supplierCode ?? null,
+        unitCostE6,
+        lineTotalCents: unitCostE6 === null ? null : orderLineCents(unitCostE6, suggestedMilli),
+        inDraft: offer !== null && (draftsOf.get(offer.supplierId)?.has(product.id) ?? false),
+      };
+      const key = offer?.supplierId ?? null;
+      groups.set(key, [...(groups.get(key) ?? []), line]);
+    }
+    const result: ReorderGroup[] = [];
+    for (const [supplierId, lines] of groups) {
+      const supplier = supplierId === null ? null : this.#suppliers.find(supplierId);
+      result.push({
+        supplierId,
+        supplierName: supplier?.name ?? null,
+        paymentTermsDays: supplier?.paymentTermsDays ?? null,
+        leadTimeDays: supplier?.leadTimeDays ?? null,
+        lines,
+        totalCents: lines.reduce((total, line) => total + (line.lineTotalCents ?? 0), 0),
+      });
+    }
+    result.sort((left, right) =>
+      left.supplierName === null ? 1 : right.supplierName === null ? -1 : left.supplierName.localeCompare(right.supplierName, 'es', { sensitivity: 'base' }),
+    );
+    return { groups: result, lowCount: low.length };
+  }
+
+  /**
+   * Turns groups of the reorder report into drafts (F2-12): the low products of each chosen supplier go to its newest draft,
+   * or to a new one, with the suggested quantity, the code and the list cost of that supplier. A product already in a draft
+   * of that supplier is left as it is. The owner approves once for all of them, and each draft is written in its own
+   * transaction with its audit entry, like saving it by hand. Nothing is sent: the owner still reviews and sends each order.
+   *
+   * @param request the suppliers and the PIN of an owner when a cashier asks
+   * @returns the drafts that were created or filled, `nothing_to_order`, or why nothing was written
+   * @throws Error if nobody is signed in
+   */
+  createSuggestedOrders(request: CreateSuggestedOrdersRequest): CreateSuggestedOrdersResult {
+    const user = this.#auth.currentUser();
+    if (user === null) {
+      throw new Error('Creating suggested orders needs a person signed in');
+    }
+    const chosen = new Set(request.supplierIds);
+    const plans: { readonly supplier: Supplier; readonly lines: readonly ReorderLine[] }[] = [];
+    for (const group of this.reorderReport().groups) {
+      if (group.supplierId === null || !chosen.has(group.supplierId)) {
+        continue;
+      }
+      const supplier = this.#suppliers.find(group.supplierId);
+      const lines = group.lines.filter((line) => !line.inDraft);
+      if (supplier !== null && supplier.isActive && lines.length > 0) {
+        plans.push({ supplier, lines });
+      }
+    }
+    if (plans.length === 0) {
+      return { status: 'nothing_to_order' };
+    }
+    const approval = this.#gate.authorize({
+      user,
+      ownerPin: request.ownerPin,
+      deniedAction: 'purchase_order.save_denied',
+      entity: 'purchase_order',
+      entityId: 'suggested',
+      deniedDetail: `tried to create suggested orders for ${plans.map(({ supplier }) => supplier.name).join(', ')}`,
+    });
+    if (isRefusal(approval)) {
+      return approval;
+    }
+    const created: SuggestedOrderRef[] = [];
+    for (const { supplier, lines } of plans) {
+      const draftRow = this.#latestDraftOf.get(this.#tenantId, supplier.id) as unknown as { id: string } | undefined;
+      const draft = draftRow === undefined ? null : this.get(draftRow.id);
+      const room = MAX_ORDER_LINES - (draft?.lines.length ?? 0);
+      const toAdd = lines.slice(0, Math.max(room, 0));
+      if (toAdd.length === 0) {
+        continue;
+      }
+      const prepared: PreparedLine[] = [];
+      for (const line of [
+        ...(draft?.lines ?? []).map((kept) => ({ productId: kept.productId, supplierCode: kept.supplierCode, quantityMilli: kept.quantityMilli, unitCostE6: kept.unitCostE6 })),
+        ...toAdd.map((line) => ({ productId: line.productId, supplierCode: line.supplierCode, quantityMilli: line.suggestedMilli, unitCostE6: line.unitCostE6 })),
+      ]) {
+        const ready = this.#prepareLine(line);
+        if (ready !== null) {
+          prepared.push(ready);
+        }
+      }
+      const order = this.#writeDraft(draft, supplier, draft?.notes ?? null, prepared, user, approval);
+      created.push({ orderId: order.id, folio: order.folio, supplierName: supplier.name, added: toAdd.length });
+    }
+    return created.length === 0 ? { status: 'nothing_to_order' } : { status: 'created', orders: created };
+  }
+
+  /** Writes a draft, new or changed, with its lines and its audit entry, in one transaction. */
+  #writeDraft(current: PurchaseOrder | null, supplier: Supplier, notes: string | null, lines: readonly PreparedLine[], user: UserSummary, approval: Approval): PurchaseOrder {
     const orderId = current?.id ?? uuidV7();
     const now = new Date().toISOString();
     this.#store.transaction(() => {
@@ -513,7 +738,26 @@ export class PurchaseOrderService {
         detail: `${formatFolio(folio)} for ${supplier.name}: ${lines.length} lines; approved by ${approval.ownerId}`,
       });
     });
-    return { status: 'saved', order: this.get(orderId)! };
+    return this.get(orderId)!;
+  }
+
+  /**
+   * Picks, for every product that has codes of an active supplier, the supplier with the lowest list cost. A code without a
+   * cost loses to one with a cost, and a tie goes to the supplier name, then to the code, so the choice never wobbles.
+   */
+  #chooseOffers(): Map<string, ChosenOffer> {
+    const best = new Map<string, OfferRow>();
+    for (const offer of this.#offers.all(this.#tenantId) as unknown as OfferRow[]) {
+      const current = best.get(offer.product_id);
+      if (current === undefined || compareOffers(offer, current) < 0) {
+        best.set(offer.product_id, offer);
+      }
+    }
+    return new Map([...best].map(([productId, offer]) => [productId, { supplierId: offer.supplier_id, supplierCode: offer.supplier_code, listCostE6: offer.list_cost_e6 }]));
+  }
+
+  #productsInDrafts(supplierId: string): Set<string> {
+    return new Set((this.#productsInDraftsOf.all(this.#tenantId, supplierId) as unknown as { product_id: string }[]).map((row) => row.product_id));
   }
 
   /**
@@ -723,6 +967,7 @@ export class PurchaseOrderService {
             .sort((left, right) => Number(right.supplierCode.toLowerCase() === searchedCode?.toLowerCase()) - Number(left.supplierCode.toLowerCase() === searchedCode?.toLowerCase()));
     const level = this.#levelOf.get(this.#tenantId, productId) as unknown as LevelRow | undefined;
     const minimumMilli = level?.minimum_milli ?? null;
+    const reorderPointMilli = level?.reorder_point_milli ?? null;
     const maximumMilli = level?.maximum_milli ?? null;
     return {
       productId,
@@ -733,10 +978,44 @@ export class PurchaseOrderService {
       estimatedCostE6: codes.find((code) => code.listCostE6 !== null)?.listCostE6 ?? product.effectiveCostE6,
       supplierCodes: codes,
       minimumMilli,
+      reorderPointMilli,
       maximumMilli,
-      suggestedMilli: suggestedQuantity(product.stockMilli, minimumMilli, maximumMilli),
+      suggestedMilli: suggestedQuantity(product.stockMilli, minimumMilli, maximumMilli, reorderPointMilli),
       matchedBy,
     };
+  }
+}
+
+/** Orders two offers of a product: with a cost before without, cheaper first, then by supplier name and code. */
+function compareOffers(left: OfferRow, right: OfferRow): number {
+  if ((left.list_cost_e6 === null) !== (right.list_cost_e6 === null)) {
+    return left.list_cost_e6 === null ? 1 : -1;
+  }
+  if (left.list_cost_e6 !== null && right.list_cost_e6 !== null && left.list_cost_e6 !== right.list_cost_e6) {
+    return left.list_cost_e6 - right.list_cost_e6;
+  }
+  return left.supplier_name.localeCompare(right.supplier_name, 'es', { sensitivity: 'base' }) || left.supplier_code.localeCompare(right.supplier_code);
+}
+
+/**
+ * Checks the three levels of a product together: the minimum above zero, the reorder point (when there is one) at least the
+ * minimum, and the maximum (when there is one) above both.
+ *
+ * @throws RangeError if a level is out of range, a fraction of a piece, or the order of the levels is wrong
+ */
+export function assertLevels(minimumMilli: number, reorderPointMilli: number | null, maximumMilli: number | null, unit: Unit): void {
+  assertLevel(minimumMilli, unit, 'minimum');
+  if (reorderPointMilli !== null) {
+    assertLevel(reorderPointMilli, unit, 'reorder point');
+    if (reorderPointMilli < minimumMilli) {
+      throw new RangeError('The reorder point must be at least the minimum');
+    }
+  }
+  if (maximumMilli !== null) {
+    assertLevel(maximumMilli, unit, 'maximum');
+    if (maximumMilli <= (reorderPointMilli ?? minimumMilli)) {
+      throw new RangeError(reorderPointMilli === null ? 'The maximum must be above the minimum' : 'The maximum must be above the reorder point');
+    }
   }
 }
 
