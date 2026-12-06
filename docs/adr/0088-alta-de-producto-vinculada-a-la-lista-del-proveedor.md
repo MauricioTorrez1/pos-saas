@@ -1,0 +1,33 @@
+# ADR 0088: Un producto nuevo con el código de una lista de proveedor se ofrece vincular
+
+Estado: Aceptada · Fecha: 2026-12-05 · Concreta E1-66. Se apoya en los ADR 0011 (escalas del dinero), 0057 (alta de productos en la caja), 0067 (proveedores en el producto), 0068 (listas de precios de proveedores), 0074 (modificar el proveedor de un producto) y 0084 (productos dados de baja liberan sus códigos).
+
+## Contexto
+El dueño dijo: «Que si tengo ya catálogos cargados y doy de alta un nuevo producto y el código del producto nuevo coincide con alguno de los códigos de los catálogos me muestre una alerta con dos botones Sí y No diciendo que ese código pertenece a tal producto de tal catálogo y se haga automáticamente la vinculación junto con el precio de costo con IVA». Hasta hoy, la importación de una lista (ADR 0068) liga sus artículos a los productos que **ya existen**, por el código del proveedor o por el código de barras. Un producto que se da de alta después (ADR 0057) no miraba las listas: el dueño tenía que teclear el costo y luego ligar el artículo a mano en «Lista de precios», o esperar a la siguiente lista.
+
+## Decisiones
+
+**Se busca cada código del producto nuevo en todas las listas.** Al abrir «Producto nuevo» con un código escaneado, y cada vez que se agrega un código en su caja, la caja busca ese código, una sola vez, en las listas de los proveedores activos: contra el código del proveedor (sin distinguir mayúsculas, como ya compara la tabla) y contra el código de barras de la lista. Hasta hoy el código de barras de una lista solo se leía al importar para ligar; la migración local 29 lo guarda en `supplier_catalog_item.barcode` y agrega índices por código y por código de barras, porque esta búsqueda cruza a todos los proveedores. Las listas importadas antes de la migración no traen el código de barras guardado; se llena al volver a importarlas.
+
+**Solo se ofrece lo que está libre.** Un artículo que ya tiene un producto a la venta no se ofrece (ese código lo tendría el otro producto y el alta lo rechazaría de todos modos). Un artículo ligado a un producto **dado de baja** sí se ofrece: sus códigos quedaron libres (ADR 0084) y el producto nuevo es su sustituto. Hasta 20 resultados, por nombre del proveedor.
+
+**Una pregunta con «Sí» y «No».** Con un solo artículo, la alerta dice «Este código pertenece a «descripción» del catálogo de proveedor (lista del dd/mm/aaaa), costo $X con IVA. ¿Vincularlo?» con «Sí» (Enter) y «No» (Esc), como cualquier pregunta de la caja. Con varios, los lista; las flechas eligen uno, «Sí, el elegido» (Enter) lo vincula y «No, ninguno» (Esc) no vincula nada. Si el artículo viene en presentación de varias piezas, la alerta lo dice («caja de 10»): el costo es por la unidad base del producto.
+
+**«Sí» llena el formulario; nada se guarda hasta F2.** «Sí» pone el costo del artículo en el formulario, muestra «Vinculado con …» con «Quitar vínculo», y si el nombre está vacío le pone la descripción de la lista. **Nunca reemplaza un nombre que el dueño ya escribió.** La unidad no se toca: la lista dice la presentación de compra («caja»), no la unidad en que se vende. «No» no cambia nada y no se vuelve a preguntar por ese código.
+
+**El costo, con enteros y desde la base de la lista.** Las listas guardan sus costos sin IVA: si el archivo los traía con IVA, la importación ya le quitó el 16 % (ADR 0068). El costo por unidad base sale de `baseUnitCostE6` (costo de la presentación entre sus piezas, redondeado a medio hacia arriba, en millonésimas de peso, ADR 0011). Ese es el costo sin IVA que guarda el producto; el formulario lo muestra con el IVA del producto (`costWithTaxE6`), que es la cifra principal que lee el dueño, y la alerta usa la misma cuenta. Nada usa `float`.
+
+**El vínculo se escribe con el producto, en la misma transacción.** El formulario manda `catalogItemId` junto con el alta. El servicio vuelve a leer el artículo (que siga existiendo, que su proveedor siga activo y que ningún producto a la venta lo haya tomado); si ya no se puede, contesta `catalog_item_gone` y no escribe nada. Si se puede, en la transacción del alta: el artículo apunta al producto con origen `supplier_code` (como si la importación lo hubiera ligado por código), el producto gana el código del proveedor en `supplier_product_code` con el costo por unidad base sin IVA (la misma cifra que usan el panel de proveedores, ADR 0067 y 0074, y los pedidos) y la presentación, y la bitácora anota `supplier_catalog.link` con la lista, el producto y el costo. Como el producto ya tiene el código del proveedor, la siguiente lista del mismo proveedor lo vuelve a ligar sola. Un «No» no deja nada en la bitácora: no cambió nada.
+
+**Solo el dueño ve la alerta.** Las listas guardan los costos del negocio, y todos sus canales son del dueño (ADR 0068); la búsqueda nueva (`supplier-catalog:code-matches`) también. Una cajera que da de alta con el PIN del dueño no ve la alerta y teclea el costo como antes. `ProductService` recibe las listas por una interfaz pequeña (`NewProductCatalogLinks`) que implementa `SupplierCatalogService`, para no repetir sus consultas.
+
+## Alternativas descartadas
+- **Vincular después de guardar, con el `link` de «Lista de precios».** Serían dos escrituras: si la segunda falla, queda un producto sin vínculo y sin aviso. Además el vínculo a mano se guarda como «manual» y en `supplier_catalog_link`, cuando aquí el lazo natural es el código del proveedor.
+- **Vincular sin preguntar.** El mismo código puede venir en dos listas con costos distintos, y un código de barras reusado puede no ser el mismo producto; el dueño decide.
+- **Llenar también el precio con un margen.** El dueño no lo pidió y el margen de cada producto es su decisión; con el costo lleno, el control de ganancia del formulario ya calcula el precio en un movimiento.
+- **Mostrar la alerta a la cajera sin el costo.** Le haría vincular algo que no puede revisar; el dueño lo vincula después en «Lista de precios» si hace falta.
+
+## Consecuencias
+- Dar de alta un producto que ya viene en una lista toma un Enter para quedar con su costo y su proveedor, listo para «Pedir más» y para «Comparar precios».
+- Pendiente (no se hizo en E1-66): **revisar al revés al importar una lista**, es decir, proponer al importar los artículos cuyo código tienen productos creados sin vínculo. Hoy la importación ya liga por código de barras del producto y por código del proveedor; faltaría una pantalla para confirmar los casos dudosos.
+- Las listas importadas antes de la caja 0.2.18 no coinciden por código de barras hasta que se vuelvan a importar.

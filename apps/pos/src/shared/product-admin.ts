@@ -64,6 +64,11 @@ export interface NewProductRequest {
   readonly isActive: boolean;
   /** The PIN of an owner, when a cashier asks. The owner who is signed in needs none. */
   readonly ownerPin?: string;
+  /**
+   * The item of a supplier's price list the owner chose to link the product to, because it has the same code (E1-66). The
+   * link and the supplier code are written with the product, in the same transaction.
+   */
+  readonly catalogItemId?: string;
 }
 
 /** How adding a product ended. */
@@ -74,7 +79,9 @@ export type CreateProductResult =
   /** A cashier asked without the PIN of an owner. */
   | { readonly status: 'authorization_required' }
   | { readonly status: 'wrong_pin'; readonly attemptsLeft: number }
-  | { readonly status: 'locked'; readonly until: string };
+  | { readonly status: 'locked'; readonly until: string }
+  /** The item of the price list to link is gone, or another product took it, since it was offered (E1-66). Nothing was written. */
+  | { readonly status: 'catalog_item_gone' };
 
 /** A product found by the product panel. Unlike the sale, the panel also finds the products that were given up. */
 export interface ProductSummary {

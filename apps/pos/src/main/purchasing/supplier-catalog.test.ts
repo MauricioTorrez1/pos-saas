@@ -447,3 +447,119 @@ describe('comparing suppliers (E1-52)', () => {
     await expect(exportCartPdf(lines, { ...dependencies, pickSavePath: () => Promise.resolve('x'), renderPdf: () => Promise.reject(new Error('no')) })).resolves.toMatchObject({ status: 'failed' });
   });
 });
+
+describe('a new product whose code is in a list (E1-66)', () => {
+  const LIST_WITH_BARCODES = 'codigo,descripcion,costo,piezas,codigo de barras\nPZ-200,Pinza de electricista 8 pulg,232.00,1,7501112223334\nCJ-10,Clavo 2 pulg caja,100.00,10,\n';
+
+  function linkedProducts(): { products: ProductService; reader: ProductReader } {
+    const audit = new AuditLog(store, TENANT);
+    const catalogOfProducts = new ProductCatalog(store, TENANT);
+    const reader = new ProductReader(store, TENANT);
+    const inventory = new InventoryService(store, TENANT, auth, new StockStore(store, TENANT), audit, catalogOfProducts);
+    return { products: new ProductService(store, TENANT, auth, audit, reader, catalogOfProducts, inventory, catalog), reader };
+  }
+
+  function importFor(supplierId: string, text: string): void {
+    const preview = catalog.preview(supplierId, 'lista.csv', parseCsv(text));
+    const result = catalog.import({ token: preview.token, supplierId, mapping: preview.mapping, costsIncludeVat: false, listDate: '2026-12-01', source: 'file' }, owner.id);
+    expect(result.status).toBe('imported');
+  }
+
+  function otherSupplier(): Supplier {
+    const saved = suppliers.save({ name: 'Eléctrica del Norte', contact: null, notes: null, isActive: true });
+    if (saved.status !== 'saved') {
+      throw new Error('Could not save the supplier');
+    }
+    return saved.supplier;
+  }
+
+  const newProduct = (barcodes: string[], catalogItemId?: string) => ({
+    name: 'Pinza',
+    unit: 'piece' as const,
+    unitPriceE4: 3_500_000,
+    taxRate: SIXTEEN,
+    unitCostE6: 200_000_000,
+    barcodes,
+    initialStockMilli: null,
+    isActive: true,
+    ...(catalogItemId === undefined ? {} : { catalogItemId }),
+  });
+
+  it('finds an item by the barcode of the list and by the supplier code, without caring about capitals', () => {
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    expect(catalog.codeMatches('7501112223334')).toMatchObject([{ supplierCode: 'PZ-200', barcode: '7501112223334', supplierName: 'Ferretera del Centro' }]);
+    expect(catalog.codeMatches(' cj-10 ')).toMatchObject([{ description: 'Clavo 2 pulg caja', piecesPerUnitMilli: 10_000, baseUnitCostE6: 10_000_000 }]);
+    expect(catalog.codeMatches('NOPE')).toEqual([]);
+    expect(catalog.codeMatches('  ')).toEqual([]);
+  });
+
+  it('lists every supplier that has the code, by name', () => {
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    const other = otherSupplier();
+    importFor(other.id, 'codigo,descripcion,costo\n7501112223334,PINZA ELECTRICISTA 8,219.50\n');
+    expect(catalog.codeMatches('7501112223334').map((item) => item.supplierName)).toEqual(['Eléctrica del Norte', 'Ferretera del Centro']);
+  });
+
+  it('does not offer an item a product for sale has, nor the items of an inactive supplier', () => {
+    importFor(supplier.id, 'codigo,descripcion,costo\n7501234567890,Cinta aislar,85.50\n');
+    expect(catalog.codeMatches('7501234567890')).toEqual([]);
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    expect(suppliers.save({ supplierId: supplier.id, expectedRevision: supplier.revision, name: supplier.name, contact: null, notes: null, isActive: false }).status).toBe('saved');
+    expect(catalog.codeMatches('PZ-200')).toEqual([]);
+  });
+
+  it('offers again the item of a product that was given up, whose code was released', () => {
+    const { products, reader } = linkedProducts();
+    importFor(supplier.id, 'codigo,descripcion,costo\n7501234567890,Cinta aislar,85.50\n');
+    const current = reader.detail(tapeId)!;
+    const givenUp = products.update({ productId: tapeId, expectedRevision: current.revision, name: current.name, unit: current.unit, taxRate: current.taxRate, unitCostE6: null, isActive: false, barcodes: current.barcodes });
+    expect(givenUp.status).toBe('updated');
+    const [item] = catalog.codeMatches('7501234567890');
+    expect(item).toMatchObject({ supplierCode: '7501234567890', productId: tapeId });
+    const created = products.create(newProduct(['7501234567890'], item!.id));
+    expect(created.status).toBe('created');
+    expect(catalog.codeMatches('7501234567890')).toEqual([]);
+  });
+
+  it('links the new product as it is created: the item, the supplier code with its cost per piece, and the audit log', () => {
+    const { products, reader } = linkedProducts();
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    const [box] = catalog.codeMatches('CJ-10');
+    const created = products.create({ ...newProduct(['CJ-10'], box!.id), name: 'Clavo 2"', unitCostE6: 10_000_000 });
+    if (created.status !== 'created') {
+      throw new Error(created.status);
+    }
+    const linked = catalog.list({ supplierId: supplier.id, onlyUnlinked: false, text: '' }).find((item) => item.id === box!.id);
+    expect(linked).toMatchObject({ productId: created.product.id, linkOrigin: 'supplier_code' });
+    expect(suppliers.linksOfProduct(created.product.id)).toMatchObject([{ supplierId: supplier.id, codes: [{ supplierCode: 'CJ-10', listCostE6: 10_000_000 }] }]);
+    expect(reader.detail(created.product.id)?.unitCostE6).toBe(10_000_000);
+    expect(count("SELECT count(*) AS total FROM audit_log WHERE action = 'supplier_catalog.link' AND detail LIKE '%new product Clavo%'")).toBe(1);
+    // The next list of the same supplier links it again by the supplier code.
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    expect(catalog.codeMatches('CJ-10')).toEqual([]);
+    expect(catalog.list({ supplierId: supplier.id, onlyUnlinked: false, text: 'clavo' })).toMatchObject([{ productId: created.product.id, linkOrigin: 'supplier_code' }]);
+  });
+
+  it('writes nothing when the item was taken since it was offered', () => {
+    const { products } = linkedProducts();
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    const [pliers] = catalog.codeMatches('PZ-200');
+    expect(products.create(newProduct(['7501112223334'], pliers!.id)).status).toBe('created');
+    const before = count('SELECT count(*) AS total FROM product');
+    expect(products.create({ ...newProduct(['PZ-200'], pliers!.id), name: 'Otra pinza' })).toEqual({ status: 'catalog_item_gone' });
+    expect(count('SELECT count(*) AS total FROM product')).toBe(before);
+  });
+
+  it('answers the code matches only to the owner over the bridge', async () => {
+    importFor(supplier.id, LIST_WITH_BARCODES);
+    const handlers = new Map<string, (argument: unknown, user: UserSummary) => unknown>();
+    registerSupplierCatalogHandlers((channel, respond) => handlers.set(channel, respond), (message) => new Error(message), {
+      catalog,
+      pickFile: () => Promise.resolve(null),
+    } as never);
+    const answer = handlers.get(SUPPLIER_CATALOG_CHANNELS.findCodeMatches)!;
+    expect(await answer('PZ-200', owner)).toMatchObject([{ supplierCode: 'PZ-200' }]);
+    expect(() => answer('PZ-200', { ...owner, role: 'cashier' })).toThrow();
+    expect(() => answer('x'.repeat(65), owner)).toThrow(TypeError);
+  });
+});
