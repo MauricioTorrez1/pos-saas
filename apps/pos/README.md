@@ -139,18 +139,22 @@ In the suppliers, the owner picks a supplier and presses **F5** "Lista de precio
 | --- | --- |
 | File | Excel `.xlsx` or CSV, up to 20 MB and 20,000 items. The header is found in the first 15 rows. The CSV of a paper catalog (E1-53, `supplier_code,description,purchase_unit,pieces_per_unit,cost`) is recognized without choosing columns. |
 | Columns | Code, description and cost are required; presentation, pieces per presentation and barcode are optional. The choice is remembered per supplier. |
-| Money | Costs in pesos with up to 6 decimals ("$1,234.50" works). The screen asks whether they include VAT (default no); if yes, 16 % is taken out. The cost per base unit is the cost of the presentation divided by its pieces, with integers. |
+| Money | Costs in pesos with up to 6 decimals ("$1,234.50" works). The screen asks whether they include VAT (default no, then the last answer for that supplier); each item keeps that basis, and the summary of the list says «costos con IVA» or «sin IVA». If you chose wrong, import the list again. The cost per base unit is the cost of the presentation divided by its pieces, with integers. |
 | Replace | Importing replaces the supplier's whole list in one transaction and keeps the date of the list. A file with no readable row keeps the previous list. |
 | Links | By the code the product already has with that supplier, then by barcode. The rest are "Sin ligar" and the owner links each one once; the next list remembers it. Imports and links are in the audit log. |
 
 ## Compare suppliers
-**F6** "Comparar precios" in the suppliers (owner only) searches every active supplier's list without caring about accents: «cinta de aislar» lists each product with every offer per base unit, the cheapest in green and the most expensive in red, with the difference in pesos and percent ([ADR 0068](../../docs/adr/0068-listas-de-precios-de-proveedores-y-comparador.md)).
+**F6** "Comparar precios" in the suppliers (owner only) searches every active supplier's list without caring about accents: «cinta de aislar» lists each product with every offer per base unit, the cheapest in green and the most expensive in red, with the difference in pesos and percent ([ADR 0068](../../docs/adr/0068-listas-de-precios-de-proveedores-y-comparador.md)). Since E1-65 every cost leads with VAT and says the cost before VAT under it, and the view reads as a chart ([ADR 0087](../../docs/adr/0087-comparador-con-iva-y-grafico.md)).
 
 | Rule | How it works |
 | --- | --- |
+| VAT | Each cost is worked out with the VAT rate of the linked product (16 % for unlinked items): a list «sin IVA» adds that rate; a list «con IVA» keeps what it said and takes that rate out for the figure before VAT, so a 0 % product is not charged 16 %. Integers only, rounded half up. Draft orders keep the cost before VAT. |
+| Summary | On top: products compared and how many are cheaper with another supplier, the possible savings per unit with VAT against today's cost, and the supplier that is cheapest most often. |
+| Chart | One card per product: a horizontal bar per supplier with its cost with VAT, the cheapest green and labeled «Más barato», a dark tick at today's cost, the difference against the cheapest and against today's cost in $ and %, the margin at today's sale price, the day of the list («Lista vieja» after 90 days) and its VAT basis. It is a table underneath, so the keyboard and a screen reader read every number. |
+| Filters | Order by «Mayor ahorro» (savings against today's cost, then the gap between suppliers) or by name; one supplier; «Solo donde conviene cambiar». |
 | Cart | "Agregar" puts the product in the cart with its cheapest supplier; each line can switch supplier and quantity. The screen sends only product, quantity and chosen item; the main process reads the costs again. |
 | Orders | **F2** "Crear pedidos" makes one draft per supplier through the usual order save (same owner PIN rules, audit and folio), with the note "Armado en el comparador de precios". |
-| PDF | **F5** saves product code, product, quantity, chosen price and supplier, lowest price and its supplier, the total, the possible savings, and two SVG bar charts: products and spend per supplier. |
+| PDF | **F5** saves product code, product, quantity, chosen price and supplier, lowest price and its supplier, the total, the possible savings, and two SVG bar charts: products and spend per supplier. Prices and amounts lead with VAT, with the figure before VAT under each one. |
 ## Equivalent products
 **F7** "Productos equivalentes" in the suppliers (owner only) finds the items of different suppliers that are the same product even when they are written differently and have other codes: «BROCAS HSS 1/4" P/METAL» and «Broca de alta velocidad 6.35 mm» ([ADR 0079](../../docs/adr/0079-productos-equivalentes-entre-catalogos.md)).
 

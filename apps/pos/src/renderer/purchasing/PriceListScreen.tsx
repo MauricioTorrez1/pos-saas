@@ -163,7 +163,7 @@ export function PriceListScreen({ api, catalogApi, supplier, onBack }: PriceList
         <p>
           {summary.listDate === null
             ? 'Este proveedor todavía no tiene lista. Elige su archivo de Excel o CSV.'
-            : `Lista del ${summary.listDate} (${summary.source === 'paper' ? 'catálogo en papel' : 'archivo'}): ${summary.itemCount} artículos, ${summary.linkedCount} ligados a tus productos. Importar otra la reemplaza completa.`}
+            : `Lista del ${summary.listDate} (${summary.source === 'paper' ? 'catálogo en papel' : 'archivo'}): ${summary.itemCount} artículos, ${summary.linkedCount} ligados a tus productos${summary.costsIncludeVat === true ? ', costos con IVA' : ', costos sin IVA'}. Importar otra la reemplaza completa.`}
         </p>
       )}
       {preview !== null && (
@@ -183,9 +183,10 @@ export function PriceListScreen({ api, catalogApi, supplier, onBack }: PriceList
             label="¿Los costos del archivo incluyen IVA?"
             value={includesVat ? 'yes' : 'no'}
             options={[
-              { value: 'no', label: 'No, son antes de IVA' },
-              { value: 'yes', label: 'Sí, ya traen el IVA (le quito el 16 %)' },
+              { value: 'no', label: 'No, son sin IVA (antes de IVA)' },
+              { value: 'yes', label: 'Sí, son con IVA' },
             ]}
+            hint="El comparador muestra cada costo con y sin IVA según la tasa de cada producto. Si te equivocas, vuelve a importar la lista."
             onChange={(answer) => setIncludesVat(answer === 'yes')}
           />
           <SelectField

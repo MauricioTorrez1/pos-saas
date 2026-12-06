@@ -112,7 +112,10 @@ test('imports the price list of a supplier from the agreed CSV, links by barcode
   ]);
 });
 
-test('compares two suppliers per piece, switches a line, gets the PDF and turns the cart into a draft order (E1-52)', async ({ userDataDir, launch }) => {
+test('compares two suppliers per piece with and without VAT, switches a line, gets the PDF and turns the cart into a draft order (E1-52, E1-65)', async ({
+  userDataDir,
+  launch,
+}) => {
   const register = await launch();
   const page = await signInWindow(register);
   const { databasePath } = testSalePaths(userDataDir);
@@ -120,9 +123,10 @@ test('compares two suppliers per piece, switches a line, gets the PDF and turns 
   const firstList = join(userDataDir, 'centro.csv');
   const secondList = join(userDataDir, 'norte.csv');
   const pdfPath = join(userDataDir, 'comparador.pdf');
-  // A box of 6 hammers at $330.00 is $55.00 each; the other supplier sells one at $60.00. The screwdriver is cheaper there.
+  // A box of 6 hammers at $330.00 before VAT is $55.00 each ($63.80 with VAT); the other supplier writes its list with VAT
+  // and sells one at $69.60 ($60.00 before VAT). The screwdriver is cheaper there.
   writeFileSync(firstList, `codigo,descripcion,costo,piezas,barras\nMAR-6,Martillo 16 oz caja,330,6,${HAMMER_CODE}\nDES-1,Desarmador plano,45,1,\n`);
-  writeFileSync(secondList, `codigo,descripcion,costo,piezas,barras\nN-MAR,Martillo uña curva,60,1,${HAMMER_CODE}\n`);
+  writeFileSync(secondList, `codigo,descripcion,costo,piezas,barras\nN-MAR,Martillo uña curva,69.60,1,${HAMMER_CODE}\n`);
   await register.evaluate(({ dialog: electronDialog }, paths) => {
     const opened = [...paths.open];
     electronDialog.showOpenDialog = (() => Promise.resolve({ canceled: false, filePaths: [opened.shift() ?? ''] })) as typeof electronDialog.showOpenDialog;
@@ -139,8 +143,12 @@ test('compares two suppliers per piece, switches a line, gets the PDF and turns 
     await expect(dialog).toContainText('Listo. El proveedor quedó guardado');
     await page.getByRole('button', { name: /Lista de precios/ }).click();
     await page.getByRole('button', { name: /Importar lista/ }).click();
+    if (name === 'Eléctrica del Norte') {
+      await page.getByRole('combobox', { name: '¿Los costos del archivo incluyen IVA?' }).selectOption('yes');
+    }
     await page.getByRole('button', { name: /Reemplazar la lista/ }).click();
     await expect(dialog).toContainText('Entraron');
+    await expect(dialog).toContainText(name === 'Eléctrica del Norte' ? 'costos con IVA' : 'costos sin IVA');
     await page.getByRole('button', { name: /Volver/ }).click();
     await expect(page.getByRole('heading', { name: 'Proveedores' })).toBeVisible();
   }
@@ -149,8 +157,20 @@ test('compares two suppliers per piece, switches a line, gets the PDF and turns 
   await page.getByRole('textbox', { name: 'Buscar en las listas' }).fill('martillo');
   await page.keyboard.press('Enter');
   const prices = page.getByRole('table', { name: 'Precios de Martillo uña curva 16 oz' });
-  await expect(prices.locator('tr.price-cheapest')).toContainText('Ferretera del Centro');
-  await expect(prices.locator('tr.price-highest')).toContainText('+$5.00 (+9.1 %)');
+  const cheapest = prices.locator('tr.comparison-cheapest');
+  await expect(cheapest).toContainText('Ferretera del Centro');
+  await expect(cheapest).toContainText('Más barato');
+  await expect(cheapest).toContainText('$63.80');
+  await expect(cheapest).toContainText('$55.00 sin IVA');
+  await expect(cheapest).toContainText('lista sin IVA');
+  const dearest = prices.locator('tr.comparison-highest');
+  await expect(dearest).toContainText('$69.60');
+  await expect(dearest).toContainText('$60.00 sin IVA');
+  await expect(dearest).toContainText('+$5.80 (+9.1 %)');
+  await expect(dearest).toContainText('lista con IVA');
+  await expect(page.getByLabel('Resumen de la comparación')).toContainText('Ferretera del Centro');
+  await page.screenshot({ path: test.info().outputPath('e1-65-comparador.png') });
+  await page.locator('section.comparison-group').first().screenshot({ path: test.info().outputPath('e1-65-tarjeta.png') });
   await page.getByRole('button', { name: 'Agregar Martillo uña curva 16 oz' }).click();
   await page.getByRole('textbox', { name: 'Cantidad de Martillo uña curva 16 oz' }).fill('12');
 
@@ -160,13 +180,16 @@ test('compares two suppliers per piece, switches a line, gets the PDF and turns 
   await expect(dialog).toContainText('lígalos a un producto');
 
   // Switching the hammer to the dearer supplier shows what it costs.
-  await page.getByRole('combobox', { name: 'Proveedor de Martillo uña curva 16 oz' }).selectOption({ label: 'Eléctrica del Norte · $60.00' });
-  await expect(page.getByRole('status', { name: 'Total del carrito' })).toContainText('ahorro posible: $60.00');
+  await page.getByRole('combobox', { name: 'Proveedor de Martillo uña curva 16 oz' }).selectOption({ label: 'Eléctrica del Norte · $69.60 con IVA' });
+  // 12 hammers at $69.60 with VAT against 12 at $63.80.
+  await expect(page.getByRole('status', { name: 'Total del carrito' })).toContainText('Total con IVA: $835.20 (sin IVA: $720.00)');
+  await expect(page.getByRole('status', { name: 'Total del carrito' })).toContainText('ahorro posible: $69.60');
+  await page.screenshot({ path: test.info().outputPath('e1-65-carrito.png') });
   await page.getByRole('button', { name: /PDF del pedido/ }).click();
   await expect(dialog).toContainText('PDF guardado en');
   expect(existsSync(pdfPath)).toBe(true);
 
-  await page.getByRole('combobox', { name: 'Proveedor de Martillo uña curva 16 oz' }).selectOption({ label: 'Ferretera del Centro · $55.00 (el más barato)' });
+  await page.getByRole('combobox', { name: 'Proveedor de Martillo uña curva 16 oz' }).selectOption({ label: 'Ferretera del Centro · $63.80 con IVA (el más barato)' });
   await page.getByRole('button', { name: /Crear pedidos/ }).click();
   await expect(dialog).toContainText('Quedaron como borrador: PED-0001 para Ferretera del Centro ($660.00)');
   expect(await readRows(register, databasePath, 'SELECT supplier_code, quantity_milli, unit_cost_e6, line_total_cents FROM purchase_order_line')).toEqual([
@@ -226,8 +249,8 @@ test('proposes the same drill bit written two ways, approves it and compares bot
   await page.keyboard.press('Enter');
   const prices = page.getByRole('table', { name: 'Precios de Broca HSS 1/4"' });
   await expect(prices.locator('tr')).toHaveCount(3);
-  await expect(prices.locator('tr.price-cheapest')).toContainText('Eléctrica del Norte');
-  await expect(prices.locator('tr.price-highest')).toContainText('+$4.00 (+15.4 %)');
+  await expect(prices.locator('tr.comparison-cheapest')).toContainText('Eléctrica del Norte');
+  await expect(prices.locator('tr.comparison-highest')).toContainText('+$4.64 (+15.4 %)');
 
   expect(await readRows(register, databasePath, 'SELECT kind, supplier_code, other_supplier_code FROM catalog_match_decision ORDER BY seq')).toEqual([
     { kind: 'join', supplier_code: 'B-14', other_supplier_code: null },
