@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 62 de 62 tareas hechas
+✅ 63 de 63 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -102,6 +102,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-61 · Retomar la caja sin corte de un día atrasado** (5 h) _(En revisión)_: si ayer se salió sin corte, al entrar se elige ayer y se retoma esa misma caja con su fondo para agregar lo que faltó y hacer su corte; un día ya cortado ofrece una captura suplementaria que suma al corte sin cambiarlo.
 - ✅ **E1-63 · Productos equivalentes entre catálogos** (8 h) _(En revisión)_: la caja propone qué artículos de distintos proveedores son el mismo producto aunque se escriban distinto («HSS» y «alta velocidad»), el dueño aprueba cada grupo y «Comparar precios» los muestra juntos por pieza; el lector de catálogos en papel acepta también PDF de hasta 4 hojas.
 - ✅ **E1-62 · Productos dados de baja liberan nombre y códigos** (4 h) _(En revisión)_: al dar de baja, los códigos quedan libres para un producto nuevo y se guardan en un historial; «Dados de baja» (F6 en el panel) lista lo dado de baja con quién, cuándo, precio, costo y existencia, y reactiva sin quitarle el código a nadie.
+- ✅ **E1-65 · Comparador de proveedores con IVA y más gráfico** (5 h) _(En revisión)_: «Comparar precios» muestra cada costo con IVA y, debajo, sin IVA a la tasa de cada producto; arriba dice cuánto se ahorra y qué proveedor es el más barato, cada producto es una gráfica de barras con el más barato en verde, y se filtra por ahorro, proveedor o «solo donde conviene cambiar».
 
 ## Entrega 2 · Terminal de tarjeta integrada
 
@@ -220,4 +221,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 90 de 178 tareas hechas (389 h de 794 h) · ⚠️ 88 faltan (405 h).
+✅ 91 de 179 tareas hechas (394 h de 799 h) · ⚠️ 88 faltan (405 h).

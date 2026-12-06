@@ -1196,4 +1196,20 @@ export const MIGRATIONS: readonly Migration[] = [
       WHERE product_id IN (SELECT id FROM product WHERE is_active = 0 AND product.tenant_id = product_barcode.tenant_id);
     `,
   },
+  {
+    version: 28,
+    name: 'record_the_vat_basis_of_price_lists',
+    // Each item of a price list remembers whether its list was written with VAT or before it (E1-65, ADR 0085), so the
+    // comparator shows every cost with and without VAT at the rate of the product it is tied to instead of assuming 16 %.
+    // list_cost_e6 keeps meaning what E1-51 stored: the cost before VAT, taking out 16 % when the list included it. The
+    // lists imported before this migration take the choice the owner made for that supplier at import.
+    sql: `
+      ALTER TABLE supplier_catalog_item ADD COLUMN costs_include_vat INTEGER NOT NULL DEFAULT 0 CHECK (costs_include_vat IN (0, 1));
+
+      UPDATE supplier_catalog_item SET costs_include_vat = coalesce((
+        SELECT settings.costs_include_vat FROM supplier_price_list_settings AS settings
+        WHERE settings.tenant_id = supplier_catalog_item.tenant_id AND settings.supplier_id = supplier_catalog_item.supplier_id
+      ), 0);
+    `,
+  },
 ];

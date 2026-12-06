@@ -685,3 +685,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-43 · **Estimación:** 4 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué mover los códigos a un historial en lugar de usar un índice único parcial «solo activos»? (2) ¿Cómo evitas que reactivar un producto le quite en silencio un código a otro?
+
+### E1-65 · Comparador de proveedores con IVA y más gráfico
+- **Objetivo:** en «Comparar precios» el dueño ve cada costo con IVA (y debajo sin IVA) a la tasa de cada producto, sabe si cada lista venía con o sin IVA, y lee la comparación de un vistazo: resumen con ahorro posible y mejor proveedor, una barra por proveedor con el más barato en verde, diferencias contra el más barato y contra su costo de hoy, margen a su precio de venta y listas viejas marcadas; el carrito y el PDF también van con IVA.
+- **Conceptos:** [IVA incluido contra IVA agregado], [Redondeo con enteros], [Base de un dato guardada junto al dato], [Rellenar datos en una migración], [Gráfica de barras horizontales accesible], [El color nunca va solo]
+- **Claude / tú:** Claude escribe la migración local 28, la conversión de IVA, el resumen, los filtros, la tarjeta con barras, el carrito y el PDF con IVA, y las pruebas. Tú comparas en la tienda un producto con dos listas reales (una con IVA y otra sin IVA) contra la factura del proveedor.
+- **Pruebas:** Vitest de la conversión en los dos sentidos (16 %, 8 %, 0 % y exento, con y sin IVA, redondeo y montos grandes), del porcentaje con signo, del ahorro, del resumen, del orden y los filtros, de las listas viejas, de la migración y del servicio (tasa del producto, costo de hoy y margen, carrito y PDF con IVA); de la pantalla (con y sin IVA, el más barato, resumen, filtros y carrito); Playwright de importar una lista con IVA y otra sin IVA, ver con y sin IVA y el más barato en el comparador, y el carrito con IVA.
+- **Criterios:** ADR 0085; dinero en enteros; los pedidos guardan el costo sin IVA; accesible con teclado y sin depender del color.
+- **Depende de:** E1-52, E1-63 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué guardar si una lista venía con IVA en lugar de solo el costo ya convertido? (2) ¿Cómo comparas precios con IVA de productos con tasas distintas sin usar números de punto flotante?
