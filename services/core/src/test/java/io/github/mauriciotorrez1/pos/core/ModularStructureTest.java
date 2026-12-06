@@ -22,7 +22,8 @@ class ModularStructureTest {
                         "inventory",
                         "invoicing",
                         "sync",
-                        "reporting");
+                        "reporting",
+                        "customers");
     }
 
     @Test

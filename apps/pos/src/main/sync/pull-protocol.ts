@@ -1,5 +1,6 @@
 import type { TaxFactor, Unit } from '@pos-saas/money';
 
+import type { CustomerFiscal } from '../../shared/customers';
 import { SyncProtocolError } from './sync-protocol';
 
 /** The most changes the core sends in one page. */
@@ -45,6 +46,20 @@ export interface ReviewResolutionState {
   readonly resolvedAt: string;
 }
 
+/** A customer as the core keeps it (F2-04, ADR 0087). Its id is the `entityId`; an erased one arrives with its personal fields empty. */
+export interface CustomerState {
+  readonly name: string;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly fiscal: CustomerFiscal | null;
+  readonly notes: string | null;
+  readonly isActive: boolean;
+  readonly erased: boolean;
+  readonly privacyNoticeVersion: number;
+  readonly privacyAcceptedAt: string;
+  readonly revision: number;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -52,7 +67,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'staff_member'; readonly entityId: string; readonly deleted: false; readonly payload: StaffMemberState }
   | { readonly seq: number; readonly entityType: 'staff_member'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: false; readonly payload: ReviewResolutionState }
-  | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: false; readonly payload: CustomerState }
+  | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -155,11 +172,66 @@ function parseReviewResolution(value: unknown): ReviewResolutionState {
   };
 }
 
+const CUSTOMER_PHONE = /^\+?[0-9]{7,15}$/;
+const CUSTOMER_RFC = /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/;
+
+function nullableText(value: unknown, where: string, maxLength: number): string | null {
+  return value === null ? null : text(value, where, maxLength);
+}
+
+function matching(value: unknown, pattern: RegExp, where: string): string {
+  if (typeof value !== 'string' || !pattern.test(value)) {
+    throw new SyncProtocolError(`${where} does not have the expected shape`);
+  }
+  return value;
+}
+
+function bool(value: unknown, where: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new SyncProtocolError(`${where} is not true or false`);
+  }
+  return value;
+}
+
+function parseCustomer(value: unknown): CustomerState {
+  const body = record(value, 'a customer payload');
+  let fiscal: CustomerFiscal | null = null;
+  if (body.fiscal !== null) {
+    const typed = record(body.fiscal, 'fiscal');
+    fiscal = {
+      rfc: matching(typed.rfc, CUSTOMER_RFC, 'fiscal.rfc'),
+      legalName: text(typed.legalName, 'fiscal.legalName', 300),
+      taxRegime: matching(typed.taxRegime, /^[0-9]{3}$/, 'fiscal.taxRegime'),
+      postalCode: matching(typed.postalCode, /^[0-9]{5}$/, 'fiscal.postalCode'),
+      cfdiUse: matching(typed.cfdiUse, /^[A-Z]{1,2}[0-9]{2}$/, 'fiscal.cfdiUse'),
+    };
+  }
+  if (typeof body.privacyAcceptedAt !== 'string' || !RESOLVED_AT.test(body.privacyAcceptedAt)) {
+    throw new SyncProtocolError('privacyAcceptedAt is not a UTC timestamp');
+  }
+  return {
+    name: text(body.name, 'name', 120),
+    phone: body.phone === null ? null : matching(body.phone, CUSTOMER_PHONE, 'phone'),
+    email: nullableText(body.email, 'email', 254),
+    fiscal,
+    notes: nullableText(body.notes, 'notes', 500),
+    isActive: bool(body.isActive, 'isActive'),
+    erased: bool(body.erased, 'erased'),
+    privacyNoticeVersion: integer(body.privacyNoticeVersion, 'privacyNoticeVersion', 1, 1_000_000),
+    privacyAcceptedAt: body.privacyAcceptedAt,
+    revision: integer(body.revision, 'revision', 1, Number.MAX_SAFE_INTEGER),
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
-  const entityType = oneOf<'product' | 'staff_member' | 'review_resolution'>(body.entityType, ['product', 'staff_member', 'review_resolution'], `${where} entityType`);
+  const entityType = oneOf<PullChange['entityType']>(
+    body.entityType,
+    ['product', 'staff_member', 'review_resolution', 'customer'],
+    `${where} entityType`,
+  );
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
     throw new SyncProtocolError(`${where} has an entityId that is not a UUIDv7`);
   }
@@ -178,6 +250,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'product') {
     return { seq, entityType, entityId, deleted: false, payload: parseProduct(body.payload) };
+  }
+  if (entityType === 'customer') {
+    return { seq, entityType, entityId, deleted: false, payload: parseCustomer(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

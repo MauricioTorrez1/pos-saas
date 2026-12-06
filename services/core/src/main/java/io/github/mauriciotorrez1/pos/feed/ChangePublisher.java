@@ -19,6 +19,8 @@ public interface ChangePublisher {
     String STAFF_MEMBER = "staff_member";
     /** The outcome of a review the owner did of something the register sent, so the register can show it (E1-19). */
     String REVIEW_RESOLUTION = "review_resolution";
+    /** A customer with its contact and fiscal data; an erased one arrives with them empty, never as a tombstone (F2-04). */
+    String CUSTOMER = "customer";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

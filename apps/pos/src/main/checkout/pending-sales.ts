@@ -79,7 +79,11 @@ export class PendingSales {
     // always has its entries, even when the screen asks again with the same key (ADR 0033).
     this.#recordMiscItems(sale, authorization.authorizedBy);
     this.#recordPriceOverrides(sale, overrides);
-    this.#sales.savePendingPayment({ ...sale, ...context });
+    this.#sales.savePendingPayment({
+      ...sale,
+      ...context,
+      ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
+    });
     return { status: 'saved', sale: this.#sales.findPendingByIdempotencyKey(request.idempotencyKey)! };
   }
 

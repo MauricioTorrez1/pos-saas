@@ -216,7 +216,8 @@
         "nextCursor": "7",
         "hasMore": false
       }
-    }
+    },
+    {"name": "A customer made in the panel and one erased (F2-04)", "response": {"changes": [{"seq": 2001, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002001", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:00:00.000Z", "payload": {"name": "Juan Pérez", "phone": "5512345678", "email": "juan@example.com", "fiscal": {"rfc": "PEJJ800101AB1", "legalName": "JUAN PEREZ JIMENEZ", "taxRegime": "612", "postalCode": "06600", "cfdiUse": "G03"}, "notes": null, "isActive": true, "erased": false, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 2}}, {"seq": 2002, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002002", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:01:00.000Z", "payload": {"name": "Cliente eliminado", "phone": null, "email": null, "fiscal": null, "notes": null, "isActive": false, "erased": true, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 3}}], "nextCursor": "2002", "hasMore": false}}
   ],
   "response_rejections": [
     {
@@ -340,6 +341,7 @@
       "name": "A page without hasMore",
       "reason": "required",
       "response": { "changes": [], "nextCursor": "7" }
-    }
+    },
+    {"name": "A customer with an RFC of the wrong shape", "reason": "pattern", "response": {"changes": [{"seq": 2003, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002001", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:00:00.000Z", "payload": {"name": "Juan Pérez", "phone": "5512345678", "email": "juan@example.com", "fiscal": {"rfc": "nope", "legalName": "JUAN PEREZ JIMENEZ", "taxRegime": "612", "postalCode": "06600", "cfdiUse": "G03"}, "notes": null, "isActive": true, "erased": false, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 2}}], "nextCursor": "2003", "hasMore": false}}
   ]
 }

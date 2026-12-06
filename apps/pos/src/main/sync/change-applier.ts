@@ -1,5 +1,6 @@
 import type { StatementSync } from 'node:sqlite';
 
+import type { CustomerBook } from '../customers/customer-book';
 import type { LocalStore } from '../local-store/local-store';
 import { INITIAL_CURSOR, isCursorBehind, type PullChange, type PullPage } from './pull-protocol';
 import { SyncProtocolError } from './sync-protocol';
@@ -14,6 +15,8 @@ export interface ApplyOutcome {
   readonly staffSaved: number;
   /** Review decisions saved or replaced. */
   readonly reviewsSaved: number;
+  /** Customers created or replaced with the copy of the core (F2-04). */
+  readonly customersSaved: number;
   /** The cursor after the page. */
   readonly cursor: string;
 }
@@ -37,14 +40,18 @@ export class ChangeApplier {
   readonly #removeStaff: StatementSync;
   readonly #saveReview: StatementSync;
   readonly #removeReview: StatementSync;
+  readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
 
   /**
    * @param store the open local database
    * @param tenantId the business of this register; the changes are written under it
+   * @param customers where the customers of the core are written; without it a customer change stops the pull, because
+   *   skipping it would lose it once the cursor moves past it
    */
-  constructor(store: LocalStore, tenantId: string) {
+  constructor(store: LocalStore, tenantId: string, customers: Pick<CustomerBook, 'applyFromCore'> | null = null) {
     this.#store = store;
     this.#tenantId = tenantId;
+    this.#customers = customers;
     this.#readCursor = store.prepare('SELECT cursor FROM sync_pull_state WHERE tenant_id = ?');
     this.#writeCursor = store.prepare(`
       INSERT INTO sync_pull_state (tenant_id, cursor, updated_at) VALUES (?, ?, ?)
@@ -116,7 +123,7 @@ export class ChangeApplier {
       if (isCursorBehind(page.nextCursor, cursor)) {
         throw new SyncProtocolError(`it would move the cursor back from ${cursor} to ${page.nextCursor}`);
       }
-      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0 };
+      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0, customersSaved: 0 };
       for (const change of page.changes) {
         this.#applyChange(change, totals);
       }
@@ -125,7 +132,22 @@ export class ChangeApplier {
     });
   }
 
-  #applyChange(change: PullChange, totals: { productsSaved: number; productsRemoved: number; staffSaved: number; reviewsSaved: number }): void {
+  #applyChange(
+    change: PullChange,
+    totals: { productsSaved: number; productsRemoved: number; staffSaved: number; reviewsSaved: number; customersSaved: number },
+  ): void {
+    if (change.entityType === 'customer') {
+      if (change.deleted) {
+        throw new SyncProtocolError('a customer is never deleted: an erased one arrives with its data empty');
+      }
+      if (this.#customers === null) {
+        throw new SyncProtocolError('this register cannot keep customers yet');
+      }
+      if (this.#customers.applyFromCore(change.entityId, change.payload)) {
+        totals.customersSaved += 1;
+      }
+      return;
+    }
     if (change.entityType === 'product') {
       if (change.deleted) {
         // The barcodes go with the product (cascade), and the search index follows through its trigger.
