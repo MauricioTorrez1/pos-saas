@@ -56,12 +56,14 @@ Formato de cada criterio: **Dado** el contexto, **cuando** ocurre algo, **entonc
 - **RF-039 Reportes básicos.** Dado un día de ventas, cuando el dueño consulta, entonces ve ventas por hora, día y cajero, ticket promedio, margen, agotados y productos sin venta.
 - **RF-040 Bitácora.** Dada una cancelación, devolución, ajuste o cambio de precio, cuando ocurre, entonces queda quién, cuándo, valor anterior y valor nuevo, sin posibilidad de editarla.
 
-### Terminal integrada (E2)
-- **RF-041 Cobro integrado.** Dado un total con tarjeta, cuando se confirma, entonces la orden llega a la terminal con llave de idempotencia y la venta pasa a `card_pending`.
-- **RF-042 Sin cobro doble.** Dada una orden sin estado final, cuando el cajero intenta otra forma de pago, entonces el sistema lo impide hasta confirmar cancelación o expiración.
-- **RF-043 Respaldo.** Dada la caja sin internet, cuando se elige tarjeta, entonces se sigue el procedimiento validado en el spike.
-- **RF-044 Reembolso.** Dado un pago con menos de 90 días, cuando se autoriza, entonces se reembolsa por API total o parcial; con más de 90 días, se ofrece otro medio autorizado por el dueño.
-- **RF-045 Conciliación.** Dado un reporte de Mercado Pago, cuando se concilia, entonces señala pagos sin venta y ventas sin pago.
+### Terminal integrada (E2, cancelada)
+La Entrega 2 se canceló en el ADR 0085: estos requisitos ya no se construyen y la tarjeta se cobra tecleada (RF-016).
+
+- ~~**RF-041 Cobro integrado.**~~ Cancelado (ADR 0085). Dado un total con tarjeta, cuando se confirma, entonces la orden llega a la terminal con llave de idempotencia y la venta pasa a `card_pending`.
+- ~~**RF-042 Sin cobro doble.**~~ Cancelado (ADR 0085). Dada una orden sin estado final, cuando el cajero intenta otra forma de pago, entonces el sistema lo impide hasta confirmar cancelación o expiración.
+- ~~**RF-043 Respaldo.**~~ Cancelado (ADR 0085). Dada la caja sin internet, cuando se elige tarjeta, entonces se sigue el procedimiento validado en el spike.
+- ~~**RF-044 Reembolso.**~~ Cancelado (ADR 0085). Dado un pago con menos de 90 días, cuando se autoriza, entonces se reembolsa por API total o parcial; con más de 90 días, se ofrece otro medio autorizado por el dueño.
+- ~~**RF-045 Conciliación.**~~ Cancelado (ADR 0085). Dado un reporte de Mercado Pago, cuando se concilia, entonces señala pagos sin venta y ventas sin pago.
 
 ### Operación completa (F2)
 - **RF-046 Cotizaciones.** Dada una cotización vigente, cuando se convierte, entonces crea una venta con sus precios.

@@ -5,7 +5,7 @@ Probabilidad e impacto: A (alto), M (medio), B (bajo).
 ## Técnicos
 | Riesgo | Prob. | Impacto | Mitigación |
 | --- | --- | --- | --- |
-| La terminal no acepta cobros tecleados en modo PDV | M | A | Spike antes de la Entrega 2; plan B con segunda terminal o solo efectivo sin internet |
+| ~~La terminal no acepta cobros tecleados en modo PDV~~ | - | - | Cerrado: la Entrega 2 se canceló y la terminal se queda en modo normal (ADR 0085) |
 | Cobro doble por cancelar mientras el cliente paga | M | A | Sin otra forma de pago hasta un estado final; solo el webhook confirma la cancelación |
 | Webhook perdido o retrasado (reintentos cada 15 minutos) | M | M | Consulta puntual a los 30 segundos y conciliación |
 | Diferencias de cálculo entre TypeScript y Java | M | A | Casos compartidos en CI y discrepancias visibles |

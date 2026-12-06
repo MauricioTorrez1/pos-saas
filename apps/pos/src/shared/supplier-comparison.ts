@@ -1,6 +1,6 @@
 import type { ComparisonGroup } from './supplier-catalog';
 
-/** A list older than this many days is flagged as stale in the comparator (E1-65, ADR 0085). */
+/** A list older than this many days is flagged as stale in the comparator (E1-65, ADR 0087). */
 export const STALE_LIST_DAYS = 90;
 
 const MILLISECONDS_PER_DAY = 86_400_000;

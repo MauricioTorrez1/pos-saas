@@ -238,7 +238,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `identity` | Businesses, registers, users, and PINs |
 | `catalog` | Products, codes, units, prices, and SAT codes (prices and SAT codes arrive with F0-17) |
 | `sales` | Sales and returns |
-| `payments` | Manually entered card payments and the integrated terminal |
+| `payments` | Manually entered card payments (the integrated terminal was cancelled, ADR 0085) |
 | `cash` | Register sessions and cash closings |
 | `inventory` | The inventory movement ledger and the average cost |
 | `invoicing` | CFDI invoices through Facturapi |

@@ -11,6 +11,7 @@ JSON schemas and calculation cases shared by the TypeScript register and the Jav
 | `cases/amount-sum.json` | Totals of a sale: `sums` must add up, and `rejections` must fail |
 | `cases/line-tax.json` | Lines with VAT included at 16%, 8%, 0%, and exempt: `lines` must split into base and VAT, and `rejections` must fail |
 | `cases/sale-totals.json` | Sales with their VAT grouped by rate: `sales` must add up, and `rejections` must fail |
+| `cases/quantity-for-amount.json` | Selling by amount: `conversions` must give the largest quantity whose line amount does not pass the amount, and that line amount; `rejections` must fail ([ADR 0086](../../docs/adr/0086-vender-por-importe-lo-que-se-mide.md)) |
 | `schemas/sync-push-request.schema.json` | The batch the register uploads to `POST /sync/push` and the shape of each of its twelve kinds of operation, the last six being `product.price_changed`, `product.created`, `product.updated`, `supplier.upserted`, `supplier_product.upserted` and `purchase_order.sent` ([ADR 0040](../../docs/adr/0040-envio-desde-la-caja-con-outbox.md), [ADR 0047](../../docs/adr/0047-editar-precio-de-un-producto-en-la-caja.md), [ADR 0057](../../docs/adr/0057-alta-de-productos-en-la-caja.md), [ADR 0058](../../docs/adr/0058-panel-de-modificacion-de-productos.md), [ADR 0059](../../docs/adr/0059-pedido-al-proveedor-en-la-caja.md)). `supplier.upserted` is the whole state of a supplier, `supplier_product.upserted` the whole list of codes one supplier gives to one product (empty means none), and `purchase_order.sent` an order that was marked as sent, with its lines copied and its total; drafts never travel. `stock.adjusted` carries an optional `authorizedBy` when a cashier asked with the PIN of an owner |
 | `schemas/sync-push-response.schema.json` | The answer of the core: one result per operation, `accepted`, `duplicate`, or `quarantined` |
 | `cases/sync-push.json` | Batches and answers: `requests` and `responses` must pass the schema, and `request_rejections` and `response_rejections` must fail, each naming the schema keyword that rejects it |
@@ -19,7 +20,7 @@ JSON schemas and calculation cases shared by the TypeScript register and the Jav
 | `cases/sync-pull.json` | Queries and pages: `queries` and `responses` must pass, and `query_rejections` and `response_rejections` must fail, each naming the schema keyword that rejects it. Vitest checks them against the schemas and the register's reader; the core runs the same queries and validates its answers with the same schema |
 | `src/cases.test.ts` | Checks that the cases follow their schema, and that the schema rejects bad ones |
 
-Each rejection names the error it expects. Both languages use the same codes: `negative_input`, `fractional_piece`, `overflow`, `invalid_format`, `too_many_decimals`, and `invalid_tax_rate` ([ADR 0022](../../docs/adr/0022-libreria-de-dinero.md), [ADR 0023](../../docs/adr/0023-iva-incluido-por-linea.md)).
+Each rejection names the error it expects. Both languages use the same codes: `negative_input`, `fractional_piece`, `overflow`, `invalid_format`, `too_many_decimals`, `invalid_tax_rate`, `zero_price`, and `amount_too_small` ([ADR 0022](../../docs/adr/0022-libreria-de-dinero.md), [ADR 0023](../../docs/adr/0023-iva-incluido-por-linea.md)).
 
 ## Who runs the cases
 | Cases | TypeScript ([`packages/money`](../money/README.md)) | Java ([`pos.money`](../../services/core/src/main/java/io/github/mauriciotorrez1/pos/money/)) |
@@ -29,6 +30,7 @@ Each rejection names the error it expects. Both languages use the same codes: `n
 | Amount sum | [`amount-sum.contract.test.ts`](../money/src/amount-sum.contract.test.ts) | [`AmountSumContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/AmountSumContractTest.java) |
 | Line tax | [`line-tax.contract.test.ts`](../money/src/line-tax.contract.test.ts) | [`LineTaxContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/LineTaxContractTest.java) |
 | Sale totals | [`sale-totals.contract.test.ts`](../money/src/sale-totals.contract.test.ts) | [`SaleTotalsContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/SaleTotalsContractTest.java) |
+| Quantity for amount | [`quantity-for-amount.contract.test.ts`](../money/src/quantity-for-amount.contract.test.ts) | [`QuantityForAmountContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/QuantityForAmountContractTest.java) |
 
 Only TypeScript validates against the schema, because the `TypeScript` job runs on every pull request. Java reads the same file with a strict parser, so a case with decimals or a misspelled field also fails there.
 

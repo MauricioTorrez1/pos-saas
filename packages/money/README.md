@@ -5,6 +5,7 @@ Money and quantity logic in TypeScript, using integers only, as defined in [ADR 
 | Function | What it does | Example |
 | --- | --- | --- |
 | `lineAmountCents(unitPriceE4, quantity)` | Amount of a sale line, rounded half up | `125000` × 3.275 m is `4094` |
+| `quantityForAmount(amountCents, unitPriceE4, unit)` | The largest quantity whose line amount does not pass an amount, for selling by amount ([ADR 0086](../../docs/adr/0086-vender-por-importe-lo-que-se-mide.md)). Pieces are whole | `1000` cents at `480000` per kg is 0.208 kg, charged `998` |
 | `sumCents(amountsCents)` | Total of the lines of a sale | `[4094, 107]` is `4201` |
 | `quantityOf(milli, unit)` | A checked quantity. Pieces are whole | `quantityOf(3275, "meter")` |
 | `parseQuantity(text, unit)` | Reads a typed quantity, up to 3 decimals | `"3.275"` is `3275` |
@@ -16,7 +17,7 @@ Money and quantity logic in TypeScript, using integers only, as defined in [ADR 
 | `splitIncludedTax(totalCents, taxRate)` | Splits the VAT out of a rounded amount | `11600` at 16% is `10000` + `1600` |
 | `saleTotals(lines)` | Subtotal, VAT, and total of a sale, with the VAT grouped by rate | `checkout` collects its `totalCents` |
 
-Every failure is a `MoneyError` with a `code`, the same one Java uses: `negative_input`, `unknown_unit`, `fractional_piece`, `overflow`, `invalid_format`, `too_many_decimals`, or `invalid_tax_rate`. Only `not_an_integer` is TypeScript's own, because a Java `long` cannot hold decimals.
+Every failure is a `MoneyError` with a `code`, the same one Java uses: `negative_input`, `unknown_unit`, `fractional_piece`, `overflow`, `invalid_format`, `too_many_decimals`, `invalid_tax_rate`, `zero_price`, or `amount_too_small`. Only `not_an_integer` is TypeScript's own, because a Java `long` cannot hold decimals.
 
 ## Rules
 - No value goes above 2^53 − 1, the largest integer JavaScript holds exactly. Java fails at the same limit, so the register and the core never disagree.

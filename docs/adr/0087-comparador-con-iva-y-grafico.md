@@ -1,4 +1,4 @@
-# ADR 0085: El comparador de proveedores muestra cada costo con y sin IVA y se lee como gráfica
+# ADR 0087: El comparador de proveedores muestra cada costo con y sin IVA y se lee como gráfica
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta E1-65. Se apoya en los ADR 0011 (dinero en enteros), 0060 (tablero y sus gráficas), 0061 (diseño de la caja), 0068 (listas de precios y comparador) y 0079 (productos equivalentes).
 
