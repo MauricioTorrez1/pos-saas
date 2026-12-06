@@ -70,4 +70,12 @@ public interface FiscalInvoicing {
      * @return the XML bytes
      */
     byte[] downloadXml(String invoiceId);
+
+    /**
+     * Asks the provider to e-mail the PDF and XML of an invoice. Sending it twice only sends two e-mails.
+     *
+     * @param invoiceId provider id of the invoice
+     * @param email where to send it
+     */
+    void sendByEmail(String invoiceId, String email);
 }

@@ -251,6 +251,11 @@ export interface TicketDesign {
   readonly copies: number;
   /** Whether a sale asks before printing, always prints, or never prints. */
   readonly printPolicy: TicketPrintPolicy;
+  /**
+   * Address of the self-invoicing portal (F2-01, ADR 0085). When set, each sale ticket prints it with the code of the
+   * sale and a QR that opens it with the code filled in. Empty prints neither.
+   */
+  readonly selfInvoiceUrl: string;
 }
 
 /**
@@ -271,7 +276,35 @@ export const DEFAULT_TICKET_DESIGN: TicketDesign = {
   bigTotal: false,
   copies: 1,
   printPolicy: 'ask',
+  selfInvoiceUrl: '',
 };
+
+export const MAX_SELF_INVOICE_URL = 80;
+
+/**
+ * Tells whether a text can be the address of the self-invoicing portal: empty, or an http(s) address short enough
+ * for the ticket and the QR, in plain ASCII.
+ *
+ * @param url what the owner typed
+ * @returns whether the ticket can print it
+ */
+export function isSelfInvoiceUrl(url: unknown): url is string {
+  if (typeof url !== 'string') {
+    return false;
+  }
+  if (url === '') {
+    return true;
+  }
+  if (url.length > MAX_SELF_INVOICE_URL || !/^https?:\/\/[!-~]+$/u.test(url)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(url);
+    return parsed.search === '' && parsed.hash === '';
+  } catch {
+    return false;
+  }
+}
 
 function isLineList(value: unknown): value is string[] {
   return (
@@ -291,7 +324,7 @@ export function isTicketDesign(value: unknown): value is TicketDesign {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
-  const { businessName, currency, headerLines, footerLines, columns, font, textSize, showUnitPrice, showTaxBreakdown, bigTotal, copies, printPolicy } =
+  const { businessName, currency, headerLines, footerLines, columns, font, textSize, showUnitPrice, showTaxBreakdown, bigTotal, copies, printPolicy, selfInvoiceUrl } =
     value as Record<string, unknown>;
   return (
     typeof businessName === 'string' &&
@@ -310,7 +343,8 @@ export function isTicketDesign(value: unknown): value is TicketDesign {
     Number.isInteger(copies) &&
     copies >= 1 &&
     copies <= MAX_TICKET_COPIES &&
-    (TICKET_PRINT_POLICY_CHOICES as readonly unknown[]).includes(printPolicy)
+    (TICKET_PRINT_POLICY_CHOICES as readonly unknown[]).includes(printPolicy) &&
+    isSelfInvoiceUrl(selfInvoiceUrl)
   );
 }
 

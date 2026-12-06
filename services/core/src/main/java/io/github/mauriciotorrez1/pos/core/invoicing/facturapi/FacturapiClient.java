@@ -118,6 +118,11 @@ public class FacturapiClient implements FiscalInvoicing {
         return send("downloadXml", HttpMethod.GET, "/invoices/" + invoiceId + "/xml", null, true);
     }
 
+    @Override
+    public void sendByEmail(String invoiceId, String email) {
+        send("sendByEmail", HttpMethod.POST, "/invoices/" + invoiceId + "/email", Map.of("email", email), false);
+    }
+
     private Map<String, Object> invoiceBody(InvoiceDraft draft) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", draft.type().satCode());

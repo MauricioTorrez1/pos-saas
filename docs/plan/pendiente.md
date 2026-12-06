@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-11-25 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-05 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta. Las horas son la estimación del plan.
 
@@ -119,9 +119,9 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 2 de 24 tareas hechas · ⚠️ 22 faltan (96 h)
+✅ 3 de 24 tareas hechas · ⚠️ 21 faltan (90 h)
 
-- ⚠️ **F2-01 · Portal de autofactura** (6 h): un cliente factura su ticket con folio y datos fiscales.
+- ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
 - ⚠️ **F2-03 · Complementos de pago** (5 h): una factura a crédito emite complemento al pagarse.
 - ⚠️ **F2-04 · Clientes y aviso de privacidad** (5 h): se guardan datos fiscales con aviso de privacidad y acceso restringido.
@@ -220,4 +220,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 90 de 178 tareas hechas (389 h de 794 h) · ⚠️ 88 faltan (405 h).
+✅ 91 de 178 tareas hechas (395 h de 794 h) · ⚠️ 87 faltan (399 h).

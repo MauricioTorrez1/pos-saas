@@ -75,6 +75,16 @@ describe('the design of the ticket', () => {
   });
 });
 
+describe('the self-invoicing address of the ticket', () => {
+  it('accepts an empty or http(s) address that fits the ticket and its QR', () => {
+    expect(isTicketDesign({ ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: 'https://panel.example.mx/factura' })).toBe(true);
+    expect(isTicketDesign({ ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: 'ftp://panel.example.mx/factura' })).toBe(false);
+    expect(isTicketDesign({ ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: 'https://panel.example.mx/factura?x=1' })).toBe(false);
+    expect(isTicketDesign({ ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: `https://${'a'.repeat(80)}.mx` })).toBe(false);
+    expect(isTicketDesign({ ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: 'https://panel.example.mx/factúra' })).toBe(false);
+  });
+});
+
 describe('the printer the owner types', () => {
   it('takes a bare name as a printer of this computer, and a full path as it is', () => {
     expect(normalizePrinterShare('  TM-T20 ')).toBe('\\\\localhost\\TM-T20');

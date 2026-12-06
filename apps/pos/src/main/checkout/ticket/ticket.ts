@@ -3,6 +3,7 @@ import { formatCents, formatUnitPriceE4, type Quantity, type TaxGroup, type TaxR
 import { DEFAULT_TICKET_DESIGN, TEXT_SIZE_SCALE, ticketLineWidth, withCurrency, type TicketDesign } from '../../../shared/register-tools';
 import { backdatedTicketLine, captureDayLabel } from '../../../shared/capture-day';
 import type { SalePayment } from '../sale-recorder';
+import { formatSelfInvoiceCode } from '../../../shared/self-invoice-code';
 import { EscPosBuilder } from './escpos';
 
 /** Characters per line on 80 mm paper with the standard font of an Epson TM-T20. */
@@ -47,6 +48,8 @@ export interface TicketData {
   readonly isReprint: boolean;
   /** The past day a backdated capture put the sale on, or null (or absent) for a sale of the day it was rung up (E1-60). */
   readonly backdatedDay?: string | null;
+  /** The code the buyer types in the self-invoicing portal (F2-01), or null when the ticket has none. */
+  readonly selfInvoiceCode?: string | null;
 }
 
 /**
@@ -71,6 +74,8 @@ export interface TicketPart {
   readonly bold: boolean;
   /** Twice as wide as the rest of the ticket. A big line holds half the characters. */
   readonly big: boolean;
+  /** When present, the part prints as a QR code holding this text instead of as a line of text. */
+  readonly qr?: string;
 }
 
 /**
@@ -126,8 +131,32 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
   if (ticket.changeCents !== null && ticket.changeCents > 0) {
     parts.push(left(twoColumns('Cambio', money(ticket.changeCents), width)));
   }
+  parts.push(...selfInvoiceParts(ticket, design, width));
   design.footerLines.filter((line) => line.trim() !== '').forEach((line) => parts.push(centered(line)));
   return parts;
+}
+
+/**
+ * The self-invoicing section (F2-01, ADR 0085): where to invoice, the code of the sale and a QR that opens the portal
+ * with the code filled in. It prints only when the owner set the portal address and the sale has a code.
+ */
+function selfInvoiceParts(ticket: TicketData, design: TicketDesign, width: number): TicketPart[] {
+  const code = ticket.selfInvoiceCode;
+  if (design.selfInvoiceUrl === '' || code == null) {
+    return [];
+  }
+  const centered = (text: string, bold = false): TicketPart => ({ text: fit(text, width), align: 'center', bold, big: false });
+  // An address longer than the paper is split, never cut: a cut address leads nowhere.
+  const addressLines: TicketPart[] = [];
+  for (let start = 0; start < design.selfInvoiceUrl.length; start += width) {
+    addressLines.push(centered(design.selfInvoiceUrl.slice(start, start + width)));
+  }
+  return [
+    centered('Factura en línea:'),
+    ...addressLines,
+    centered(`Código: ${formatSelfInvoiceCode(code)}`, true),
+    { text: '[QR para facturar]', align: 'center', bold: false, big: false, qr: `${design.selfInvoiceUrl}?codigo=${code}` },
+  ];
 }
 
 /**
@@ -187,7 +216,11 @@ export function renderParts(compose: () => readonly TicketPart[], design: Ticket
       if (part.bold) {
         builder.bold(true);
       }
-      builder.line(part.text);
+      if (part.qr === undefined) {
+        builder.line(part.text);
+      } else {
+        builder.qrCode(part.qr);
+      }
       if (part.bold) {
         builder.bold(false);
       }

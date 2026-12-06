@@ -31,6 +31,10 @@ const QUESTION_MARK = 0x3f;
 const FIRST_PRINTABLE = 0x20;
 const LAST_ASCII = 0x7e;
 const MAX_BYTE = 255;
+const QR_MODULE_SIZE = 6;
+const MAX_QR_MODULE_SIZE = 16;
+const MAX_QR_DATA = 300;
+const QR_STORE_HEADER = 3;
 
 /** Where the text sits on the paper. */
 export type Alignment = 'left' | 'center' | 'right';
@@ -123,6 +127,33 @@ export class EscPosBuilder {
     }
     this.#bytes.push(LINE_FEED);
     return this;
+  }
+
+  /**
+   * Prints a QR code (GS ( k, model 2, error correction M), the way Epson-compatible ticket printers draw it. Only
+   * plain ASCII is allowed, which is all a URL needs.
+   *
+   * @param data the text the QR holds
+   * @param moduleSize the width of each dot, from 1 to 16
+   * @returns this builder
+   * @throws RangeError if the text is empty, too long or not ASCII, or the size is out of range
+   */
+  qrCode(data: string, moduleSize = QR_MODULE_SIZE): this {
+    if (data.length === 0 || data.length > MAX_QR_DATA || !/^[ -~]+$/u.test(data)) {
+      throw new RangeError('A QR code holds between 1 and 300 printable ASCII characters');
+    }
+    if (!Number.isInteger(moduleSize) || moduleSize < 1 || moduleSize > MAX_QR_MODULE_SIZE) {
+      throw new RangeError(`Expected a QR module size between 1 and ${MAX_QR_MODULE_SIZE}, got ${moduleSize}`);
+    }
+    const stored = data.length + QR_STORE_HEADER;
+    this.#command(GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0);
+    this.#command(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, moduleSize);
+    this.#command(GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31);
+    this.#command(GS, 0x28, 0x6b, stored % 256, Math.floor(stored / 256), 0x31, 0x50, 0x30);
+    for (const character of data) {
+      this.#bytes.push(character.charCodeAt(0));
+    }
+    return this.#command(GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30);
   }
 
   /**
