@@ -103,12 +103,7 @@ test('gives a product up so a new one takes its code and name, and brings it bac
   await page.keyboard.press('Delete');
   await page.keyboard.press('Escape');
   await page.keyboard.press('F10');
-  try {
-    await expect(page.getByRole('heading', { name: 'Producto', exact: true })).toBeVisible();
-  } catch (error) {
-    console.log('DEBUG-E1-66', await page.locator('body').ariaSnapshot());
-    throw error;
-  }
+  await expect(page.getByRole('heading', { name: 'Producto', exact: true })).toBeVisible();
   await page.keyboard.press('F6');
   await expect(page.getByRole('heading', { name: 'Productos dados de baja' })).toBeVisible();
   const row = givenUpList.getByRole('row').filter({ hasText: HAMMER_NAME });
