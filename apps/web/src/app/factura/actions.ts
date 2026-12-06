@@ -19,7 +19,7 @@ import { normalizeTicketCode, parseTotalCents } from '@/lib/self-invoice/ticket-
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-// Per visitor address (ADR 0087): a person needs two challenges per invoice; the core limits each code on its own.
+// Per visitor address (ADR 0088): a person needs two challenges per invoice; the core limits each code on its own.
 const challenges = new FixedWindowLimiter(30, TEN_MINUTES_MS);
 const invoices = new FixedWindowLimiter(10, ONE_HOUR_MS);
 

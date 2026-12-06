@@ -8,7 +8,7 @@ const KINDS = new Set(['pdf', 'xml']);
 const MAX_LINK_LENGTH = 300;
 
 /**
- * Downloads the PDF or the XML of an invoice the portal stamped (ADR 0087): `/factura/archivo?tipo=pdf&enlace=...`.
+ * Downloads the PDF or the XML of an invoice the portal stamped (ADR 0088): `/factura/archivo?tipo=pdf&enlace=...`.
  * The signed link travels to the core, which alone can check it; the file comes back as an attachment.
  *
  * @param request the request of the browser

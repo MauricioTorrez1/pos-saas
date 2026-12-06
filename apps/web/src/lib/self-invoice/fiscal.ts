@@ -1,5 +1,5 @@
 /**
- * The fiscal data a buyer types in the self-invoicing portal (F2-01, ADR 0087) and the SAT rules it must follow
+ * The fiscal data a buyer types in the self-invoicing portal (F2-01, ADR 0088) and the SAT rules it must follow
  * (CFDI 4.0). The core checks the same rules again (`FiscalDataValidator`); this copy only lets the page point at a
  * mistake before anything is sent.
  */
