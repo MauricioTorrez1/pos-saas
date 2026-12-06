@@ -1198,8 +1198,24 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 28,
+    name: 'record_the_vat_basis_of_price_lists',
+    // Each item of a price list remembers whether its list was written with VAT or before it (E1-65, ADR 0088), so the
+    // comparator shows every cost with and without VAT at the rate of the product it is tied to instead of assuming 16 %.
+    // list_cost_e6 keeps meaning what E1-51 stored: the cost before VAT, taking out 16 % when the list included it. The
+    // lists imported before this migration take the choice the owner made for that supplier at import.
+    sql: `
+      ALTER TABLE supplier_catalog_item ADD COLUMN costs_include_vat INTEGER NOT NULL DEFAULT 0 CHECK (costs_include_vat IN (0, 1));
+
+      UPDATE supplier_catalog_item SET costs_include_vat = coalesce((
+        SELECT settings.costs_include_vat FROM supplier_price_list_settings AS settings
+        WHERE settings.tenant_id = supplier_catalog_item.tenant_id AND settings.supplier_id = supplier_catalog_item.supplier_id
+      ), 0);
+    `,
+  },
+  {
+    version: 29,
     name: 'create_customers',
-    // F2-04 and F2-05 (ADR 0087): the customers of the business, created at the counter even without internet. A customer
+    // F2-04 and F2-05 (ADR 0088): the customers of the business, created at the counter even without internet. A customer
     // holds personal data (LFPDPPP): nothing is kept without the accepted privacy notice, and a customer is never deleted,
     // only given up or, when the person asks, erased (every personal field emptied). The copy with the highest revision
     // wins between the register and the core. A sale and a quote may name the customer they were for.

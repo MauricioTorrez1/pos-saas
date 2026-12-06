@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 62 de 62 tareas hechas
+✅ 64 de 64 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -102,6 +102,8 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-61 · Retomar la caja sin corte de un día atrasado** (5 h) _(En revisión)_: si ayer se salió sin corte, al entrar se elige ayer y se retoma esa misma caja con su fondo para agregar lo que faltó y hacer su corte; un día ya cortado ofrece una captura suplementaria que suma al corte sin cambiarlo.
 - ✅ **E1-63 · Productos equivalentes entre catálogos** (8 h) _(En revisión)_: la caja propone qué artículos de distintos proveedores son el mismo producto aunque se escriban distinto («HSS» y «alta velocidad»), el dueño aprueba cada grupo y «Comparar precios» los muestra juntos por pieza; el lector de catálogos en papel acepta también PDF de hasta 4 hojas.
 - ✅ **E1-62 · Productos dados de baja liberan nombre y códigos** (4 h) _(En revisión)_: al dar de baja, los códigos quedan libres para un producto nuevo y se guardan en un historial; «Dados de baja» (F6 en el panel) lista lo dado de baja con quién, cuándo, precio, costo y existencia, y reactiva sin quitarle el código a nadie.
+- ✅ **E1-64 · Vender por importe lo que se pesa o se mide** (3 h) _(En revisión)_: en el diálogo de cantidad, F3 cambia a «Importe $»: la cajera escribe $10 y ve los kilos o metros que alcanzan y lo que se cobra, nunca más de lo pedido; la caja recuerda el modo de cada producto.
+- ✅ **E1-65 · Comparador de proveedores con IVA y más gráfico** (5 h) _(En revisión)_: «Comparar precios» muestra cada costo con IVA y, debajo, sin IVA a la tasa de cada producto; arriba dice cuánto se ahorra y qué proveedor es el más barato, cada producto es una gráfica de barras con el más barato en verde, y se filtra por ahorro, proveedor o «solo donde conviene cambiar».
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -220,4 +222,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 90 de 169 tareas hechas (389 h de 760 h) · ⚠️ 79 faltan (371 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 92 de 171 tareas hechas (397 h de 768 h) · ⚠️ 79 faltan (371 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
