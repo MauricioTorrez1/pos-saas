@@ -1,6 +1,7 @@
 import { isUnit } from '@pos-saas/money';
 
 import { MAX_BARCODES_PER_PRODUCT, type NewProductRequest, type ReactivateProductRequest, type UpdateProductRequest } from '../../shared/product-admin';
+import { parseUuid } from '../purchasing/purchasing-request';
 
 const MAX_PIN_LENGTH = 8;
 /** A text longer than this is not a name or a barcode, so it is refused before anything looks at it. */
@@ -128,6 +129,7 @@ export function parseNewProductRequest(value: unknown): NewProductRequest {
     initialStockMilli: request.initialStockMilli === null ? null : requireInteger(request.initialStockMilli, 'the initial stock'),
     isActive: request.isActive,
     ...(ownerPin === undefined ? {} : { ownerPin }),
+    ...(request.catalogItemId === undefined ? {} : { catalogItemId: parseUuid(request.catalogItemId, 'an item of a price list') }),
   };
 }
 
