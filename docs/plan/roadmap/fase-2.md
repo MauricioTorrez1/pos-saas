@@ -119,7 +119,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** E1-38 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué relación hay entre producto y proveedor? (2) ¿Dónde vive el último costo? (3) ¿Qué datos son sensibles?
 - **Entrevista:** (1) ¿Cómo modelas muchos a muchos con atributos? (2) ¿Qué es la carga perezosa?
-- **Hecho (en revisión, ADR 0088):** la caja ya tenía proveedores y varios códigos con costo por producto desde E1-44 (ADR 0059); F2-11 agrega días de crédito y de entrega, el módulo `purchasing` del núcleo (V20, con RLS) que guarda proveedores, códigos, pedidos enviados y niveles, y el regreso de cada proveedor a las cajas por el feed. Sin JPA: el núcleo usa `JdbcClient` como el resto de los módulos.
+- **Hecho (en revisión, ADR 0089):** la caja ya tenía proveedores y varios códigos con costo por producto desde E1-44 (ADR 0059); F2-11 agrega días de crédito y de entrega, el módulo `purchasing` del núcleo (V20, con RLS) que guarda proveedores, códigos, pedidos enviados y niveles, y el regreso de cada proveedor a las cajas por el feed. Sin JPA: el núcleo usa `JdbcClient` como el resto de los módulos.
 
 ### F2-12 · Órdenes de compra sugeridas
 - **Objetivo:** productos bajo el punto de reorden generan una sugerencia.
@@ -130,7 +130,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-11, F2-16 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es el punto de reorden? (2) ¿Qué pasa con negativos? (3) ¿Quién aprueba la orden?
 - **Entrevista:** (1) ¿Cómo programas tareas en varios nodos? (2) ¿Cómo pruebas tareas programadas?
-- **Hecho (en revisión, ADR 0088):** sin tarea programada; la sugerencia se calcula en la caja porque vende sin internet. Punto de reorden entre mínimo y máximo (urgente en el mínimo), «Reorden» (F4 en el pedido) agrupa por el proveedor más barato con la venta diaria de 30 días y crea los borradores de E1-44 por proveedor; el dueño los revisa y envía. Los niveles viajan con `reorder_level.set`. La captura en bloque de mínimos y máximos queda en F2-16.
+- **Hecho (en revisión, ADR 0089):** sin tarea programada; la sugerencia se calcula en la caja porque vende sin internet. Punto de reorden entre mínimo y máximo (urgente en el mínimo), «Reorden» (F4 en el pedido) agrupa por el proveedor más barato con la venta diaria de 30 días y crea los borradores de E1-44 por proveedor; el dueño los revisa y envía. Los niveles viajan con `reorder_level.set`. La captura en bloque de mínimos y máximos queda en F2-16.
 
 ### F2-13 · Recepción de mercancía
 - **Objetivo:** una recepción parcial crea movimientos y actualiza costo.

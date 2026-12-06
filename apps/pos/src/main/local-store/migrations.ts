@@ -1214,8 +1214,20 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 29,
+    name: 'find_price_list_items_by_code',
+    // A new product whose code is in a supplier's list is offered the link to that item (E1-66, ADR 0088). The barcode of a
+    // list was only read to link at import time; now it is kept, and both codes are looked up across every supplier.
+    sql: `
+      ALTER TABLE supplier_catalog_item ADD COLUMN barcode TEXT CHECK (barcode IS NULL OR length(trim(barcode)) BETWEEN 1 AND 64);
+
+      CREATE INDEX supplier_catalog_item_by_code ON supplier_catalog_item (tenant_id, supplier_code);
+      CREATE INDEX supplier_catalog_item_by_barcode ON supplier_catalog_item (tenant_id, barcode) WHERE barcode IS NOT NULL;
+    `,
+  },
+  {
+    version: 30,
     name: 'add_supplier_terms_and_reorder_points',
-    // What the owner needs to plan purchases (F2-11, F2-12, ADR 0088). A supplier says how many days of credit it gives (0 is
+    // What the owner needs to plan purchases (F2-11, F2-12, ADR 0089). A supplier says how many days of credit it gives (0 is
     // cash on delivery) and how many days its deliveries take, when known. A product may have a reorder point between its
     // minimum and its maximum: at or below it an order is suggested, and at or below the minimum it is urgent. Without one, the
     // minimum is the reorder point, which is how every level written before this migration keeps working.

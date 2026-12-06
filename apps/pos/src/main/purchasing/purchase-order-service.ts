@@ -389,7 +389,7 @@ export class PurchaseOrderService {
 
   /**
    * Sets when a product counts as low and how far to fill it. It is audited and sent to the core as `reorder_level.set` in the
-   * same transaction (F2-11, ADR 0088).
+   * same transaction (F2-11, ADR 0089).
    *
    * @param request the product, the levels and the PIN of an owner when a cashier asks
    * @returns `saved` with the product as the order screen shows it, or why nothing was written

@@ -2610,6 +2610,28 @@ kbd {
   border-radius: 999px;
 }
 
+/* E1-66: the items of the price lists that have the code of a new product. */
+.catalog-matches {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+
+.catalog-matches label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.catalog-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 /* Reorder report (F2-12): one section per supplier, and the products at or below the minimum stand out. */
 .reorder-group {
   margin-block: 0.75rem 1.25rem;

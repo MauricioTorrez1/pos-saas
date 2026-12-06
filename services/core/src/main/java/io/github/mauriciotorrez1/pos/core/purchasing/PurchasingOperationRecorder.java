@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stores what the register uploads about purchasing (F2-11, F2-12, ADR 0059 and ADR 0088): a supplier, the codes it gives
+ * Stores what the register uploads about purchasing (F2-11, F2-12, ADR 0059 and ADR 0089): a supplier, the codes it gives
  * to a product, an order it sent and the reorder levels of a product. Each one is audited in the same transaction, and a
  * supplier is announced to every register through the feed of changes.
  */

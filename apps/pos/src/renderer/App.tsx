@@ -449,6 +449,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         onOpenAdmin={openAdmin}
         {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboard })}
         {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrders, purchasingApi })}
+        {...(catalogApi === undefined ? {} : { catalogApi })}
         {...(missingApi === undefined ? {} : { onOpenMissingItems: openMissing })}
         {...(quotesApi === undefined ? {} : { onOpenQuotes: openQuotes, incomingQuote, onIncomingQuoteTaken: takeIncomingQuote, onQuoteSold: markQuoteSold })}
         onCashChanged={refreshCash}

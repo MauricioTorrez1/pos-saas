@@ -160,6 +160,7 @@ const supplierCatalogApi: SupplierCatalogApi = {
   compareItems: (text) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.compareItems, text),
   confirmCart: (request) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.confirmCart, request),
   exportCartPdf: (request) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.exportCartPdf, request),
+  findCodeMatches: (code) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.findCodeMatches, code),
   equivalences: equivalenceApi,
 };
 

@@ -352,7 +352,7 @@
     "nullable_unit_cost_e6": { "oneOf": [{ "$ref": "#/$defs/unit_cost_e6" }, { "type": "null" }] },
 
     "supplier_upserted": {
-      "description": "The register added or changed a supplier (E1-44, ADR 0059), or gave it up with isActive false: the core hides it from new orders and never deletes it, because sent orders point at it. It is the whole state of the supplier, so the core stores the one with the highest revision. The name is unique per business ignoring capitals. savedBy is who asked and authorizedBy the owner who approved (the same person when the owner did it). paymentTermsDays (0 is cash on delivery) and leadTimeDays (null when unknown) arrived with F2-11 (ADR 0088): a register that does not send them leaves the core with 0 and null.",
+      "description": "The register added or changed a supplier (E1-44, ADR 0059), or gave it up with isActive false: the core hides it from new orders and never deletes it, because sent orders point at it. It is the whole state of the supplier, so the core stores the one with the highest revision. The name is unique per business ignoring capitals. savedBy is who asked and authorizedBy the owner who approved (the same person when the owner did it). paymentTermsDays (0 is cash on delivery) and leadTimeDays (null when unknown) arrived with F2-11 (ADR 0089): a register that does not send them leaves the core with 0 and null.",
       "type": "object",
       "additionalProperties": false,
       "required": ["supplierId", "name", "contact", "notes", "isActive", "revision", "savedBy", "authorizedBy"],
@@ -371,7 +371,7 @@
     },
     "days": { "type": "integer", "minimum": 0, "maximum": 365 },
     "reorder_level_set": {
-      "description": "The register set when a product is reordered and how far to fill it (F2-11, F2-12, ADR 0088). minimumMilli is the safety stock, reorderPointMilli the stock at which an order is suggested (null means the minimum), and maximumMilli how far to fill (null means twice the reorder point). minimumMilli null removes the levels, and then the other two are null too. minimum <= reorderPoint < maximum is a rule of the register that the core checks again.",
+      "description": "The register set when a product is reordered and how far to fill it (F2-11, F2-12, ADR 0089). minimumMilli is the safety stock, reorderPointMilli the stock at which an order is suggested (null means the minimum), and maximumMilli how far to fill (null means twice the reorder point). minimumMilli null removes the levels, and then the other two are null too. minimum <= reorderPoint < maximum is a rule of the register that the core checks again.",
       "type": "object",
       "additionalProperties": false,
       "required": ["productId", "minimumMilli", "reorderPointMilli", "maximumMilli", "savedBy", "authorizedBy"],

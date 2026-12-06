@@ -1,5 +1,5 @@
 -- F2-11 and F2-12: the suppliers, the codes they give to the products, the orders the register sent and the reorder
--- levels, as the register uploads them (ADR 0059, ADR 0088). The register is where they are born and where the
+-- levels, as the register uploads them (ADR 0059, ADR 0089). The register is where they are born and where the
 -- suggestion is calculated, because it works with no internet; the core keeps them for the owner panel, for other
 -- registers and for the reception and the accounts payable of F2-13 and F2-14.
 

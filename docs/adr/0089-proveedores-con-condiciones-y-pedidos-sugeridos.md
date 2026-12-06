@@ -1,4 +1,4 @@
-# ADR 0088: Proveedores con condiciones que viajan al núcleo y pedidos sugeridos calculados en la caja
+# ADR 0089: Proveedores con condiciones que viajan al núcleo y pedidos sugeridos calculados en la caja
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta F2-11 y F2-12. Se apoya en los ADR 0001 (monolito modular), 0011 (dinero en enteros), 0040 (outbox de la caja), 0046 (recepción idempotente en el núcleo), 0048 (cambios hacia la caja con cursor) y 0059 (pedido al proveedor en la caja), y cambia el plan que el ADR 0059 dejó para F2-12.
 
