@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /**
  * Cleans and checks what was typed for a customer. The register applies the same rules in TypeScript, and the shared
- * JSON Schema checks the shape of what it sends (ADR 0087). The fiscal rules are the ones an invoice uses, so a customer
+ * JSON Schema checks the shape of what it sends (ADR 0088). The fiscal rules are the ones an invoice uses, so a customer
  * saved here can always be invoiced.
  */
 final class CustomerRules {

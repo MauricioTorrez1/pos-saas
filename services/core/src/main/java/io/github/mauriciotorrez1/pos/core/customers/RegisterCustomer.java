@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * The whole state of a customer as a register sent it in a {@code customer.upserted} operation (ADR 0087).
+ * The whole state of a customer as a register sent it in a {@code customer.upserted} operation (ADR 0088).
  *
  * @param id                   the customer
  * @param draft                its data; ignored when it is erased

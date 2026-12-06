@@ -692,3 +692,11 @@ textarea[aria-invalid='true'] {
     position: static;
   }
 }
+
+/* A checkbox with its words beside it (customers, ADR 0088). */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}

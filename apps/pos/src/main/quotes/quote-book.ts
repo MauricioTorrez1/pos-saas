@@ -52,6 +52,7 @@ interface QuoteRow {
   readonly folio: number;
   readonly customer_name: string | null;
   readonly customer_phone: string | null;
+  readonly customer_id: string | null;
   readonly notes: string | null;
   readonly valid_until: string;
   readonly created_by: string;
@@ -159,11 +160,11 @@ export class QuoteBook {
     this.#findByKey = store.prepare('SELECT id FROM quote WHERE tenant_id = ? AND idempotency_key = ?');
     this.#nextFolio = store.prepare('SELECT coalesce(max(folio), 0) + 1 AS next FROM quote WHERE tenant_id = ?');
     this.#insertQuote = store.prepare(`
-      INSERT INTO quote (id, tenant_id, folio, idempotency_key, customer_name, customer_phone, notes, valid_until, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO quote (id, tenant_id, folio, idempotency_key, customer_name, customer_phone, notes, valid_until, created_by, created_at, updated_at, customer_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#updateQuote = store.prepare(`
-      UPDATE quote SET customer_name = ?, customer_phone = ?, notes = ?, valid_until = ?, updated_at = ? WHERE tenant_id = ? AND id = ?
+      UPDATE quote SET customer_name = ?, customer_phone = ?, notes = ?, valid_until = ?, updated_at = ?, customer_id = ? WHERE tenant_id = ? AND id = ?
     `);
     this.#deleteLines = store.prepare('DELETE FROM quote_line WHERE tenant_id = ? AND quote_id = ?');
     this.#insertLine = store.prepare(`
@@ -176,7 +177,7 @@ export class QuoteBook {
     `);
     this.#insertPrint = store.prepare('INSERT INTO quote_print (id, tenant_id, quote_id, printed_by, printed_at) VALUES (?, ?, ?, ?, ?)');
     this.#quote = store.prepare(`
-      SELECT q.id, q.folio, q.customer_name, q.customer_phone, q.notes, q.valid_until, q.created_by, u.name AS created_by_name,
+      SELECT q.id, q.folio, q.customer_name, q.customer_phone, q.customer_id, q.notes, q.valid_until, q.created_by, u.name AS created_by_name,
         q.created_at, q.updated_at, ${LATEST_STATUS} AS status,
         (SELECT sale_id FROM quote_status s WHERE s.quote_id = q.id AND s.sale_id IS NOT NULL) AS sale_id,
         (SELECT count(*) FROM quote_print p WHERE p.quote_id = q.id) AS times_printed
@@ -237,11 +238,11 @@ export class QuoteBook {
       const id = previous?.id ?? uuidV7(this.#now().getTime());
       if (previous === null) {
         const { next: folio } = this.#nextFolio.get(this.#tenantId) as { next: number };
-        this.#insertQuote.run(id, this.#tenantId, folio, request.idempotencyKey, details.customerName, details.customerPhone, details.notes, request.validUntil, user.id, now, now);
+        this.#insertQuote.run(id, this.#tenantId, folio, request.idempotencyKey, details.customerName, details.customerPhone, details.notes, request.validUntil, user.id, now, now, request.customerId ?? null);
         const note = request.duplicatedFrom == null ? null : `Copia de ${this.get(request.duplicatedFrom)?.folio ?? 'otra cotización'}`;
         this.#appendStatus(id, 'draft', null, note, user.id, now);
       } else {
-        this.#updateQuote.run(details.customerName, details.customerPhone, details.notes, request.validUntil, now, this.#tenantId, id);
+        this.#updateQuote.run(details.customerName, details.customerPhone, details.notes, request.validUntil, now, request.customerId ?? null, this.#tenantId, id);
         this.#deleteLines.run(this.#tenantId, id);
       }
       lines.forEach((line, index) => {
@@ -305,6 +306,7 @@ export class QuoteBook {
       folio: formatQuoteFolio(row.folio),
       customerName: row.customer_name,
       customerPhone: row.customer_phone,
+      customerId: row.customer_id,
       notes: row.notes,
       validUntil: row.valid_until,
       createdAt: row.created_at,

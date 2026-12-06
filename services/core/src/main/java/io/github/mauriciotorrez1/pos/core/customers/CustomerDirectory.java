@@ -22,7 +22,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The customers of the current business (F2-04, ADR 0087). Every change is written with its audit entry and its
+ * The customers of the current business (F2-04, ADR 0088). Every change is written with its audit entry and its
  * announcement to the registers in one transaction. The audit entry names the fields that changed and never their
  * values, because they are personal data (OWASP Logging, LFPDPPP). A customer is never deleted: it is given up or erased.
  */
@@ -223,7 +223,7 @@ public class CustomerDirectory {
     }
 
     /**
-     * Stores the state of a customer that a register sent (ADR 0087). The copy with the higher revision wins; on a tie or
+     * Stores the state of a customer that a register sent (ADR 0088). The copy with the higher revision wins; on a tie or
      * an older revision the core keeps its own copy and publishes it again, so the register that sent the old one
      * converges. An erased customer stays erased whatever arrives.
      *

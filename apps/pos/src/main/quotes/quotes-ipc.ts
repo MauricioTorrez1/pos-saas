@@ -73,7 +73,7 @@ function parseLine(value: unknown): QuoteLineInput {
  * @throws TypeError if it is not shaped as one
  */
 export function parseSaveQuoteRequest(value: unknown): SaveQuoteRequest {
-  const { quoteId, idempotencyKey, customerName, customerPhone, notes, validUntil, lines, duplicatedFrom } = record(value);
+  const { quoteId, idempotencyKey, customerName, customerPhone, customerId, notes, validUntil, lines, duplicatedFrom } = record(value);
   if (typeof validUntil !== 'string' || validUntil.length > 10) {
     throw new TypeError('Expected the last valid day as YYYY-MM-DD');
   }
@@ -85,6 +85,7 @@ export function parseSaveQuoteRequest(value: unknown): SaveQuoteRequest {
     idempotencyKey: requireId(idempotencyKey),
     customerName: optionalText(customerName),
     customerPhone: optionalText(customerPhone),
+    customerId: customerId === null || customerId === undefined ? null : requireId(customerId),
     notes: optionalText(notes),
     validUntil,
     lines: lines.map(parseLine),

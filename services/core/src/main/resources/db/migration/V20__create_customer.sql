@@ -1,4 +1,4 @@
--- F2-04 and F2-05: the customers of a business, their privacy notice and the sales they made (ADR 0087).
+-- F2-04 and F2-05: the customers of a business, their privacy notice and the sales they made (ADR 0088).
 -- A customer holds personal data (LFPDPPP): it needs the accepted privacy notice before anything is kept, the panel
 -- shows the fiscal data only to the owner and the manager, and the audit log records which fields changed, never their
 -- values. A customer is never deleted, because sales point at it: it is given up (is_active false) or, when the person

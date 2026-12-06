@@ -18,6 +18,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // invoice.issue: the owner and the manager (ADR 0080).
   { prefix: '/invoices', roles: ['owner', 'manager'] },
   { prefix: '/settings', roles: ['owner'] },
+  // customer.private.read: the owner and the manager read and change customers; only the owner erases (ADR 0088).
+  { prefix: '/customers', roles: ['owner', 'manager'] },
 ];
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

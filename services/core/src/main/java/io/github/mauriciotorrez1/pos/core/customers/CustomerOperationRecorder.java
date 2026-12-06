@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Stores the customers that a register creates or changes without internet (F2-04, ADR 0087). The shared schema already
+ * Stores the customers that a register creates or changes without internet (F2-04, ADR 0088). The shared schema already
  * checked the shape; a customer that breaks a rule of the core goes to quarantine instead of being half stored.
  */
 @Component

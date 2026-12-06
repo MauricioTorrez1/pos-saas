@@ -512,7 +512,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         <CustomersDialog api={customersApi} user={user} onClose={() => setIsViewingCustomers(false)} />
       )}
       {isViewingQuotes && !hasPendingSales && quotesApi !== undefined && (
-        <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} onConvert={convertQuote} onClose={closeQuotes} />
+        <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
       )}
       {isReturning && !hasPendingSales && <ReturnDialog posApi={posApi} user={user} onReturned={refreshCash} onClose={closeReturns} />}
       {exitCut !== undefined && !hasPendingSales && cash !== null && (
