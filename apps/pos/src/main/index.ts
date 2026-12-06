@@ -194,10 +194,12 @@ async function start(): Promise<void> {
   });
   const prices = new PriceChangeService(store, LOCAL_TENANT_ID, auth, catalog, new AuditLog(store, LOCAL_TENANT_ID));
   const inventory = new InventoryService(store, LOCAL_TENANT_ID, auth, new StockStore(store, LOCAL_TENANT_ID), new AuditLog(store, LOCAL_TENANT_ID), catalog);
-  const products = new ProductService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new ProductReader(store, LOCAL_TENANT_ID), catalog, inventory);
+  const suppliers = new SupplierService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
+  const supplierCatalog = new SupplierCatalogService(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID), suppliers);
+  // A new product whose code is in a supplier's list can be linked to that item as it is created (E1-66).
+  const products = new ProductService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new ProductReader(store, LOCAL_TENANT_ID), catalog, inventory, supplierCatalog);
   const dashboard = new DashboardService(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)));
   const productReader = new ProductReader(store, LOCAL_TENANT_ID);
-  const suppliers = new SupplierService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
   const orders = new PurchaseOrderService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), suppliers, productReader, catalog);
   const exporter = new OrderExporter(
     auth,
@@ -248,7 +250,7 @@ async function start(): Promise<void> {
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     },
     supplierCatalog: {
-      catalog: new SupplierCatalogService(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID), suppliers),
+      catalog: supplierCatalog,
       pickFile: (title) => pickPath(['openFile'], title),
       // Without POS_ANALYTICS_URL and POS_ANALYTICS_TOKEN the matcher works with its rules only, without internet.
       equivalences: new CatalogEquivalenceService(

@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 
 import type { UserSummary } from '../../shared/auth';
+import { MAX_BARCODE_LENGTH } from '../../shared/product-admin';
 import {
   MAX_CART_LINES,
   PRICE_LIST_FIELDS,
@@ -51,6 +52,13 @@ function asRecord(value: unknown, description: string): Record<string, unknown> 
     throw new TypeError(`Expected ${description}`);
   }
   return value as Record<string, unknown>;
+}
+
+function requireCode(value: unknown): string {
+  if (typeof value !== 'string' || value.length > MAX_BARCODE_LENGTH) {
+    throw new TypeError(`Expected a code of at most ${MAX_BARCODE_LENGTH} characters`);
+  }
+  return value;
 }
 
 function requireText(value: unknown, description: string): string {
@@ -227,6 +235,7 @@ export function registerSupplierCatalogHandlers(answerSignedIn: AnswerSignedInWi
   answerOwner(SUPPLIER_CATALOG_CHANNELS.compareItems, (value): ComparisonGroup[] => catalog.compare(requireText(value, 'words to compare')));
   answerOwner(SUPPLIER_CATALOG_CHANNELS.confirmCart, (value): ConfirmCartResult => confirmCart(parseCartRequest(value).lines, services));
   answerOwner(SUPPLIER_CATALOG_CHANNELS.exportCartPdf, (value): Promise<ExportCartResult> => exportCartPdf(parseCartRequest(value).lines, services));
+  answerOwner(SUPPLIER_CATALOG_CHANNELS.findCodeMatches, (value): CatalogItem[] => catalog.codeMatches(requireCode(value)));
   if (services.equivalences !== undefined) {
     registerEquivalenceHandlers(answerSignedIn, refuse, services.equivalences);
   }

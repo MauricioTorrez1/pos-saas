@@ -75,7 +75,7 @@
     },
 
     "sale_completed": {
-      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0088).",
+      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0089).",
       "type": "object",
       "additionalProperties": false,
       "required": ["saleId", "folio", "cashSessionId", "cashierId", "completedAt", "subtotalCents", "taxCents", "totalCents", "lines", "payments"],
@@ -435,7 +435,7 @@
     },
 
     "customer_upserted": {
-      "description": "The register added or changed a customer (F2-04, ADR 0088). It is the whole state of the customer, so the core keeps the one with the highest revision and, on a tie or an older revision, keeps its own copy and publishes it again. A customer is never deleted: it is given up (isActive false) or, when the person asks for it under the LFPDPPP, erased: every personal field is gone and the name becomes a placeholder, but the sales keep pointing at the id. Personal data travels only to the core of the same business. savedBy is who saved it and authorizedBy the owner who approved a change that needs one (null when none was needed).",
+      "description": "The register added or changed a customer (F2-04, ADR 0089). It is the whole state of the customer, so the core keeps the one with the highest revision and, on a tie or an older revision, keeps its own copy and publishes it again. A customer is never deleted: it is given up (isActive false) or, when the person asks for it under the LFPDPPP, erased: every personal field is gone and the name becomes a placeholder, but the sales keep pointing at the id. Personal data travels only to the core of the same business. savedBy is who saved it and authorizedBy the owner who approved a change that needs one (null when none was needed).",
       "type": "object",
       "additionalProperties": false,
       "required": ["customerId", "name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacy", "revision", "savedBy", "authorizedBy"],

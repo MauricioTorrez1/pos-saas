@@ -46,7 +46,7 @@ export interface ReviewResolutionState {
   readonly resolvedAt: string;
 }
 
-/** A customer as the core keeps it (F2-04, ADR 0088). Its id is the `entityId`; an erased one arrives with its personal fields empty. */
+/** A customer as the core keeps it (F2-04, ADR 0089). Its id is the `entityId`; an erased one arrives with its personal fields empty. */
 export interface CustomerState {
   readonly name: string;
   readonly phone: string | null;

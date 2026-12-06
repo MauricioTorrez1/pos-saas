@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-05 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-06 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 64 de 64 tareas hechas
+✅ 65 de 65 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -104,6 +104,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-62 · Productos dados de baja liberan nombre y códigos** (4 h) _(En revisión)_: al dar de baja, los códigos quedan libres para un producto nuevo y se guardan en un historial; «Dados de baja» (F6 en el panel) lista lo dado de baja con quién, cuándo, precio, costo y existencia, y reactiva sin quitarle el código a nadie.
 - ✅ **E1-64 · Vender por importe lo que se pesa o se mide** (3 h) _(En revisión)_: en el diálogo de cantidad, F3 cambia a «Importe $»: la cajera escribe $10 y ve los kilos o metros que alcanzan y lo que se cobra, nunca más de lo pedido; la caja recuerda el modo de cada producto.
 - ✅ **E1-65 · Comparador de proveedores con IVA y más gráfico** (5 h) _(En revisión)_: «Comparar precios» muestra cada costo con IVA y, debajo, sin IVA a la tasa de cada producto; arriba dice cuánto se ahorra y qué proveedor es el más barato, cada producto es una gráfica de barras con el más barato en verde, y se filtra por ahorro, proveedor o «solo donde conviene cambiar».
+- ✅ **E1-66 · Vincular un producto nuevo con la lista del proveedor** (3 h) _(En revisión)_: al dar de alta un producto cuyo código está en una lista ya importada, la caja pregunta «¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo con IVA y deja el producto ligado a ese proveedor con su código.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -121,13 +122,13 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 2 de 24 tareas hechas · ⚠️ 22 faltan (96 h)
+✅ 4 de 24 tareas hechas · ⚠️ 20 faltan (89 h)
 
 - ⚠️ **F2-01 · Portal de autofactura** (6 h): un cliente factura su ticket con folio y datos fiscales.
 - ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
 - ⚠️ **F2-03 · Complementos de pago** (5 h): una factura a crédito emite complemento al pagarse.
-- ⚠️ **F2-04 · Clientes y aviso de privacidad** (5 h): se guardan datos fiscales con aviso de privacidad y acceso restringido.
-- ⚠️ **F2-05 · Historial del cliente** (2 h): se consultan compras y facturas de un cliente.
+- ✅ **F2-04 · Clientes y aviso de privacidad** (5 h) _(En revisión)_: se guardan datos fiscales con aviso de privacidad y acceso restringido.
+- ✅ **F2-05 · Historial del cliente** (2 h) _(En revisión)_: se consultan compras y facturas de un cliente.
 - ⚠️ **F2-06 · Club de maestros** (5 h): un maestro compra con su lista y acumula puntos.
 - ✅ **F2-07 · Cotizaciones** (5 h) _(En revisión)_: una cotización vigente se convierte en venta, desde un panel propio que también la imprime, la duplica y la cancela.
 - ⚠️ **F2-08 · Apartados** (5 h): un anticipo reserva mercancía y registra el saldo.
@@ -222,4 +223,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 92 de 171 tareas hechas (397 h de 768 h) · ⚠️ 79 faltan (371 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 95 de 172 tareas hechas (407 h de 771 h) · ⚠️ 77 faltan (364 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
