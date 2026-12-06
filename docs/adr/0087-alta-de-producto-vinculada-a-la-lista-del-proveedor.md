@@ -1,4 +1,4 @@
-# ADR 0086: Un producto nuevo con el código de una lista de proveedor se ofrece vincular
+# ADR 0087: Un producto nuevo con el código de una lista de proveedor se ofrece vincular
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta E1-66. Se apoya en los ADR 0011 (escalas del dinero), 0057 (alta de productos en la caja), 0067 (proveedores en el producto), 0068 (listas de precios de proveedores), 0074 (modificar el proveedor de un producto) y 0084 (productos dados de baja liberan sus códigos).
 
@@ -30,4 +30,4 @@ El dueño dijo: «Que si tengo ya catálogos cargados y doy de alta un nuevo pro
 ## Consecuencias
 - Dar de alta un producto que ya viene en una lista toma un Enter para quedar con su costo y su proveedor, listo para «Pedir más» y para «Comparar precios».
 - Pendiente (no se hizo en E1-66): **revisar al revés al importar una lista**, es decir, proponer al importar los artículos cuyo código tienen productos creados sin vínculo. Hoy la importación ya liga por código de barras del producto y por código del proveedor; faltaría una pantalla para confirmar los casos dudosos.
-- Las listas importadas antes de la caja 0.2.16 no coinciden por código de barras hasta que se vuelvan a importar.
+- Las listas importadas antes de la caja 0.2.17 no coinciden por código de barras hasta que se vuelvan a importar.

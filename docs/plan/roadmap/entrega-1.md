@@ -666,12 +666,22 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar el día de una sesión en una columna en lugar de calcularlo en cada consulta? (2) ¿Cómo corriges un registro inmutable, como un corte de caja, sin editarlo?
 
+### E1-64 · Vender por importe lo que se pesa o se mide
+- **Objetivo:** cuando el cliente pide «$10 de estopa», la cajera escribe el importe y la caja muestra los kilos (o metros, o litros) que alcanzan y lo que se cobra, sin pasarse de lo pedido; F3 cambia entre cantidad e importe y la caja recuerda el modo de cada producto.
+- **Conceptos:** [Redondeo hacia abajo con tope], [Inversa de una función con redondeo], [Casos de contrato compartidos], [Preferencia local contra dato del negocio]
+- **Claude / tú:** Claude escribe la regla en TypeScript y Java, los casos compartidos, el diálogo con los dos modos y las pruebas. Tú vendes $10 de estopa y $20 de alambre en la tienda y revisas que la cantidad cuadre con la báscula.
+- **Pruebas:** casos de contrato (ejemplo de la estopa, metros, litros, precio especial, precio único, piezas, rechazos) en Vitest y en Java; Vitest de la lectura del importe, los mensajes, que nunca cobre de más, la memoria del modo y el diálogo con F3; Playwright de vender $10 de clavo y revisar 0.222 kg y $9.99.
+- **Criterios:** ADR 0086; nunca se cobra más de lo pedido; la línea sigue siendo cantidad × precio; respeta el precio especial de la línea; rechaza cero, negativos y lo que no alcanza 0.001 de la unidad con un mensaje claro; dinero en enteros.
+- **Depende de:** E1-08, E1-48 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Cómo inviertes `redondeo_mitad_arriba(p × q / 100000)` para hallar la q más grande que no pasa un importe? (2) ¿Por qué guardar la cantidad y no el importe que pidió el cliente?
+
 ### E1-66 · Vincular un producto nuevo con la lista del proveedor que tiene su código
 - **Objetivo:** al dar de alta un producto (desde la venta o con F5), si su código de barras o interno está en una lista de proveedor ya importada, la caja avisa «Este código pertenece a «…» del catálogo de … (lista del …), costo $X con IVA. ¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo y deja el producto ligado a ese proveedor con su código; con varias listas, el dueño elige una o ninguna.
 - **Conceptos:** [Búsqueda por código entre catálogos], [Una sola transacción para el alta y el vínculo], [Volver a validar en el servidor lo que ofreció la pantalla], [Costo por unidad base con enteros], [No pisar lo que tecleó la persona]
 - **Claude / tú:** Claude escribe la migración local 28 (código de barras de la lista e índices), la búsqueda, el vínculo dentro del alta, la alerta, el ADR y las pruebas. Tú das de alta en la tienda un producto que venga en una lista real y revisas proveedor y costo.
 - **Pruebas:** Vitest de la búsqueda (código de barras, código del proveedor sin mayúsculas, varios proveedores, proveedor inactivo, artículo de un producto a la venta, artículo de un producto dado de baja cuyo código quedó libre), del vínculo (artículo, código del proveedor con costo por pieza, bitácora, la lista siguiente lo vuelve a ligar, `catalog_item_gone` sin escribir nada), del canal solo para el dueño, del costo con IVA y de la alerta (Sí, No, elegir entre varias); Playwright de importar una lista con IVA, escanear un código que no existe, contestar «Sí» y ver costo y proveedor, y contestar «No» con otro código.
-- **Criterios:** ADR 0086; dinero en enteros; nada se escribe hasta guardar y todo en una transacción; solo el dueño ve los costos de las listas; nunca se reemplaza un nombre tecleado.
+- **Criterios:** ADR 0087; dinero en enteros; nada se escribe hasta guardar y todo en una transacción; solo el dueño ve los costos de las listas; nunca se reemplaza un nombre tecleado.
 - **Depende de:** E1-42, E1-51, E1-62 · **Estimación:** 3 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué volver a leer el artículo en el servicio si la pantalla ya lo encontró? (2) ¿Qué ganas al escribir el producto y su vínculo en la misma transacción en lugar de en dos llamadas?

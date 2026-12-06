@@ -20,7 +20,7 @@ import { MiscItemDialog, type MiscItem } from './MiscItemDialog';
 import { QuantityDialog } from './QuantityDialog';
 import { needsMeasuring } from './quantity-entry';
 import { SaleLines } from './SaleLines';
-import { EMPTY_SALE, saleReducer } from './sale-state';
+import { EMPTY_SALE, saleReducer, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
 import { ScanDetector } from './scan-detector';
 import { SearchResults, resultOptionId, SEARCH_RESULTS_ID } from './SearchResults';
@@ -714,8 +714,23 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           }}
         />
       )}
-      {measuring !== null && <QuantityDialog product={measuring} onConfirm={confirmQuantity} onCancel={() => setMeasuring(null)} />}
+      {measuring !== null && (
+        <QuantityDialog product={atChargedPrice(measuring, sale)} onConfirm={confirmQuantity} onCancel={() => setMeasuring(null)} />
+      )}
       {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} />}
     </main>
   );
+}
+
+/**
+ * A product at the price the sale charges it: a line that already has it keeps its special price, so the quantity
+ * dialog shows the amount, and turns an amount into a quantity, at that price (E1-64).
+ *
+ * @param product the product as the catalog has it
+ * @param sale the sale being rung up
+ * @returns the product, with the price of its line if the sale has one
+ */
+function atChargedPrice(product: CatalogProduct, sale: SaleState): CatalogProduct {
+  const line = sale.lines.find((current) => current.product.id === product.id);
+  return line === undefined || line.product.unitPriceE4 === product.unitPriceE4 ? product : { ...product, unitPriceE4: line.product.unitPriceE4 };
 }

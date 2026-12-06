@@ -971,6 +971,16 @@ kbd {
   font-size: 2.2rem;
 }
 
+.entry-modes {
+  align-items: center;
+}
+
+.entry-modes-hint {
+  padding: 0 0.6rem;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
 .quantity-price,
 .payment-folio,
 .dashboard-period {

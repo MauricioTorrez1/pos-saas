@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import amountSumCases from "../cases/amount-sum.json" with { type: "json" };
 import lineAmountCases from "../cases/line-amount.json" with { type: "json" };
 import lineTaxCases from "../cases/line-tax.json" with { type: "json" };
+import quantityForAmountCases from "../cases/quantity-for-amount.json" with { type: "json" };
 import saleTotalsCases from "../cases/sale-totals.json" with { type: "json" };
 import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
 import syncPushCases from "../cases/sync-push.json" with { type: "json" };
@@ -11,6 +12,7 @@ import textInputCases from "../cases/text-input.json" with { type: "json" };
 import amountSumSchema from "../schemas/amount-sum-cases.schema.json" with { type: "json" };
 import lineAmountSchema from "../schemas/line-amount-cases.schema.json" with { type: "json" };
 import lineTaxSchema from "../schemas/line-tax-cases.schema.json" with { type: "json" };
+import quantityForAmountSchema from "../schemas/quantity-for-amount-cases.schema.json" with { type: "json" };
 import saleTotalsSchema from "../schemas/sale-totals-cases.schema.json" with { type: "json" };
 import syncPullQuerySchema from "../schemas/sync-pull-query.schema.json" with { type: "json" };
 import syncPullResponseSchema from "../schemas/sync-pull-response.schema.json" with { type: "json" };
@@ -26,6 +28,7 @@ const validateTextInputCases = ajv.compile(textInputSchema);
 const validateAmountSumCases = ajv.compile(amountSumSchema);
 const validateLineTaxCases = ajv.compile(lineTaxSchema);
 const validateSaleTotalsCases = ajv.compile(saleTotalsSchema);
+const validateQuantityForAmountCases = ajv.compile(quantityForAmountSchema);
 const validateSyncPushRequest = ajv.compile(syncPushRequestSchema);
 const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
@@ -36,6 +39,7 @@ describe.each([
   ["amount sum cases", validateAmountSumCases, amountSumCases],
   ["line tax cases", validateLineTaxCases, lineTaxCases],
   ["sale totals cases", validateSaleTotalsCases, saleTotalsCases],
+  ["quantity for amount cases", validateQuantityForAmountCases, quantityForAmountCases],
 ])("%s", (_description, validate, cases) => {
   test("follow their schema", () => {
     const isValid = validate(cases);
@@ -56,6 +60,20 @@ describe("text input schema", () => {
     const file = { values: [{ ...validValue, ...change }], rejections: textInputCases.rejections };
 
     expect(validateTextInputCases(file)).toBe(false);
+  });
+});
+
+describe("quantity for amount schema", () => {
+  const validConversion = quantityForAmountCases.conversions[0]!;
+
+  test.each([
+    ["a zero amount in a conversion that must succeed", { amount_cents: 0 }],
+    ["a zero price in a conversion that must succeed", { unit_price_e4: 0 }],
+    ["an expected quantity with decimals", { expected_quantity_milli: 2.5 }],
+  ])("rejects %s", (_description, change) => {
+    const file = { conversions: [{ ...validConversion, ...change }], rejections: quantityForAmountCases.rejections };
+
+    expect(validateQuantityForAmountCases(file)).toBe(false);
   });
 });
 

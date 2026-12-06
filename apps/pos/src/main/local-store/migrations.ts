@@ -1199,7 +1199,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 28,
     name: 'find_price_list_items_by_code',
-    // A new product whose code is in a supplier's list is offered the link to that item (E1-66, ADR 0086). The barcode of a
+    // A new product whose code is in a supplier's list is offered the link to that item (E1-66, ADR 0087). The barcode of a
     // list was only read to link at import time; now it is kept, and both codes are looked up across every supplier.
     sql: `
       ALTER TABLE supplier_catalog_item ADD COLUMN barcode TEXT CHECK (barcode IS NULL OR length(trim(barcode)) BETWEEN 1 AND 64);

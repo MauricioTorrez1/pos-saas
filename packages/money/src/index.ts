@@ -1,4 +1,5 @@
 // The public API of @pos-saas/money. Everything else in src is internal.
+export { quantityForAmount } from "./amount-to-quantity.js";
 export { formatCents, parseCents, sumCents } from "./cents.js";
 export { lineAmountCents } from "./line-amount.js";
 export { lineTotals, splitIncludedTax, type LineTotals } from "./line-totals.js";
