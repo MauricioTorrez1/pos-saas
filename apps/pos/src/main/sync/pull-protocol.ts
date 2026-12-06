@@ -45,6 +45,17 @@ export interface ReviewResolutionState {
   readonly resolvedAt: string;
 }
 
+/** A supplier as the core keeps it (F2-11, ADR 0088). Its id is the `entityId`. The register keeps the highest revision. */
+export interface SupplierPullState {
+  readonly name: string;
+  readonly contact: string | null;
+  readonly notes: string | null;
+  readonly isActive: boolean;
+  readonly paymentTermsDays: number;
+  readonly leadTimeDays: number | null;
+  readonly revision: number;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -52,7 +63,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'staff_member'; readonly entityId: string; readonly deleted: false; readonly payload: StaffMemberState }
   | { readonly seq: number; readonly entityType: 'staff_member'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: false; readonly payload: ReviewResolutionState }
-  | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: false; readonly payload: SupplierPullState }
+  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -155,11 +168,31 @@ function parseReviewResolution(value: unknown): ReviewResolutionState {
   };
 }
 
+function nullableText(value: unknown, where: string, maxLength: number): string | null {
+  return value === null ? null : text(value, where, maxLength);
+}
+
+function parseSupplier(value: unknown): SupplierPullState {
+  const body = record(value, 'supplier');
+  if (typeof body.isActive !== 'boolean') {
+    throw new SyncProtocolError('supplier isActive is not true or false');
+  }
+  return {
+    name: text(body.name, 'supplier name', 100),
+    contact: nullableText(body.contact, 'supplier contact', 500),
+    notes: nullableText(body.notes, 'supplier notes', 500),
+    isActive: body.isActive,
+    paymentTermsDays: integer(body.paymentTermsDays, 'supplier paymentTermsDays', 0, 365),
+    leadTimeDays: body.leadTimeDays === null ? null : integer(body.leadTimeDays, 'supplier leadTimeDays', 0, 365),
+    revision: integer(body.revision, 'supplier revision', 1, Number.MAX_SAFE_INTEGER),
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
-  const entityType = oneOf<'product' | 'staff_member' | 'review_resolution'>(body.entityType, ['product', 'staff_member', 'review_resolution'], `${where} entityType`);
+  const entityType = oneOf<PullChange['entityType']>(body.entityType, ['product', 'staff_member', 'review_resolution', 'supplier'], `${where} entityType`);
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
     throw new SyncProtocolError(`${where} has an entityId that is not a UUIDv7`);
   }
@@ -178,6 +211,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'product') {
     return { seq, entityType, entityId, deleted: false, payload: parseProduct(body.payload) };
+  }
+  if (entityType === 'supplier') {
+    return { seq, entityType, entityId, deleted: false, payload: parseSupplier(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

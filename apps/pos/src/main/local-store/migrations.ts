@@ -1212,4 +1212,17 @@ export const MIGRATIONS: readonly Migration[] = [
       ), 0);
     `,
   },
+  {
+    version: 29,
+    name: 'add_supplier_terms_and_reorder_points',
+    // What the owner needs to plan purchases (F2-11, F2-12, ADR 0088). A supplier says how many days of credit it gives (0 is
+    // cash on delivery) and how many days its deliveries take, when known. A product may have a reorder point between its
+    // minimum and its maximum: at or below it an order is suggested, and at or below the minimum it is urgent. Without one, the
+    // minimum is the reorder point, which is how every level written before this migration keeps working.
+    sql: `
+      ALTER TABLE supplier ADD COLUMN payment_terms_days INTEGER NOT NULL DEFAULT 0 CHECK (payment_terms_days BETWEEN 0 AND 365);
+      ALTER TABLE supplier ADD COLUMN lead_time_days INTEGER CHECK (lead_time_days IS NULL OR lead_time_days BETWEEN 0 AND 365);
+      ALTER TABLE product_reorder_level ADD COLUMN reorder_point_milli INTEGER CHECK (reorder_point_milli IS NULL OR reorder_point_milli > 0);
+    `,
+  },
 ];

@@ -12,7 +12,7 @@ import { SupplierOrderDialog } from './SupplierOrderDialog';
 
 const OWNER: UserSummary = { id: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d8e', name: 'Mauricio', role: 'owner' };
 const CASHIER: UserSummary = { id: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d8f', name: 'Ana', role: 'cashier' };
-const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: null, notes: null, isActive: true, revision: 1 };
+const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: null, notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null, revision: 1 };
 const TAPE: OrderCandidate = {
   productId: '019a5f2e-7c40-7b1a-9d2e-bbbbbbbbbbb1',
   name: 'Cinta métrica 5 m',
@@ -22,6 +22,7 @@ const TAPE: OrderCandidate = {
   estimatedCostE6: 52_250_000,
   supplierCodes: [{ supplierCode: 'CM-5', listCostE6: null, purchaseUnit: null }],
   minimumMilli: null,
+  reorderPointMilli: null,
   maximumMilli: null,
   suggestedMilli: null,
   matchedBy: 'name',
@@ -35,6 +36,7 @@ const CABLE: OrderCandidate = {
   estimatedCostE6: null,
   supplierCodes: [],
   minimumMilli: 10_000,
+  reorderPointMilli: null,
   maximumMilli: null,
   suggestedMilli: 17_000,
   matchedBy: 'low_stock',
@@ -397,7 +399,7 @@ describe('the order screen (E1-44)', () => {
   it('explains how to set the minimums when nothing is low, and sets one from the line', async () => {
     const api = apiWith({
       suggestOrderProducts: vi.fn(() => Promise.resolve([])),
-      setReorderLevel: vi.fn(() => Promise.resolve({ status: 'saved' as const, candidate: { ...TAPE, minimumMilli: 5_000, maximumMilli: null, suggestedMilli: 8_000 } })),
+      setReorderLevel: vi.fn(() => Promise.resolve({ status: 'saved' as const, candidate: { ...TAPE, minimumMilli: 5_000, reorderPointMilli: null, maximumMilli: null, suggestedMilli: 8_000 } })),
     });
     await openNewOrder(api);
     press('F7');

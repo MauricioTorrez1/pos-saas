@@ -30,7 +30,7 @@
       "required": ["seq", "entityType", "entityId", "deleted", "schemaVersion", "changedAt"],
       "properties": {
         "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "entityType": { "enum": ["product", "staff_member", "review_resolution"] },
+        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier"] },
         "entityId": { "$ref": "#/$defs/uuid_v7" },
         "deleted": { "type": "boolean" },
         "schemaVersion": { "const": 1 },
@@ -54,8 +54,27 @@
         {
           "if": { "properties": { "entityType": { "const": "review_resolution" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
           "then": { "properties": { "payload": { "$ref": "#/$defs/review_resolution" } } }
+        },
+        {
+          "if": { "properties": { "entityType": { "const": "supplier" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
+          "then": { "properties": { "payload": { "$ref": "#/$defs/supplier" } } }
         }
       ]
+    },
+    "supplier": {
+      "description": "A supplier as the core knows it (F2-11, ADR 0088). The id is the entityId. It is the whole state with its revision: a register keeps the copy with the highest revision, so its own change coming back changes nothing. A supplier is given up with isActive false and never deleted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "contact", "notes", "isActive", "paymentTermsDays", "leadTimeDays", "revision"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+        "contact": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "notes": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "isActive": { "type": "boolean" },
+        "paymentTermsDays": { "type": "integer", "minimum": 0, "maximum": 365 },
+        "leadTimeDays": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 365 }, { "type": "null" }] },
+        "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      }
     },
     "product": {
       "description": "A product with its price: a price change is a new state of the product. The id is the entityId.",

@@ -51,7 +51,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -69,7 +69,8 @@
         { "if": { "properties": { "type": { "const": "product.updated" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_updated" } } } },
         { "if": { "properties": { "type": { "const": "supplier.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_upserted" } } } },
         { "if": { "properties": { "type": { "const": "supplier_product.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_product_upserted" } } } },
-        { "if": { "properties": { "type": { "const": "purchase_order.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_order_sent" } } } }
+        { "if": { "properties": { "type": { "const": "purchase_order.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_order_sent" } } } },
+        { "if": { "properties": { "type": { "const": "reorder_level.set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/reorder_level_set" } } } }
       ]
     },
 
@@ -351,7 +352,7 @@
     "nullable_unit_cost_e6": { "oneOf": [{ "$ref": "#/$defs/unit_cost_e6" }, { "type": "null" }] },
 
     "supplier_upserted": {
-      "description": "The register added or changed a supplier (E1-44, ADR 0059), or gave it up with isActive false: the core hides it from new orders and never deletes it, because sent orders point at it. It is the whole state of the supplier, so the core stores the one with the highest revision. The name is unique per business ignoring capitals. savedBy is who asked and authorizedBy the owner who approved (the same person when the owner did it).",
+      "description": "The register added or changed a supplier (E1-44, ADR 0059), or gave it up with isActive false: the core hides it from new orders and never deletes it, because sent orders point at it. It is the whole state of the supplier, so the core stores the one with the highest revision. The name is unique per business ignoring capitals. savedBy is who asked and authorizedBy the owner who approved (the same person when the owner did it). paymentTermsDays (0 is cash on delivery) and leadTimeDays (null when unknown) arrived with F2-11 (ADR 0088): a register that does not send them leaves the core with 0 and null.",
       "type": "object",
       "additionalProperties": false,
       "required": ["supplierId", "name", "contact", "notes", "isActive", "revision", "savedBy", "authorizedBy"],
@@ -361,11 +362,35 @@
         "contact": { "$ref": "#/$defs/nullable_text" },
         "notes": { "$ref": "#/$defs/nullable_text" },
         "isActive": { "type": "boolean" },
+        "paymentTermsDays": { "$ref": "#/$defs/days" },
+        "leadTimeDays": { "oneOf": [{ "$ref": "#/$defs/days" }, { "type": "null" }] },
         "revision": { "$ref": "#/$defs/positive_int" },
         "savedBy": { "$ref": "#/$defs/uuid_v7" },
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
       }
     },
+    "days": { "type": "integer", "minimum": 0, "maximum": 365 },
+    "reorder_level_set": {
+      "description": "The register set when a product is reordered and how far to fill it (F2-11, F2-12, ADR 0088). minimumMilli is the safety stock, reorderPointMilli the stock at which an order is suggested (null means the minimum), and maximumMilli how far to fill (null means twice the reorder point). minimumMilli null removes the levels, and then the other two are null too. minimum <= reorderPoint < maximum is a rule of the register that the core checks again.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "minimumMilli", "reorderPointMilli", "maximumMilli", "savedBy", "authorizedBy"],
+      "properties": {
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "minimumMilli": { "oneOf": [{ "$ref": "#/$defs/level_milli" }, { "type": "null" }] },
+        "reorderPointMilli": { "oneOf": [{ "$ref": "#/$defs/level_milli" }, { "type": "null" }] },
+        "maximumMilli": { "oneOf": [{ "$ref": "#/$defs/level_milli" }, { "type": "null" }] },
+        "savedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "minimumMilli": { "type": "null" } }, "required": ["minimumMilli"] },
+          "then": { "properties": { "reorderPointMilli": { "type": "null" }, "maximumMilli": { "type": "null" } } }
+        }
+      ]
+    },
+    "level_milli": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
     "supplier_code_entry": {
       "description": "What a supplier calls a product. listCostE6 is the cost of its list per unit of the product, and purchaseUnit says how it sells it (such as a box of 12), which is informative.",
       "type": "object",

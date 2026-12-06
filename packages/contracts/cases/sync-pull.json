@@ -216,7 +216,8 @@
         "nextCursor": "7",
         "hasMore": false
       }
-    }
+    },
+    {"name": "A supplier with thirty days of credit comes down to the register", "response": {"changes": [{"seq": 2001, "entityType": "supplier", "entityId": "0193a5c0-0000-7000-8000-000000000768", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-05T17:00:00.000Z", "payload": {"name": "Ferretera del Centro", "contact": "55 1234 5678", "notes": null, "isActive": true, "paymentTermsDays": 30, "leadTimeDays": 3, "revision": 2}}], "nextCursor": "2001", "hasMore": false}}
   ],
   "response_rejections": [
     {
@@ -340,6 +341,7 @@
       "name": "A page without hasMore",
       "reason": "required",
       "response": { "changes": [], "nextCursor": "7" }
-    }
+    },
+    {"name": "A supplier without its payment terms", "reason": "required", "response": {"changes": [{"seq": 2001, "entityType": "supplier", "entityId": "0193a5c0-0000-7000-8000-000000000768", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-05T17:00:00.000Z", "payload": {"name": "Ferretera del Centro", "contact": "55 1234 5678", "notes": null, "isActive": true, "leadTimeDays": 3, "revision": 2}}], "nextCursor": "2001", "hasMore": false}}
   ]
 }

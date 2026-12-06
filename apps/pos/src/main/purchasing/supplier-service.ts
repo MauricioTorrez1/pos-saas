@@ -7,6 +7,7 @@ import {
   MAX_PURCHASE_UNIT_LENGTH,
   MAX_SUPPLIER_CODE_LENGTH,
   MAX_SUPPLIER_CONTACT_LENGTH,
+  MAX_SUPPLIER_DAYS,
   MAX_SUPPLIER_NAME_LENGTH,
   formatFolio,
   type ChangeSupplierLinkRequest,
@@ -36,6 +37,8 @@ interface SupplierRow {
   readonly contact: string | null;
   readonly notes: string | null;
   readonly is_active: number;
+  readonly payment_terms_days: number;
+  readonly lead_time_days: number | null;
   readonly revision: number;
 }
 
@@ -68,8 +71,33 @@ export function optionalText(value: string | null, limit: number, description: s
 }
 
 function toSupplier(row: SupplierRow): Supplier {
-  return { id: row.id, name: row.name, contact: row.contact, notes: row.notes, isActive: row.is_active === 1, revision: row.revision };
+  return {
+    id: row.id,
+    name: row.name,
+    contact: row.contact,
+    notes: row.notes,
+    isActive: row.is_active === 1,
+    paymentTermsDays: row.payment_terms_days,
+    leadTimeDays: row.lead_time_days,
+    revision: row.revision,
+  };
 }
+
+/**
+ * Checks a number of days of credit or of delivery.
+ *
+ * @param days what was asked for
+ * @param description what the days are, for the error
+ * @returns the days
+ * @throws RangeError if it is not a whole number from 0 to 365
+ */
+function assertDays(days: number, description: string): number {
+  if (!Number.isSafeInteger(days) || days < 0 || days > MAX_SUPPLIER_DAYS) {
+    throw new RangeError(`The ${description} must be a whole number of days from 0 to ${MAX_SUPPLIER_DAYS}`);
+  }
+  return days;
+}
+
 
 /**
  * The suppliers of the business and the codes they give to the products (E1-44, ADR 0059). A supplier is given up, never
@@ -118,16 +146,18 @@ export class SupplierService {
     this.#audit = audit;
     this.#gate = new OwnerGate(auth, audit);
     this.#outbox = new SyncOutbox(store, tenantId);
-    const columns = 'id, name, contact, notes, is_active, revision';
+    const columns = 'id, name, contact, notes, is_active, payment_terms_days, lead_time_days, revision';
     this.#listAll = store.prepare(`SELECT ${columns} FROM supplier WHERE tenant_id = ? ORDER BY name COLLATE NOCASE`);
     this.#listActive = store.prepare(`SELECT ${columns} FROM supplier WHERE tenant_id = ? AND is_active = 1 ORDER BY name COLLATE NOCASE`);
     this.#byId = store.prepare(`SELECT ${columns} FROM supplier WHERE tenant_id = ? AND id = ?`);
     this.#byName = store.prepare(`SELECT ${columns} FROM supplier WHERE tenant_id = ? AND name = ? COLLATE NOCASE`);
     this.#insert = store.prepare(`
-      INSERT INTO supplier (id, tenant_id, name, contact, notes, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO supplier (id, tenant_id, name, contact, notes, is_active, payment_terms_days, lead_time_days, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#update = store.prepare(`
-      UPDATE supplier SET name = ?, contact = ?, notes = ?, is_active = ?, updated_at = ?, revision = revision + 1
+      UPDATE supplier SET name = ?, contact = ?, notes = ?, is_active = ?, payment_terms_days = ?, lead_time_days = ?, updated_at = ?,
+        revision = revision + 1
       WHERE tenant_id = ? AND id = ? AND revision = ?
     `);
     this.#linksOfProduct = store.prepare(`
@@ -212,9 +242,19 @@ export class SupplierService {
       if (current.revision !== request.expectedRevision) {
         return { status: 'stale', supplier: toSupplier(current) };
       }
-      if (current.name === name && current.contact === contact && current.notes === notes && (current.is_active === 1) === request.isActive) {
-        return { status: 'unchanged', supplier: toSupplier(current) };
-      }
+    }
+    const paymentTermsDays = assertDays(request.paymentTermsDays ?? current?.payment_terms_days ?? 0, 'credit');
+    const leadTimeDays = request.leadTimeDays === undefined ? (current?.lead_time_days ?? null) : request.leadTimeDays === null ? null : assertDays(request.leadTimeDays, 'delivery time');
+    if (
+      current !== undefined &&
+      current.name === name &&
+      current.contact === contact &&
+      current.notes === notes &&
+      (current.is_active === 1) === request.isActive &&
+      current.payment_terms_days === paymentTermsDays &&
+      current.lead_time_days === leadTimeDays
+    ) {
+      return { status: 'unchanged', supplier: toSupplier(current) };
     }
     if (sameName !== undefined && sameName.id !== request.supplierId) {
       return { status: 'duplicate_name', supplierId: sameName.id, name: sameName.name };
@@ -237,9 +277,20 @@ export class SupplierService {
     this.#store.transaction(() => {
       let revision = 1;
       if (current === undefined) {
-        this.#insert.run(supplierId, this.#tenantId, name, contact, notes, request.isActive ? 1 : 0, now, now);
+        this.#insert.run(supplierId, this.#tenantId, name, contact, notes, request.isActive ? 1 : 0, paymentTermsDays, leadTimeDays, now, now);
       } else {
-        const written = this.#update.run(name, contact, notes, request.isActive ? 1 : 0, now, this.#tenantId, supplierId, current.revision);
+        const written = this.#update.run(
+          name,
+          contact,
+          notes,
+          request.isActive ? 1 : 0,
+          paymentTermsDays,
+          leadTimeDays,
+          now,
+          this.#tenantId,
+          supplierId,
+          current.revision,
+        );
         if (Number(written.changes) !== 1) {
           throw new Error('The supplier changed while it was being saved');
         }
@@ -250,11 +301,22 @@ export class SupplierService {
         action: current === undefined ? 'supplier.create' : 'supplier.update',
         entity: 'supplier',
         entityId: supplierId,
-        detail: `${name}: ${request.isActive ? 'active' : 'inactive'}${contact === null ? '' : `, contact ${contact}`}; approved by ${approval.ownerId}`,
+        detail: `${name}: ${request.isActive ? 'active' : 'inactive'}${contact === null ? '' : `, contact ${contact}`}, ${paymentTermsDays} days of credit, delivery ${leadTimeDays ?? 'unknown'} days; approved by ${approval.ownerId}`,
       });
       this.#outbox.enqueue(
         'supplier.upserted',
-        { supplierId, name, contact, notes, isActive: request.isActive, revision, savedBy: user.id, authorizedBy: approval.ownerId },
+        {
+          supplierId,
+          name,
+          contact,
+          notes,
+          isActive: request.isActive,
+          paymentTermsDays,
+          leadTimeDays,
+          revision,
+          savedBy: user.id,
+          authorizedBy: approval.ownerId,
+        },
         now,
       );
     });
