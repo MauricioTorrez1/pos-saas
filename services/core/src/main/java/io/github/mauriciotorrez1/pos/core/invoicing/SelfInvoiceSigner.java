@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Signs what the public self-invoicing portal hands out and later receives back: bot challenges and download links
- * (ADR 0085). A signature proves the core issued the text, so neither needs a table.
+ * (ADR 0087). A signature proves the core issued the text, so neither needs a table.
  */
 @Component
 class SelfInvoiceSigner {

@@ -9,7 +9,7 @@ flowchart TB
   subgraph Tienda["Tienda · funciona sin internet"]
     direction LR
     HW["Lector · impresora<br/>cajón · báscula"] --- POS["Caja<br/>Electron + React + SQLite"]
-    MP["Terminal Mercado Pago<br/>Point Smart 2"]
+    MP["Terminal Mercado Pago<br/>Point Smart 2 (modo normal)"]
   end
   subgraph Nube["Nube"]
     direction LR
@@ -20,7 +20,6 @@ flowchart TB
   end
   subgraph Externos["Servicios externos"]
     direction LR
-    MPO["Mercado Pago<br/>Orders API"]
     FAC["Facturapi<br/>CFDI 4.0"]
   end
   subgraph Canales["Canales"]
@@ -30,7 +29,7 @@ flowchart TB
     WA["WhatsApp Cloud API"] <--> N8N
   end
   POS <-->|"sincroniza cuando hay internet"| API
-  API <--> MPO <--> MP
+  POS -. el cajero teclea el monto y captura el folio .- MP
   API --> FAC
   WEB --> API
   N8N <--> API
@@ -65,27 +64,28 @@ flowchart TD
   R --> S
 ```
 
-## 3. Cobro con tarjeta (Mercado Pago Point)
+## 3. Cobro con tarjeta tecleada
+
+La terminal integrada (Entrega 2) se canceló en el ADR 0085: el dueño prefiere que los trabajadores tecleen la cantidad. La venta nunca espera a un servicio externo.
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant C as Caja
-  participant N as Núcleo (nube)
-  participant M as Mercado Pago (Orders API)
-  participant T as Terminal Point Smart 2
-  C->>N: Cobrar total con tarjeta (UUID de la venta)
-  N->>M: Crea orden para la terminal (llave de idempotencia)
-  M-->>T: La terminal muestra el monto
-  T->>M: El cliente paga con su tarjeta
-  M-->>N: Webhook: aprobado o rechazado
-  N-->>C: Resultado en tiempo real
+  actor K as Cajero
+  participant T as Terminal Point Smart 2 (modo normal)
+  C->>C: Guarda la venta como pending_payment
+  C-->>K: Muestra el total con tarjeta
+  K->>T: Teclea el monto
+  T->>T: El cliente paga con su tarjeta
+  T-->>K: Voucher con folio
   alt Aprobado
-    C->>C: Cierra la venta e imprime ticket
+    K->>C: Captura el folio
+    C->>C: Pago card_manual, venta completed e imprime ticket
   else Rechazado
-    C->>C: Pide otra forma de pago
+    K->>C: Elige otra forma de pago
   end
-  Note over C,T: Respaldo sin internet por confirmar en la tarea E2-01: no está documentado si la terminal integrada acepta cobros tecleados. Hasta la Entrega 2, la terminal queda en modo normal y el cajero captura el folio.
+  Note over C,T: Funciona igual con o sin internet. Los datos de la tarjeta nunca entran al sistema.
 ```
 
 ## 4. Modo sin internet y sincronización

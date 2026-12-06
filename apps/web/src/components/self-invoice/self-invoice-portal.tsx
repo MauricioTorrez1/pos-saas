@@ -38,7 +38,7 @@ function longDate(day: string): string {
 }
 
 /**
- * The public self-invoicing portal (F2-01, RF-057, ADR 0085). Step 1: the buyer types the code and the total of the
+ * The public self-invoicing portal (F2-01, RF-057, ADR 0087). Step 1: the buyer types the code and the total of the
  * ticket. Step 2: if the ticket can be invoiced, the fiscal data and the acceptance of the privacy notice. Step 3: the
  * invoice, to download as PDF and XML. Each request first solves a bot challenge in the browser.
  */

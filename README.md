@@ -19,7 +19,7 @@ A hardware store sells by the piece, the meter, and the kilo. One customer can a
 | --- | --- |
 | Foundation | Monorepo, CI, local stack, tenant isolation, catalog, and admin panel |
 | Release 1 | Offline cash sales, keyed card payments, receipts, cash drawer, stock ledger, daily cash count, and CFDI invoices |
-| Release 2 | Integrated Mercado Pago card terminal |
+| ~~Release 2~~ | ~~Integrated Mercado Pago card terminal~~ — cancelled: cards stay typed on the standalone terminal (ADR 0085) |
 | Next phases | Full store operations, online store, self-service SaaS, analytics, and AI |
 
 ### Engineering rules
@@ -204,7 +204,7 @@ Una tlapalería vende por pieza, por metro y por kilo. Un mismo cliente puede pe
 | --- | --- |
 | Base | Monorepo, CI, stack local, aislamiento por negocio, catálogo y panel |
 | Entrega 1 | Venta en efectivo sin internet, tarjeta tecleada, ticket, cajón, libro de inventario, corte diario y factura CFDI |
-| Entrega 2 | Terminal de Mercado Pago integrada |
+| ~~Entrega 2~~ | ~~Terminal de Mercado Pago integrada~~: cancelada, la tarjeta se sigue tecleando (ADR 0085) |
 | Siguientes fases | Operación completa, tienda en línea, SaaS en autoservicio, analítica e IA |
 
 ### Reglas de ingeniería

@@ -173,7 +173,7 @@ Since [ADR 0061](../../docs/adr/0061-rediseno-de-la-caja-y-herramientas-del-duen
 
 The ticket design also picks the printer font (A, or the narrow B that fits a third more letters per line) and the letter size (normal, tall, or large), and the sample shows how many letters fit per line ([ADR 0063](../../docs/adr/0063-bitacora-de-faltantes-y-letra-del-ticket.md)). It can also override the business name at the top and write amounts as `$12.50`, `$12.50 MXN` or `MXN 12.50` ([ADR 0067](../../docs/adr/0067-proveedores-en-el-producto-faltantes-editables-y-busqueda-de-ventas.md)).
 
-The ticket design has **Dirección para facturar en línea** (F2-01, [ADR 0085](../../docs/adr/0085-portal-de-autofactura.md)). With the address of the panel's `/factura`, every sale ticket prints it, the code of the sale (`src/shared/self-invoice-code.ts`, the last 60 bits of the sale id in Crockford base 32, so it needs no internet) and a QR (`GS ( k`) that opens the portal with the code filled in. Empty prints neither.
+The ticket design has **Dirección para facturar en línea** (F2-01, [ADR 0087](../../docs/adr/0087-portal-de-autofactura.md)). With the address of the panel's `/factura`, every sale ticket prints it, the code of the sale (`src/shared/self-invoice-code.ts`, the last 60 bits of the sale id in Crockford base 32, so it needs no internet) and a QR (`GS ( k`) that opens the portal with the code filled in. Empty prints neither.
 
 The search bar of **Resumen** (owner, or with the owner PIN) finds any completed sale by ticket folio, product name or barcode, on every date, and says which products matched.
 
@@ -244,6 +244,8 @@ After collecting, the screen shows the folio and the change and asks «¿Imprimi
 
 ## Products sold by length, weight, or volume
 Choosing a product that is not sold by piece opens a quantity box with the amount of the line in view: 3.275 m of cable at $12.50 shows $40.94 before anything is added. Enter adds it, and Esc cancels. Above 50 kg, 100 m, or 50 L the box asks for F2 instead of Enter, so typing 125 for 1.25 or the Enter of a barcode scan cannot add a wrong line. New meters add to the line that already has some.
+
+When the customer asks for an amount of money, such as $10 of oakum, **F3** (or a click on **Importe $**) switches the box to the amount: it shows the kilos or meters that amount buys and what the line costs, which is the largest quantity whose amount does not pass what was asked, so the customer never pays more (0.208 kg and $9.98 for $10 at $48.00/kg). A line already charged at another price converts at that price. Zero, or less than 0.001 of the unit, is refused with the smallest amount that works. F3 again goes back to the quantity with the box empty, and the box opens next time the way each product was last added on this register ([ADR 0086](../../docs/adr/0086-vender-por-importe-lo-que-se-mide.md)).
 
 ## Ticket
 Every completed sale gets a short folio such as `T1-000123`, assigned inside the transaction that completes it, so cancelled sales leave no gap. The ticket shows the business, the folio, the date, each product with its quantity and unit price, the base, the VAT of each rate, the total, each payment, and the change. A reprint says REIMPRESIÓN and leaves the change out, because it is not kept ([ADR 0027](../../docs/adr/0027-ticket-escpos-y-folio-corto.md)).

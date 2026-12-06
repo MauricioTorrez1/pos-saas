@@ -1,4 +1,4 @@
-# ADR 0085: Portal público de autofactura con código del ticket, reto de trabajo propio y ventas en global enviadas a la tienda
+# ADR 0087: Portal público de autofactura con código del ticket, reto de trabajo propio y ventas en global enviadas a la tienda
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta F2-01 (RF-057). Usa los ADR 0004, 0035, 0041, 0042, 0050, 0080, 0081 y 0082.
 

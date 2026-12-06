@@ -2,7 +2,7 @@ const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CODE_LENGTH = 12;
 
 /**
- * Reads the self-invoicing code of a ticket as a person typed it (ADR 0085): case, spaces and dashes do not matter,
+ * Reads the self-invoicing code of a ticket as a person typed it (ADR 0087): case, spaces and dashes do not matter,
  * and O, I and L are read as the digits they look like, as Crockford base 32 does. The core applies the same rule.
  *
  * @param typed the code as typed or read from the QR

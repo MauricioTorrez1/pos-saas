@@ -9,7 +9,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Conceptos:** [Next.js], [Facturas en Facturapi]
 - **Claude / tú:** en modo automático Claude escribe la página pública `/factura` del panel, el código y el QR del ticket, los endpoints públicos del núcleo y las pruebas. Tú configuras la dirección del portal en el diseño del ticket y revisas el plazo y el aviso de privacidad con el contador.
 - **Pruebas:** JUnit con PostgreSQL real (código igual en Java y SQL, búsqueda sin negocio solo del código pedido, timbrado y descarga, total equivocado igual que código inexistente, bloqueo por código, reto gastado, mismo RFC idempotente, fuera de plazo y en global); Vitest del RFC y la pantalla; Playwright del QR al PDF y del RFC inválido.
-- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0085: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
+- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0087: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
 - **Depende de:** E1-31 · **Estimación:** 6 h
 - **Autoevaluación:** (1) ¿Cómo evitas que alguien adivine folios? (2) ¿Qué datos fiscales pides? (3) ¿Hasta cuándo se puede facturar?
 - **Entrevista:** (1) ¿Cómo proteges una página pública sin login? (2) ¿Qué es el rate limiting?

@@ -2,7 +2,7 @@
 
 Actualizado el 2026-12-05 desde `docs/plan/progreso.md` y los roadmaps.
 
-Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta. Las horas son la estimación del plan.
+Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
 
 ## Fase 0 · Cimientos del servidor y del catálogo
@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 62 de 62 tareas hechas
+✅ 63 de 63 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -102,20 +102,21 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-61 · Retomar la caja sin corte de un día atrasado** (5 h) _(En revisión)_: si ayer se salió sin corte, al entrar se elige ayer y se retoma esa misma caja con su fondo para agregar lo que faltó y hacer su corte; un día ya cortado ofrece una captura suplementaria que suma al corte sin cambiarlo.
 - ✅ **E1-63 · Productos equivalentes entre catálogos** (8 h) _(En revisión)_: la caja propone qué artículos de distintos proveedores son el mismo producto aunque se escriban distinto («HSS» y «alta velocidad»), el dueño aprueba cada grupo y «Comparar precios» los muestra juntos por pieza; el lector de catálogos en papel acepta también PDF de hasta 4 hojas.
 - ✅ **E1-62 · Productos dados de baja liberan nombre y códigos** (4 h) _(En revisión)_: al dar de baja, los códigos quedan libres para un producto nuevo y se guardan en un historial; «Dados de baja» (F6 en el panel) lista lo dado de baja con quién, cuándo, precio, costo y existencia, y reactiva sin quitarle el código a nadie.
+- ✅ **E1-64 · Vender por importe lo que se pesa o se mide** (3 h) _(En revisión)_: en el diálogo de cantidad, F3 cambia a «Importe $»: la cajera escribe $10 y ve los kilos o metros que alcanzan y lo que se cobra, nunca más de lo pedido; la caja recuerda el modo de cada producto.
 
-## Entrega 2 · Terminal de tarjeta integrada
+## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
-✅ 0 de 9 tareas hechas · ⚠️ 9 faltan (34 h)
+✖️ Cancelada el 2026-12-05 ([ADR 0085](../adr/0085-cancelar-la-entrega-2.md)): la tarjeta se sigue tecleando en la terminal con folio (E1-12). Sus 9 tareas (34 h) no cuentan en los totales.
 
-- ⚠️ **E2-01 · Spike de la terminal real** (2 h): saber si en modo PDV se puede teclear un cobro y cómo volver a `STANDALONE`.
-- ⚠️ **E2-02 · Aplicación y cliente de Mercado Pago** (4 h): el núcleo se autentica y lista la terminal.
-- ⚠️ **E2-03 · Crear orden en la terminal** (4 h): el total de la venta aparece en la terminal.
-- ⚠️ **E2-04 · Webhook con firma** (4 h): el núcleo recibe resultados verificados y responde rápido.
-- ⚠️ **E2-05 · Avisos a la caja y consulta puntual** (5 h): la caja conoce el resultado en tiempo real o con una consulta puntual.
-- ⚠️ **E2-06 · Espera, cancelación y sin cobro doble** (5 h): ninguna venta admite otra forma de pago sin un estado final.
-- ⚠️ **E2-07 · Reembolsos** (3 h): las devoluciones con tarjeta se reembolsan por API.
-- ⚠️ **E2-08 · Conciliación** (4 h): el dueño ve diferencias entre ventas y pagos.
-- ⚠️ **E2-09 · Cobro real y piloto** (3 h): la terminal integrada opera en la tienda con riesgo bajo.
+- ✖️ ~~**E2-01 · Spike de la terminal real** (2 h): saber si en modo PDV se puede teclear un cobro y cómo volver a `STANDALONE`.~~ «Cancelada»
+- ✖️ ~~**E2-02 · Aplicación y cliente de Mercado Pago** (4 h): el núcleo se autentica y lista la terminal.~~ «Cancelada»
+- ✖️ ~~**E2-03 · Crear orden en la terminal** (4 h): el total de la venta aparece en la terminal.~~ «Cancelada»
+- ✖️ ~~**E2-04 · Webhook con firma** (4 h): el núcleo recibe resultados verificados y responde rápido.~~ «Cancelada»
+- ✖️ ~~**E2-05 · Avisos a la caja y consulta puntual** (5 h): la caja conoce el resultado en tiempo real o con una consulta puntual.~~ «Cancelada»
+- ✖️ ~~**E2-06 · Espera, cancelación y sin cobro doble** (5 h): ninguna venta admite otra forma de pago sin un estado final.~~ «Cancelada»
+- ✖️ ~~**E2-07 · Reembolsos** (3 h): las devoluciones con tarjeta se reembolsan por API.~~ «Cancelada»
+- ✖️ ~~**E2-08 · Conciliación** (4 h): el dueño ve diferencias entre ventas y pagos.~~ «Cancelada»
+- ✖️ ~~**E2-09 · Cobro real y piloto** (3 h): la terminal integrada opera en la tienda con riesgo bajo.~~ «Cancelada»
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
@@ -220,4 +221,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 91 de 178 tareas hechas (395 h de 794 h) · ⚠️ 87 faltan (399 h).
+✅ 92 de 170 tareas hechas (398 h de 763 h) · ⚠️ 78 faltan (365 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

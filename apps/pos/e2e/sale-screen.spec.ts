@@ -184,6 +184,24 @@ test('sells cable by the meter: asks how much, shows the amount first, and adds 
   await expect(lookupBox(page)).toBeFocused();
 });
 
+test('sells $10 of nails by the amount: F3 shows the kilos it buys and charges no more than asked (E1-64)', async ({ page }) => {
+  await page.keyboard.type('clavo estandar', { delay: HUMAN_KEY_DELAY_MS });
+  await expect(page.getByRole('option', { name: /Clavo estándar/ })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Cantidad' })).toBeFocused();
+
+  await page.keyboard.press('F3');
+  await expect(page.getByRole('textbox', { name: 'Importe' })).toBeFocused();
+  await page.keyboard.type('10');
+  await expect(page.getByRole('status', { name: 'Cantidad que alcanza' })).toHaveText('0.222 kg');
+  await expect(page.getByRole('status', { name: 'Importe de la línea' })).toHaveText('$9.99');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(saleRows(page)).toHaveText([/Clavo estándar.*0\.222 kg\$45\.00\$9\.99/]);
+  await expect(total(page)).toHaveText('$9.99');
+});
+
 test('does not add 125 m by accident, because it asks for F2 first (E1-08)', async ({ page }) => {
   await page.keyboard.type('cable thw', { delay: HUMAN_KEY_DELAY_MS });
   await expect(page.getByRole('option', { name: /Cable THW/ })).toBeVisible();

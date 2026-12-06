@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The 12-letter code a ticket prints so its buyer can invoice it in the public portal (ADR 0085). It is the last
+ * The 12-letter code a ticket prints so its buyer can invoice it in the public portal (ADR 0087). It is the last
  * 60 bits of the sale id in Crockford base 32, so the register prints it without internet and the core finds it
  * with the generated column {@code sale.self_invoice_code}. Those bits are random in a UUIDv7, so a code cannot be
  * guessed from another one.

@@ -1,4 +1,4 @@
-/** A bot challenge the core handed out (ADR 0085). */
+/** A bot challenge the core handed out (ADR 0087). */
 export interface Challenge {
   challenge: string;
   bits: number;

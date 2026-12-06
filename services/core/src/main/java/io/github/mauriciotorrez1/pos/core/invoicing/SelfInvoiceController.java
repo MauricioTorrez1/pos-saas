@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The public endpoints of the self-invoicing portal (F2-01, ADR 0085). They take no session: each lookup and each
+ * The public endpoints of the self-invoicing portal (F2-01, ADR 0087). They take no session: each lookup and each
  * stamping needs a solved bot challenge, the ticket code and its total. Every answer is {@code no-store}, and none
  * says whether a code exists for a total that does not match.
  */
