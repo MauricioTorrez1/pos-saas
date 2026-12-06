@@ -1,6 +1,6 @@
 # Core service
 
-Modular monolith built with Java 21, Spring Boot 4.1, and Spring Modulith. For now it holds an application that starts and reports its health, nine modules whose boundaries are checked on every build, the money and quantity library, the PostgreSQL tables managed by Flyway, and the endpoint that receives register batches.
+Modular monolith built with Java 21, Spring Boot 4.1, and Spring Modulith. For now it holds an application that starts and reports its health, ten modules whose boundaries are checked on every build, the money and quantity library, the PostgreSQL tables managed by Flyway, and the endpoint that receives register batches.
 
 | Path | Contents |
 | --- | --- |
@@ -94,7 +94,7 @@ Idempotency lives in PostgreSQL: `sync_operation` has `UNIQUE (tenant_id, op_id)
 | `400` | The envelope is malformed (broken JSON, a `registerId` or `opId` that is not a UUIDv7, 0 or more than 100 operations, an unknown field). Nothing was confirmed |
 | `503` | The core could not handle even the first operation. Nothing was confirmed |
 
-Records go to the module that owns them through `OperationRecorder` (`pos.ingest`): `sales` (sales, returns), `cash` (sessions, movements, cuts) and `inventory` (adjustments and write-offs). To accept a new type, add a recorder; `sync` never depends on those modules. Cuts and stock adjustments are also written to the audit log in the same transaction. These tables are append-only and carry `tenant_id` with row-level security. A sale and a cash session also keep the business day a backdated capture chose (`business_date`, V16, [ADR 0076](../../docs/adr/0076-captura-de-ventas-de-un-dia-atrasado.md)); without it a sale counts on the local day of `completed_at` in America/Mexico_City, a day after the one it was recorded on is quarantined, and `SaleLookup.dailySales` adds the sales up by that day. A quarantined operation is stored whole in `sync_operation.raw_operation`.
+Records go to the module that owns them through `OperationRecorder` (`pos.ingest`): `sales` (sales, returns), `cash` (sessions, movements, cuts) and `inventory` (adjustments and write-offs) and `purchasing` (suppliers, their codes, sent orders and reorder levels). To accept a new type, add a recorder; `sync` never depends on those modules. Cuts and stock adjustments are also written to the audit log in the same transaction. These tables are append-only and carry `tenant_id` with row-level security. A sale and a cash session also keep the business day a backdated capture chose (`business_date`, V16, [ADR 0076](../../docs/adr/0076-captura-de-ventas-de-un-dia-atrasado.md)); without it a sale counts on the local day of `completed_at` in America/Mexico_City, a day after the one it was recorded on is quarantined, and `SaleLookup.dailySales` adds the sales up by that day. A quarantined operation is stored whole in `sync_operation.raw_operation`.
 
 **Price changes** (`product.price_changed`, E1-40, [ADR 0053](../../docs/adr/0053-recepcion-de-cambios-de-precio.md)) go to `catalog`. The change is stored in `product_price_change` (append-only, `tenant_id`, RLS), audited as `product.price_change` (who, when, before, after) and announced as `ProductPriceChanged` through the outbox, all in one transaction. It is idempotent by `op_id` and by `changeId`. The core never rejects a change for what it does not know yet: a product that is not in the core is kept (the catalog applies the latest change of each product when F0-16 creates it), and a previous price that differs from the one the core holds is kept and marked `discrepancy` for the owner to review (RF-022, E1-19).
 
@@ -163,7 +163,7 @@ Every change is a row of `sync_change`, numbered per business by `seq`. Taking t
 | `400` | A cursor that is not the `nextCursor` of an earlier answer (or `0`), a `limit` out of range, or an unknown parameter |
 | `409` `cursor_ahead` | The cursor is beyond the last change of the business, as after a restore from a backup: start again from `0` |
 
-Modules publish changes through `ChangePublisher` (`pos.feed`), inside the same transaction that changes their data: `publish(type, id, state)` or `publishDeletion(type, id)`. Types today: `product` (with its price and barcodes) and `staff_member`. The products module (F0-16) must call it.
+Modules publish changes through `ChangePublisher` (`pos.feed`), inside the same transaction that changes their data: `publish(type, id, state)` or `publishDeletion(type, id)`. Types today: `product` (with its price and barcodes), `staff_member` and `supplier`. The products module (F0-16) must call it.
 
 ```bash
 curl "http://localhost:8080/sync/pull?cursor=0&limit=100" -H "Authorization: Device $DEVICE_TOKEN"
@@ -224,7 +224,7 @@ The cancellation state is `requested` (asked, outcome unknown), `pending` (the r
 
 
 ### Self-invoicing portal (`/public/self-invoice`)
-A buyer invoices their own ticket without a session ([ADR 0089](../../docs/adr/0089-portal-de-autofactura.md), RF-057). The ticket prints a 12-character code: the last 60 bits of the sale id in Crockford base 32, computed by the register offline and by the generated column `sale.self_invoice_code` (V20). A transaction with no business pinned sees only the sales whose code it set in `app.self_invoice_code` (policy `sale_self_invoice_lookup`); the core then pins that sale's business and stamps through `IndividualInvoiceService`.
+A buyer invoices their own ticket without a session ([ADR 0090](../../docs/adr/0090-portal-de-autofactura.md), RF-057). The ticket prints a 12-character code: the last 60 bits of the sale id in Crockford base 32, computed by the register offline and by the generated column `sale.self_invoice_code` (V20). A transaction with no business pinned sees only the sales whose code it set in `app.self_invoice_code` (policy `sale_self_invoice_lookup`); the core then pins that sale's business and stamps through `IndividualInvoiceService`.
 
 | Endpoint | What it does |
 | --- | --- |
@@ -253,6 +253,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `payments` | Manually entered card payments (the integrated terminal was cancelled, ADR 0085) |
 | `cash` | Register sessions and cash closings |
 | `inventory` | The inventory movement ledger and the average cost |
+| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
 | `invoicing` | CFDI invoices through Facturapi |
 | `sync` | Register batches, cursors, and discrepancies |
 | `reporting` | Reports and the audit log |

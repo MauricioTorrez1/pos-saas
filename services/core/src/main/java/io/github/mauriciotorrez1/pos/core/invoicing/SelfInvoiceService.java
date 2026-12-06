@@ -30,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The public self-invoicing portal (F2-01, RF-057, ADR 0089): a buyer invoices their own ticket with the code it
+ * The public self-invoicing portal (F2-01, RF-057, ADR 0090): a buyer invoices their own ticket with the code it
  * prints and its total. The portal has no session, so the business is not known at first: the sale is found by its
  * code in a transaction that sees only the sales with that code (policy {@code sale_self_invoice_lookup}), and from
  * then on everything runs pinned to that sale's business, under the usual row-level security. Stamping goes through

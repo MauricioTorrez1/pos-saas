@@ -1,0 +1,339 @@
+package io.github.mauriciotorrez1.pos.core.purchasing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.github.mauriciotorrez1.pos.core.CoreApplication;
+import io.github.mauriciotorrez1.pos.db.PostgresTestConfiguration;
+import io.github.mauriciotorrez1.pos.id.Uuid7;
+import io.github.mauriciotorrez1.pos.security.DeviceFixtures;
+import io.github.mauriciotorrez1.pos.tenant.TenantContext;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * POST /sync/push stores the suppliers, their codes, the orders sent and the reorder levels that a register uploads
+ * (F2-11, F2-12, ADR 0089), audits them in the same transaction and announces the suppliers to every register through
+ * GET /sync/pull. The database is a real PostgreSQL, so the constraints and the row-level security are the ones of
+ * production.
+ */
+@SpringBootTest(classes = CoreApplication.class)
+@AutoConfigureMockMvc
+@Import(PostgresTestConfiguration.class)
+class PurchasingReceptionTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String OCCURRED_AT = "2026-12-05T17:00:00.000Z";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate app;
+
+    @Autowired
+    @Qualifier("adminJdbc")
+    private JdbcTemplate admin;
+
+    @Autowired
+    private TransactionTemplate transaction;
+
+    private final UUID tenant = Uuid7.next();
+    private final UUID otherTenant = Uuid7.next();
+    private final UUID register = Uuid7.next();
+    private final UUID otherRegister = Uuid7.next();
+    private final Map<UUID, String> credentials = new ConcurrentHashMap<>();
+    private final AtomicLong deviceSeq = new AtomicLong();
+    private final UUID owner = Uuid7.next();
+    private final UUID supplier = Uuid7.next();
+    private final UUID product = Uuid7.next();
+
+    @Test
+    void aSupplierWithItsTermsIsStoredAuditedAndAnnouncedToTheRegisters() throws Exception {
+        JsonNode response = push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, 3)));
+
+        assertThat(statuses(response)).containsExactly("accepted");
+        Map<String, Object> row = admin.queryForMap("SELECT * FROM supplier WHERE tenant_id = ?", tenant);
+        assertThat(row).containsEntry("name", "Ferretera del Centro").containsEntry("payment_terms_days", 30)
+                .containsEntry("lead_time_days", 3).containsEntry("revision", 1L).containsEntry("authorized_by", owner);
+        assertThat(admin.queryForObject("SELECT action FROM audit_log WHERE tenant_id = ?", String.class, tenant)).isEqualTo("supplier.upsert");
+
+        JsonNode page = pull(tenant);
+        JsonNode change = page.get("changes").get(0);
+        assertThat(change.get("entityType").asString()).isEqualTo("supplier");
+        assertThat(change.get("entityId").asString()).isEqualTo(supplier.toString());
+        assertThat(change.get("payload").get("paymentTermsDays").asInt()).isEqualTo(30);
+        assertThat(change.get("payload").get("leadTimeDays").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void aSupplierFromARegisterThatDoesNotSendTermsHasCashOnDeliveryAndNoDeliveryTime() throws Exception {
+        ObjectNode payload = supplier(supplier, "Ferretera del Centro", 1, 30, 3);
+        payload.remove("paymentTermsDays");
+        payload.remove("leadTimeDays");
+
+        assertThat(statuses(push(tenant, op("supplier.upserted", payload)))).containsExactly("accepted");
+        Map<String, Object> row = admin.queryForMap("SELECT payment_terms_days, lead_time_days FROM supplier WHERE tenant_id = ?", tenant);
+        assertThat(row.get("payment_terms_days")).isEqualTo(0);
+        assertThat(row.get("lead_time_days")).isNull();
+    }
+
+    @Test
+    void anOlderRevisionChangesNothingAndIsNotAnnouncedAgain() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 3, 30, 3)));
+        JsonNode response = push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera Vieja", 2, 0, null)));
+
+        assertThat(statuses(response)).containsExactly("accepted");
+        assertThat(admin.queryForObject("SELECT name FROM supplier WHERE tenant_id = ?", String.class, tenant)).isEqualTo("Ferretera del Centro");
+        assertThat(count("audit_log", tenant)).isOne();
+        assertThat(pull(tenant).get("changes")).hasSize(1);
+    }
+
+    @Test
+    void aNameAnotherSupplierHasIsKeptForReviewAndChangesNothing() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        JsonNode response = push(tenant, op("supplier.upserted", supplier(Uuid7.next(), "FERRETERA DEL CENTRO", 1, 0, null)));
+
+        assertThat(statuses(response)).containsExactly("quarantined");
+        assertThat(count("supplier", tenant)).isOne();
+    }
+
+    @Test
+    void theCodesOfASupplierForAProductAreReplacedAsAWholeList() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        push(tenant, op("supplier_product.upserted", codes(supplier, product, "CM-5", "000123")));
+        push(tenant, op("supplier_product.upserted", codes(supplier, product, "CM-6")));
+
+        assertThat(admin.queryForList("SELECT supplier_code FROM supplier_product_code WHERE tenant_id = ?", String.class, tenant))
+                .containsExactly("CM-6");
+        push(tenant, op("supplier_product.upserted", codes(supplier, product)));
+        assertThat(count("supplier_product_code", tenant)).isZero();
+    }
+
+    @Test
+    void codesOfASupplierTheCoreDoesNotKnowAreKeptForReview() throws Exception {
+        JsonNode response = push(tenant, op("supplier_product.upserted", codes(Uuid7.next(), product, "CM-5")));
+
+        assertThat(statuses(response)).containsExactly("quarantined");
+        assertThat(count("supplier_product_code", tenant)).isZero();
+    }
+
+    @Test
+    void aSentOrderIsStoredOnceWithItsLinesAndCannotBeEdited() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        UUID orderId = Uuid7.next();
+        ObjectNode order = order(orderId, 7, 50_000_000L, 2_000);
+
+        assertThat(statuses(push(tenant, op("purchase_order.sent", order)))).containsExactly("accepted");
+        assertThat(admin.queryForMap("SELECT folio, total_cents, register_id FROM purchase_order WHERE tenant_id = ?", tenant))
+                .containsEntry("folio", 7).containsEntry("total_cents", 10_000L).containsEntry("register_id", register);
+        assertThat(count("purchase_order_line", tenant)).isOne();
+        // The same order under another operation is not stored twice.
+        assertThat(statuses(push(tenant, op("purchase_order.sent", order)))).containsExactly("quarantined");
+        assertThat(count("purchase_order", tenant)).isOne();
+
+        for (String statement : List.of("UPDATE purchase_order SET folio = 8", "DELETE FROM purchase_order_line")) {
+            try {
+                admin.update(statement);
+                throw new AssertionError("The order accepted: " + statement);
+            } catch (org.springframework.dao.DataAccessException expected) {
+                assertThat(expected.getMostSpecificCause().getMessage()).contains("append-only");
+            }
+        }
+    }
+
+    @Test
+    void anOrderWhoseTotalIsNotTheSumOfItsLinesIsKeptForReview() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        ObjectNode order = order(Uuid7.next(), 7, 50_000_000L, 2_000);
+        order.put("totalCents", 9_999);
+
+        assertThat(statuses(push(tenant, op("purchase_order.sent", order)))).containsExactly("quarantined");
+        assertThat(count("purchase_order", tenant)).isZero();
+    }
+
+    @Test
+    void theReorderLevelsOfAProductAreSetChangedAndRemoved() throws Exception {
+        push(tenant, op("reorder_level.set", levels(product, 5_000L, 8_000L, 20_000L)));
+        assertThat(admin.queryForMap("SELECT minimum_milli, reorder_point_milli, maximum_milli FROM product_reorder_level WHERE tenant_id = ?", tenant))
+                .containsEntry("minimum_milli", 5_000L).containsEntry("reorder_point_milli", 8_000L).containsEntry("maximum_milli", 20_000L);
+
+        push(tenant, op("reorder_level.set", levels(product, 2_000L, null, null)));
+        assertThat(admin.queryForMap("SELECT minimum_milli, reorder_point_milli FROM product_reorder_level WHERE tenant_id = ?", tenant))
+                .containsEntry("minimum_milli", 2_000L).containsEntry("reorder_point_milli", null);
+
+        push(tenant, op("reorder_level.set", levels(product, null, null, null)));
+        assertThat(count("product_reorder_level", tenant)).isZero();
+        assertThat(count("audit_log", tenant)).isEqualTo(3);
+    }
+
+    @Test
+    void levelsInTheWrongOrderAreKeptForReview() throws Exception {
+        JsonNode response = push(tenant, op("reorder_level.set", levels(product, 5_000L, 8_000L, 8_000L)));
+
+        assertThat(statuses(response)).containsExactly("quarantined");
+        assertThat(count("product_reorder_level", tenant)).isZero();
+    }
+
+    @Test
+    void businessesNeverSeeEachOthersSuppliersAndTheSameIdsDoNotCollide() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, 3)));
+        assertThat(statuses(push(otherTenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)))))
+                .containsExactly("accepted");
+
+        assertThat(seenByApplication(tenant, "supplier")).isOne();
+        assertThat(seenByApplication(otherTenant, "supplier")).isOne();
+        Integer otherTerms = TenantContext.callAs(otherTenant, () -> transaction.execute(
+                status -> app.queryForObject("SELECT payment_terms_days FROM supplier", Integer.class)));
+        assertThat(otherTerms).isZero();
+        assertThat(pull(otherTenant).get("changes")).hasSize(1);
+    }
+
+    // helpers -------------------------------------------------------------------------------------------------
+
+    private ObjectNode supplier(UUID id, String name, long revision, Integer paymentTermsDays, Integer leadTimeDays) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("supplierId", id.toString());
+        payload.put("name", name);
+        payload.put("contact", "55 1234 5678");
+        payload.putNull("notes");
+        payload.put("isActive", true);
+        payload.put("paymentTermsDays", paymentTermsDays);
+        if (leadTimeDays == null) {
+            payload.putNull("leadTimeDays");
+        } else {
+            payload.put("leadTimeDays", leadTimeDays);
+        }
+        payload.put("revision", revision);
+        payload.put("savedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        return payload;
+    }
+
+    private ObjectNode codes(UUID supplierId, UUID productId, String... codes) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("supplierId", supplierId.toString());
+        payload.put("productId", productId.toString());
+        ArrayNode list = payload.putArray("codes");
+        for (String code : codes) {
+            ObjectNode entry = list.addObject();
+            entry.put("supplierCode", code);
+            entry.put("listCostE6", 50_000_000L);
+            entry.putNull("purchaseUnit");
+        }
+        payload.put("savedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        return payload;
+    }
+
+    private ObjectNode order(UUID orderId, int folio, long unitCostE6, long quantityMilli) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("orderId", orderId.toString());
+        payload.put("folio", folio);
+        payload.put("supplierId", supplier.toString());
+        payload.put("supplierName", "Ferretera del Centro");
+        payload.putNull("notes");
+        ObjectNode line = payload.putArray("lines").addObject();
+        line.put("lineNumber", 1);
+        line.put("productId", product.toString());
+        line.put("description", "Cinta métrica 5 m");
+        line.put("supplierCode", "CM-5");
+        line.putNull("barcode");
+        line.put("unit", "piece");
+        line.put("quantityMilli", quantityMilli);
+        line.put("unitCostE6", unitCostE6);
+        long cents = (unitCostE6 * quantityMilli + 5_000_000L) / 10_000_000L;
+        line.put("lineTotalCents", cents);
+        payload.put("totalCents", cents);
+        payload.put("sentBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        return payload;
+    }
+
+    private ObjectNode levels(UUID productId, Long minimum, Long reorderPoint, Long maximum) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("productId", productId.toString());
+        payload.put("minimumMilli", minimum);
+        payload.put("reorderPointMilli", reorderPoint);
+        payload.put("maximumMilli", maximum);
+        payload.put("savedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        return payload;
+    }
+
+    private ObjectNode op(String type, ObjectNode payload) {
+        ObjectNode operation = JSON.createObjectNode();
+        operation.put("opId", Uuid7.next().toString());
+        operation.put("deviceSeq", deviceSeq.incrementAndGet());
+        operation.put("type", type);
+        operation.put("schemaVersion", 1);
+        operation.put("occurredAt", OCCURRED_AT);
+        operation.set("payload", payload);
+        return operation;
+    }
+
+    private JsonNode push(UUID business, ObjectNode... operations) throws Exception {
+        ObjectNode batch = JSON.createObjectNode();
+        batch.put("registerId", registerOf(business).toString());
+        ArrayNode array = batch.putArray("operations");
+        for (ObjectNode operation : operations) {
+            array.add(operation);
+        }
+        String body = mvc.perform(post("/sync/push").with(token(business)).contentType(MediaType.APPLICATION_JSON).content(batch.toString()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JSON.readTree(body);
+    }
+
+    private JsonNode pull(UUID business) throws Exception {
+        String body = mvc.perform(get("/sync/pull?cursor=0").with(token(business)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JSON.readTree(body);
+    }
+
+    private UUID registerOf(UUID business) {
+        return business.equals(tenant) ? register : otherRegister;
+    }
+
+    /** The device credential of the register of the business, enrolled on first use (ADR 0054). */
+    private RequestPostProcessor token(UUID business) {
+        return DeviceFixtures.device(credentials.computeIfAbsent(business, id -> DeviceFixtures.enroll(admin, id, registerOf(id))));
+    }
+
+    private static List<String> statuses(JsonNode response) {
+        List<String> statuses = new ArrayList<>();
+        response.get("results").forEach(result -> statuses.add(result.get("status").asString()));
+        return statuses;
+    }
+
+    private int count(String table, UUID business) {
+        return admin.queryForObject("SELECT count(*) FROM " + table + " WHERE tenant_id = ?", Integer.class, business);
+    }
+
+    private int seenByApplication(UUID business, String table) {
+        return TenantContext.callAs(business, () -> transaction.execute(
+                status -> app.queryForObject("SELECT count(*) FROM " + table, Integer.class)));
+    }
+}

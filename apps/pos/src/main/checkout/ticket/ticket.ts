@@ -137,7 +137,7 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
 }
 
 /**
- * The self-invoicing section (F2-01, ADR 0089): where to invoice, the code of the sale and a QR that opens the portal
+ * The self-invoicing section (F2-01, ADR 0090): where to invoice, the code of the sale and a QR that opens the portal
  * with the code filled in. It prints only when the owner set the portal address and the sale has a code.
  */
 function selfInvoiceParts(ticket: TicketData, design: TicketDesign, width: number): TicketPart[] {

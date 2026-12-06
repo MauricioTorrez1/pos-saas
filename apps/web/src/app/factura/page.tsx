@@ -14,7 +14,7 @@ interface PortalPageProps {
 }
 
 /**
- * The public self-invoicing portal (F2-01, ADR 0089). It needs no session: the proxy lets `/factura` through. The QR
+ * The public self-invoicing portal (F2-01, ADR 0090). It needs no session: the proxy lets `/factura` through. The QR
  * of the ticket opens it with `?codigo=` filled in.
  */
 export default async function SelfInvoicePage({ searchParams }: PortalPageProps) {

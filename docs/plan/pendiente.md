@@ -122,7 +122,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 3 de 24 tareas hechas · ⚠️ 21 faltan (90 h)
+✅ 5 de 24 tareas hechas · ⚠️ 19 faltan (82 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
@@ -134,8 +134,8 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ⚠️ **F2-08 · Apartados** (5 h): un anticipo reserva mercancía y registra el saldo.
 - ⚠️ **F2-09 · Crédito y límite** (6 h): se vende a crédito sin rebasar el límite.
 - ⚠️ **F2-10 · Abonos y cuentas por cobrar** (4 h): se aplican abonos y se ve la antigüedad de saldos.
-- ⚠️ **F2-11 · Proveedores** (3 h): se registran proveedores y sus costos.
-- ⚠️ **F2-12 · Órdenes de compra sugeridas** (5 h): productos bajo el punto de reorden generan una sugerencia.
+- ✅ **F2-11 · Proveedores** (3 h) _(En revisión)_: se registran proveedores con sus costos y sus días de crédito y de entrega, y el núcleo los guarda y los regresa a las cajas.
+- ✅ **F2-12 · Órdenes de compra sugeridas** (5 h) _(En revisión)_: productos en el punto de reorden o abajo se agrupan por proveedor y se vuelven borradores de pedido.
 - ⚠️ **F2-13 · Recepción de mercancía** (5 h): una recepción parcial crea movimientos y actualiza costo.
 - ⚠️ **F2-14 · Cuentas por pagar** (4 h): se registran saldos y pagos a proveedores.
 - ✅ **F2-15 · Comparativo de proveedores** (3 h) _(Cubierta por E1-52)_: se compara el costo de cada proveedor por unidad del producto.
@@ -223,4 +223,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 94 de 172 tareas hechas (406 h de 771 h) · ⚠️ 78 faltan (365 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 96 de 172 tareas hechas (414 h de 771 h) · ⚠️ 76 faltan (357 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

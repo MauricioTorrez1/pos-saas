@@ -2631,3 +2631,13 @@ kbd {
   gap: 0.5rem;
   align-items: center;
 }
+
+/* Reorder report (F2-12): one section per supplier, and the products at or below the minimum stand out. */
+.reorder-group {
+  margin-block: 0.75rem 1.25rem;
+}
+
+.reorder-urgent td:first-child {
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -1,6 +1,7 @@
 import {
   PURCHASING_CHANNELS,
   type ChangeSupplierLinkResult,
+  type CreateSuggestedOrdersResult,
   type DraftOrderRef,
   type DiscardOrderResult,
   type ExportOrderResult,
@@ -9,6 +10,7 @@ import {
   type OrderCandidate,
   type PurchaseOrder,
   type PurchaseOrderSummary,
+  type ReorderReport,
   type SaveOrderResult,
   type SaveSupplierResult,
   type SetReorderLevelResult,
@@ -22,6 +24,7 @@ import type { OrderExporter } from './order-exporter';
 import type { PurchaseOrderService } from './purchase-order-service';
 import {
   parseChangeSupplierLinkRequest,
+  parseCreateSuggestedOrdersRequest,
   parseExportOrderRequest,
   parseOrderActionRequest,
   parseOrderMoreRequest,
@@ -73,4 +76,6 @@ export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { sup
   answerSignedIn(PURCHASING_CHANNELS.exportOrder, (request): Promise<ExportOrderResult> => exporter.export(parseExportOrderRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.orderMore, (request): OrderMoreResult => orders.orderMore(parseOrderMoreRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.revealFile, (path): void => exporter.reveal(parsePath(path)));
+  answerSignedIn(PURCHASING_CHANNELS.reorderReport, (): ReorderReport => orders.reorderReport());
+  answerSignedIn(PURCHASING_CHANNELS.createSuggestedOrders, (request): CreateSuggestedOrdersResult => orders.createSuggestedOrders(parseCreateSuggestedOrdersRequest(request)));
 }

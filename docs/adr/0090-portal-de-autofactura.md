@@ -1,4 +1,4 @@
-# ADR 0089: Portal público de autofactura con código del ticket, reto de trabajo propio y ventas en global enviadas a la tienda
+# ADR 0090: Portal público de autofactura con código del ticket, reto de trabajo propio y ventas en global enviadas a la tienda
 
 Estado: Aceptada · Fecha: 2026-12-05 · Concreta F2-01 (RF-057). Usa los ADR 0004, 0035, 0041, 0042, 0050, 0080, 0081 y 0082.
 
@@ -26,7 +26,7 @@ El cliente que compró quiere su factura sin esperar en el mostrador. La página
 
 ## Decisión
 Opción 2 + 1 + 1 + 1.
-- **Migración V20:** función `self_invoice_code(uuid)` (IMMUTABLE), columna generada `sale.self_invoice_code` con índice y la política `sale_self_invoice_lookup` (`FOR SELECT`, solo cuando `current_tenant_id()` es nulo). La prueba de cobertura de RLS sigue pasando: la política del negocio sigue siendo la que protege la escritura.
+- **Migración V21:** función `self_invoice_code(uuid)` (IMMUTABLE), columna generada `sale.self_invoice_code` con índice y la política `sale_self_invoice_lookup` (`FOR SELECT`, solo cuando `current_tenant_id()` es nulo). La prueba de cobertura de RLS sigue pasando: la política del negocio sigue siendo la que protege la escritura.
 - **Núcleo (`SelfInvoiceService`, `SelfInvoiceController`):** `GET /public/self-invoice/challenge`, `POST /public/self-invoice/lookup`, `POST /public/self-invoice` y `GET /public/self-invoice/files/{pdf|xml}?link=`. Todos `open` en la matriz (ADR 0042) y con `Cache-Control: no-store`. El timbrado pasa por `IndividualInvoiceService`, así que hereda una factura por venta, la recuperación por `external_id` y la bitácora; además registra `invoice.self_invoiced` (canal, sin datos fiscales). Las claves SAT de producto salen del catálogo; la de unidad, de la unidad de la línea.
 - **Un ticket se puede autofacturar si:** el código y el total coinciden; la venta no tiene factura viva; es del **mes en curso** (día de negocio, zona de la tienda; RMF 2.7.1.21: el CFDI se emite en el mes de la operación); no tiene devoluciones; y **no está en una global viva** (`pending` o `stamped`). Fuera de eso el portal dice por qué y manda a la tienda; la tienda puede facturarla desde el panel como antes.
 - **Idempotencia:** pedir de nuevo con el **mismo RFC** devuelve la misma factura y un enlace nuevo de descarga; con otro RFC contesta 409 `already_invoiced` sin mostrar nada. Un código inexistente y un total equivocado dan la misma respuesta 404.

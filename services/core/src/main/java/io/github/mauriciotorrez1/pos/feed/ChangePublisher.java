@@ -19,6 +19,8 @@ public interface ChangePublisher {
     String STAFF_MEMBER = "staff_member";
     /** The outcome of a review the owner did of something the register sent, so the register can show it (E1-19). */
     String REVIEW_RESOLUTION = "review_resolution";
+    /** A supplier with its terms, so every register knows the newest copy (F2-11, ADR 0089). */
+    String SUPPLIER = "supplier";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

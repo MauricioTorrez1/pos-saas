@@ -5,7 +5,7 @@ import { compareCatalogItems, milliText, type CatalogItem, type PriceListPreview
 import type { OrderCandidate, PurchasingApi, Supplier } from '../../shared/supplier-order';
 import { SupplierOrderDialog } from './SupplierOrderDialog';
 
-const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: null, notes: null, isActive: true, revision: 1 };
+const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: null, notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null, revision: 1 };
 const PRODUCT: OrderCandidate = {
   productId: '019a5f2e-7c40-7b1a-9d2e-bbbbbbbbbbb1',
   name: 'Cinta de aislar negra',
@@ -15,6 +15,7 @@ const PRODUCT: OrderCandidate = {
   estimatedCostE6: null,
   supplierCodes: [],
   minimumMilli: null,
+  reorderPointMilli: null,
   maximumMilli: null,
   suggestedMilli: null,
   matchedBy: 'name',

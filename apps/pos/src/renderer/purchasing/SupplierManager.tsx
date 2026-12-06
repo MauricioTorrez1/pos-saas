@@ -69,6 +69,21 @@ export function SupplierManager({ api, catalogApi, isOwner, onChanged, onBack }:
   );
 }
 
+/**
+ * Reads a whole number of days from 0 to 365.
+ *
+ * @param text what was typed
+ * @returns the days, or null when it is not a whole number in that range
+ */
+function readDays(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^[0-9]{1,3}$/.test(trimmed)) {
+    return null;
+  }
+  const days = Number(trimmed);
+  return days <= 365 ? days : null;
+}
+
 interface SupplierListProps extends SupplierManagerProps {
   readonly onCodes: (supplier: Supplier) => void;
   /** Opens the price list of a supplier; absent for a cashier. */
@@ -86,6 +101,8 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
   const [contact, setContact] = useState('');
   const [notes, setNotes] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [creditDays, setCreditDays] = useState('0');
+  const [deliveryDays, setDeliveryDays] = useState('');
   const [pin, setPin] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
@@ -103,6 +120,8 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
     setContact(supplier?.contact ?? '');
     setNotes(supplier?.notes ?? '');
     setIsActive(supplier?.isActive ?? true);
+    setCreditDays(String(supplier?.paymentTermsDays ?? 0));
+    setDeliveryDays(supplier?.leadTimeDays === null || supplier === null ? '' : String(supplier.leadTimeDays));
     setNote(null);
     setMessage(null);
   };
@@ -110,6 +129,12 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
   const save = (): void => {
     if (name.trim() === '') {
       setMessage('Escribe el nombre del proveedor.');
+      return;
+    }
+    const paymentTermsDays = readDays(creditDays === '' ? '0' : creditDays);
+    const leadTimeDays = deliveryDays.trim() === '' ? null : readDays(deliveryDays);
+    if (paymentTermsDays === null || (deliveryDays.trim() !== '' && leadTimeDays === null)) {
+      setMessage('Los días de crédito y de entrega van de 0 a 365, sin decimales.');
       return;
     }
     if (!isOwner && pin === '') {
@@ -123,6 +148,8 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
         contact: contact.trim() === '' ? null : contact,
         notes: notes.trim() === '' ? null : notes,
         isActive,
+        paymentTermsDays,
+        leadTimeDays,
         ...(isOwner ? {} : { ownerPin: pin }),
       });
       if (result.status === 'saved' || result.status === 'unchanged') {
@@ -157,6 +184,7 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
             <li key={supplier.id}>
               <button type="button" className="button" disabled={isBusy} onClick={() => fill(supplier)}>
                 {supplier.name}
+                {supplier.paymentTermsDays > 0 ? ` · ${supplier.paymentTermsDays} días de crédito` : ''}
                 {supplier.isActive ? '' : ' · dado de baja'}
               </button>
             </li>
@@ -167,6 +195,8 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
       <Field label="Nombre del proveedor" value={name} onChange={setName} autoFocus maxLength={100} />
       <Field label="Contacto (opcional)" value={contact} onChange={setContact} maxLength={200} hint="Teléfono, correo o con quién se pide." />
       <Field label="Notas (opcional)" value={notes} onChange={setNotes} maxLength={500} />
+      <Field label="Días de crédito" numeric="integer" value={creditDays} onChange={setCreditDays} maxLength={3} hint="0 si se paga al recibir. Con crédito, la cuenta por pagar vence esos días después de recibir." />
+      <Field label="Días de entrega (opcional)" numeric="integer" value={deliveryDays} onChange={setDeliveryDays} maxLength={3} hint="Cuánto tarda en llegar desde que mandas el pedido." />
       {editing !== null && <CheckField label="Activo (quita la marca para darlo de baja)" checked={isActive} onChange={setIsActive} />}
       {!isOwner && <Field label="PIN del dueño" numeric="integer" value={pin} onChange={setPin} type="password" maxLength={8} />}
       {note !== null && (

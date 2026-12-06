@@ -6,7 +6,7 @@ const LETTER_MASK = 31n;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /**
- * Computes the code a ticket prints so its buyer can invoice it in the public portal (F2-01, ADR 0089): the last
+ * Computes the code a ticket prints so its buyer can invoice it in the public portal (F2-01, ADR 0090): the last
  * 60 bits of the sale id in Crockford base 32. The core computes the same code, so the register needs no internet
  * to print it, and those bits are random, so one code does not reveal another.
  *
