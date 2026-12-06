@@ -1,6 +1,7 @@
 import {
   MAX_ORDER_LINES,
   type ChangeSupplierLinkRequest,
+  type CreateSuggestedOrdersRequest,
   MAX_CODES_PER_SUPPLIER_PRODUCT,
   type ExportOrderRequest,
   type OrderActionRequest,
@@ -17,6 +18,9 @@ import {
 } from '../../shared/supplier-order';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
+
+/** The most suppliers one request of suggested orders names. */
+const MAX_SUGGESTED_SUPPLIERS = 200;
 
 /** A text longer than this is not a name, a code or a note, so it is refused before anything looks at it. */
 const MAX_TEXT_LENGTH = 1000;
@@ -87,6 +91,8 @@ export function parseSaveSupplierRequest(value: unknown): SaveSupplierRequest {
     contact: nullableText(request.contact, 'the contact'),
     notes: nullableText(request.notes, 'the notes'),
     isActive: request.isActive,
+    ...(request.paymentTermsDays === undefined ? {} : { paymentTermsDays: requireInteger(request.paymentTermsDays, 'the days of credit') }),
+    ...(request.leadTimeDays === undefined ? {} : { leadTimeDays: nullableInteger(request.leadTimeDays, 'the days of delivery') }),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
 }
@@ -202,7 +208,27 @@ export function parseSetReorderLevelRequest(value: unknown): SetReorderLevelRequ
   return {
     productId: parseProductId(request.productId),
     minimumMilli: requireInteger(request.minimumMilli, 'the minimum'),
+    ...(request.reorderPointMilli === undefined ? {} : { reorderPointMilli: nullableInteger(request.reorderPointMilli, 'the reorder point') }),
     maximumMilli: nullableInteger(request.maximumMilli, 'the maximum'),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
+}
+
+/**
+ * Checks the suppliers whose suggested orders the person asks to create.
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if the list is missing, too long or has something that is not a UUIDv7
+ */
+export function parseCreateSuggestedOrdersRequest(value: unknown): CreateSuggestedOrdersRequest {
+  const request = asRecord(value, 'the suppliers to order from');
+  if (!Array.isArray(request.supplierIds) || request.supplierIds.length > MAX_SUGGESTED_SUPPLIERS) {
+    throw new TypeError(`Expected a list of at most ${MAX_SUGGESTED_SUPPLIERS} suppliers`);
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    supplierIds: request.supplierIds.map((supplierId) => parseUuid(supplierId, 'a supplier')),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
 }

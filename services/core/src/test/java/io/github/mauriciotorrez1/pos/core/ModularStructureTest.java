@@ -9,7 +9,7 @@ class ModularStructureTest {
 
     private static final ApplicationModules MODULES = ApplicationModules.of(CoreApplication.class);
 
-    // verify() also passes with no modules at all, so this test keeps it from passing empty.
+    // verify() also passes with no modules at all, so this test keeps it from passing empty. purchasing came with ADR 0085.
     @Test
     void containsTheModulesDecidedInAdr0001() {
         assertThat(MODULES.stream().map(module -> module.getIdentifier().toString()))
@@ -22,7 +22,8 @@ class ModularStructureTest {
                         "inventory",
                         "invoicing",
                         "sync",
-                        "reporting");
+                        "reporting",
+                        "purchasing");
     }
 
     @Test

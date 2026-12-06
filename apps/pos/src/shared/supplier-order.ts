@@ -20,6 +20,8 @@ export const MAX_ORDER_QUANTITY_MILLI = 100_000_000;
 export const MAX_ORDER_UNIT_COST_E6 = 1_000_000_000_000;
 /** The highest reorder level, in thousandths of the unit. */
 export const MAX_REORDER_LEVEL_MILLI = 1_000_000_000;
+/** The most days of credit or of delivery a supplier can have: a year. It is the limit of the contract with the core. */
+export const MAX_SUPPLIER_DAYS = 365;
 
 const COST_SCALE_PER_CENT = 10_000_000n;
 
@@ -52,6 +54,10 @@ export interface Supplier {
   readonly notes: string | null;
   /** False once the supplier was given up: it is not offered for a new order. */
   readonly isActive: boolean;
+  /** Days of credit it gives from the day the goods arrive; 0 is cash on delivery (F2-11). */
+  readonly paymentTermsDays: number;
+  /** Days its deliveries take from the day the order is sent, or null when it is not known (F2-11). */
+  readonly leadTimeDays: number | null;
   /** Goes up by one with every change, so a screen can tell that the supplier changed while it was edited. */
   readonly revision: number;
 }
@@ -90,6 +96,10 @@ export interface SaveSupplierRequest {
   readonly contact: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
+  /** Days of credit, from 0 (cash on delivery) to 365. Without it, a new supplier has 0 and a change keeps what it had. */
+  readonly paymentTermsDays?: number;
+  /** Days of delivery from 0 to 365, or null when unknown. Without it, a new supplier has null and a change keeps it. */
+  readonly leadTimeDays?: number | null;
   /** The PIN of an owner, when a cashier asks. */
   readonly ownerPin?: string;
 }
@@ -198,6 +208,8 @@ export interface OrderCandidate {
   /** The codes this supplier gives to the product, the one that was searched first. */
   readonly supplierCodes: readonly SupplierCode[];
   readonly minimumMilli: number | null;
+  /** The stock at which an order is suggested; null means the minimum (F2-12). */
+  readonly reorderPointMilli: number | null;
   readonly maximumMilli: number | null;
   /** What to order to get back to the reorder level, or null when the product has no level or is not low. Never forced. */
   readonly suggestedMilli: number | null;
@@ -205,11 +217,16 @@ export interface OrderCandidate {
   readonly matchedBy: 'barcode' | 'supplier_code' | 'name' | 'low_stock';
 }
 
-/** When to order a product and how far to fill. The minimum is above zero, and the maximum above the minimum. */
+/**
+ * When to order a product and how far to fill. The minimum is above zero, the reorder point is at least the minimum, and the
+ * maximum is above both.
+ */
 export interface SetReorderLevelRequest {
   readonly productId: string;
   readonly minimumMilli: number;
-  /** Order up to here. Without it, the suggestion fills up to twice the minimum. */
+  /** Suggest an order at or below here. Without it (or null), the minimum is the reorder point. */
+  readonly reorderPointMilli?: number | null;
+  /** Order up to here. Without it, the suggestion fills up to twice the reorder point. */
   readonly maximumMilli: number | null;
   readonly ownerPin?: string;
 }
@@ -366,6 +383,75 @@ export type OrderMoreResult =
   | { readonly status: 'stale'; readonly order: PurchaseOrder }
   | OwnerRefusalResult;
 
+/** A product at or below its reorder point, in the reorder report (F2-12). */
+export interface ReorderLine {
+  readonly productId: string;
+  readonly name: string;
+  readonly unit: Unit;
+  readonly stockMilli: number;
+  readonly minimumMilli: number;
+  readonly reorderPointMilli: number | null;
+  readonly maximumMilli: number | null;
+  /** What to order to fill the product up, never forced. */
+  readonly suggestedMilli: number;
+  /** True when the stock is at or below the minimum, not only the reorder point. */
+  readonly urgent: boolean;
+  /** What was sold per day over the last 30 days, in thousandths, rounded half up. */
+  readonly dailySalesMilli: number;
+  /** Whole days the stock lasts at that pace, or null when nothing sold or there is no stock. */
+  readonly daysOfStock: number | null;
+  /** The code of the chosen supplier, or null. */
+  readonly supplierCode: string | null;
+  /** The list cost of the chosen supplier, else the cost of the product, or null. */
+  readonly unitCostE6: number | null;
+  /** The amount of the suggestion at that cost, or null without a cost. */
+  readonly lineTotalCents: number | null;
+  /** True when a draft of this supplier already has the product, so creating the orders leaves it as it is. */
+  readonly inDraft: boolean;
+}
+
+/** The low products one supplier would bring: the one with the lowest list cost among those with codes for them. */
+export interface ReorderGroup {
+  /** Null for the products that no supplier has codes for. */
+  readonly supplierId: string | null;
+  readonly supplierName: string | null;
+  readonly paymentTermsDays: number | null;
+  readonly leadTimeDays: number | null;
+  readonly lines: readonly ReorderLine[];
+  /** The sum of the lines that have a cost, in cents. */
+  readonly totalCents: number;
+}
+
+/** Everything that is at or below its reorder point, grouped by supplier, for RF-049. */
+export interface ReorderReport {
+  readonly groups: readonly ReorderGroup[];
+  /** How many products are low in all. */
+  readonly lowCount: number;
+}
+
+/** What the person asks for to turn the report into draft orders. */
+export interface CreateSuggestedOrdersRequest {
+  /** The suppliers whose groups become drafts. */
+  readonly supplierIds: readonly string[];
+  readonly ownerPin?: string;
+}
+
+/** A draft that the report created or filled. */
+export interface SuggestedOrderRef {
+  readonly orderId: string;
+  readonly folio: number;
+  readonly supplierName: string;
+  /** How many products were added to it. */
+  readonly added: number;
+}
+
+/** How creating the drafts ended. */
+export type CreateSuggestedOrdersResult =
+  | { readonly status: 'created'; readonly orders: readonly SuggestedOrderRef[] }
+  /** None of the chosen suppliers has a low product that is not already in its draft. */
+  | { readonly status: 'nothing_to_order' }
+  | OwnerRefusalResult;
+
 export interface PurchasingApi {
   listSuppliers(includeInactive: boolean): Promise<Supplier[]>;
   saveSupplier(request: SaveSupplierRequest): Promise<SaveSupplierResult>;
@@ -392,6 +478,10 @@ export interface PurchasingApi {
    * or is one unit when it has no reorder level, and the cost is the list cost of that supplier.
    */
   orderMore(request: OrderMoreRequest): Promise<OrderMoreResult>;
+  /** Lists every product at or below its reorder point, grouped by the supplier that would bring it (F2-12). */
+  reorderReport(): Promise<ReorderReport>;
+  /** Turns groups of the reorder report into drafts: a new one per supplier, or its newest draft (F2-12). */
+  createSuggestedOrders(request: CreateSuggestedOrdersRequest): Promise<CreateSuggestedOrdersResult>;
 }
 
 /** The names of the channels of the purchase order bridge. */
@@ -414,6 +504,8 @@ export const PURCHASING_CHANNELS = {
   exportOrder: 'purchasing:export-order',
   revealFile: 'purchasing:reveal-file',
   orderMore: 'purchasing:order-more',
+  reorderReport: 'purchasing:reorder-report',
+  createSuggestedOrders: 'purchasing:create-suggested-orders',
 } as const;
 
 /**
