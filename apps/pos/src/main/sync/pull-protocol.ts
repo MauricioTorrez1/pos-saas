@@ -45,7 +45,7 @@ export interface ReviewResolutionState {
   readonly resolvedAt: string;
 }
 
-/** A supplier as the core keeps it (F2-11, ADR 0085). Its id is the `entityId`. The register keeps the highest revision. */
+/** A supplier as the core keeps it (F2-11, ADR 0088). Its id is the `entityId`. The register keeps the highest revision. */
 export interface SupplierPullState {
   readonly name: string;
   readonly contact: string | null;

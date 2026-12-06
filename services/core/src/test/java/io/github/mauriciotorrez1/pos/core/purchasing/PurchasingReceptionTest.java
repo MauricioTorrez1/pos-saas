@@ -34,7 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * POST /sync/push stores the suppliers, their codes, the orders sent and the reorder levels that a register uploads
- * (F2-11, F2-12, ADR 0085), audits them in the same transaction and announces the suppliers to every register through
+ * (F2-11, F2-12, ADR 0088), audits them in the same transaction and announces the suppliers to every register through
  * GET /sync/pull. The database is a real PostgreSQL, so the constraints and the row-level security are the ones of
  * production.
  */

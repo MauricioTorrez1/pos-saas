@@ -1,0 +1,150 @@
+{
+  "$schema": "../schemas/quantity-for-amount-cases.schema.json",
+  "conversions": [
+    {
+      "name": "Owner's example: $10.00 of oakum at $48.00/kg is 0.208 kg, charged $9.98",
+      "amount_cents": 1000,
+      "unit_price_e4": 480000,
+      "unit": "kilogram",
+      "expected_quantity_milli": 208,
+      "expected_line_amount_cents": 998
+    },
+    {
+      "name": "$10.00 of nails at $45.00/kg is 0.222 kg, charged $9.99, never more than asked",
+      "amount_cents": 1000,
+      "unit_price_e4": 450000,
+      "unit": "kilogram",
+      "expected_quantity_milli": 222,
+      "expected_line_amount_cents": 999
+    },
+    {
+      "name": "Price list: $10.00 of oakum at a special $42.00/kg is 0.238 kg, charged exactly $10.00",
+      "amount_cents": 1000,
+      "unit_price_e4": 420000,
+      "unit": "kilogram",
+      "expected_quantity_milli": 238,
+      "expected_line_amount_cents": 1000
+    },
+    {
+      "name": "One-time price: $25.00 of nails at $40.00/kg is exactly 0.625 kg",
+      "amount_cents": 2500,
+      "unit_price_e4": 400000,
+      "unit": "kilogram",
+      "expected_quantity_milli": 625,
+      "expected_line_amount_cents": 2500
+    },
+    {
+      "name": "Meters: $50.00 of cable at $12.50/m is exactly 4 m",
+      "amount_cents": 5000,
+      "unit_price_e4": 125000,
+      "unit": "meter",
+      "expected_quantity_milli": 4000,
+      "expected_line_amount_cents": 5000
+    },
+    {
+      "name": "Round trip: $40.94 of cable at $12.50/m gives back 3.275 m",
+      "amount_cents": 4094,
+      "unit_price_e4": 125000,
+      "unit": "meter",
+      "expected_quantity_milli": 3275,
+      "expected_line_amount_cents": 4094
+    },
+    {
+      "name": "Liters: $100.00 of thinner at $38.90/L is 2.570 L, charged $99.97",
+      "amount_cents": 10000,
+      "unit_price_e4": 389000,
+      "unit": "liter",
+      "expected_quantity_milli": 2570,
+      "expected_line_amount_cents": 9997
+    },
+    {
+      "name": "Rounding half up lets 3 thousandths fit in one cent at $4.9999/kg",
+      "amount_cents": 1,
+      "unit_price_e4": 49999,
+      "unit": "kilogram",
+      "expected_quantity_milli": 3,
+      "expected_line_amount_cents": 1
+    },
+    {
+      "name": "Pieces are whole: $100.00 of hammers at $58.00 is 1 piece",
+      "amount_cents": 10000,
+      "unit_price_e4": 580000,
+      "unit": "piece",
+      "expected_quantity_milli": 1000,
+      "expected_line_amount_cents": 5800
+    },
+    {
+      "name": "A price below a cent: $1.07 of screws at $0.153 each is 7 pieces",
+      "amount_cents": 107,
+      "unit_price_e4": 1530,
+      "unit": "piece",
+      "expected_quantity_milli": 7000,
+      "expected_line_amount_cents": 107
+    }
+  ],
+  "rejections": [
+    {
+      "name": "A negative amount",
+      "amount_cents": -1000,
+      "unit_price_e4": 480000,
+      "unit": "kilogram",
+      "expected_error": "negative_input"
+    },
+    {
+      "name": "A negative price",
+      "amount_cents": 1000,
+      "unit_price_e4": -1,
+      "unit": "kilogram",
+      "expected_error": "negative_input"
+    },
+    {
+      "name": "Zero pesos buys nothing",
+      "amount_cents": 0,
+      "unit_price_e4": 480000,
+      "unit": "kilogram",
+      "expected_error": "amount_too_small"
+    },
+    {
+      "name": "One cent does not reach 0.001 kg at $1,000.00/kg",
+      "amount_cents": 1,
+      "unit_price_e4": 10000000,
+      "unit": "kilogram",
+      "expected_error": "amount_too_small"
+    },
+    {
+      "name": "$10.00 does not reach one hammer at $58.00",
+      "amount_cents": 1000,
+      "unit_price_e4": 580000,
+      "unit": "piece",
+      "expected_error": "amount_too_small"
+    },
+    {
+      "name": "A product with no price has no quantity for an amount",
+      "amount_cents": 1000,
+      "unit_price_e4": 0,
+      "unit": "meter",
+      "expected_error": "zero_price"
+    },
+    {
+      "name": "An unknown unit",
+      "amount_cents": 1000,
+      "unit_price_e4": 480000,
+      "unit": "bucket",
+      "expected_error": "unknown_unit"
+    },
+    {
+      "name": "An amount whose calculation passes a Java long",
+      "amount_cents": 9007199254740991,
+      "unit_price_e4": 480000,
+      "unit": "kilogram",
+      "expected_error": "overflow"
+    },
+    {
+      "name": "A quantity above 2^53 - 1 thousandths",
+      "amount_cents": 100000000000,
+      "unit_price_e4": 1,
+      "unit": "liter",
+      "expected_error": "overflow"
+    }
+  ]
+}

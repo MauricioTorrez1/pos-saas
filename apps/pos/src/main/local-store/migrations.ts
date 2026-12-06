@@ -1198,8 +1198,24 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 28,
+    name: 'record_the_vat_basis_of_price_lists',
+    // Each item of a price list remembers whether its list was written with VAT or before it (E1-65, ADR 0087), so the
+    // comparator shows every cost with and without VAT at the rate of the product it is tied to instead of assuming 16 %.
+    // list_cost_e6 keeps meaning what E1-51 stored: the cost before VAT, taking out 16 % when the list included it. The
+    // lists imported before this migration take the choice the owner made for that supplier at import.
+    sql: `
+      ALTER TABLE supplier_catalog_item ADD COLUMN costs_include_vat INTEGER NOT NULL DEFAULT 0 CHECK (costs_include_vat IN (0, 1));
+
+      UPDATE supplier_catalog_item SET costs_include_vat = coalesce((
+        SELECT settings.costs_include_vat FROM supplier_price_list_settings AS settings
+        WHERE settings.tenant_id = supplier_catalog_item.tenant_id AND settings.supplier_id = supplier_catalog_item.supplier_id
+      ), 0);
+    `,
+  },
+  {
+    version: 29,
     name: 'add_supplier_terms_and_reorder_points',
-    // What the owner needs to plan purchases (F2-11, F2-12, ADR 0085). A supplier says how many days of credit it gives (0 is
+    // What the owner needs to plan purchases (F2-11, F2-12, ADR 0088). A supplier says how many days of credit it gives (0 is
     // cash on delivery) and how many days its deliveries take, when known. A product may have a reorder point between its
     // minimum and its maximum: at or below it an order is suggested, and at or below the minimum it is urgent. Without one, the
     // minimum is the reorder point, which is how every level written before this migration keeps working.

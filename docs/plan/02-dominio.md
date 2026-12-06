@@ -8,7 +8,7 @@ Un contexto delimitado (bounded context) es una parte del sistema con su propio 
 | `identity` | Negocios, sucursales, cajas, usuarios, roles y PIN | F0 |
 | `catalog` | Productos, códigos, unidades, listas de precio y claves SAT | F0 |
 | `sales` | Ventas, líneas, devoluciones y folios | E1 |
-| `payments` | Pagos, tarjeta tecleada y terminal integrada | E1, E2 |
+| `payments` | Pagos y tarjeta tecleada (la terminal integrada se canceló, ADR 0085) | E1 |
 | `cash` | Sesiones de caja, entradas, salidas y cortes | E1 |
 | `inventory` | Libro de movimientos, existencias y costo promedio | E1 |
 | `invoicing` | CFDI individual, global, cancelación y egreso | E1 |
@@ -181,9 +181,6 @@ erDiagram
 stateDiagram-v2
   [*] --> pending_payment
   pending_payment --> completed: pago confirmado
-  pending_payment --> card_pending: orden enviada a la terminal (E2)
-  card_pending --> completed: orden procesada
-  card_pending --> pending_payment: orden fallida, cancelada o expirada
   pending_payment --> cancelled: el cajero cancela
   completed --> partially_returned: devolución parcial
   completed --> returned: devolución total

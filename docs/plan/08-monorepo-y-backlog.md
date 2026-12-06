@@ -17,7 +17,7 @@ pos-saas/
 │   │       ├── identity/     # Negocios, cajas, usuarios y PIN
 │   │       ├── catalog/      # Productos, precios y claves SAT
 │   │       ├── sales/        # Ventas y devoluciones
-│   │       ├── payments/     # Tarjeta tecleada y terminal integrada
+│   │       ├── payments/     # Tarjeta tecleada
 │   │       ├── cash/         # Sesiones de caja y cortes
 │   │       ├── inventory/    # Libro de movimientos
 │   │       ├── invoicing/    # CFDI con Facturapi
@@ -57,7 +57,7 @@ Fuera del repositorio siempre: `.env`, archivos de Eleventa, listas de proveedor
 | --- | --- | --- | --- |
 | Fase 0: Base | 26 | 108 | Sí |
 | Entrega 1: Reemplazar a Eleventa | 48 | 207 | Sí |
-| Entrega 2: Terminal integrada | 9 | 34 | Más adelante |
+| Entrega 2: Terminal integrada | 9 | 34 | Cancelada (ADR 0085) |
 | Fase 2: Operación completa | 24 | 104 | Más adelante |
 | Fase 3: Venta en línea | 19 | 93 | Más adelante |
 | Fase 4: SaaS | 23 | 110 | Más adelante |

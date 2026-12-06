@@ -22,7 +22,7 @@ Un sistema de punto de venta profesional, que cobra con o sin internet, construi
 | --- | --- | --- |
 | Catálogo | Varios códigos de barras por producto; unidades y conversiones (pieza, caja de 100, kg, metro, litro, rollo de 100 m); listas de precio (público, mayoreo, maestros); IVA 16%, 0% o exento; importación de listas de proveedor (CSV de Truper y Urrea); cambio masivo de precios; impresión de etiquetas | 0 |
 | Venta en caja | Escaneo y búsqueda; venta por peso (captura manual o báscula) y por metro; varias formas de pago en una venta (efectivo, tarjeta, transferencia, mixto); ticket ESC/POS y apertura de cajón; devoluciones; **funciona sin internet** | 1 |
-| Pagos | Al elegir tarjeta, el monto se envía automáticamente a la terminal Mercado Pago Point Smart 2 (Orders API) y el resultado regresa por webhook; modo de respaldo manual sin internet; links de pago; conciliación con reportes de Mercado Pago | 1 |
+| Pagos | Tarjeta tecleada: el cajero teclea la cantidad en la terminal Mercado Pago Point Smart 2 en su modo normal y captura el folio en la caja, con o sin internet (la terminal integrada se canceló, ADR 0085); links de pago para pedidos en línea | 1 |
 | Caja y cortes | Apertura con fondo; entradas y salidas de efectivo; aviso de retiro parcial al pasar un límite; corte parcial y de cierre; cortes periódicos programados; arqueo por denominación; diferencias por cajero y turno; reporte al dueño por WhatsApp | 1 |
 | Inventario | Libro de movimientos (altas, bajas, ventas, devoluciones, ajustes, mermas, traspasos); kardex; conteos cíclicos; mínimos, máximos y punto de reorden; costo promedio; lotes, caducidades y números de serie (para otros giros); reservas para pedidos en línea; **se actualiza con cada venta física, web o por WhatsApp** | 1 |
 | Cotizaciones, apartados y crédito | Cotización que se convierte en venta; apartados con anticipo; crédito con límite y cuentas por cobrar | 2 |
@@ -55,7 +55,7 @@ Un sistema de punto de venta profesional, que cobra con o sin internet, construi
 | Impresora de tickets | Epson TM-T20 (80 mm) | Comandos ESC/POS por USB |
 | Cajón de dinero | EC Line, conector RJ11 | Se abre con un comando ESC/POS enviado a la impresora |
 | Impresora de etiquetas | Por definir. La 3nStar RPT001 aparece como impresora de tickets de 58 mm; no comprar hasta confirmar | Etiquetas de precio y de granel; PDF mientras tanto |
-| Terminal de tarjeta | Mercado Pago Point Smart 2 | Orders API + webhooks |
+| Terminal de tarjeta | Mercado Pago Point Smart 2 | En su modo normal: el cajero teclea el monto y captura el folio; sin integración (ADR 0085) |
 
 ## 6. Stack
 | Capa | Tecnología |
@@ -82,7 +82,7 @@ Un sistema de punto de venta profesional, que cobra con o sin internet, construi
 
 ## 8. Fases
 0. Base: repositorio, CI, modelo de datos, usuarios, catálogo e importación de listas.
-1. Reemplazar a Eleventa. Entrega 1: venta sin internet, efectivo y tarjeta tecleada, ticket y cajón, inventario, cortes, reportes básicos, factura individual y global. Entrega 2: terminal integrada.
+1. Reemplazar a Eleventa. Entrega 1: venta sin internet, efectivo y tarjeta tecleada, ticket y cajón, inventario, cortes, reportes básicos, factura individual y global. La Entrega 2 (terminal integrada) se canceló: la tarjeta se sigue tecleando (ADR 0085).
 2. Operación completa: autofactura, cotizaciones, crédito, compras, taller, clientes.
 3. Venta en línea: tienda web, pedidos por WhatsApp, promociones, redes sociales.
 4. SaaS: alta de otros negocios, planes, módulos por giro (validar con un segundo negocio de otro giro).

@@ -62,7 +62,7 @@
       ]
     },
     "supplier": {
-      "description": "A supplier as the core knows it (F2-11, ADR 0085). The id is the entityId. It is the whole state with its revision: a register keeps the copy with the highest revision, so its own change coming back changes nothing. A supplier is given up with isActive false and never deleted.",
+      "description": "A supplier as the core knows it (F2-11, ADR 0088). The id is the entityId. It is the whole state with its revision: a register keeps the copy with the highest revision, so its own change coming back changes nothing. A supplier is given up with isActive false and never deleted.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "contact", "notes", "isActive", "paymentTermsDays", "leadTimeDays", "revision"],

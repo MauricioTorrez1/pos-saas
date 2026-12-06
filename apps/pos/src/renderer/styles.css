@@ -971,6 +971,16 @@ kbd {
   font-size: 2.2rem;
 }
 
+.entry-modes {
+  align-items: center;
+}
+
+.entry-modes-hint {
+  padding: 0 0.6rem;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
 .quantity-price,
 .payment-folio,
 .dashboard-period {
@@ -2342,6 +2352,150 @@ kbd {
 .order-lines tr.price-highest td {
   background: var(--alert-surface);
   color: var(--alert);
+}
+
+/*
+ * The comparator as a chart (E1-65): a card per product with a horizontal bar per supplier. The cheapest is green and says
+ * «Más barato» in words, so the color is never the only cue; the dark tick marks today's cost. Numbers use tabular figures.
+ */
+.comparison-summary {
+  margin-block: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.comparison-summary .kpi {
+  padding: 0.6rem 0.9rem;
+}
+
+.comparison-summary .kpi-value {
+  font-size: 1.3rem;
+}
+
+.comparison-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: end;
+  margin-block: 8px 4px;
+}
+
+.comparison-group {
+  padding: 0.9rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.comparison-header h3 {
+  margin: 0;
+}
+
+.comparison-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  margin: 0.3rem 0 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--rule);
+}
+
+.comparison-table thead th {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.comparison-table tbody th {
+  font-weight: 600;
+  min-width: 11rem;
+}
+
+.comparison-supplier {
+  margin-right: 0.4rem;
+}
+
+.comparison-item,
+.comparison-without-vat {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.comparison-with-vat {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.comparison-bar-heading,
+.comparison-bar-cell {
+  width: 30%;
+  min-width: 9rem;
+}
+
+.comparison-track {
+  position: relative;
+  display: block;
+  height: 1.1rem;
+  background: var(--field);
+  border-radius: 999px;
+}
+
+.comparison-bar {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--ink-soft) 55%, var(--surface));
+  border-radius: 999px;
+}
+
+.comparison-cheapest .comparison-bar {
+  background: var(--good);
+}
+
+.comparison-highest .comparison-bar {
+  background: var(--danger);
+}
+
+.comparison-current {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.comparison-cheapest th,
+.comparison-cheapest .comparison-with-vat {
+  color: var(--good);
+}
+
+.comparison-saves {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.comparison-best {
+  vertical-align: middle;
 }
 
 .cart-input {
