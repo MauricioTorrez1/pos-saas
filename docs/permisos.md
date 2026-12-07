@@ -63,6 +63,9 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `PATCH /customers/{id}` | `customer.write` | Sí | Sí | — |
 | `POST /customers/{id}/erase` | `customer.erase` | Sí | — | — |
 | `GET /customers/{id}/history` | `customer.private.read` | Sí | Sí | — |
+| `PUT /customers/{id}/credit-limit` | `customer.credit` | Sí | — | — |
+| `GET /customers/{id}/statement` | `receivables.read` | Sí | Sí | — |
+| `GET /receivables/aging` | `receivables.read` | Sí | Sí | — |
 <!-- matrix:end -->
 
 ## Qué significa cada permiso
@@ -83,6 +86,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `pin.verify` | Comprobar un PIN (el cajero solo el suyo) |
 | `register.enrollment.issue` | Generar el código de un solo uso que registra una caja nueva |
 | `register.revoke` | Dar de baja una caja (perdida, robada o reemplazada): deja de enviar al instante |
+| `customer.credit` | Poner o quitar el límite de crédito de un cliente (cuánto se le puede fiar) |
+| `receivables.read` | Ver lo que deben los clientes: la antigüedad de saldos y el estado de cuenta de cada uno |
 
 ## Reglas que no están en la tabla
 
