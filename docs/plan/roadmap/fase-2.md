@@ -17,9 +17,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ### F2-02 · Autofactura de una venta en global
 - **Objetivo:** el sistema aplica el tratamiento validado con el contador.
 - **Conceptos:** [Referencia de Facturapi]
-- **Claude / tú:** Claude prepara casos. Tú escribes la regla que apruebe el contador.
-- **Pruebas:** venta en global, sin global y ya facturada.
-- **Criterios:** una venta no queda facturada dos veces.
+- **Claude / tú:** en modo automático Claude escribe el ajuste por negocio (`refuse`, `store_only` por omisión, `allow`), su sección en el panel y las pruebas. Tú eliges el valor con el contador.
+- **Pruebas:** JUnit con PostgreSQL real (venta en global timbrada con cada ajuste en el panel y en el portal, global que se timbra, venta sin global y ya facturada, solo el dueño cambia el ajuste, bitácora y aislamiento entre negocios); unitaria de la regla por canal; Vitest del formulario y del cliente.
+- **Criterios:** una venta no queda facturada dos veces y el ADR 0092: el ajuste se decide dentro del candado de facturación.
+- **Hecho (en revisión, ADR 0092):** por omisión el panel factura y marca la global para motivo 04, y el portal manda al cliente a la tienda.
 - **Depende de:** F2-01, E1-32 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué estados tiene `invoice_state`? (2) ¿Quién valida la regla? (3) ¿Qué pasa si cambia la norma?
 - **Entrevista:** (1) ¿Cómo codificas reglas fiscales cambiantes? (2) ¿Cómo pruebas reglas de negocio con fechas?
