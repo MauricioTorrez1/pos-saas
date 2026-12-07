@@ -62,6 +62,9 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
     final AtomicInteger createCalls = new AtomicInteger();
     final AtomicInteger lookupCalls = new AtomicInteger();
     final List<InvoiceDraft> drafts = new CopyOnWriteArrayList<>();
+    /** Invoices e-mailed, as {@code providerId -> address}. */
+    final List<String> emails = new CopyOnWriteArrayList<>();
+    volatile boolean emailFails;
     final List<FiscalCustomerData> customers = new CopyOnWriteArrayList<>();
     private final Map<String, IssuedInvoice> stampedByExternalId = new ConcurrentHashMap<>();
     private final AtomicInteger sequence = new AtomicInteger();
@@ -75,6 +78,8 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
         lookupCalls.set(0);
         drafts.clear();
         customers.clear();
+        emails.clear();
+        emailFails = false;
         stampedByExternalId.clear();
         cancelMode = CancelMode.ACCEPT;
         cancelCalls.clear();
@@ -186,12 +191,20 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
 
     @Override
     public byte[] downloadPdf(String invoiceId) {
-        throw new UnsupportedOperationException();
+        return ("%PDF of " + invoiceId).getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @Override
     public byte[] downloadXml(String invoiceId) {
-        throw new UnsupportedOperationException();
+        return ("<cfdi id=\"" + invoiceId + "\"/>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public void sendByEmail(String invoiceId, String email) {
+        if (emailFails) {
+            throw new FacturapiUnavailableException("sendByEmail", 503, null);
+        }
+        emails.add(invoiceId + " -> " + email);
     }
 
     private static long totalCents(InvoiceDraft draft) {

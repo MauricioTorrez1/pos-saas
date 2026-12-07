@@ -70,3 +70,22 @@ describe('EscPosBuilder', () => {
     expect(() => new EscPosBuilder().textSize(9, 1)).toThrow(RangeError);
   });
 });
+
+describe('EscPosBuilder.qrCode', () => {
+  it('stores the text and prints it as a model 2 QR code', () => {
+    const bytes = Array.from(new EscPosBuilder().qrCode('https://x.mx/f?c=AB', 4).toBytes());
+
+    expect(bytes.slice(0, 9)).toEqual([0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0]);
+    expect(bytes.slice(9, 17)).toEqual([0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, 4]);
+    const store = bytes.slice(25, 33);
+    expect(store).toEqual([0x1d, 0x28, 0x6b, 19 + 3, 0, 0x31, 0x50, 0x30]);
+    expect(String.fromCharCode(...bytes.slice(33, 33 + 19))).toBe('https://x.mx/f?c=AB');
+    expect(bytes.slice(-8)).toEqual([0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30]);
+  });
+
+  it('refuses text a QR of the ticket cannot hold', () => {
+    expect(() => new EscPosBuilder().qrCode('')).toThrow(RangeError);
+    expect(() => new EscPosBuilder().qrCode('ñ')).toThrow(RangeError);
+    expect(() => new EscPosBuilder().qrCode('a', 0)).toThrow(RangeError);
+  });
+});

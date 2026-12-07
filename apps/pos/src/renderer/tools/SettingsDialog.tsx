@@ -16,6 +16,8 @@ import {
   TICKET_FONT_CHOICES,
   TICKET_CURRENCY_CHOICES,
   MAX_TICKET_BUSINESS_NAME,
+  MAX_SELF_INVOICE_URL,
+  isSelfInvoiceUrl,
   type TicketCurrency,
   TICKET_TEXT_SIZE_CHOICES,
   TICKET_PRINT_POLICY_CHOICES,
@@ -338,6 +340,14 @@ function TicketTab({ toolsApi }: { readonly toolsApi: ToolsApi }): ReactElement 
           />
           <small>Hasta {MAX_TICKET_EXTRA_LINES} renglones: agradecimiento, política de cambios, redes.</small>
         </label>
+        <Field
+          label="Dirección para facturar en línea"
+          value={design.selfInvoiceUrl}
+          onChange={(selfInvoiceUrl) => change({ selfInvoiceUrl: selfInvoiceUrl.trim() })}
+          maxLength={MAX_SELF_INVOICE_URL}
+          problem={isSelfInvoiceUrl(design.selfInvoiceUrl) ? undefined : 'Escribe una dirección que empiece con https:// y sin acentos ni espacios.'}
+          hint="La del panel con /factura al final. Con ella, cada ticket imprime el código de la venta y un QR para que el cliente se facture solo. Vacío no imprime nada."
+        />
         <SelectField
           label="Ancho del papel"
           value={String(design.columns)}
