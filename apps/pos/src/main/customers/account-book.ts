@@ -44,6 +44,7 @@ interface CustomerCreditRow {
   readonly phone: string | null;
   readonly credit_limit_cents: number;
   readonly erased_at: string | null;
+  readonly revision: number;
 }
 
 /** What the account book needs besides the database. */
@@ -91,14 +92,14 @@ export class AccountBook {
     this.#tenantId = tenantId;
     this.#deps = deps;
     this.#outbox = new SyncOutbox(store, tenantId);
-    this.#customer = store.prepare('SELECT id, name, phone, credit_limit_cents, erased_at FROM customer WHERE tenant_id = ? AND id = ?');
+    this.#customer = store.prepare('SELECT id, name, phone, credit_limit_cents, erased_at, revision FROM customer WHERE tenant_id = ? AND id = ?');
     this.#entries = store.prepare(`
       SELECT e.id, e.kind, e.amount_cents, e.occurred_at, s.folio, e.method, e.reference
       FROM account_entry e LEFT JOIN sale s ON s.id = e.sale_id
       WHERE e.tenant_id = ? AND e.customer_id = ? ORDER BY e.occurred_at, e.id
     `);
     this.#owing = store.prepare(`
-      SELECT c.id, c.name, c.phone, c.credit_limit_cents, c.erased_at FROM customer c
+      SELECT c.id, c.name, c.phone, c.credit_limit_cents, c.erased_at, c.revision FROM customer c
       WHERE c.tenant_id = ? AND EXISTS (SELECT 1 FROM account_entry e WHERE e.tenant_id = c.tenant_id AND e.customer_id = c.id)
       ORDER BY c.name, c.id
     `);
@@ -309,6 +310,7 @@ export class AccountBook {
     return {
       customerId: customer.id,
       name: customer.name,
+      revision: customer.revision,
       creditLimitCents: customer.credit_limit_cents,
       balanceCents,
       availableCents: Math.max(customer.credit_limit_cents - balanceCents, 0),

@@ -55,6 +55,8 @@ export interface AgingBuckets {
 export interface AccountSummary {
   readonly customerId: string;
   readonly name: string;
+  /** The revision of the customer, which a change of the limit names (F2-04). */
+  readonly revision: number;
   readonly creditLimitCents: number;
   /** Charges less payments and refunds. */
   readonly balanceCents: number;
@@ -221,6 +223,13 @@ export interface ExtendLayawayRequest {
   readonly ownerPin?: string;
 }
 
+/** What happened when the statement of a customer was sent to the ticket printer. */
+export type PrintStatementResult =
+  | { readonly status: 'printed' }
+  | { readonly status: 'not_found' }
+  | { readonly status: 'no_printer' }
+  | { readonly status: 'printer_failed'; readonly message: string };
+
 /** What the screen can ask about accounts. */
 export interface AccountsApi {
   summary(customerId: string): Promise<AccountSummary | null>;
@@ -228,7 +237,7 @@ export interface AccountsApi {
   aging(): Promise<AgingReport>;
   recordPayment(request: AccountPaymentRequest): Promise<AccountPaymentResult>;
   setLimit(request: CreditLimitRequest): Promise<CreditLimitResult>;
-  printStatement(customerId: string): Promise<{ readonly status: 'printed' | 'not_found' | 'printer_failed'; readonly message?: string }>;
+  printStatement(customerId: string): Promise<PrintStatementResult>;
 }
 
 /** What the screen can ask about layaways. */

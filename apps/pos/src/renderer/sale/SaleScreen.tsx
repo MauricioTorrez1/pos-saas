@@ -1,4 +1,4 @@
-import { formatUnitPriceE4 } from '@pos-saas/money';
+import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
@@ -12,6 +12,8 @@ import type { PrepareConversionResult } from '../../shared/quotes';
 import type { UserSummary } from '../../shared/auth';
 import type { CustomerSummary, CustomersApi } from '../../shared/customers';
 import { CustomersDialog } from '../customers/CustomersDialog';
+import type { AccountsApi, Layaway, LayawaysApi } from '../../shared/accounts';
+import { NewLayawayDialog } from '../layaways/NewLayawayDialog';
 import { CheckoutDialog } from '../checkout/CheckoutDialog';
 import { NewProductDialog } from '../products/NewProductDialog';
 import { ProductPanelDialog } from '../products/ProductPanelDialog';
@@ -112,6 +114,10 @@ interface SaleScreenProps {
   readonly customersApi?: CustomersApi;
   /** Who is signed in; the customers dialog needs it. */
   readonly user?: UserSummary;
+  /** The customer accounts, so the customers dialog shows the credit (F2-09). */
+  readonly accountsApi?: AccountsApi;
+  /** The layaways, so a sale with a customer can be set aside instead of collected (F2-08). */
+  readonly layawaysApi?: LayawaysApi;
 }
 
 const SALE_NOT_EMPTY_FOR_QUOTE = 'La venta en curso ya tiene productos. Cóbrala o cancélala y vuelve a convertir la cotización.';
@@ -152,7 +158,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -163,6 +169,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   /** The customer the sale is for, if the cashier attached one (F2-04). */
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
   const [isPickingCustomer, setIsPickingCustomer] = useState(false);
+  const [isSettingAside, setIsSettingAside] = useState(false);
   /** Whether the price of the selected line is being changed for this sale. */
   const [isPricingLine, setIsPricingLine] = useState(false);
   /** Whether the cashier is being asked before the sale is dropped. */
@@ -207,10 +214,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const search = useProductSearch(posApi, showCatalogFailure);
 
   useEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isCancelling, newProduct, productPanel, isPickingCustomer]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
 
   const addMiscItem = ({ name, unitPriceE4, quantityMilli, ownerPin: pin }: MiscItem): void => {
     const product: CatalogProduct = {
@@ -241,7 +248,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setNotice(EMPTY_SALE_MESSAGE);
       return;
     }
-    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer) {
+    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
       return;
     }
     if (!isCashOpen) {
@@ -694,6 +701,11 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
                 Quitar cliente
               </button>
             )}
+            {customer !== null && layawaysApi !== undefined && sale.lines.length > 0 && !sale.lines.some((line) => isMiscLineId(line.product.id)) && (
+              <button type="button" className="button" tabIndex={-1} onClick={() => setIsSettingAside(true)}>
+                Apartar
+              </button>
+            )}
           </p>
         )}
         <SaleLines lines={sale.lines} selectedProductId={sale.selectedProductId} onSelect={handleSelectLine} />
@@ -708,6 +720,28 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
             setIsPickingCustomer(false);
           }}
           onClose={() => setIsPickingCustomer(false)}
+          {...(accountsApi === undefined ? {} : { accountsApi })}
+        />
+      )}
+      {isSettingAside && customer !== null && layawaysApi !== undefined && (
+        <NewLayawayDialog
+          api={layawaysApi}
+          customerName={customer.name}
+          totalCents={sale.totals.totalCents}
+          request={{
+            customerId: customer.id,
+            lines: sale.lines.map(({ product, quantity }) => ({ productId: product.id, quantityMilli: quantity.milli, unitPriceE4: product.unitPriceE4 })),
+          }}
+          onCreated={(layaway: Layaway) => {
+            setIsSettingAside(false);
+            setCustomer(null);
+            setFromQuote(null);
+            dispatch({ type: 'clear' });
+            setNotice(null);
+            setInfo(`Apartado ${layaway.folio} para ${layaway.customerName}. Falta ${formatCents(layaway.balanceCents)}; vence el ${layaway.expiresOn}.`);
+            onCashChanged();
+          }}
+          onCancel={() => setIsSettingAside(false)}
         />
       )}
       {isAddingMisc && <MiscItemDialog isOwner={isOwner} onAdd={addMiscItem} onCancel={() => setIsAddingMisc(false)} />}
@@ -754,7 +788,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       {measuring !== null && (
         <QuantityDialog product={atChargedPrice(measuring, sale)} onConfirm={confirmQuantity} onCancel={() => setMeasuring(null)} />
       )}
-      {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} />}
+      {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} customerName={customer?.name ?? null} />}
     </main>
   );
 }

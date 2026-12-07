@@ -306,7 +306,7 @@ describe('changing the price from the product view of the owner', () => {
     await renderApp(
       posApiWith(OWNER, {
         getBackupStatus: () => Promise.resolve({ folder: null, lastBackupAt: null, lastError: null }),
-        getKardex: () => Promise.resolve({ productId: 'hammer', productName: 'Martillo', unit: 'piece', stockMilli: 5000, rows: [], totalMovements: 0 }),
+        getKardex: () => Promise.resolve({ productId: 'hammer', productName: 'Martillo', unit: 'piece', stockMilli: 5000, reservedMilli: 0, rows: [], totalMovements: 0 }),
       }),
       pricingWith({ changePrice }),
     );
