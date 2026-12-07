@@ -152,6 +152,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-13 · **Estimación:** 4 h
 - **Autoevaluación:** (1) ¿Cómo se relaciona con caja? (2) ¿Qué es un vencimiento? (3) ¿Quién autoriza?
 - **Entrevista:** (1) ¿Cómo evitas pagos dobles? (2) ¿Cómo diseñas un flujo de aprobación?
+- **Hecho (en revisión, ADR 0091):** cada recepción abre una cuenta por pagar con IVA por renglón que vence según los días de crédito del proveedor de ese momento. «Por pagar» (F5 en «Pedido al proveedor») muestra la antigüedad por proveedor (por vencer, 1-30, 31-60, 61-90, más de 90) y el estado de cuenta con saldo acumulado. Un pago va contra una recepción y nunca pasa de su saldo; en efectivo sale de la caja abierta como salida que cuenta en el corte, por transferencia no toca la caja. El núcleo los guarda (V22) con `PayablesRecorder`.
 
 ### F2-15 · Comparativo de proveedores
 - **Objetivo:** se compara el último costo por proveedor.
