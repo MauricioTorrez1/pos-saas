@@ -145,5 +145,9 @@ export function parsePaymentRequest(value: unknown): PaymentRequest {
     transfers,
     // Only when the screen sent them, so a request without cards stays the same as before.
     ...(request.cards === undefined ? {} : { cards: parseTransfers(request.cards) }),
+    ...(request.accountCents === undefined || request.accountCents === 0
+      ? {}
+      : { accountCents: requireNonNegativeInteger(request.accountCents, 'the part on credit in cents') }),
+    ...(typeof request.ownerPin === 'string' && request.ownerPin !== '' && request.ownerPin.length <= 8 ? { ownerPin: request.ownerPin } : {}),
   };
 }

@@ -192,6 +192,17 @@ export class SaleStore implements SaleRecorder {
   }
 
   /**
+   * Reads the customer a sale was made for (F2-09).
+   *
+   * @param saleId the sale
+   * @returns the customer, or null if the sale has none or does not exist
+   */
+  customerOf(saleId: string): string | null {
+    const row = this.#sessionOf.get(this.#tenantId, saleId) as { customer_id: string | null } | undefined;
+    return row?.customer_id ?? null;
+  }
+
+  /**
    * {@inheritDoc SaleRecorder.markCompleted}
    *
    * Every payment and the new state are written together, and a payment only exists for a completed sale, so a cash-up

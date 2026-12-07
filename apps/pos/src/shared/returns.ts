@@ -8,7 +8,7 @@ export type PolicyViolation = 'older_than_window' | 'measured_product';
 
 /** The means a customer paid with, and how much of it can still be given back. */
 export interface RefundablePart {
-  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual';
+  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual' | 'account';
   readonly reference: string | null;
   /** What was paid with this means, less what was already given back by it. */
   readonly remainingCents: number;

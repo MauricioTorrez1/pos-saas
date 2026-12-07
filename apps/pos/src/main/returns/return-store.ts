@@ -30,7 +30,7 @@ export interface ReturnLineRow {
 
 /** What the customer paid with, and what was already given back by that means. */
 export interface PaymentRefundRow {
-  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual';
+  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual' | 'account';
   readonly reference: string | null;
   readonly paidCents: number;
   readonly refundedCents: number;
@@ -108,11 +108,14 @@ export class ReturnStore {
         coalesce((SELECT sum(rl.refund_cents) FROM sale_return_line rl WHERE rl.sale_line_id = l.id), 0) AS refunded_cents
       FROM sale_line l WHERE l.tenant_id = ? AND l.sale_id = ? ORDER BY l.line_number
     `);
+    // The part of a layaway pickup was collected in the drawer over time, so it goes back in cash; a part on credit goes
+    // back to the account through a trigger (ADR 0092).
     this.#payments = store.prepare(`
-      SELECT p.method, p.reference, p.amount_cents AS paid_cents,
+      SELECT CASE p.method WHEN 'layaway' THEN 'cash' ELSE p.method END AS method, p.reference, p.amount_cents AS paid_cents,
         coalesce((
           SELECT sum(rp.amount_cents) FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id
-          WHERE r.sale_id = p.sale_id AND rp.method = p.method AND rp.reference IS p.reference
+          WHERE r.sale_id = p.sale_id AND rp.method = (CASE p.method WHEN 'layaway' THEN 'cash' ELSE p.method END)
+            AND rp.reference IS p.reference
         ), 0) AS refunded_cents
       FROM payment p WHERE p.tenant_id = ? AND p.sale_id = ? ORDER BY p.rowid
     `);
