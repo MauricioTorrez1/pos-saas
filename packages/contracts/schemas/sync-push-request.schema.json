@@ -51,7 +51,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "supplier_payable.opened", "supplier_payment.recorded"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -71,6 +71,7 @@
         { "if": { "properties": { "type": { "const": "supplier_product.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_product_upserted" } } } },
         { "if": { "properties": { "type": { "const": "purchase_order.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_order_sent" } } } },
         { "if": { "properties": { "type": { "const": "reorder_level.set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/reorder_level_set" } } } },
+        { "if": { "properties": { "type": { "const": "customer.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/customer_upserted" } } } },
         { "if": { "properties": { "type": { "const": "purchase_receipt.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_receipt_recorded" } } } },
         { "if": { "properties": { "type": { "const": "supplier_payable.opened" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payable_opened" } } } },
         { "if": { "properties": { "type": { "const": "supplier_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payment_recorded" } } } }
@@ -78,7 +79,7 @@
     },
 
     "sale_completed": {
-      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture.",
+      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0092).",
       "type": "object",
       "additionalProperties": false,
       "required": ["saleId", "folio", "cashSessionId", "cashierId", "completedAt", "subtotalCents", "taxCents", "totalCents", "lines", "payments"],
@@ -89,6 +90,7 @@
         "cashierId": { "$ref": "#/$defs/nullable_uuid_v7" },
         "completedAt": { "$ref": "#/$defs/timestamp" },
         "businessDate": { "$ref": "#/$defs/business_date" },
+        "customerId": { "$ref": "#/$defs/uuid_v7" },
         "subtotalCents": { "$ref": "#/$defs/cents" },
         "taxCents": { "$ref": "#/$defs/cents" },
         "totalCents": { "$ref": "#/$defs/positive_cents" },
@@ -493,10 +495,59 @@
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
         "receivedAt": { "$ref": "#/$defs/timestamp" }
       }
-    }
-,
+    },
+
+    "customer_upserted": {
+      "description": "The register added or changed a customer (F2-04, ADR 0092). It is the whole state of the customer, so the core keeps the one with the highest revision and, on a tie or an older revision, keeps its own copy and publishes it again. A customer is never deleted: it is given up (isActive false) or, when the person asks for it under the LFPDPPP, erased: every personal field is gone and the name becomes a placeholder, but the sales keep pointing at the id. Personal data travels only to the core of the same business. savedBy is who saved it and authorizedBy the owner who approved a change that needs one (null when none was needed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["customerId", "name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacy", "revision", "savedBy", "authorizedBy"],
+      "properties": {
+        "customerId": { "$ref": "#/$defs/uuid_v7" },
+        "name": { "$ref": "#/$defs/customer_name" },
+        "phone": { "oneOf": [{ "$ref": "#/$defs/customer_phone" }, { "type": "null" }] },
+        "email": { "oneOf": [{ "$ref": "#/$defs/customer_email" }, { "type": "null" }] },
+        "fiscal": { "oneOf": [{ "$ref": "#/$defs/customer_fiscal" }, { "type": "null" }] },
+        "notes": { "$ref": "#/$defs/nullable_text" },
+        "isActive": { "type": "boolean" },
+        "erased": { "type": "boolean" },
+        "privacy": { "$ref": "#/$defs/customer_privacy" },
+        "revision": { "$ref": "#/$defs/positive_int" },
+        "savedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/nullable_uuid_v7" }
+      },
+      "if": { "properties": { "erased": { "const": true } }, "required": ["erased"] },
+      "then": { "properties": { "phone": { "type": "null" }, "email": { "type": "null" }, "fiscal": { "type": "null" }, "notes": { "type": "null" }, "isActive": { "const": false } } }
+    },
+    "customer_name": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+    "customer_phone": { "description": "Digits only, with an optional leading + for another country: 5512345678.", "type": "string", "pattern": "^\\+?[0-9]{7,15}$" },
+    "customer_email": { "type": "string", "maxLength": 254, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+    "customer_fiscal": {
+      "description": "What a CFDI 4.0 needs of the receiver. The core checks again the regime and the use against the kind of person (FiscalDataValidator).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rfc", "legalName", "taxRegime", "postalCode", "cfdiUse"],
+      "properties": {
+        "rfc": { "type": "string", "pattern": "^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$" },
+        "legalName": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" },
+        "taxRegime": { "type": "string", "pattern": "^[0-9]{3}$" },
+        "postalCode": { "type": "string", "pattern": "^[0-9]{5}$" },
+        "cfdiUse": { "type": "string", "pattern": "^(G0[1-3]|I0[1-8]|D(0[1-9]|10)|S01|CP01|CN01)$" }
+      }
+    },
+    "customer_privacy": {
+      "description": "The privacy notice the customer accepted before any personal data was kept (LFPDPPP): its version, when, and who at the counter recorded it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["noticeVersion", "acceptedAt", "recordedBy"],
+      "properties": {
+        "noticeVersion": { "$ref": "#/$defs/positive_int" },
+        "acceptedAt": { "$ref": "#/$defs/timestamp" },
+        "recordedBy": { "$ref": "#/$defs/uuid_v7" }
+      }
+    },
     "supplier_payable_opened": {
-      "description": "What a receipt leaves owed to its supplier (F2-14, ADR 0092): the goods with VAT, worked out per line on its amount before VAT at the rate of its product, rounded half up. dueDay is receivedDay plus the days of credit the supplier had then; both are local days of the register. It is sent in the same batch as its receipt and the core stores each receiptId once.",
+      "description": "What a receipt leaves owed to its supplier (F2-14, ADR 0093): the goods with VAT, worked out per line on its amount before VAT at the rate of its product, rounded half up. dueDay is receivedDay plus the days of credit the supplier had then; both are local days of the register. It is sent in the same batch as its receipt and the core stores each receiptId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["receiptId", "supplierId", "amountCents", "receivedDay", "dueDay"],
@@ -509,7 +560,7 @@
       }
     },
     "supplier_payment_recorded": {
-      "description": "A payment to a supplier against one receipt (F2-14, ADR 0092), never above its balance. A cash payment left the drawer: cashMovementId is the cash_movement.recorded sent with it, so the cut counts it once. A transfer has no cash movement. The core stores each paymentId once.",
+      "description": "A payment to a supplier against one receipt (F2-14, ADR 0093), never above its balance. A cash payment left the drawer: cashMovementId is the cash_movement.recorded sent with it, so the cut counts it once. A transfer has no cash movement. The core stores each paymentId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["paymentId", "receiptId", "supplierId", "amountCents", "method", "reference", "cashMovementId", "paidBy", "authorizedBy", "paidAt"],

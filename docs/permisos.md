@@ -61,6 +61,12 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /public/self-invoice/files/{kind}` | (public) | Sí | Sí | Sí |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
+| `GET /customers` | `customer.read` | Sí | Sí | Sí |
+| `POST /customers` | `customer.write` | Sí | Sí | — |
+| `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
+| `PATCH /customers/{id}` | `customer.write` | Sí | Sí | — |
+| `POST /customers/{id}/erase` | `customer.erase` | Sí | — | — |
+| `GET /customers/{id}/history` | `customer.private.read` | Sí | Sí | — |
 <!-- matrix:end -->
 
 ## Qué significa cada permiso

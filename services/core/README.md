@@ -253,7 +253,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `payments` | Manually entered card payments (the integrated terminal was cancelled, ADR 0085) |
 | `cash` | Register sessions and cash closings |
 | `inventory` | The inventory movement ledger and the average cost |
-| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0092, V23) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
+| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0093, V24) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
 | `invoicing` | CFDI invoices through Facturapi |
 | `sync` | Register batches, cursors, and discrepancies |
 | `reporting` | Reports and the audit log |

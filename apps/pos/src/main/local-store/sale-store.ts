@@ -119,7 +119,7 @@ export class SaleStore implements SaleRecorder {
     this.#tenantId = tenantId;
     this.#outbox = new SyncOutbox(store, tenantId);
     this.#findTotals = store.prepare('SELECT id, idempotency_key, subtotal_cents, tax_cents, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
-    this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day FROM sale WHERE tenant_id = ? AND id = ?');
+    this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day, customer_id FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionDay = store.prepare('SELECT business_day, session_day FROM cash_session WHERE tenant_id = ? AND id = ?');
     this.#findState = store.prepare('SELECT status, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
     this.#listPending = store.prepare(`
@@ -144,8 +144,8 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#insertSale = store.prepare(`
       INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at,
-        cash_session_id, cashier_id, business_day, business_at)
-      VALUES (?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?)
+        cash_session_id, cashier_id, business_day, business_at, customer_id)
+      VALUES (?, ?, ?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertLine = store.prepare(`
       INSERT INTO sale_line (id, tenant_id, sale_id, line_number, product_id, product_name, unit, quantity_milli,
@@ -239,6 +239,7 @@ export class SaleStore implements SaleRecorder {
       cash_session_id: string | null;
       cashier_id: string | null;
       business_day: string | null;
+      customer_id: string | null;
     };
     const lines = this.#fullLinesOf.all(this.#tenantId, saleId) as unknown as SavedLineRow[];
     this.#outbox.enqueue(
@@ -251,6 +252,7 @@ export class SaleStore implements SaleRecorder {
         completedAt,
         // Only a backdated capture sends the day it belongs to; without it the core takes the local day of completedAt.
         ...(origin.business_day === null ? {} : { businessDate: origin.business_day }),
+        ...(origin.customer_id === null ? {} : { customerId: origin.customer_id }),
         subtotalCents: sale.subtotal_cents,
         taxCents: sale.tax_cents,
         totalCents: sale.total_cents,
@@ -385,6 +387,7 @@ export class SaleStore implements SaleRecorder {
       sale.cashierId ?? null,
       businessDay,
       businessDay === null ? null : new Date(momentOnDay(occurredAt.getTime(), businessDay)).toISOString(),
+      sale.customerId ?? null,
     );
     sale.lines.forEach((line, index) => this.#insertSaleLine(saleId, line, index + 1));
   }

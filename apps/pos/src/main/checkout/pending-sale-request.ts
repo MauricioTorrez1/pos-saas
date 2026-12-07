@@ -89,6 +89,9 @@ export function parsePendingSaleRequest(value: unknown): PendingSaleRequest {
     lines: parseLines(request.lines),
     expectedTotalCents: requirePositiveInteger(request.expectedTotalCents, 'a total in cents'),
     ...(ownerPin === undefined ? {} : { ownerPin }),
+    ...(request.customerId === undefined || request.customerId === null
+      ? {}
+      : { customerId: requireMatch(request.customerId, UUID_V7_TEXT, 'the UUIDv7 of a customer') }),
   };
 }
 
