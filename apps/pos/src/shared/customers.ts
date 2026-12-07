@@ -58,6 +58,8 @@ export interface Customer {
   readonly privacyNoticeVersion: number;
   readonly privacyAcceptedAt: string;
   readonly revision: number;
+  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0093). */
+  readonly creditLimitCents: number;
 }
 
 /** What a search lists: enough to pick a customer at the counter, without the e-mail nor the fiscal data. */

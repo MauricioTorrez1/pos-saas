@@ -1,3 +1,4 @@
+import type { CreditRefusal } from '../../shared/accounts';
 import { planPayments, type PlannedPayment } from '../../shared/payment-plan';
 import type { CheckoutSaleResult, PaymentRequest, PrintTicketResult, ReprintResult, SaleTicketState } from '../../shared/pos-api';
 import { DeviceError } from '../hardware/device-error';
@@ -24,6 +25,15 @@ export interface ReprintDependencies {
   readonly printLog?: Pick<TicketPrintLog, 'recordNotPrinted' | 'recordPrinted' | 'wasPrinted'>;
 }
 
+/**
+ * What a sale with a part on credit needs (F2-09, ADR 0093): the customer of the saved sale, and the check of the limit,
+ * which may ask for the PIN of an owner.
+ */
+export interface CreditGate {
+  customerOf(saleId: string): string | null;
+  check(check: { customerId: string | null; amountCents: number; saleId: string; ownerPin?: string }): CreditRefusal | null;
+}
+
 /** The sale whose ticket waits for the cashier to answer, with the change it gave, which is not kept anywhere else. */
 interface AwaitingTicket {
   readonly saleId: string;
@@ -40,17 +50,20 @@ export class SalePayments {
   readonly #sales: SaleReader;
   readonly #checkout: Pick<SaleCheckout, 'checkout'>;
   readonly #reprint: ReprintDependencies;
+  readonly #credit: CreditGate | null;
   #awaiting: AwaitingTicket | null = null;
 
   /**
    * @param sales where the saved sales are read from and completed
    * @param checkout drives the drawer and the printer once the sale is completed
    * @param reprint the printer and the business name, for printing a ticket again
+   * @param credit the customer accounts; without them a part on credit is refused
    */
-  constructor(sales: SaleReader, checkout: Pick<SaleCheckout, 'checkout'>, reprint: ReprintDependencies) {
+  constructor(sales: SaleReader, checkout: Pick<SaleCheckout, 'checkout'>, reprint: ReprintDependencies, credit: CreditGate | null = null) {
     this.#sales = sales;
     this.#checkout = checkout;
     this.#reprint = reprint;
+    this.#credit = credit;
   }
 
   /**
@@ -66,6 +79,10 @@ export class SalePayments {
     const plan = planPayments(sale.totalCents, request);
     if (plan.status !== 'ready') {
       return { status: 'payment_refused', plan };
+    }
+    const refusal = this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
+    if (refusal !== null) {
+      return refusal;
     }
     const policy = this.#design().printPolicy;
     const result = await this.#checkout.checkout(
@@ -114,6 +131,10 @@ export class SalePayments {
     const plan = planPayments(sale.totalCents, request);
     if (plan.status !== 'ready') {
       return { status: 'payment_refused', plan };
+    }
+    const refusal = this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
+    if (refusal !== null) {
+      return refusal;
     }
     const { folio } = this.#sales.markCompleted(sale.saleId, plan.payments.map(toSalePayment));
     this.#reprint.printLog?.recordNotPrinted(sale.saleId, 'recovered_sale');
@@ -184,6 +205,21 @@ export class SalePayments {
     return this.#reprint.ticketDesign?.() ?? DEFAULT_TICKET_DESIGN;
   }
 
+  /**
+   * Checks the part on credit right before the sale is completed. Nothing awaits between this check and the transaction
+   * that writes the payment and its charge, so no other operation of this register runs in between (ADR 0093).
+   */
+  #checkCredit(saleId: string, payments: readonly PlannedPayment[], ownerPin: string | undefined): CreditRefusal | null {
+    const amountCents = payments.find(({ method }) => method === 'account')?.amountCents ?? 0;
+    if (amountCents === 0) {
+      return null;
+    }
+    if (this.#credit === null) {
+      return { status: 'credit_refused', reason: 'no_customer' };
+    }
+    return this.#credit.check({ customerId: this.#credit.customerOf(saleId), amountCents, saleId, ...(ownerPin === undefined ? {} : { ownerPin }) });
+  }
+
   #requirePending(saleId: string): SaleToSave {
     const sale = this.#sales.findPendingSale(saleId);
     if (sale === null) {
@@ -197,6 +233,6 @@ function toSalePayment(payment: PlannedPayment): SalePayment {
   return {
     method: payment.method,
     amountCents: payment.amountCents,
-    reference: payment.method === 'cash' ? null : payment.reference,
+    reference: payment.method === 'cash' || payment.method === 'account' ? null : payment.reference,
   };
 }

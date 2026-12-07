@@ -1,5 +1,6 @@
 import type { Quantity, TaxRate, Unit } from '@pos-saas/money';
 
+import type { CreditRefusal } from './accounts';
 import type { Appearance } from './appearance';
 import type { CaptureDayRequest, PastCaptureDay } from './capture-day';
 import type { BackupOutcome, BackupStatus, ImportOutcome, RestoreOutcome } from './admin-api';
@@ -171,6 +172,10 @@ export interface PaymentRequest {
     /** The folio of the terminal. Never a card number. */
     readonly reference: string;
   }[];
+  /** What the customer leaves on credit, in cents (F2-09). */
+  readonly accountCents?: number;
+  /** The PIN of an owner, to sell over the limit or while the balance may be old (ADR 0093). */
+  readonly ownerPin?: string;
 }
 
 /** A device that failed after the sale was completed. The sale stands. */
@@ -192,7 +197,9 @@ export type CheckoutSaleResult =
       readonly ticket: SaleTicketState;
     }
   /** What was handed over does not complete the sale (RF-014, RF-015). Nothing was recorded. */
-  | { readonly status: 'payment_refused'; readonly plan: PaymentPlan };
+  | { readonly status: 'payment_refused'; readonly plan: PaymentPlan }
+  /** The part on credit was refused or needs the owner. Nothing was recorded. */
+  | CreditRefusal;
 
 /**
  * The ticket of a sale once it is recorded. `printed` was sent to the printer (a failure is in the problems), `ask` waits

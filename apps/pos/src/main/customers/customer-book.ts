@@ -18,6 +18,7 @@ import {
   type SaveCustomerRequest,
   type SaveCustomerResult,
 } from '../../shared/customers';
+import type { CreditLimitRequest, CreditLimitResult } from '../../shared/accounts';
 import type { UserSummary } from '../../shared/auth';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
@@ -51,10 +52,11 @@ interface CustomerRow {
   readonly privacy_accepted_at: string;
   readonly privacy_recorded_by: string;
   readonly revision: number;
+  readonly credit_limit_cents: number;
 }
 
 const COLUMNS = `id, name, phone, email, rfc, legal_name, tax_regime, postal_code, cfdi_use, notes, is_active, erased_at,
-  privacy_notice_version, privacy_accepted_at, privacy_recorded_by, revision`;
+  privacy_notice_version, privacy_accepted_at, privacy_recorded_by, revision, credit_limit_cents`;
 
 function toCustomer(row: CustomerRow): Customer {
   const fiscal: CustomerFiscal | null =
@@ -73,6 +75,7 @@ function toCustomer(row: CustomerRow): Customer {
     privacyNoticeVersion: row.privacy_notice_version,
     privacyAcceptedAt: row.privacy_accepted_at,
     revision: row.revision,
+    creditLimitCents: row.credit_limit_cents,
   };
 }
 
@@ -122,6 +125,8 @@ export class CustomerBook {
   readonly #erase: StatementSync;
   readonly #upsertFromCore: StatementSync;
   readonly #history: StatementSync;
+  readonly #setLimit: StatementSync;
+  readonly #limitFromCore: StatementSync;
 
   /**
    * @param store the open local database
@@ -173,6 +178,12 @@ export class CustomerBook {
       WHERE customer.tenant_id = excluded.tenant_id AND excluded.revision >= customer.revision
         AND (customer.erased_at IS NULL OR excluded.erased_at IS NOT NULL)
     `);
+    this.#setLimit = store.prepare(`
+      UPDATE customer SET credit_limit_cents = ?, revision = revision + 1, updated_at = ?
+      WHERE tenant_id = ? AND id = ? AND revision = ? AND erased_at IS NULL
+    `);
+    // The limit follows the core's copy only when that copy won, so an older copy never lowers or raises it.
+    this.#limitFromCore = store.prepare('UPDATE customer SET credit_limit_cents = ? WHERE tenant_id = ? AND id = ? AND revision = ?');
     this.#history = store.prepare(`
       SELECT kind, id, folio, at, total_cents FROM (
         SELECT 'sale' AS kind, id, folio, resolved_at AS at, total_cents FROM sale
@@ -433,7 +444,59 @@ export class CustomerBook {
       now,
       now,
     );
-    return Number(written.changes) === 1;
+    const changed = Number(written.changes) === 1;
+    if (changed && state.creditLimitCents !== undefined) {
+      this.#limitFromCore.run(state.creditLimitCents, this.#tenantId, customerId, state.revision);
+    }
+    return changed;
+  }
+
+  /**
+   * Sets what a customer may owe on credit (F2-09, ADR 0093). Only an owner does: the one signed in, or a cashier with the
+   * PIN of an owner. The change raises the revision and travels to the core with the customer.
+   *
+   * @param request the customer, the new limit in cents (0 takes the credit away), the revision read, and the PIN
+   * @returns `saved` with the new revision, or why not
+   * @throws Error if nobody is signed in
+   */
+  setCreditLimit(request: CreditLimitRequest): CreditLimitResult {
+    const user = this.#requireUser('Setting a credit limit');
+    if (!Number.isSafeInteger(request.creditLimitCents) || request.creditLimitCents < 0) {
+      return { status: 'invalid', message: 'El límite de crédito es una cantidad de cero o más pesos.' };
+    }
+    const row = this.#row(request.customerId);
+    if (row === undefined || row.erased_at !== null) {
+      return { status: 'not_found' };
+    }
+    if (row.revision !== request.expectedRevision) {
+      return { status: 'stale' };
+    }
+    const approval = this.#gate.authorize({
+      user,
+      ownerPin: request.ownerPin,
+      deniedAction: 'customer.credit_limit_denied',
+      entity: 'customer',
+      entityId: row.id,
+      deniedDetail: 'tried to change the credit limit of a customer',
+    });
+    if (isRefusal(approval)) {
+      return approval;
+    }
+    const now = new Date().toISOString();
+    this.#store.transaction(() => {
+      if (Number(this.#setLimit.run(request.creditLimitCents, now, this.#tenantId, row.id, row.revision).changes) !== 1) {
+        throw new Error('The customer changed while its credit limit was being saved');
+      }
+      this.#audit.record({
+        userId: user.id,
+        action: 'customer.credit_limit_changed',
+        entity: 'customer',
+        entityId: row.id,
+        detail: `from ${row.credit_limit_cents} to ${request.creditLimitCents} cents; approved by ${approval.ownerId}`,
+      });
+      this.#queue(row.id, user.id, approval.ownerId, now);
+    });
+    return { status: 'saved', revision: row.revision + 1 };
   }
 
   #create(userId: string, draft: CustomerDraft): Customer {
@@ -495,6 +558,7 @@ export class CustomerBook {
           recordedBy: UUID_V7.test(row.privacy_recorded_by) ? row.privacy_recorded_by : savedBy,
         },
         revision: customer.revision,
+        creditLimitCents: customer.creditLimitCents,
         savedBy,
         authorizedBy,
       },

@@ -191,13 +191,21 @@ export class CashSessionStore {
       INSERT INTO cash_session (id, tenant_id, opened_by, opened_at, opening_float_cents, business_day, session_day, amends_cut_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    // A payment on account and the money of a layaway come in like a sale, by their way of payment (ADR 0093). The parts
+    // paid with `account` or `layaway` move no money, so no CASE counts them.
     this.#salesTotals = store.prepare(`
       SELECT
-        coalesce(sum(CASE WHEN p.method = 'cash' THEN p.amount_cents END), 0) AS cash_sales,
-        coalesce(sum(CASE WHEN p.method IN ('card', 'card_manual') THEN p.amount_cents END), 0) AS card_sales,
-        coalesce(sum(CASE WHEN p.method = 'transfer' THEN p.amount_cents END), 0) AS transfer_sales
-      FROM payment p JOIN sale s ON s.id = p.sale_id
-      WHERE s.tenant_id = ? AND s.cash_session_id = ? AND s.status = 'completed'
+        coalesce(sum(CASE WHEN method = 'cash' THEN amount_cents END), 0) AS cash_sales,
+        coalesce(sum(CASE WHEN method IN ('card', 'card_manual') THEN amount_cents END), 0) AS card_sales,
+        coalesce(sum(CASE WHEN method = 'transfer' THEN amount_cents END), 0) AS transfer_sales
+      FROM (
+        SELECT p.method, p.amount_cents FROM payment p JOIN sale s ON s.id = p.sale_id
+          WHERE s.tenant_id = ?1 AND s.cash_session_id = ?2 AND s.status = 'completed'
+        UNION ALL
+        SELECT method, amount_cents FROM account_entry WHERE tenant_id = ?1 AND cash_session_id = ?2 AND kind = 'payment'
+        UNION ALL
+        SELECT method, amount_cents FROM layaway_payment WHERE tenant_id = ?1 AND cash_session_id = ?2 AND kind = 'payment'
+      )
     `);
     this.#movementTotals = store.prepare(`
       SELECT
@@ -207,11 +215,15 @@ export class CashSessionStore {
     `);
     this.#refundTotals = store.prepare(`
       SELECT
-        coalesce(sum(CASE WHEN rp.method = 'cash' THEN rp.amount_cents END), 0) AS cash_refunds,
-        coalesce(sum(CASE WHEN rp.method IN ('card', 'card_manual') THEN rp.amount_cents END), 0) AS card_refunds,
-        coalesce(sum(CASE WHEN rp.method = 'transfer' THEN rp.amount_cents END), 0) AS transfer_refunds
-      FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id
-      WHERE r.tenant_id = ? AND r.cash_session_id = ?
+        coalesce(sum(CASE WHEN method = 'cash' THEN amount_cents END), 0) AS cash_refunds,
+        coalesce(sum(CASE WHEN method IN ('card', 'card_manual') THEN amount_cents END), 0) AS card_refunds,
+        coalesce(sum(CASE WHEN method = 'transfer' THEN amount_cents END), 0) AS transfer_refunds
+      FROM (
+        SELECT rp.method, rp.amount_cents FROM refund_payment rp JOIN sale_return r ON r.id = rp.return_id
+          WHERE r.tenant_id = ?1 AND r.cash_session_id = ?2
+        UNION ALL
+        SELECT method, amount_cents FROM layaway_payment WHERE tenant_id = ?1 AND cash_session_id = ?2 AND kind = 'refund'
+      )
     `);
     this.#insertMovement = store.prepare(`
       INSERT INTO cash_movement (id, tenant_id, session_id, kind, amount_cents, reason, recorded_by, authorized_by, recorded_at)

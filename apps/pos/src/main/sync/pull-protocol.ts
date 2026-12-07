@@ -58,6 +58,8 @@ export interface CustomerState {
   readonly privacyNoticeVersion: number;
   readonly privacyAcceptedAt: string;
   readonly revision: number;
+  /** What the customer may owe on credit; absent from a core older than ADR 0093, which keeps the local limit. */
+  readonly creditLimitCents?: number;
 }
 
 /** A supplier as the core keeps it (F2-11, ADR 0089). Its id is the `entityId`. The register keeps the highest revision. */
@@ -71,6 +73,19 @@ export interface SupplierPullState {
   readonly revision: number;
 }
 
+/**
+ * One movement of the account of a customer, written by any register (F2-09, F2-10, ADR 0093). Its id is the `entityId`;
+ * an entry never changes, so the register keeps the first copy it has.
+ */
+export interface AccountEntryState {
+  readonly customerId: string;
+  readonly kind: 'charge' | 'payment' | 'refund';
+  readonly amountCents: number;
+  readonly occurredAt: string;
+  readonly saleId: string | null;
+  readonly method: 'cash' | 'transfer' | 'card_manual' | null;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -82,7 +97,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: false; readonly payload: CustomerState }
   | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: false; readonly payload: SupplierPullState }
-  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: false; readonly payload: AccountEntryState }
+  | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -233,6 +250,9 @@ function parseCustomer(value: unknown): CustomerState {
     privacyNoticeVersion: integer(body.privacyNoticeVersion, 'privacyNoticeVersion', 1, 1_000_000),
     privacyAcceptedAt: body.privacyAcceptedAt,
     revision: integer(body.revision, 'revision', 1, Number.MAX_SAFE_INTEGER),
+    ...(body.creditLimitCents === undefined
+      ? {}
+      : { creditLimitCents: integer(body.creditLimitCents, 'creditLimitCents', 0, Number.MAX_SAFE_INTEGER) }),
   };
 }
 
@@ -252,13 +272,39 @@ function parseSupplier(value: unknown): SupplierPullState {
   };
 }
 
+function parseAccountEntry(value: unknown): AccountEntryState {
+  const body = record(value, 'account entry');
+  if (typeof body.customerId !== 'string' || !UUID_V7.test(body.customerId)) {
+    throw new SyncProtocolError('account entry customerId is not a UUIDv7');
+  }
+  if (body.saleId !== null && (typeof body.saleId !== 'string' || !UUID_V7.test(body.saleId))) {
+    throw new SyncProtocolError('account entry saleId is not a UUIDv7 nor null');
+  }
+  if (typeof body.occurredAt !== 'string' || Number.isNaN(Date.parse(body.occurredAt))) {
+    throw new SyncProtocolError('account entry occurredAt is not a timestamp');
+  }
+  const kind = oneOf<AccountEntryState['kind']>(body.kind, ['charge', 'payment', 'refund'], 'account entry kind');
+  const method = body.method === null ? null : oneOf<'cash' | 'transfer' | 'card_manual'>(body.method, ['cash', 'transfer', 'card_manual'], 'account entry method');
+  if ((kind === 'payment') !== (method !== null)) {
+    throw new SyncProtocolError('only a payment on account has a method');
+  }
+  return {
+    customerId: body.customerId,
+    kind,
+    amountCents: integer(body.amountCents, 'account entry amountCents', 1, Number.MAX_SAFE_INTEGER),
+    occurredAt: body.occurredAt,
+    saleId: body.saleId,
+    method,
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
   const entityType = oneOf<PullChange['entityType']>(
     body.entityType,
-    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier'],
+    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier', 'account_entry'],
     `${where} entityType`,
   );
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
@@ -285,6 +331,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'supplier') {
     return { seq, entityType, entityId, deleted: false, payload: parseSupplier(body.payload) };
+  }
+  if (entityType === 'account_entry') {
+    return { seq, entityType, entityId, deleted: false, payload: parseAccountEntry(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

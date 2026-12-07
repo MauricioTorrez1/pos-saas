@@ -1,9 +1,12 @@
 package io.github.mauriciotorrez1.pos.core.sales;
 
+import io.github.mauriciotorrez1.pos.core.receivables.AccountEntryException;
+import io.github.mauriciotorrez1.pos.core.receivables.AccountLedger;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
 import io.github.mauriciotorrez1.pos.ingest.OperationRejectedException;
 import io.github.mauriciotorrez1.pos.ingest.Payload;
 import io.github.mauriciotorrez1.pos.ingest.RegisterOperation;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -27,13 +30,17 @@ class SalesOperationRecorder implements OperationRecorder {
 
     private static final String SALE_COMPLETED = "sale.completed";
     private static final String RETURN_REGISTERED = "return.registered";
+    /** The part of a sale left on the customer's credit (ADR 0093). */
+    private static final String ACCOUNT = "account";
     /** The zone the register reads its days in (ADR 0060). A sale without a business date counts on its local day. */
     static final ZoneId REGISTER_ZONE = ZoneId.of("America/Mexico_City");
 
     private final JdbcTemplate jdbc;
+    private final AccountLedger ledger;
 
-    SalesOperationRecorder(JdbcTemplate jdbc) {
+    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger) {
         this.jdbc = jdbc;
+        this.ledger = ledger;
     }
 
     @Override
@@ -83,6 +90,20 @@ class SalesOperationRecorder implements OperationRecorder {
             jdbc.update("INSERT INTO sale_payment (id, sale_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?)",
                     Payload.uuid(payment, "id"), saleId, Payload.text(payment, "method"),
                     Payload.number(payment, "amountCents"), Payload.nullableText(payment, "reference"));
+            if (ACCOUNT.equals(Payload.text(payment, "method"))) {
+                // The part left on credit becomes a charge in the same transaction (ADR 0093).
+                chargeToAccount(saleId, Payload.nullableUuid(sale, "customerId"), Payload.uuid(payment, "id"),
+                        Payload.number(payment, "amountCents"), completedAt.toInstant(), Payload.nullableUuid(sale, "cashierId"));
+            }
+        }
+    }
+
+    private void chargeToAccount(UUID saleId, UUID customerId, UUID paymentId, long amountCents, Instant completedAt,
+                                 UUID cashierId) {
+        try {
+            ledger.chargeSale(saleId, customerId, paymentId, amountCents, completedAt, cashierId);
+        } catch (AccountEntryException e) {
+            throw new OperationRejectedException(e.getMessage());
         }
     }
 
@@ -167,6 +188,14 @@ class SalesOperationRecorder implements OperationRecorder {
             jdbc.update("INSERT INTO sale_return_refund (id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?)",
                     Payload.uuid(refund, "id"), returnId, Payload.text(refund, "method"),
                     Payload.number(refund, "amountCents"), Payload.nullableText(refund, "reference"));
+            if (ACCOUNT.equals(Payload.text(refund, "method"))) {
+                try {
+                    ledger.refundSale(saleId, Payload.uuid(refund, "id"), Payload.number(refund, "amountCents"), operation.occurredAt(),
+                            Payload.uuid(payload, "requestedBy"));
+                } catch (AccountEntryException e) {
+                    throw new OperationRejectedException(e.getMessage());
+                }
+            }
         }
     }
 
