@@ -2641,3 +2641,10 @@ kbd {
   color: var(--danger);
   font-weight: 600;
 }
+
+/* Receiving goods (F2-13): the document of the supplier side by side above the lines. */
+.receipt-document {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}

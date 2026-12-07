@@ -8,14 +8,24 @@ import { Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { OrderEditor } from './OrderEditor';
+import { ReceiveOrderScreen } from './ReceiveOrderScreen';
 import { ReorderReportScreen } from './ReorderReportScreen';
 import { SupplierManager } from './SupplierManager';
+
+/** The state of an order in the list, with how far a sent one arrived (F2-13). */
+function orderStateLabel(order: PurchaseOrderSummary): string {
+  if (order.status === 'draft') {
+    return 'Borrador';
+  }
+  return order.receivedState === 'complete' ? 'Recibido' : order.receivedState === 'partial' ? 'Recibido en parte' : 'Enviado';
+}
 
 type View =
   | { readonly kind: 'list' }
   | { readonly kind: 'order'; readonly orderId: string | null }
   | { readonly kind: 'suppliers' }
-  | { readonly kind: 'reorder' };
+  | { readonly kind: 'reorder' }
+  | { readonly kind: 'receive'; readonly orderId: string };
 
 interface SupplierOrderDialogProps {
   readonly api: PurchasingApi;
@@ -78,8 +88,11 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
           suppliers={suppliers}
           orderId={view.orderId}
           onManageSuppliers={() => setView({ kind: 'suppliers' })}
+          onReceive={(receiveId) => setView({ kind: 'receive', orderId: receiveId })}
           onBack={backToList}
         />
+      ) : view.kind === 'receive' ? (
+        <ReceiveOrderScreen api={api} isOwner={isOwner} orderId={view.orderId} onBack={() => setView({ kind: 'order', orderId: view.orderId })} />
       ) : view.kind === 'reorder' ? (
         <ReorderReportScreen api={api} isOwner={isOwner} onOpenOrder={(orderId) => setView({ kind: 'order', orderId })} onBack={backToList} />
       ) : view.kind === 'suppliers' ? (
@@ -111,7 +124,7 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
                       </button>
                     </td>
                     <td>{order.supplierName}</td>
-                    <td>{order.status === 'draft' ? 'Borrador' : 'Enviado'}</td>
+                    <td>{orderStateLabel(order)}</td>
                     <td>{order.lineCount}</td>
                     <td className="order-amount">{formatCents(order.totalCents)}</td>
                     <td>{formatSaleMoment(order.updatedAt)}</td>
