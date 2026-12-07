@@ -278,5 +278,9 @@ function paymentLabel({ method, reference }: SalePayment): string {
     case 'card':
     case 'card_manual':
       return `Tarjeta folio ${reference ?? ''}`.trim();
+    case 'account':
+      return 'A crédito';
+    case 'layaway':
+      return 'Pagado en apartado';
   }
 }

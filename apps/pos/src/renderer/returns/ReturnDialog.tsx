@@ -12,7 +12,7 @@ import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 
 const MILLI_PER_UNIT = 1000;
-const METHOD_LABELS = { cash: 'Efectivo', transfer: 'Transferencia', card: 'Tarjeta', card_manual: 'Tarjeta' } as const;
+const METHOD_LABELS = { cash: 'Efectivo', transfer: 'Transferencia', card: 'Tarjeta', card_manual: 'Tarjeta', account: 'A la cuenta del cliente' } as const;
 const VIOLATION_TEXT: Readonly<Record<PolicyViolation, string>> = {
   older_than_window: 'tiene más de 30 días',
   measured_product: 'lleva producto cortado a la medida',
@@ -249,7 +249,7 @@ function DoneView({ result, onDone }: { readonly result: Extract<ReturnResult, {
 
 function describeShare(share: RefundShare): string {
   const label = METHOD_LABELS[share.method];
-  const where = share.method === 'cash' ? '' : share.method === 'transfer' ? ' (regresar por transferencia)' : ' (regresar a la tarjeta)';
+  const where = share.method === 'cash' || share.method === 'account' ? '' : share.method === 'transfer' ? ' (regresar por transferencia)' : ' (regresar a la tarjeta)';
   return `${label} ${formatCents(share.amountCents)}${where}`;
 }
 
