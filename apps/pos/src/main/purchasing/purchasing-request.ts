@@ -17,6 +17,7 @@ import {
   type UnlinkSupplierRequest,
 } from '../../shared/supplier-order';
 import type { ReceiptLineRequest, RecordReceiptRequest } from '../../shared/purchase-receipt';
+import type { PaySupplierRequest } from '../../shared/supplier-payable';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
 
@@ -361,6 +362,28 @@ export function parseRecordReceiptRequest(value: unknown): RecordReceiptRequest 
     documentFolio: nullableText(request.documentFolio, 'the folio of the document'),
     documentSubtotalCents: nullableInteger(request.documentSubtotalCents, 'the subtotal of the document'),
     lines: request.lines.map(parseReceiptLine),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
+}
+
+/**
+ * Checks a payment to a supplier that came over the bridge (F2-14). The service checks the amount against the balance.
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if something is missing or has the wrong type
+ */
+export function parsePaySupplierRequest(value: unknown): PaySupplierRequest {
+  const request = asRecord(value, 'a payment');
+  if (request.method !== 'cash' && request.method !== 'transfer') {
+    throw new TypeError('Expected the payment to be cash or transfer');
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    receiptId: parseUuid(request.receiptId, 'a receipt'),
+    amountCents: requireInteger(request.amountCents, 'the amount'),
+    method: request.method,
+    reference: nullableText(request.reference, 'the reference'),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
 }

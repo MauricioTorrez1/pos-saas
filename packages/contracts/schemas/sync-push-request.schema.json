@@ -51,7 +51,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "supplier_payable.opened", "supplier_payment.recorded"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -71,7 +71,9 @@
         { "if": { "properties": { "type": { "const": "supplier_product.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_product_upserted" } } } },
         { "if": { "properties": { "type": { "const": "purchase_order.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_order_sent" } } } },
         { "if": { "properties": { "type": { "const": "reorder_level.set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/reorder_level_set" } } } },
-        { "if": { "properties": { "type": { "const": "purchase_receipt.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_receipt_recorded" } } } }
+        { "if": { "properties": { "type": { "const": "purchase_receipt.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_receipt_recorded" } } } },
+        { "if": { "properties": { "type": { "const": "supplier_payable.opened" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payable_opened" } } } },
+        { "if": { "properties": { "type": { "const": "supplier_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payment_recorded" } } } }
       ]
     },
 
@@ -491,6 +493,41 @@
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
         "receivedAt": { "$ref": "#/$defs/timestamp" }
       }
+    }
+,
+    "supplier_payable_opened": {
+      "description": "What a receipt leaves owed to its supplier (F2-14, ADR 0091): the goods with VAT, worked out per line on its amount before VAT at the rate of its product, rounded half up. dueDay is receivedDay plus the days of credit the supplier had then; both are local days of the register. It is sent in the same batch as its receipt and the core stores each receiptId once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receiptId", "supplierId", "amountCents", "receivedDay", "dueDay"],
+      "properties": {
+        "receiptId": { "$ref": "#/$defs/uuid_v7" },
+        "supplierId": { "$ref": "#/$defs/uuid_v7" },
+        "amountCents": { "$ref": "#/$defs/cents" },
+        "receivedDay": { "$ref": "#/$defs/business_date" },
+        "dueDay": { "$ref": "#/$defs/business_date" }
+      }
+    },
+    "supplier_payment_recorded": {
+      "description": "A payment to a supplier against one receipt (F2-14, ADR 0091), never above its balance. A cash payment left the drawer: cashMovementId is the cash_movement.recorded sent with it, so the cut counts it once. A transfer has no cash movement. The core stores each paymentId once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paymentId", "receiptId", "supplierId", "amountCents", "method", "reference", "cashMovementId", "paidBy", "authorizedBy", "paidAt"],
+      "properties": {
+        "paymentId": { "$ref": "#/$defs/uuid_v7" },
+        "receiptId": { "$ref": "#/$defs/uuid_v7" },
+        "supplierId": { "$ref": "#/$defs/uuid_v7" },
+        "amountCents": { "$ref": "#/$defs/positive_cents" },
+        "method": { "enum": ["cash", "transfer"] },
+        "reference": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 60 }, { "type": "null" }] },
+        "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "paidBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
+        "paidAt": { "$ref": "#/$defs/timestamp" }
+      },
+      "allOf": [
+        { "if": { "properties": { "method": { "const": "cash" } } }, "then": { "properties": { "cashMovementId": { "type": "string" } } }, "else": { "properties": { "cashMovementId": { "type": "null" } } } }
+      ]
     }
   }
 }

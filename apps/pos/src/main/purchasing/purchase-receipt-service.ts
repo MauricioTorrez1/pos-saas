@@ -25,6 +25,7 @@ import type { StockStore } from '../inventory/stock-store';
 import type { LocalStore } from '../local-store/local-store';
 import { SyncOutbox } from '../sync/sync-outbox';
 import { uuidV7 } from '../uuid-v7';
+import type { PayableBook } from './payable-book';
 import type { PurchaseOrderService } from './purchase-order-service';
 
 /** The source of the stock movements that a receipt posts, one per line. */
@@ -44,7 +45,7 @@ interface PreparedReceiptLine {
  * VAT, and with which invoice or delivery note; several receipts can go against one order. Each line posts a `purchase`
  * movement with its cost in the same transaction as the receipt, its audit entry and its operation for the core, so the stock
  * and the average cost follow at once and nothing is half written. Differences against the order or the document are
- * reported, never refused: what came is what is on the shelf.
+ * reported, never refused: what came is what is on the shelf. Each receipt opens what is owed for it (F2-14).
  */
 export class PurchaseReceiptService {
   readonly #store: LocalStore;
@@ -55,6 +56,7 @@ export class PurchaseReceiptService {
   readonly #outbox: SyncOutbox;
   readonly #orders: Pick<PurchaseOrderService, 'get'>;
   readonly #stock: Pick<StockStore, 'postWithinTransaction'>;
+  readonly #payables: Pick<PayableBook, 'openWithinTransaction'>;
   readonly #receivedByLine: StatementSync;
   readonly #receiptsOf: StatementSync;
   readonly #nextFolio: StatementSync;
@@ -68,6 +70,7 @@ export class PurchaseReceiptService {
    * @param audit the audit log
    * @param orders reads the orders
    * @param stock posts the movements of the ledger
+   * @param payables opens what is owed for each receipt (F2-14)
    */
   constructor(
     store: LocalStore,
@@ -76,6 +79,7 @@ export class PurchaseReceiptService {
     audit: Pick<AuditLog, 'record'>,
     orders: Pick<PurchaseOrderService, 'get'>,
     stock: Pick<StockStore, 'postWithinTransaction'>,
+    payables: Pick<PayableBook, 'openWithinTransaction'>,
   ) {
     this.#store = store;
     this.#tenantId = tenantId;
@@ -85,6 +89,7 @@ export class PurchaseReceiptService {
     this.#outbox = new SyncOutbox(store, tenantId);
     this.#orders = orders;
     this.#stock = stock;
+    this.#payables = payables;
     this.#receivedByLine = store.prepare(`
       SELECT line.order_line_number, sum(line.quantity_milli) AS received_milli
       FROM purchase_receipt_line AS line JOIN purchase_receipt AS receipt ON receipt.id = line.receipt_id
@@ -245,6 +250,8 @@ export class PurchaseReceiptService {
       },
       receivedAt,
     );
+    // After the receipt in the outbox, so the core knows the receipt before what it leaves owed.
+    this.#payables.openWithinTransaction(receiptId, receivedAt);
   }
 
   /** What arrived of each line of a sent order, and the receipts of the order. */

@@ -8,6 +8,7 @@ import { Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { OrderEditor } from './OrderEditor';
+import { PayablesScreen } from './PayablesScreen';
 import { ReceiveOrderScreen } from './ReceiveOrderScreen';
 import { ReorderReportScreen } from './ReorderReportScreen';
 import { SupplierManager } from './SupplierManager';
@@ -25,6 +26,7 @@ type View =
   | { readonly kind: 'order'; readonly orderId: string | null }
   | { readonly kind: 'suppliers' }
   | { readonly kind: 'reorder' }
+  | { readonly kind: 'payables' }
   | { readonly kind: 'receive'; readonly orderId: string };
 
 interface SupplierOrderDialogProps {
@@ -73,6 +75,7 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
           F2: suppliers === null ? undefined : () => setView({ kind: 'order', orderId: null }),
           F3: () => setView({ kind: 'suppliers' }),
           F4: () => setView({ kind: 'reorder' }),
+          F5: () => setView({ kind: 'payables' }),
           Escape: onClose,
         }
       : {},
@@ -93,6 +96,8 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
         />
       ) : view.kind === 'receive' ? (
         <ReceiveOrderScreen api={api} isOwner={isOwner} orderId={view.orderId} onBack={() => setView({ kind: 'order', orderId: view.orderId })} />
+      ) : view.kind === 'payables' ? (
+        <PayablesScreen api={api} isOwner={isOwner} onBack={backToList} />
       ) : view.kind === 'reorder' ? (
         <ReorderReportScreen api={api} isOwner={isOwner} onOpenOrder={(orderId) => setView({ kind: 'order', orderId })} onBack={backToList} />
       ) : view.kind === 'suppliers' ? (
@@ -142,6 +147,9 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
             </button>
             <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'reorder' })}>
               Reorden <kbd>F4</kbd>
+            </button>
+            <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'payables' })}>
+              Por pagar <kbd>F5</kbd>
             </button>
             <button type="button" className="button button-primary" tabIndex={-1} disabled={suppliers === null} onClick={() => setView({ kind: 'order', orderId: null })}>
               Pedido nuevo <kbd>F2</kbd>
