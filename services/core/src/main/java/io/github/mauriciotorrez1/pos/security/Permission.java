@@ -28,6 +28,8 @@ public enum Permission {
     INVOICE_ISSUE("invoice.issue", Role.OWNER, Role.MANAGER),
     /** Cancel an invoice before the tax authority. */
     INVOICE_CANCEL("invoice.cancel", Role.OWNER),
+    /** Change the invoicing settings of the business, which decide a fiscal rule (ADR 0092). */
+    INVOICE_SETTINGS("invoice.settings", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */

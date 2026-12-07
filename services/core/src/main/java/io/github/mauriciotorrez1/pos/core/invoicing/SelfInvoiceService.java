@@ -1,6 +1,7 @@
 package io.github.mauriciotorrez1.pos.core.invoicing;
 
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleAlreadyInvoicedException;
+import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInPendingGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.SelfInvoiceFailures.InvalidLinkException;
 import io.github.mauriciotorrez1.pos.core.invoicing.SelfInvoiceFailures.NotSelfInvoiceableException;
@@ -52,6 +53,7 @@ public class SelfInvoiceService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final IndividualInvoiceService invoices;
+    private final InvoicingSettings settings;
     private final FiscalInvoicing provider;
     private final SelfInvoiceSigner signer;
     private final AuditLog auditLog;
@@ -60,10 +62,11 @@ public class SelfInvoiceService {
     private final AttemptLimiter stampings;
 
     SelfInvoiceService(JdbcTemplate jdbc, TransactionTemplate transaction, IndividualInvoiceService invoices,
-            FiscalInvoicing provider, SelfInvoiceSigner signer, AuditLog auditLog, Clock clock) {
+            InvoicingSettings settings, FiscalInvoicing provider, SelfInvoiceSigner signer, AuditLog auditLog, Clock clock) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.invoices = invoices;
+        this.settings = settings;
         this.provider = provider;
         this.signer = signer;
         this.auditLog = auditLog;
@@ -201,7 +204,8 @@ public class SelfInvoiceService {
 
     /**
      * The order matters: an invoice already issued wins, so its buyer can always download it again. A sale in a
-     * global invoice sends the buyer to the store, because the global must be cancelled and issued again (ADR 0080).
+     * global invoice sends the buyer to the store, because the global must be cancelled and issued again (ADR 0080),
+     * unless the business lets the portal invoice it (ADR 0092). A global still being stamped always sends them there.
      */
     private State state(UUID saleId, LocalDate lastDay) {
         if (liveInvoiceTaxId(saleId) != null) {
@@ -215,12 +219,17 @@ public class SelfInvoiceService {
         if (returned) {
             return State.HAS_RETURNS;
         }
-        boolean inGlobal = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM global_invoice_sale l
-                               JOIN global_invoice g ON g.tenant_id = l.tenant_id AND g.id = l.global_invoice_id
-                               WHERE l.sale_id = ? AND l.released_at IS NULL AND g.status IN ('pending', 'stamped'))
-                """, Boolean.class, saleId);
-        return inGlobal ? State.IN_GLOBAL : State.AVAILABLE;
+        List<String> global = jdbc.queryForList("""
+                SELECT g.status FROM global_invoice_sale l
+                JOIN global_invoice g ON g.tenant_id = l.tenant_id AND g.id = l.global_invoice_id
+                WHERE l.sale_id = ? AND l.released_at IS NULL AND g.status IN ('pending', 'stamped')
+                """, String.class, saleId);
+        if (global.isEmpty()) {
+            return State.AVAILABLE;
+        }
+        boolean portalMayInvoice = "stamped".equals(global.get(0))
+                && settings.saleInGlobalPolicy().allows(InvoiceChannel.PORTAL);
+        return portalMayInvoice ? State.AVAILABLE : State.IN_GLOBAL;
     }
 
     /** The RFC of the stamped, live invoice of the sale, or null when it has none. */
@@ -248,10 +257,10 @@ public class SelfInvoiceService {
         InvoiceResult stamped;
         try {
             stamped = invoices.issue(new IssueInvoiceCommand(sale.saleId(), receiver, null, productKeys(sale.saleId()),
-                    null, null));
+                    null, null), InvoiceChannel.PORTAL);
         } catch (SaleAlreadyInvoicedException raced) {
             return existingFor(sale, ticket, taxId);
-        } catch (SaleInPendingGlobalException inGlobal) {
+        } catch (SaleInPendingGlobalException | SaleInGlobalException inGlobal) {
             throw new NotSelfInvoiceableException(State.IN_GLOBAL);
         }
         boolean emailSent = email(stamped, receiver);
