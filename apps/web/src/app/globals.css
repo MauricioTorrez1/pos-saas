@@ -142,6 +142,11 @@ p {
   text-align: center;
 }
 
+.home__card--wide {
+  width: min(100%, 720px);
+  text-align: left;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -693,7 +698,7 @@ textarea[aria-invalid='true'] {
   }
 }
 
-/* A checkbox with its words beside it (customers, ADR 0091). */
+/* A checkbox with its words beside it (customers, ADR 0092). */
 .check {
   display: inline-flex;
   align-items: center;

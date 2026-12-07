@@ -161,6 +161,17 @@ class FacturapiClientTest {
     }
 
     @Test
+    void asksTheProviderToEmailAnInvoice() {
+        responder = exchange -> reply(exchange, 200, "{\"ok\":true}");
+
+        client(SECRET_KEY, Duration.ofSeconds(5)).sendByEmail("inv_1", "cliente@example.com");
+
+        assertThat(received.get(0).method()).isEqualTo("POST");
+        assertThat(received.get(0).uri()).isEqualTo("/invoices/inv_1/email");
+        assertThat(received.get(0).body()).contains("cliente@example.com");
+    }
+
+    @Test
     void downloadsPdfAndXml() {
         responder = exchange -> reply(exchange, 200, "<cfdi/>");
 

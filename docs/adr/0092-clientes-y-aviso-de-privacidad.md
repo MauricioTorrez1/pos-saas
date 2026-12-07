@@ -1,4 +1,4 @@
-# ADR 0091: Clientes con aviso de privacidad, revisiones y borrado a petición
+# ADR 0092: Clientes con aviso de privacidad, revisiones y borrado a petición
 
 Estado: Aceptada · Fecha: 2026-12-06 · Concreta F2-04 y F2-05. Se apoya en los ADR 0001 (monolito modular), 0011 (dinero en enteros), 0042 (tabla de permisos), 0077 (cotizaciones en la caja) y en el modo automático (sin pedir permisos, se elige la opción recomendada y se registra aquí).
 
@@ -7,7 +7,7 @@ La Fase 2 empieza con clientes: el crédito (F2-09), los apartados (F2-08) y los
 
 ## Decisiones
 
-**Un módulo `customers` en el núcleo.** Tabla `customer` (Flyway V22) con `tenant_id` y RLS, como todas. Nombre obligatorio; teléfono solo con dígitos (y un `+` opcional) para buscar sin formato; correo, notas y datos fiscales opcionales. Los datos fiscales van todos o ninguno (RFC, razón social, régimen, código postal y uso del CFDI) y se validan con el mismo `FiscalDataValidator` de la facturación: el RFC genérico no se guarda en un cliente. `ModularStructureTest` agrega `customers` a la lista del ADR 0001.
+**Un módulo `customers` en el núcleo.** Tabla `customer` (Flyway V23) con `tenant_id` y RLS, como todas. Nombre obligatorio; teléfono solo con dígitos (y un `+` opcional) para buscar sin formato; correo, notas y datos fiscales opcionales. Los datos fiscales van todos o ninguno (RFC, razón social, régimen, código postal y uso del CFDI) y se validan con el mismo `FiscalDataValidator` de la facturación: el RFC genérico no se guarda en un cliente. `ModularStructureTest` agrega `customers` a la lista del ADR 0001.
 
 **Sin aviso aceptado no se guarda nada.** El alta, en la caja y en el panel, muestra el aviso (versión 1, el mismo texto en los dos) y una casilla «El cliente aceptó el aviso de privacidad». Sin ella, la caja no escribe y el núcleo contesta 400 `privacyAccepted: required`. El cliente guarda la versión del aviso, cuándo lo aceptó y quién lo registró. Cuando cambie el aviso, la versión sube y se volverá a pedir.
 

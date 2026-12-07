@@ -1295,7 +1295,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 32,
     name: 'create_customers',
-    // F2-04 and F2-05 (ADR 0091): the customers of the business, created at the counter even without internet. A customer
+    // F2-04 and F2-05 (ADR 0092): the customers of the business, created at the counter even without internet. A customer
     // holds personal data (LFPDPPP): nothing is kept without the accepted privacy notice, and a customer is never deleted,
     // only given up or, when the person asks, erased (every personal field emptied). The copy with the highest revision
     // wins between the register and the core. A sale and a quote may name the customer they were for.

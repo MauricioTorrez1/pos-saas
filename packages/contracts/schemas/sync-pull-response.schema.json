@@ -124,7 +124,7 @@
       }
     },
     "customer": {
-      "description": "A customer as the core keeps it (F2-04, ADR 0091). The id is the entityId. A register keeps the copy with the highest revision and, on a tie, the one of the core. A customer is never a tombstone: an erased one arrives with its personal fields empty.",
+      "description": "A customer as the core keeps it (F2-04, ADR 0092). The id is the entityId. A register keeps the copy with the highest revision and, on a tie, the one of the core. A customer is never a tombstone: an erased one arrives with its personal fields empty.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacyNoticeVersion", "privacyAcceptedAt", "revision"],
