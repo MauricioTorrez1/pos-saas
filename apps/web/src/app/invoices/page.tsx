@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Individual invoices, their cancellation, the credit notes of returns (RF-037, RF-038, ADR 0082) and the invoicing
- * settings (ADR 0092). The proxy lets
+ * settings (ADR 0093). The proxy lets
  * in the owner and the manager; only the owner sees the cancel and replace forms, and the core checks it again.
  */
 export default async function InvoicesPage() {

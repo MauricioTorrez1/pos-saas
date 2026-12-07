@@ -91,6 +91,8 @@ export interface PendingSaleRequest {
   readonly expectedTotalCents: number;
   /** The PIN of the owner, when a cashier sells a miscellaneous item. The owner needs no PIN. */
   readonly ownerPin?: string;
+  /** The customer the cashier attached to the sale, if any (F2-04). */
+  readonly customerId?: string;
 }
 
 /** A line of a sale to save: a product of the catalog, or a miscellaneous item with a price the person typed (RF-003). */

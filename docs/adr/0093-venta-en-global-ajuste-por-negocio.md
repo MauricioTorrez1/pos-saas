@@ -1,4 +1,4 @@
-# ADR 0092: Qué hacer con una venta que ya va en una global timbrada es un ajuste de cada negocio; por omisión, solo en la tienda
+# ADR 0093: Qué hacer con una venta que ya va en una global timbrada es un ajuste de cada negocio; por omisión, solo en la tienda
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-02 (RF-057). Usa los ADR 0042, 0080 y 0091.
 
@@ -15,7 +15,7 @@ El contador todavía no confirma cómo lo quiere la tienda, y cada negocio del S
 ## Decisión
 Opción 2.
 
-- **Tabla `invoicing_setting`** (V23): una fila por negocio con `sale_in_global_policy`, protegida con RLS. Sin fila vale el valor por omisión, así que no hay que sembrar nada al crear un negocio.
+- **Tabla `invoicing_setting`** (V24): una fila por negocio con `sale_in_global_policy`, protegida con RLS. Sin fila vale el valor por omisión, así que no hay que sembrar nada al crear un negocio.
 - **Los tres valores:**
   - `refuse`: nadie la factura. `POST /invoices` responde 422 `sale_in_global` con el id de la global, y nada viaja a Facturapi.
   - `store_only` (**por omisión**): el panel la factura y marca la global, como en el ADR 0080; el portal manda al cliente a la tienda (estado `IN_GLOBAL`). Es el más seguro porque cada caso lo ve una persona de la tienda, que sabe que debe rehacer la global, y el cliente no pierde su derecho.

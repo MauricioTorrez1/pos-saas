@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * {@code /invoices/settings}: the invoicing settings of the business (ADR 0092). Whoever issues invoices may read them
+ * {@code /invoices/settings}: the invoicing settings of the business (ADR 0093). Whoever issues invoices may read them
  * ({@code invoice.issue}); only the owner changes them ({@code invoice.settings}), because they decide a fiscal rule.
  */
 @RestController

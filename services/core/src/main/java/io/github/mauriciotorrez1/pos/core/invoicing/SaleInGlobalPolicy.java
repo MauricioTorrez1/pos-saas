@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * What a business does when a customer asks for the invoice of a sale that is already in a stamped global invoice
- * (ADR 0092). The SAT lets the customer have it, as long as the global is cancelled with motive 04 and issued again
+ * (ADR 0093). The SAT lets the customer have it, as long as the global is cancelled with motive 04 and issued again
  * without the sale (ADR 0080). A global that is still being stamped always refuses, whatever the policy.
  */
 public enum SaleInGlobalPolicy {

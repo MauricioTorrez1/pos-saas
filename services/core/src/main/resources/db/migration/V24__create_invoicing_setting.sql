@@ -1,4 +1,4 @@
--- F2-02: the invoicing settings of a business (ADR 0092). One row per business, created the first time the owner
+-- F2-02: the invoicing settings of a business (ADR 0093). One row per business, created the first time the owner
 -- changes a setting; a business without a row uses the defaults, which the code also knows.
 --
 -- sale_in_global_policy decides what happens when a customer asks for the invoice of a sale that is already in a

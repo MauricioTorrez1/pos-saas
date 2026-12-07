@@ -7,6 +7,7 @@ import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
+import { CUSTOMER_CHANNELS, type CustomersApi } from '../shared/customers';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
 import { TOOLS_CHANNELS, type ToolsApi } from '../shared/register-tools';
@@ -100,6 +101,15 @@ const missingApi: MissingItemsApi = {
   exportPdf: (period) => ipcRenderer.invoke(MISSING_CHANNELS.exportPdf, period),
 };
 
+/** The customers of the store (F2-04, F2-05). */
+const customersApi: CustomersApi = {
+  search: (query, includeInactive) => ipcRenderer.invoke(CUSTOMER_CHANNELS.search, { query, includeInactive }),
+  summary: (customerId) => ipcRenderer.invoke(CUSTOMER_CHANNELS.summary, customerId),
+  read: (request) => ipcRenderer.invoke(CUSTOMER_CHANNELS.read, request),
+  save: (request) => ipcRenderer.invoke(CUSTOMER_CHANNELS.save, request),
+  erase: (request) => ipcRenderer.invoke(CUSTOMER_CHANNELS.erase, request),
+};
+
 /** The quotes of the store (F2-07). */
 const quotesApi: QuotesApi = {
   list: (search) => ipcRenderer.invoke(QUOTE_CHANNELS.list, search),
@@ -187,3 +197,4 @@ contextBridge.exposeInMainWorld('missing', missingApi);
 contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
+contextBridge.exposeInMainWorld('customers', customersApi);

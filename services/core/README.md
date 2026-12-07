@@ -235,7 +235,7 @@ A buyer invoices their own ticket without a session ([ADR 0091](../../docs/adr/0
 
 `SELF_INVOICE_SECRET` (32+ characters) signs the challenges and the links; `SELF_INVOICE_POW_BITS` sets the difficulty (16). Answers are `no-store` and never echo fiscal data except the provider's refusal to the caller who sent it.
 ### Invoicing settings (`/invoices/settings`)
-What the business does when a customer asks for the invoice of a sale already in a stamped global ([ADR 0092](../../docs/adr/0092-venta-en-global-ajuste-por-negocio.md)). `GET` needs `invoice.issue`; `PUT {"saleInGlobalPolicy"}` needs `invoice.settings` (owner only) and is audited as `invoicing.settings.changed`.
+What the business does when a customer asks for the invoice of a sale already in a stamped global ([ADR 0093](../../docs/adr/0093-venta-en-global-ajuste-por-negocio.md)). `GET` needs `invoice.issue`; `PUT {"saleInGlobalPolicy"}` needs `invoice.settings` (owner only) and is audited as `invoicing.settings.changed`.
 
 | `saleInGlobalPolicy` | Panel (`POST /invoices`) | Portal |
 | --- | --- | --- |

@@ -13,6 +13,7 @@ import {
   type QuotesApi,
 } from '../../shared/quotes';
 import { Field, Message, useAction } from '../ui/form-parts';
+import type { CustomerSummary, CustomersApi } from '../../shared/customers';
 import { unitLabel } from '../sale/format';
 
 const MILLI_PER_UNIT = 1000;
@@ -33,6 +34,7 @@ export type QuoteEditorMode = { readonly kind: 'new' } | { readonly kind: 'edit'
 interface QuoteEditorProps {
   readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly quotesApi: Pick<QuotesApi, 'save'>;
+  readonly customersApi?: Pick<CustomersApi, 'search'>;
   readonly mode: QuoteEditorMode;
   readonly onSaved: (quote: Quote) => void;
   readonly onCancel: () => void;
@@ -70,13 +72,17 @@ function initialLines(mode: QuoteEditorMode): EditorLine[] {
  *
  * @param props.posApi looks products up
  * @param props.quotesApi saves the quote
+ * @param props.customersApi when given, the quote can name a registered customer (F2-04)
  * @param props.mode a new quote, an edit or a copy
  * @param props.onSaved called with the quote as it was saved
  * @param props.onCancel goes back without saving
  * @returns the form
  */
-export function QuoteEditor({ posApi, quotesApi, mode, onSaved, onCancel }: QuoteEditorProps): ReactElement {
+export function QuoteEditor({ posApi, quotesApi, customersApi, mode, onSaved, onCancel }: QuoteEditorProps): ReactElement {
   const source = mode.kind === 'new' ? null : mode.quote;
+  const [customerId, setCustomerId] = useState<string | null>(source?.customerId ?? null);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [customerMatches, setCustomerMatches] = useState<readonly CustomerSummary[]>([]);
   const [customerName, setCustomerName] = useState(source?.customerName ?? '');
   const [customerPhone, setCustomerPhone] = useState(source?.customerPhone ?? '');
   const [notes, setNotes] = useState(source?.notes ?? '');
@@ -173,6 +179,7 @@ export function QuoteEditor({ posApi, quotesApi, mode, onSaved, onCancel }: Quot
         idempotencyKey,
         customerName: customerName.trim() === '' ? null : customerName,
         customerPhone: customerPhone.trim() === '' ? null : customerPhone,
+        customerId,
         notes: notes.trim() === '' ? null : notes,
         validUntil,
         lines: priced.map(({ line, quantity }) => ({ productId: line.product.id, quantityMilli: quantity!.milli })),
@@ -195,6 +202,47 @@ export function QuoteEditor({ posApi, quotesApi, mode, onSaved, onCancel }: Quot
       <h3>{title}</h3>
       {mode.kind === 'duplicate' && <p className="dialog-hint">La copia toma los precios de hoy.</p>}
       {mode.kind === 'edit' && mode.quote.status === 'expired' && <p className="dialog-hint">Esta cotización venció: al guardarla se cotiza otra vez con los precios de hoy.</p>}
+      {customersApi !== undefined && (
+        <div className="quote-form-row" aria-label="Cliente registrado">
+          <Field
+            label="Buscar cliente registrado"
+            value={customerQuery}
+            onChange={(text) => {
+              setCustomerQuery(text);
+              if (text.trim() === '') {
+                setCustomerMatches([]);
+                return;
+              }
+              customersApi
+                .search(text, false)
+                .then((found) => setCustomerMatches(found.slice(0, 5)))
+                .catch(() => setCustomerMatches([]));
+            }}
+            maxLength={120}
+          />
+          {customerId !== null && (
+            <button type="button" className="button" onClick={() => setCustomerId(null)}>
+              Quitar cliente registrado
+            </button>
+          )}
+          {customerMatches.map((match) => (
+            <button
+              key={match.id}
+              type="button"
+              className="button"
+              onClick={() => {
+                setCustomerId(match.id);
+                setCustomerName(match.name);
+                setCustomerPhone(match.phone ?? '');
+                setCustomerMatches([]);
+                setCustomerQuery('');
+              }}
+            >
+              Usar {match.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="quote-form-row">
         <Field label="Cliente (opcional)" value={customerName} onChange={setCustomerName} maxLength={MAX_QUOTE_CUSTOMER_NAME} />
         <Field label="Teléfono (opcional)" value={customerPhone} onChange={setCustomerPhone} maxLength={MAX_QUOTE_CUSTOMER_PHONE} />

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Which channel may invoice a sale already in a stamped global under each policy (ADR 0092). */
+/** Which channel may invoice a sale already in a stamped global under each policy (ADR 0093). */
 class SaleInGlobalPolicyTest {
 
     @ParameterizedTest(name = "{0}: panel {1}, portal {2}")

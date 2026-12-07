@@ -10,7 +10,7 @@ function isPolicy(value: unknown): value is SaleInGlobalPolicy {
 }
 
 /**
- * Saves what the business does with a sale already in a stamped global (ADR 0092). Only the owner holds
+ * Saves what the business does with a sale already in a stamped global (ADR 0093). Only the owner holds
  * `invoice.settings`; the core answers 403 to anyone else.
  *
  * Fields: `saleInGlobalPolicy` (`refuse`, `store_only` or `allow`).

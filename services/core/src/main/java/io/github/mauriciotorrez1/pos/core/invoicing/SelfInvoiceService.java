@@ -205,7 +205,7 @@ public class SelfInvoiceService {
     /**
      * The order matters: an invoice already issued wins, so its buyer can always download it again. A sale in a
      * global invoice sends the buyer to the store, because the global must be cancelled and issued again (ADR 0080),
-     * unless the business lets the portal invoice it (ADR 0092). A global still being stamped always sends them there.
+     * unless the business lets the portal invoice it (ADR 0093). A global still being stamped always sends them there.
      */
     private State state(UUID saleId, LocalDate lastDay) {
         if (liveInvoiceTaxId(saleId) != null) {

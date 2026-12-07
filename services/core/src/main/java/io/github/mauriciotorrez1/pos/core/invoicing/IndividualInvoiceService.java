@@ -80,7 +80,7 @@ public class IndividualInvoiceService {
      * @throws SaleAlreadyInvoicedException if the sale already has a stamped invoice
      * @throws InvoiceInProgressException if another request is stamping the sale right now
      * @throws SaleInPendingGlobalException if a global invoice that holds the sale is being stamped
-     * @throws SaleInGlobalException if the sale is in a stamped global and the business refuses it (ADR 0092)
+     * @throws SaleInGlobalException if the sale is in a stamped global and the business refuses it (ADR 0093)
      * @throws NotReplaceableException if the invoice to replace is not a live, stamped invoice of the sale
      * @throws InvoiceNotIssuedException if the provider refused, is not configured or did not answer
      */
@@ -189,7 +189,7 @@ public class IndividualInvoiceService {
      * A customer may still ask for the invoice of a sale that went into a global (ADR 0080). If that global is stamped,
      * this invoice is issued and records it, so the global can be cancelled with SAT motive 04 and issued again
      * without the sale. If the global is being stamped right now, the request must wait. The settings of the business
-     * may refuse it, or let only the panel do it (ADR 0092).
+     * may refuse it, or let only the panel do it (ADR 0093).
      */
     private UUID stampedGlobalHolding(UUID saleId, InvoiceChannel channel) {
         List<Map<String, Object>> holding = jdbc.queryForList("""

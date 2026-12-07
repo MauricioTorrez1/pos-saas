@@ -51,6 +51,8 @@ export interface SaleToSave {
   readonly cashSessionId?: string;
   /** Who made the sale. */
   readonly cashierId?: string;
+  /** The customer attached to the sale, if any (F2-04). */
+  readonly customerId?: string;
 }
 
 /** How the customer pays one attempt: at the counter with cash and transfers, or on the card terminal. */

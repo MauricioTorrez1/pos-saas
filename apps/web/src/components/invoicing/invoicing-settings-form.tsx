@@ -20,7 +20,7 @@ interface InvoicingSettingsFormProps {
 }
 
 /**
- * What the business does when a customer asks for the invoice of a sale already in a stamped global (ADR 0092). The
+ * What the business does when a customer asks for the invoice of a sale already in a stamped global (ADR 0093). The
  * owner picks one of three options with the accountant; a manager sees which one is in force.
  */
 export function InvoicingSettingsForm({ policy, mayChange, action }: InvoicingSettingsFormProps) {

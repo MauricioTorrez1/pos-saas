@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The invoicing settings of the current business (ADR 0092). A business that never changed them has no row and uses
+ * The invoicing settings of the current business (ADR 0093). A business that never changed them has no row and uses
  * the defaults, so nothing has to be seeded when a business is created.
  */
 @Service

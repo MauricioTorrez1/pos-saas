@@ -61,13 +61,13 @@ class SalesOperationRecorder implements OperationRecorder {
         OffsetDateTime completedAt = Payload.moment(sale, "completedAt");
         jdbc.update("""
                 INSERT INTO sale (id, op_id, register_id, folio, cash_session_id, cashier_id, completed_at, business_date,
-                                  subtotal_cents, tax_cents, total_cents)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  subtotal_cents, tax_cents, total_cents, customer_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 saleId, operation.opId(), operation.registerId(), Payload.number(sale, "folio"),
                 Payload.nullableUuid(sale, "cashSessionId"), Payload.nullableUuid(sale, "cashierId"),
                 completedAt, businessDateOf(sale, completedAt), Payload.number(sale, "subtotalCents"),
-                Payload.number(sale, "taxCents"), Payload.number(sale, "totalCents"));
+                Payload.number(sale, "taxCents"), Payload.number(sale, "totalCents"), Payload.nullableUuid(sale, "customerId"));
         for (JsonNode line : sale.get("lines")) {
             jdbc.update("""
                     INSERT INTO sale_line (id, sale_id, line_number, product_id, product_name, unit, quantity_milli,

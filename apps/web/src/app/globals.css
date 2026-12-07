@@ -698,7 +698,14 @@ textarea[aria-invalid='true'] {
   }
 }
 
-/* One option of a radio group with its explanation (invoicing settings, ADR 0092). */
+/* A checkbox with its words beside it (customers, ADR 0092). */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+/* One option of a radio group with its explanation (invoicing settings, ADR 0093). */
 .choice {
   display: flex;
   gap: 0.6rem;

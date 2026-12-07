@@ -63,6 +63,12 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /public/self-invoice/files/{kind}` | (public) | Sí | Sí | Sí |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
+| `GET /customers` | `customer.read` | Sí | Sí | Sí |
+| `POST /customers` | `customer.write` | Sí | Sí | — |
+| `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
+| `PATCH /customers/{id}` | `customer.write` | Sí | Sí | — |
+| `POST /customers/{id}/erase` | `customer.erase` | Sí | — | — |
+| `GET /customers/{id}/history` | `customer.private.read` | Sí | Sí | — |
 <!-- matrix:end -->
 
 ## Qué significa cada permiso
@@ -77,7 +83,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `discrepancy.resolve` | Resolver una diferencia o una cuarentena: aplicarla, corregirla o rechazarla con un motivo. Es definitivo y queda en la bitácora con quién y cuándo |
 | `invoice.issue` | Emitir una factura |
 | `invoice.cancel` | Cancelar una factura ante el SAT |
-| `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0092) |
+| `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.role.change` | Cambiar el rol de una persona |
 | `pin.set` | Poner o cambiar el PIN de una persona (el encargado solo el de cajeros y el suyo) |

@@ -21,6 +21,8 @@ public interface ChangePublisher {
     String REVIEW_RESOLUTION = "review_resolution";
     /** A supplier with its terms, so every register knows the newest copy (F2-11, ADR 0089). */
     String SUPPLIER = "supplier";
+    /** A customer with its contact and fiscal data; an erased one arrives with them empty, never as a tombstone (F2-04). */
+    String CUSTOMER = "customer";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

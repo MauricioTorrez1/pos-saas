@@ -52,7 +52,7 @@ public final class InvoiceFailures {
     /** The invoice to replace is not a stamped, live invoice of the same sale. Nothing was sent. */
     /**
      * The sale is in a stamped global invoice and the settings of the business do not let this channel invoice it
-     * (ADR 0092). Nothing was sent to the provider.
+     * (ADR 0093). Nothing was sent to the provider.
      */
     public static class SaleInGlobalException extends RuntimeException {
 

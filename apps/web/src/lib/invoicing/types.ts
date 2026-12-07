@@ -169,7 +169,7 @@ export interface InvoiceResult {
   totalCents: number;
 }
 
-/** What the business does with a sale already in a stamped global (ADR 0092). */
+/** What the business does with a sale already in a stamped global (ADR 0093). */
 export const SALE_IN_GLOBAL_POLICIES = ['refuse', 'store_only', 'allow'] as const;
 export type SaleInGlobalPolicy = (typeof SALE_IN_GLOBAL_POLICIES)[number];
 

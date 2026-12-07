@@ -1,3 +1,4 @@
+import type { CustomerBook } from '../customers/customer-book';
 import type { LocalStore } from '../local-store/local-store';
 import { ChangeApplier } from './change-applier';
 import { ChangePuller } from './change-puller';
@@ -25,6 +26,7 @@ export interface SyncLoops {
  * @param tenantId the business of this register
  * @param coreUrl the address of the core, such as `https://core.example.com`, or undefined to stay offline
  * @param deviceToken the device credential received when the register enrolled, or undefined if it is not enrolled yet
+ * @param customers where the customers that come from the core are written (F2-04)
  * @returns the running loops, or null when no address was given
  */
 export function startSyncIfConfigured(
@@ -32,6 +34,7 @@ export function startSyncIfConfigured(
   tenantId: string,
   coreUrl: string | undefined,
   deviceToken?: string,
+  customers: Pick<CustomerBook, 'applyFromCore'> | null = null,
 ): SyncLoops | null {
   if (coreUrl === undefined || coreUrl.trim() === '') {
     return null;
@@ -49,7 +52,7 @@ export function startSyncIfConfigured(
       }
     },
   });
-  const puller = new ChangePuller({ applier: new ChangeApplier(store, tenantId), transport });
+  const puller = new ChangePuller({ applier: new ChangeApplier(store, tenantId, customers), transport });
   const pullLoop = new SyncScheduler({
     synchronizer: { pushPending: () => puller.pullAll() },
     intervalMs: DEFAULT_PULL_INTERVAL_MS,

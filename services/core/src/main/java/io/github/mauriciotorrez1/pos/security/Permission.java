@@ -28,7 +28,7 @@ public enum Permission {
     INVOICE_ISSUE("invoice.issue", Role.OWNER, Role.MANAGER),
     /** Cancel an invoice before the tax authority. */
     INVOICE_CANCEL("invoice.cancel", Role.OWNER),
-    /** Change the invoicing settings of the business, which decide a fiscal rule (ADR 0092). */
+    /** Change the invoicing settings of the business, which decide a fiscal rule (ADR 0093). */
     INVOICE_SETTINGS("invoice.settings", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
@@ -41,7 +41,15 @@ public enum Permission {
     /** Issue the one-time code that enrolls a register. */
     REGISTER_ENROLLMENT_CODE_ISSUE("register.enrollment.issue", Role.OWNER, Role.MANAGER),
     /** Revoke the device credential of a register, so it stops sending. */
-    REGISTER_REVOKE("register.revoke", Role.OWNER, Role.MANAGER);
+    REGISTER_REVOKE("register.revoke", Role.OWNER, Role.MANAGER),
+    /** Search the customers by name or phone, without their e-mail or fiscal data (F2-04). */
+    CUSTOMER_READ("customer.read", Role.OWNER, Role.MANAGER, Role.CASHIER),
+    /** Create and change customers. */
+    CUSTOMER_WRITE("customer.write", Role.OWNER, Role.MANAGER),
+    /** Read the whole customer, with its e-mail, fiscal data and history (F2-05). */
+    CUSTOMER_PRIVATE_READ("customer.private.read", Role.OWNER, Role.MANAGER),
+    /** Erase the personal data of a customer who asked for it (LFPDPPP). It cannot be undone. */
+    CUSTOMER_ERASE("customer.erase", Role.OWNER);
 
     private final String id;
     private final Set<Role> roles;

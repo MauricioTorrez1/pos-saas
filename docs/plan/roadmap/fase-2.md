@@ -19,8 +19,8 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Conceptos:** [Referencia de Facturapi]
 - **Claude / tú:** en modo automático Claude escribe el ajuste por negocio (`refuse`, `store_only` por omisión, `allow`), su sección en el panel y las pruebas. Tú eliges el valor con el contador.
 - **Pruebas:** JUnit con PostgreSQL real (venta en global timbrada con cada ajuste en el panel y en el portal, global que se timbra, venta sin global y ya facturada, solo el dueño cambia el ajuste, bitácora y aislamiento entre negocios); unitaria de la regla por canal; Vitest del formulario y del cliente.
-- **Criterios:** una venta no queda facturada dos veces y el ADR 0092: el ajuste se decide dentro del candado de facturación.
-- **Hecho (en revisión, ADR 0092):** por omisión el panel factura y marca la global para motivo 04, y el portal manda al cliente a la tienda.
+- **Criterios:** una venta no queda facturada dos veces y el ADR 0093: el ajuste se decide dentro del candado de facturación.
+- **Hecho (en revisión, ADR 0093):** por omisión el panel factura y marca la global para motivo 04, y el portal manda al cliente a la tienda.
 - **Depende de:** F2-01, E1-32 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué estados tiene `invoice_state`? (2) ¿Quién valida la regla? (3) ¿Qué pasa si cambia la norma?
 - **Entrevista:** (1) ¿Cómo codificas reglas fiscales cambiantes? (2) ¿Cómo pruebas reglas de negocio con fechas?
@@ -38,17 +38,17 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ## Hito F2-B: Clientes y lealtad
 
 ### F2-04 · Clientes y aviso de privacidad
-- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido.
-- **Conceptos:** [Datos personales], [Spring Data JPA]
-- **Claude / tú:** Claude da el andamiaje. Tú escribes modelo, validaciones y permisos.
-- **Pruebas:** aislamiento y permisos.
-- **Criterios:** cumple RF-055 y RNF-12.
+- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido. Hecho en modo automático (ADR 0092): clientes en el núcleo, en el panel (`/customers`) y en la caja, también sin internet; la venta y la cotización nombran a su cliente.
+- **Conceptos:** [Datos personales], [Privacidad por diseño], [Revisiones (gana la más alta)], [Borrado de datos contra borrado de fila]
+- **Claude / tú:** en modo automático Claude escribe la migración, el módulo, las pantallas y las pruebas. Tú pruebas en la tienda dar de alta un cliente con el aviso y venderle.
+- **Pruebas:** JUnit con Testcontainers (RLS, permisos por rol, aviso obligatorio, revisión vieja, borrado, idempotencia, operación de la caja); Vitest del libro de clientes y del panel; Playwright de alta con aviso, venta al cliente e historial.
+- **Criterios:** cumple RF-055 y RNF-12; sin aviso aceptado no se guarda nada; solo el dueño borra; la bitácora no guarda valores.
 - **Depende de:** E1-38 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué datos son personales? (2) ¿Para qué sirve el aviso? (3) ¿Cómo atiendes una solicitud de borrado?
 - **Entrevista:** (1) ¿Cómo aplicas privacidad por diseño? (2) ¿Borrado lógico o físico?
 
 ### F2-05 · Historial del cliente
-- **Objetivo:** se consultan compras y facturas de un cliente.
+- **Objetivo:** se consultan compras y facturas de un cliente. Hecho (ADR 0092): `GET /customers/{id}/history` une compras, devoluciones y facturas con totales en centavos; la caja muestra ventas, devoluciones y cotizaciones.
 - **Conceptos:** [Índices]
 - **Claude / tú:** Claude revisa la consulta. Tú escribes la API y la pantalla.
 - **Pruebas:** paginación con datos sintéticos.
