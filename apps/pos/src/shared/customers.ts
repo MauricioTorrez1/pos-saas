@@ -1,5 +1,5 @@
 /**
- * The customers of the business at the register (F2-04, F2-05, ADR 0089): the rules of what can be saved, the privacy
+ * The customers of the business at the register (F2-04, F2-05, ADR 0090): the rules of what can be saved, the privacy
  * notice the customer accepts, and the shapes the screen and the main process exchange. The core applies the same rules
  * in Java, so a customer saved here without internet is never refused when it is uploaded.
  */

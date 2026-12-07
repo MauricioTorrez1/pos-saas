@@ -7,7 +7,7 @@ import { ProductSuppliers } from './ProductSuppliers';
 const PRODUCT_ID = '0190f0d0-0000-7000-8000-000000000010';
 
 function supplierNamed(index: number): Supplier {
-  return { id: `0190f0d0-0000-7000-8000-00000000010${String(index)}`, name: `Proveedor ${String(index)}`, contact: null, notes: null, isActive: true, revision: 1 };
+  return { id: `0190f0d0-0000-7000-8000-00000000010${String(index)}`, name: `Proveedor ${String(index)}`, contact: null, notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null, revision: 1 };
 }
 
 const SUPPLIERS = [1, 2, 3, 4, 5].map(supplierNamed);

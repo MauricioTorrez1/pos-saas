@@ -19,6 +19,8 @@ public interface ChangePublisher {
     String STAFF_MEMBER = "staff_member";
     /** The outcome of a review the owner did of something the register sent, so the register can show it (E1-19). */
     String REVIEW_RESOLUTION = "review_resolution";
+    /** A supplier with its terms, so every register knows the newest copy (F2-11, ADR 0089). */
+    String SUPPLIER = "supplier";
     /** A customer with its contact and fiscal data; an erased one arrives with them empty, never as a tombstone (F2-04). */
     String CUSTOMER = "customer";
 

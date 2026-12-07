@@ -16,7 +16,7 @@ export interface CustomersApi {
 }
 
 /**
- * Creates a client of the customer endpoints (F2-04, F2-05, ADR 0089).
+ * Creates a client of the customer endpoints (F2-04, F2-05, ADR 0090).
  *
  * @param config - Panel settings; only `coreApiUrl` is used.
  * @param accessToken - Access token of the session.

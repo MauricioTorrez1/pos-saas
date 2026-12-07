@@ -85,6 +85,8 @@ const purchasingApi: PurchasingApi = {
   exportOrder: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.exportOrder, request),
   revealFile: (path) => ipcRenderer.invoke(PURCHASING_CHANNELS.revealFile, path),
   orderMore: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.orderMore, request),
+  reorderReport: () => ipcRenderer.invoke(PURCHASING_CHANNELS.reorderReport),
+  createSuggestedOrders: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.createSuggestedOrders, request),
 };
 
 /** The log of what customers ask for and the store does not carry (E1-49). */

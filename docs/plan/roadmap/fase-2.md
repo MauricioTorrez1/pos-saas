@@ -37,7 +37,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ## Hito F2-B: Clientes y lealtad
 
 ### F2-04 · Clientes y aviso de privacidad
-- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido. Hecho en modo automático (ADR 0089): clientes en el núcleo, en el panel (`/customers`) y en la caja, también sin internet; la venta y la cotización nombran a su cliente.
+- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido. Hecho en modo automático (ADR 0090): clientes en el núcleo, en el panel (`/customers`) y en la caja, también sin internet; la venta y la cotización nombran a su cliente.
 - **Conceptos:** [Datos personales], [Privacidad por diseño], [Revisiones (gana la más alta)], [Borrado de datos contra borrado de fila]
 - **Claude / tú:** en modo automático Claude escribe la migración, el módulo, las pantallas y las pruebas. Tú pruebas en la tienda dar de alta un cliente con el aviso y venderle.
 - **Pruebas:** JUnit con Testcontainers (RLS, permisos por rol, aviso obligatorio, revisión vieja, borrado, idempotencia, operación de la caja); Vitest del libro de clientes y del panel; Playwright de alta con aviso, venta al cliente e historial.
@@ -47,7 +47,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Cómo aplicas privacidad por diseño? (2) ¿Borrado lógico o físico?
 
 ### F2-05 · Historial del cliente
-- **Objetivo:** se consultan compras y facturas de un cliente. Hecho (ADR 0089): `GET /customers/{id}/history` une compras, devoluciones y facturas con totales en centavos; la caja muestra ventas, devoluciones y cotizaciones.
+- **Objetivo:** se consultan compras y facturas de un cliente. Hecho (ADR 0090): `GET /customers/{id}/history` une compras, devoluciones y facturas con totales en centavos; la caja muestra ventas, devoluciones y cotizaciones.
 - **Conceptos:** [Índices]
 - **Claude / tú:** Claude revisa la consulta. Tú escribes la API y la pantalla.
 - **Pruebas:** paginación con datos sintéticos.
@@ -119,6 +119,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** E1-38 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué relación hay entre producto y proveedor? (2) ¿Dónde vive el último costo? (3) ¿Qué datos son sensibles?
 - **Entrevista:** (1) ¿Cómo modelas muchos a muchos con atributos? (2) ¿Qué es la carga perezosa?
+- **Hecho (en revisión, ADR 0089):** la caja ya tenía proveedores y varios códigos con costo por producto desde E1-44 (ADR 0059); F2-11 agrega días de crédito y de entrega, el módulo `purchasing` del núcleo (V20, con RLS) que guarda proveedores, códigos, pedidos enviados y niveles, y el regreso de cada proveedor a las cajas por el feed. Sin JPA: el núcleo usa `JdbcClient` como el resto de los módulos.
 
 ### F2-12 · Órdenes de compra sugeridas
 - **Objetivo:** productos bajo el punto de reorden generan una sugerencia.
@@ -129,6 +130,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-11, F2-16 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es el punto de reorden? (2) ¿Qué pasa con negativos? (3) ¿Quién aprueba la orden?
 - **Entrevista:** (1) ¿Cómo programas tareas en varios nodos? (2) ¿Cómo pruebas tareas programadas?
+- **Hecho (en revisión, ADR 0089):** sin tarea programada; la sugerencia se calcula en la caja porque vende sin internet. Punto de reorden entre mínimo y máximo (urgente en el mínimo), «Reorden» (F4 en el pedido) agrupa por el proveedor más barato con la venta diaria de 30 días y crea los borradores de E1-44 por proveedor; el dueño los revisa y envía. Los niveles viajan con `reorder_level.set`. La captura en bloque de mínimos y máximos queda en F2-16.
 
 ### F2-13 · Recepción de mercancía
 - **Objetivo:** una recepción parcial crea movimientos y actualiza costo.
@@ -159,6 +161,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-13 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué función da el último costo? (2) ¿Incluyes flete? (3) ¿Cómo manejas unidades distintas?
 - **Entrevista:** (1) Explica `ROW_NUMBER`. (2) ¿Cómo optimizas reportes pesados?
+- **Hecho (cubierta por E1-52 y E1-65, ADR 0068 y 0087):** «Comparar precios» compara el costo de cada proveedor por unidad base del producto, con y sin IVA. No se escribe código nuevo.
 
 ### F2-16 · Conteos cíclicos y reorden
 - **Objetivo:** un conteo crea ajustes, y se configuran mínimos y máximos.

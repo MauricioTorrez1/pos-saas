@@ -30,7 +30,7 @@
       "required": ["seq", "entityType", "entityId", "deleted", "schemaVersion", "changedAt"],
       "properties": {
         "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "entityType": { "enum": ["product", "staff_member", "review_resolution", "customer"] },
+        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier", "customer"] },
         "entityId": { "$ref": "#/$defs/uuid_v7" },
         "deleted": { "type": "boolean" },
         "schemaVersion": { "const": 1 },
@@ -56,10 +56,29 @@
           "then": { "properties": { "payload": { "$ref": "#/$defs/review_resolution" } } }
         },
         {
+          "if": { "properties": { "entityType": { "const": "supplier" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
+          "then": { "properties": { "payload": { "$ref": "#/$defs/supplier" } } }
+        },
+        {
           "if": { "properties": { "entityType": { "const": "customer" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
           "then": { "properties": { "payload": { "$ref": "#/$defs/customer" } } }
         }
       ]
+    },
+    "supplier": {
+      "description": "A supplier as the core knows it (F2-11, ADR 0089). The id is the entityId. It is the whole state with its revision: a register keeps the copy with the highest revision, so its own change coming back changes nothing. A supplier is given up with isActive false and never deleted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "contact", "notes", "isActive", "paymentTermsDays", "leadTimeDays", "revision"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+        "contact": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "notes": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "isActive": { "type": "boolean" },
+        "paymentTermsDays": { "type": "integer", "minimum": 0, "maximum": 365 },
+        "leadTimeDays": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 365 }, { "type": "null" }] },
+        "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      }
     },
     "product": {
       "description": "A product with its price: a price change is a new state of the product. The id is the entityId.",
@@ -105,7 +124,7 @@
       }
     },
     "customer": {
-      "description": "A customer as the core keeps it (F2-04, ADR 0089). The id is the entityId. A register keeps the copy with the highest revision and, on a tie, the one of the core. A customer is never a tombstone: an erased one arrives with its personal fields empty.",
+      "description": "A customer as the core keeps it (F2-04, ADR 0090). The id is the entityId. A register keeps the copy with the highest revision and, on a tie, the one of the core. A customer is never a tombstone: an erased one arrives with its personal fields empty.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacyNoticeVersion", "privacyAcceptedAt", "revision"],

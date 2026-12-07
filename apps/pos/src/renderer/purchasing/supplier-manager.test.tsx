@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OrderCandidate, PurchasingApi, Supplier } from '../../shared/supplier-order';
 import { SupplierOrderDialog } from './SupplierOrderDialog';
 
-const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: '55 1234 5678', notes: null, isActive: true, revision: 2 };
+const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: '55 1234 5678', notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null, revision: 2 };
 const TAPE: OrderCandidate = {
   productId: '019a5f2e-7c40-7b1a-9d2e-bbbbbbbbbbb1',
   name: 'Cinta métrica 5 m',
@@ -14,6 +14,7 @@ const TAPE: OrderCandidate = {
   estimatedCostE6: null,
   supplierCodes: [],
   minimumMilli: null,
+  reorderPointMilli: null,
   maximumMilli: null,
   suggestedMilli: null,
   matchedBy: 'name',
@@ -72,7 +73,7 @@ describe('the suppliers (E1-44)', () => {
     fireEvent.change(box('Contacto (opcional)'), { target: { value: '  ' } });
     press('F2');
 
-    await waitFor(() => expect(api.saveSupplier).toHaveBeenCalledWith({ name: 'Pinturas Rápidas', contact: null, notes: null, isActive: true }));
+    await waitFor(() => expect(api.saveSupplier).toHaveBeenCalledWith({ name: 'Pinturas Rápidas', contact: null, notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null }));
     expect(await screen.findByText('Listo. El proveedor quedó guardado con tu nombre.')).toBeTruthy();
   });
 
@@ -96,7 +97,7 @@ describe('the suppliers (E1-44)', () => {
     press('F2');
 
     await waitFor(() =>
-      expect(api.saveSupplier).toHaveBeenCalledWith({ supplierId: SUPPLIER.id, expectedRevision: 2, name: 'Ferretera del Centro', contact: '55 1234 5678', notes: null, isActive: false }),
+      expect(api.saveSupplier).toHaveBeenCalledWith({ supplierId: SUPPLIER.id, expectedRevision: 2, name: 'Ferretera del Centro', contact: '55 1234 5678', notes: null, isActive: false, paymentTermsDays: 0, leadTimeDays: null }),
     );
   });
 
@@ -192,5 +193,32 @@ describe('the codes of a supplier (E1-44)', () => {
     press('F2');
 
     await waitFor(() => expect(api.setSupplierCodes).toHaveBeenCalledWith({ supplierId: SUPPLIER.id, productId: TAPE.productId, codes: [] }));
+  });
+});
+
+describe('the terms of a supplier (F2-11)', () => {
+  it('saves the days of credit and of delivery, and refuses days that are not whole or past a year', async () => {
+    const api = apiWith({ listSuppliers: vi.fn(() => Promise.resolve([])) });
+    await openSuppliers(api);
+
+    fireEvent.change(box('Nombre del proveedor'), { target: { value: 'Pinturas Rápidas' } });
+    fireEvent.change(box('Días de crédito'), { target: { value: '400' } });
+    press('F2');
+    expect(await screen.findByText('Los días de crédito y de entrega van de 0 a 365, sin decimales.')).toBeTruthy();
+    expect(api.saveSupplier).not.toHaveBeenCalled();
+
+    fireEvent.change(box('Días de crédito'), { target: { value: '30' } });
+    fireEvent.change(box('Días de entrega (opcional)'), { target: { value: '3' } });
+    press('F2');
+    await waitFor(() => expect(api.saveSupplier).toHaveBeenCalledWith(expect.objectContaining({ paymentTermsDays: 30, leadTimeDays: 3 })));
+  });
+
+  it('shows the days a supplier already has when it is opened', async () => {
+    const api = apiWith({ listSuppliers: vi.fn(() => Promise.resolve([{ ...SUPPLIER, paymentTermsDays: 15, leadTimeDays: 2 }])) });
+    await openSuppliers(api);
+    fireEvent.click(await screen.findByRole('button', { name: /Ferretera del Centro · 15 días de crédito/ }));
+
+    expect(box('Días de crédito').value).toBe('15');
+    expect(box('Días de entrega (opcional)').value).toBe('2');
   });
 });

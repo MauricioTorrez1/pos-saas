@@ -217,6 +217,7 @@
         "hasMore": false
       }
     },
+    {"name": "A supplier with thirty days of credit comes down to the register", "response": {"changes": [{"seq": 2001, "entityType": "supplier", "entityId": "0193a5c0-0000-7000-8000-000000000768", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-05T17:00:00.000Z", "payload": {"name": "Ferretera del Centro", "contact": "55 1234 5678", "notes": null, "isActive": true, "paymentTermsDays": 30, "leadTimeDays": 3, "revision": 2}}], "nextCursor": "2001", "hasMore": false}},
     {"name": "A customer made in the panel and one erased (F2-04)", "response": {"changes": [{"seq": 2001, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002001", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:00:00.000Z", "payload": {"name": "Juan Pérez", "phone": "5512345678", "email": "juan@example.com", "fiscal": {"rfc": "PEJJ800101AB1", "legalName": "JUAN PEREZ JIMENEZ", "taxRegime": "612", "postalCode": "06600", "cfdiUse": "G03"}, "notes": null, "isActive": true, "erased": false, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 2}}, {"seq": 2002, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002002", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:01:00.000Z", "payload": {"name": "Cliente eliminado", "phone": null, "email": null, "fiscal": null, "notes": null, "isActive": false, "erased": true, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 3}}], "nextCursor": "2002", "hasMore": false}}
   ],
   "response_rejections": [
@@ -342,6 +343,7 @@
       "reason": "required",
       "response": { "changes": [], "nextCursor": "7" }
     },
+    {"name": "A supplier without its payment terms", "reason": "required", "response": {"changes": [{"seq": 2001, "entityType": "supplier", "entityId": "0193a5c0-0000-7000-8000-000000000768", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-05T17:00:00.000Z", "payload": {"name": "Ferretera del Centro", "contact": "55 1234 5678", "notes": null, "isActive": true, "leadTimeDays": 3, "revision": 2}}], "nextCursor": "2001", "hasMore": false}},
     {"name": "A customer with an RFC of the wrong shape", "reason": "pattern", "response": {"changes": [{"seq": 2003, "entityType": "customer", "entityId": "0193a5c0-0000-7000-8000-000000002001", "deleted": false, "schemaVersion": 1, "changedAt": "2026-12-15T10:00:00.000Z", "payload": {"name": "Juan Pérez", "phone": "5512345678", "email": "juan@example.com", "fiscal": {"rfc": "nope", "legalName": "JUAN PEREZ JIMENEZ", "taxRegime": "612", "postalCode": "06600", "cfdiUse": "G03"}, "notes": null, "isActive": true, "erased": false, "privacyNoticeVersion": 1, "privacyAcceptedAt": "2026-12-15T10:00:00.000Z", "revision": 2}}], "nextCursor": "2003", "hasMore": false}}
   ]
 }

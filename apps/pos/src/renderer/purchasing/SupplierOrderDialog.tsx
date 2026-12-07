@@ -8,12 +8,14 @@ import { Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { OrderEditor } from './OrderEditor';
+import { ReorderReportScreen } from './ReorderReportScreen';
 import { SupplierManager } from './SupplierManager';
 
 type View =
   | { readonly kind: 'list' }
   | { readonly kind: 'order'; readonly orderId: string | null }
-  | { readonly kind: 'suppliers' };
+  | { readonly kind: 'suppliers' }
+  | { readonly kind: 'reorder' };
 
 interface SupplierOrderDialogProps {
   readonly api: PurchasingApi;
@@ -60,6 +62,7 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
       ? {
           F2: suppliers === null ? undefined : () => setView({ kind: 'order', orderId: null }),
           F3: () => setView({ kind: 'suppliers' }),
+          F4: () => setView({ kind: 'reorder' }),
           Escape: onClose,
         }
       : {},
@@ -77,6 +80,8 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
           onManageSuppliers={() => setView({ kind: 'suppliers' })}
           onBack={backToList}
         />
+      ) : view.kind === 'reorder' ? (
+        <ReorderReportScreen api={api} isOwner={isOwner} onOpenOrder={(orderId) => setView({ kind: 'order', orderId })} onBack={backToList} />
       ) : view.kind === 'suppliers' ? (
         <SupplierManager api={api} {...(catalogApi === undefined ? {} : { catalogApi })} isOwner={isOwner} onChanged={() => void api.listSuppliers(false).then(setSuppliers)} onBack={backToList} />
       ) : (
@@ -121,6 +126,9 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
             </button>
             <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'suppliers' })}>
               Proveedores <kbd>F3</kbd>
+            </button>
+            <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'reorder' })}>
+              Reorden <kbd>F4</kbd>
             </button>
             <button type="button" className="button button-primary" tabIndex={-1} disabled={suppliers === null} onClick={() => setView({ kind: 'order', orderId: null })}>
               Pedido nuevo <kbd>F2</kbd>

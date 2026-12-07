@@ -46,7 +46,7 @@ export interface ReviewResolutionState {
   readonly resolvedAt: string;
 }
 
-/** A customer as the core keeps it (F2-04, ADR 0089). Its id is the `entityId`; an erased one arrives with its personal fields empty. */
+/** A customer as the core keeps it (F2-04, ADR 0090). Its id is the `entityId`; an erased one arrives with its personal fields empty. */
 export interface CustomerState {
   readonly name: string;
   readonly phone: string | null;
@@ -60,6 +60,17 @@ export interface CustomerState {
   readonly revision: number;
 }
 
+/** A supplier as the core keeps it (F2-11, ADR 0089). Its id is the `entityId`. The register keeps the highest revision. */
+export interface SupplierPullState {
+  readonly name: string;
+  readonly contact: string | null;
+  readonly notes: string | null;
+  readonly isActive: boolean;
+  readonly paymentTermsDays: number;
+  readonly leadTimeDays: number | null;
+  readonly revision: number;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -69,7 +80,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: false; readonly payload: ReviewResolutionState }
   | { readonly seq: number; readonly entityType: 'review_resolution'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: false; readonly payload: CustomerState }
-  | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'customer'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: false; readonly payload: SupplierPullState }
+  | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -223,13 +236,29 @@ function parseCustomer(value: unknown): CustomerState {
   };
 }
 
+function parseSupplier(value: unknown): SupplierPullState {
+  const body = record(value, 'supplier');
+  if (typeof body.isActive !== 'boolean') {
+    throw new SyncProtocolError('supplier isActive is not true or false');
+  }
+  return {
+    name: text(body.name, 'supplier name', 100),
+    contact: nullableText(body.contact, 'supplier contact', 500),
+    notes: nullableText(body.notes, 'supplier notes', 500),
+    isActive: body.isActive,
+    paymentTermsDays: integer(body.paymentTermsDays, 'supplier paymentTermsDays', 0, 365),
+    leadTimeDays: body.leadTimeDays === null ? null : integer(body.leadTimeDays, 'supplier leadTimeDays', 0, 365),
+    revision: integer(body.revision, 'supplier revision', 1, Number.MAX_SAFE_INTEGER),
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
   const entityType = oneOf<PullChange['entityType']>(
     body.entityType,
-    ['product', 'staff_member', 'review_resolution', 'customer'],
+    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier'],
     `${where} entityType`,
   );
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
@@ -253,6 +282,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'customer') {
     return { seq, entityType, entityId, deleted: false, payload: parseCustomer(body.payload) };
+  }
+  if (entityType === 'supplier') {
+    return { seq, entityType, entityId, deleted: false, payload: parseSupplier(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

@@ -2,7 +2,7 @@ import type { StatementSync } from 'node:sqlite';
 
 import type { CustomerBook } from '../customers/customer-book';
 import type { LocalStore } from '../local-store/local-store';
-import { INITIAL_CURSOR, isCursorBehind, type PullChange, type PullPage } from './pull-protocol';
+import { INITIAL_CURSOR, isCursorBehind, type PullChange, type PullPage, type SupplierPullState } from './pull-protocol';
 import { SyncProtocolError } from './sync-protocol';
 
 /** What applying one page changed. */
@@ -15,6 +15,8 @@ export interface ApplyOutcome {
   readonly staffSaved: number;
   /** Review decisions saved or replaced. */
   readonly reviewsSaved: number;
+  /** Suppliers created or replaced because the core had a newer revision (F2-11). */
+  readonly suppliersSaved: number;
   /** Customers created or replaced with the copy of the core (F2-04). */
   readonly customersSaved: number;
   /** The cursor after the page. */
@@ -40,6 +42,8 @@ export class ChangeApplier {
   readonly #removeStaff: StatementSync;
   readonly #saveReview: StatementSync;
   readonly #removeReview: StatementSync;
+  readonly #saveSupplier: StatementSync;
+  readonly #supplierWithName: StatementSync;
   readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
 
   /**
@@ -87,6 +91,16 @@ export class ChangeApplier {
       WHERE operation_review.tenant_id = excluded.tenant_id
     `);
     this.#removeReview = store.prepare('DELETE FROM operation_review WHERE tenant_id = ? AND id = ?');
+    // A supplier from the core wins only with a newer revision, so this register's own change coming back changes nothing.
+    this.#saveSupplier = store.prepare(`
+      INSERT INTO supplier (id, tenant_id, name, contact, notes, is_active, payment_terms_days, lead_time_days, revision, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, contact = excluded.contact, notes = excluded.notes, is_active = excluded.is_active,
+        payment_terms_days = excluded.payment_terms_days, lead_time_days = excluded.lead_time_days, revision = excluded.revision,
+        updated_at = excluded.updated_at
+      WHERE supplier.revision < excluded.revision AND supplier.tenant_id = excluded.tenant_id
+    `);
+    this.#supplierWithName = store.prepare('SELECT id FROM supplier WHERE tenant_id = ? AND name = ? COLLATE NOCASE');
   }
 
   /**
@@ -123,7 +137,7 @@ export class ChangeApplier {
       if (isCursorBehind(page.nextCursor, cursor)) {
         throw new SyncProtocolError(`it would move the cursor back from ${cursor} to ${page.nextCursor}`);
       }
-      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0, customersSaved: 0 };
+      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0, suppliersSaved: 0, customersSaved: 0 };
       for (const change of page.changes) {
         this.#applyChange(change, totals);
       }
@@ -134,7 +148,7 @@ export class ChangeApplier {
 
   #applyChange(
     change: PullChange,
-    totals: { productsSaved: number; productsRemoved: number; staffSaved: number; reviewsSaved: number; customersSaved: number },
+    totals: { productsSaved: number; productsRemoved: number; staffSaved: number; reviewsSaved: number; suppliersSaved: number; customersSaved: number },
   ): void {
     if (change.entityType === 'customer') {
       if (change.deleted) {
@@ -145,6 +159,13 @@ export class ChangeApplier {
       }
       if (this.#customers.applyFromCore(change.entityId, change.payload)) {
         totals.customersSaved += 1;
+      }
+      return;
+    }
+    if (change.entityType === 'supplier') {
+      // A supplier is given up, never deleted, because sent orders point at it; a tombstone is ignored.
+      if (!change.deleted) {
+        totals.suppliersSaved += this.#applySupplier(change.entityId, change.payload);
       }
       return;
     }
@@ -180,5 +201,28 @@ export class ChangeApplier {
     const { displayName, role, permissions, active } = change.payload;
     this.#saveStaff.run(change.entityId, this.#tenantId, displayName, role, JSON.stringify(permissions), active ? 1 : 0);
     totals.staffSaved += 1;
+  }
+
+  /** Keeps a newer supplier of the core. A name another local supplier has is left alone, so the unique name never breaks. */
+  #applySupplier(supplierId: string, state: SupplierPullState): number {
+    const sameName = this.#supplierWithName.get(this.#tenantId, state.name) as unknown as { id: string } | undefined;
+    if (sameName !== undefined && sameName.id !== supplierId) {
+      return 0;
+    }
+    const now = new Date().toISOString();
+    const written = this.#saveSupplier.run(
+      supplierId,
+      this.#tenantId,
+      state.name,
+      state.contact,
+      state.notes,
+      state.isActive ? 1 : 0,
+      state.paymentTermsDays,
+      state.leadTimeDays,
+      state.revision,
+      now,
+      now,
+    );
+    return Number(written.changes);
   }
 }
