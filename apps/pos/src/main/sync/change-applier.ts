@@ -44,6 +44,7 @@ export class ChangeApplier {
   readonly #removeReview: StatementSync;
   readonly #saveSupplier: StatementSync;
   readonly #supplierWithName: StatementSync;
+  readonly #saveAccountEntry: StatementSync;
   readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
 
   /**
@@ -99,6 +100,12 @@ export class ChangeApplier {
         payment_terms_days = excluded.payment_terms_days, lead_time_days = excluded.lead_time_days, revision = excluded.revision,
         updated_at = excluded.updated_at
       WHERE supplier.revision < excluded.revision AND supplier.tenant_id = excluded.tenant_id
+    `);
+    // An account entry never changes: the first copy stays, so this register's own entries coming back change nothing.
+    this.#saveAccountEntry = store.prepare(`
+      INSERT INTO account_entry (id, tenant_id, customer_id, kind, amount_cents, occurred_at, sale_id, method, reference)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO NOTHING
     `);
     this.#supplierWithName = store.prepare('SELECT id FROM supplier WHERE tenant_id = ? AND name = ? COLLATE NOCASE');
   }
@@ -160,6 +167,16 @@ export class ChangeApplier {
       if (this.#customers.applyFromCore(change.entityId, change.payload)) {
         totals.customersSaved += 1;
       }
+      return;
+    }
+    if (change.entityType === 'account_entry') {
+      if (change.deleted) {
+        throw new SyncProtocolError('an account entry is never deleted');
+      }
+      const { customerId, kind, amountCents, occurredAt, saleId, method } = change.payload;
+      // The core does not send the reference of a payment; another register's transfer is kept with a placeholder.
+      const reference = method === null || method === 'cash' ? null : 'core';
+      this.#saveAccountEntry.run(change.entityId, this.#tenantId, customerId, kind, amountCents, occurredAt, saleId, method, reference);
       return;
     }
     if (change.entityType === 'supplier') {
