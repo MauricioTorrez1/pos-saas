@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand';
 
-/** Frame of the customer screens. The proxy already let in only the owner and the manager (ADR 0090). */
+/** Frame of the customer screens. The proxy already let in only the owner and the manager (ADR 0091). */
 export default function CustomersLayout({ children }: { children: ReactNode }) {
   return (
     <>

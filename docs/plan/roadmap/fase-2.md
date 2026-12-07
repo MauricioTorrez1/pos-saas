@@ -37,7 +37,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ## Hito F2-B: Clientes y lealtad
 
 ### F2-04 · Clientes y aviso de privacidad
-- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido. Hecho en modo automático (ADR 0090): clientes en el núcleo, en el panel (`/customers`) y en la caja, también sin internet; la venta y la cotización nombran a su cliente.
+- **Objetivo:** se guardan datos fiscales con aviso de privacidad y acceso restringido. Hecho en modo automático (ADR 0091): clientes en el núcleo, en el panel (`/customers`) y en la caja, también sin internet; la venta y la cotización nombran a su cliente.
 - **Conceptos:** [Datos personales], [Privacidad por diseño], [Revisiones (gana la más alta)], [Borrado de datos contra borrado de fila]
 - **Claude / tú:** en modo automático Claude escribe la migración, el módulo, las pantallas y las pruebas. Tú pruebas en la tienda dar de alta un cliente con el aviso y venderle.
 - **Pruebas:** JUnit con Testcontainers (RLS, permisos por rol, aviso obligatorio, revisión vieja, borrado, idempotencia, operación de la caja); Vitest del libro de clientes y del panel; Playwright de alta con aviso, venta al cliente e historial.
@@ -47,7 +47,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Cómo aplicas privacidad por diseño? (2) ¿Borrado lógico o físico?
 
 ### F2-05 · Historial del cliente
-- **Objetivo:** se consultan compras y facturas de un cliente. Hecho (ADR 0090): `GET /customers/{id}/history` une compras, devoluciones y facturas con totales en centavos; la caja muestra ventas, devoluciones y cotizaciones.
+- **Objetivo:** se consultan compras y facturas de un cliente. Hecho (ADR 0091): `GET /customers/{id}/history` une compras, devoluciones y facturas con totales en centavos; la caja muestra ventas, devoluciones y cotizaciones.
 - **Conceptos:** [Índices]
 - **Claude / tú:** Claude revisa la consulta. Tú escribes la API y la pantalla.
 - **Pruebas:** paginación con datos sintéticos.
@@ -141,6 +141,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-12, E1-28 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué pasa si llega de más? (2) ¿Cómo cambia el costo promedio? (3) ¿Quién recibe?
 - **Entrevista:** (1) ¿Cómo manejas documentos parciales? (2) ¿Cómo garantizas atomicidad?
+- **Hecho (en revisión, ADR 0090):** en un pedido enviado, F7 «Recibir mercancía» registra lo que llegó con su costo real antes de IVA y el folio de la factura o remisión; varias recepciones por pedido (parcial). Cada renglón entra al libro como `purchase` con su costo, así que la existencia y el costo promedio se actualizan en la misma transacción. Faltantes, excedentes, cambios de costo y un documento que no cuadra se señalan sin rechazar. El núcleo la guarda (V21) y la entrada va por `InventoryValuation`.
 
 ### F2-14 · Cuentas por pagar
 - **Objetivo:** se registran saldos y pagos a proveedores.

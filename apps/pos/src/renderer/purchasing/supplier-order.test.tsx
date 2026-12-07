@@ -170,8 +170,8 @@ describe('the order screen (E1-44)', () => {
     const api = apiWith({
       listOrders: vi.fn(() =>
         Promise.resolve([
-          { id: savedOrder().id, folio: 1, supplierName: SUPPLIER.name, status: 'draft' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 1, totalCents: 62_700 },
-          { id: 'other', folio: 2, supplierName: SUPPLIER.name, status: 'sent' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 3, totalCents: 1_000 },
+          { id: savedOrder().id, folio: 1, supplierName: SUPPLIER.name, status: 'draft' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 1, totalCents: 62_700, receivedState: 'none' as const },
+          { id: 'other', folio: 2, supplierName: SUPPLIER.name, status: 'sent' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 3, totalCents: 1_000, receivedState: 'none' as const },
         ]),
       ),
       getOrder: vi.fn(() => Promise.resolve(savedOrder())),
@@ -431,7 +431,7 @@ describe('the order screen (E1-44)', () => {
 
   it('discards a saved draft only after a second press, and goes back to the list', async () => {
     const api = apiWith({
-      listOrders: vi.fn(() => Promise.resolve([{ id: savedOrder().id, folio: 1, supplierName: SUPPLIER.name, status: 'draft' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 1, totalCents: 62_700 }])),
+      listOrders: vi.fn(() => Promise.resolve([{ id: savedOrder().id, folio: 1, supplierName: SUPPLIER.name, status: 'draft' as const, updatedAt: '2026-11-11T16:00:00.000Z', lineCount: 1, totalCents: 62_700, receivedState: 'none' as const }])),
       getOrder: vi.fn(() => Promise.resolve(savedOrder())),
     });
     render(<SupplierOrderDialog api={api} isOwner onClose={vi.fn()} />);

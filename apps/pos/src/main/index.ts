@@ -55,6 +55,7 @@ import { ReportExporter } from './business-report/report-exporter';
 import { ReportReader } from './business-report/report-reader';
 import { printPagedPdf } from './reports/paged-pdf';
 import { OrderExporter } from './purchasing/order-exporter';
+import { PurchaseReceiptService } from './purchasing/purchase-receipt-service';
 import { PurchaseOrderService } from './purchasing/purchase-order-service';
 import { equivalenceAssistantFromEnvironment } from './purchasing/analytics-equivalence-assistant';
 import { CatalogEquivalenceService } from './purchasing/catalog-equivalence-service';
@@ -201,6 +202,7 @@ async function start(): Promise<void> {
   const dashboard = new DashboardService(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)));
   const productReader = new ProductReader(store, LOCAL_TENANT_ID);
   const orders = new PurchaseOrderService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), suppliers, productReader, catalog);
+  const receipts = new PurchaseReceiptService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), orders, new StockStore(store, LOCAL_TENANT_ID));
   const exporter = new OrderExporter(
     auth,
     new AuditLog(store, LOCAL_TENANT_ID),
@@ -208,7 +210,7 @@ async function start(): Promise<void> {
     electronExportPorts(() => appearance.read().businessName || UNNAMED_BUSINESS),
   );
   registerIpcHandlers(rendererEntry, {
-    purchasing: { suppliers, orders, exporter },
+    purchasing: { suppliers, orders, receipts, exporter },
     auth,
     dashboard,
     dashboardExporter: new DashboardExporter(dashboard, {

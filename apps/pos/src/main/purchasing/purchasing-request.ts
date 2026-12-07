@@ -16,6 +16,7 @@ import {
   type SupplierProductRef,
   type UnlinkSupplierRequest,
 } from '../../shared/supplier-order';
+import type { ReceiptLineRequest, RecordReceiptRequest } from '../../shared/purchase-receipt';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
 
@@ -330,4 +331,36 @@ export function parseExportOrderRequest(value: unknown): ExportOrderRequest {
  */
 export function parsePath(value: unknown): string {
   return requireText(value, 'a path');
+}
+
+function parseReceiptLine(value: unknown): ReceiptLineRequest {
+  const line = asRecord(value, 'a line of the receipt');
+  return {
+    lineNumber: requireInteger(line.lineNumber, 'the line of the order'),
+    quantityMilli: requireInteger(line.quantityMilli, 'the quantity'),
+    unitCostE6: requireInteger(line.unitCostE6, 'the cost'),
+  };
+}
+
+/**
+ * Checks a receipt that came over the bridge (F2-13). The service checks the rules of the business, such as the lines of the
+ * order and the units; this checks the shape.
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if something is missing or has the wrong type
+ */
+export function parseRecordReceiptRequest(value: unknown): RecordReceiptRequest {
+  const request = asRecord(value, 'a receipt');
+  if (!Array.isArray(request.lines) || request.lines.length > MAX_ORDER_LINES) {
+    throw new TypeError(`Expected a list of at most ${MAX_ORDER_LINES} lines`);
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    orderId: parseUuid(request.orderId, 'an order'),
+    documentFolio: nullableText(request.documentFolio, 'the folio of the document'),
+    documentSubtotalCents: nullableInteger(request.documentSubtotalCents, 'the subtotal of the document'),
+    lines: request.lines.map(parseReceiptLine),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
 }

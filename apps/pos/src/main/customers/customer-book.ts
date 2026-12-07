@@ -102,7 +102,7 @@ function presentFields(customer: CustomerDraft): string[] {
 }
 
 /**
- * The customers of the business at this register (F2-04, F2-05, ADR 0090). Anyone signed in searches and adds a customer,
+ * The customers of the business at this register (F2-04, F2-05, ADR 0091). Anyone signed in searches and adds a customer,
  * once the customer accepted the privacy notice; reading the whole customer, changing it and erasing it needs the owner,
  * or the PIN of an owner for a cashier. Every write goes with its audit entry (field names only, never values) and with
  * its `customer.upserted` operation for the core in one transaction. The copy with the highest revision wins.

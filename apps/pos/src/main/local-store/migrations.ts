@@ -1239,8 +1239,63 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 31,
+    name: 'create_purchase_receipts',
+    // Receiving goods against a sent order (F2-13, ADR 0090). A receipt is a document of only adding: what arrived of each
+    // line of the order, at what real cost before VAT, with the folio of the invoice or delivery note. Each line posts a
+    // `purchase` movement with its cost, so the stock and the average cost follow the ledger. Several receipts can go against
+    // one order, which is how a partial delivery is recorded; what is still missing is calculated, never stored.
+    sql: `
+      DROP TRIGGER stock_movement_has_known_type;
+      CREATE TRIGGER stock_movement_has_known_type BEFORE INSERT ON stock_movement
+      WHEN NEW.type NOT IN ('opening_balance', 'sale', 'return', 'adjustment', 'waste', 'purchase')
+      BEGIN SELECT RAISE(ABORT, 'unknown stock movement type'); END;
+
+      CREATE TABLE purchase_receipt (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        folio INTEGER NOT NULL CHECK (folio >= 1),
+        order_id TEXT NOT NULL REFERENCES purchase_order (id),
+        supplier_id TEXT NOT NULL REFERENCES supplier (id),
+        supplier_name TEXT NOT NULL CHECK (length(trim(supplier_name)) > 0),
+        document_folio TEXT CHECK (document_folio IS NULL OR length(trim(document_folio)) BETWEEN 1 AND 40),
+        document_subtotal_cents INTEGER CHECK (document_subtotal_cents IS NULL OR document_subtotal_cents >= 0),
+        total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+        received_by TEXT NOT NULL,
+        authorized_by TEXT NOT NULL,
+        received_at TEXT NOT NULL,
+        UNIQUE (tenant_id, folio)
+      ) STRICT;
+
+      CREATE INDEX purchase_receipt_by_order ON purchase_receipt (tenant_id, order_id);
+
+      CREATE TABLE purchase_receipt_line (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        receipt_id TEXT NOT NULL REFERENCES purchase_receipt (id),
+        order_line_number INTEGER NOT NULL CHECK (order_line_number >= 1),
+        product_id TEXT NOT NULL,
+        description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+        unit TEXT NOT NULL CHECK (unit IN ('piece', 'meter', 'kilogram', 'liter')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        unit_cost_e6 INTEGER NOT NULL CHECK (unit_cost_e6 >= 0),
+        line_total_cents INTEGER NOT NULL CHECK (line_total_cents >= 0),
+        UNIQUE (receipt_id, order_line_number)
+      ) STRICT;
+
+      CREATE TRIGGER purchase_receipt_never_changes BEFORE UPDATE ON purchase_receipt
+      BEGIN SELECT RAISE(ABORT, 'a purchase receipt never changes'); END;
+      CREATE TRIGGER purchase_receipt_is_never_deleted BEFORE DELETE ON purchase_receipt
+      BEGIN SELECT RAISE(ABORT, 'a purchase receipt is never deleted'); END;
+      CREATE TRIGGER purchase_receipt_line_never_changes BEFORE UPDATE ON purchase_receipt_line
+      BEGIN SELECT RAISE(ABORT, 'a purchase receipt never changes'); END;
+      CREATE TRIGGER purchase_receipt_line_is_never_deleted BEFORE DELETE ON purchase_receipt_line
+      BEGIN SELECT RAISE(ABORT, 'a purchase receipt is never deleted'); END;
+    `,
+  },
+  {
+    version: 32,
     name: 'create_customers',
-    // F2-04 and F2-05 (ADR 0090): the customers of the business, created at the counter even without internet. A customer
+    // F2-04 and F2-05 (ADR 0091): the customers of the business, created at the counter even without internet. A customer
     // holds personal data (LFPDPPP): nothing is kept without the accepted privacy notice, and a customer is never deleted,
     // only given up or, when the person asks, erased (every personal field emptied). The copy with the highest revision
     // wins between the register and the core. A sale and a quote may name the customer they were for.

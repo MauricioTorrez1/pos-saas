@@ -5,7 +5,7 @@ export type AdjustmentType = 'adjustment' | 'waste';
 export interface KardexRow {
   /** When it happened, in ISO 8601. */
   readonly occurredAt: string;
-  readonly type: 'opening_balance' | 'sale' | 'return' | 'adjustment' | 'waste';
+  readonly type: 'opening_balance' | 'sale' | 'return' | 'adjustment' | 'waste' | 'purchase';
   /** Signed, in thousandths of the unit of the product. */
   readonly quantityMilli: number;
   /** The stock after this movement. */

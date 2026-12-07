@@ -22,12 +22,15 @@ import {
 import { parseProductId } from '../inventory/inventory-request';
 import type { OrderExporter } from './order-exporter';
 import type { PurchaseOrderService } from './purchase-order-service';
+import type { PurchaseReceiptService } from './purchase-receipt-service';
+import type { ReceivingSheetResult, RecordReceiptResult } from '../../shared/purchase-receipt';
 import {
   parseChangeSupplierLinkRequest,
   parseCreateSuggestedOrdersRequest,
   parseExportOrderRequest,
   parseOrderActionRequest,
   parseOrderMoreRequest,
+  parseRecordReceiptRequest,
   parsePath,
   parseSaveOrderRequest,
   parseSaveSupplierRequest,
@@ -44,6 +47,7 @@ import type { SupplierService } from './supplier-service';
 export interface PurchasingServices {
   readonly suppliers: SupplierService;
   readonly orders: PurchaseOrderService;
+  readonly receipts: PurchaseReceiptService;
   readonly exporter: OrderExporter;
 }
 
@@ -57,7 +61,7 @@ export type AnswerSignedIn = <Result>(channel: string, respond: (argument: unkno
  * @param answerSignedIn registers a channel that refuses calls from any other page and while nobody is signed in
  * @param services the local data the answers come from
  */
-export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, exporter }: PurchasingServices): void {
+export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, receipts, exporter }: PurchasingServices): void {
   answerSignedIn(PURCHASING_CHANNELS.listSuppliers, (includeInactive): Supplier[] => suppliers.list(includeInactive === true));
   answerSignedIn(PURCHASING_CHANNELS.saveSupplier, (request): SaveSupplierResult => suppliers.save(parseSaveSupplierRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.getSupplierLinks, (productId): SupplierProductLink[] => suppliers.linksOfProduct(parseProductId(productId)));
@@ -78,4 +82,6 @@ export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { sup
   answerSignedIn(PURCHASING_CHANNELS.revealFile, (path): void => exporter.reveal(parsePath(path)));
   answerSignedIn(PURCHASING_CHANNELS.reorderReport, (): ReorderReport => orders.reorderReport());
   answerSignedIn(PURCHASING_CHANNELS.createSuggestedOrders, (request): CreateSuggestedOrdersResult => orders.createSuggestedOrders(parseCreateSuggestedOrdersRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.receivingSheet, (orderId): ReceivingSheetResult => receipts.sheet(parseUuid(orderId, 'an order')));
+  answerSignedIn(PURCHASING_CHANNELS.recordReceipt, (request): RecordReceiptResult => receipts.record(parseRecordReceiptRequest(request)));
 }

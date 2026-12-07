@@ -51,7 +51,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "customer.upserted"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -71,12 +71,13 @@
         { "if": { "properties": { "type": { "const": "supplier_product.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_product_upserted" } } } },
         { "if": { "properties": { "type": { "const": "purchase_order.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_order_sent" } } } },
         { "if": { "properties": { "type": { "const": "reorder_level.set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/reorder_level_set" } } } },
-        { "if": { "properties": { "type": { "const": "customer.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/customer_upserted" } } } }
+        { "if": { "properties": { "type": { "const": "customer.upserted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/customer_upserted" } } } },
+        { "if": { "properties": { "type": { "const": "purchase_receipt.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_receipt_recorded" } } } }
       ]
     },
 
     "sale_completed": {
-      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0090).",
+      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0091).",
       "type": "object",
       "additionalProperties": false,
       "required": ["saleId", "folio", "cashSessionId", "cashierId", "completedAt", "subtotalCents", "taxCents", "totalCents", "lines", "payments"],
@@ -458,9 +459,44 @@
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
       }
     },
+    "purchase_receipt_line": {
+      "description": "What arrived of one line of the order, at its real cost per unit before VAT. lineId is the idempotency key of its entry of stock in the core (stock_receipt.op_id). lineTotalCents is quantity times cost rounded half up to the cent, like the lines of an order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineId", "orderLineNumber", "productId", "description", "unit", "quantityMilli", "unitCostE6", "lineTotalCents"],
+      "properties": {
+        "lineId": { "$ref": "#/$defs/uuid_v7" },
+        "orderLineNumber": { "$ref": "#/$defs/positive_int" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "description": { "$ref": "#/$defs/product_name" },
+        "unit": { "$ref": "values.schema.json#/$defs/unit" },
+        "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 1, "maximum": 100000000 },
+        "unitCostE6": { "$ref": "#/$defs/unit_cost_e6" },
+        "lineTotalCents": { "$ref": "#/$defs/cents" }
+      }
+    },
+    "purchase_receipt_recorded": {
+      "description": "Goods that arrived against a sent order (F2-13, ADR 0090): a partial delivery is one receipt and the rest comes in another. folio counts from 1 per business. documentFolio is the invoice or delivery note, and documentSubtotalCents what it says before VAT, when they were typed. totalCents is the sum of the lines. Each line enters the stock with its cost; the core stores each receiptId once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receiptId", "folio", "orderId", "supplierId", "documentFolio", "documentSubtotalCents", "lines", "totalCents", "receivedBy", "authorizedBy", "receivedAt"],
+      "properties": {
+        "receiptId": { "$ref": "#/$defs/uuid_v7" },
+        "folio": { "$ref": "#/$defs/positive_int" },
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "supplierId": { "$ref": "#/$defs/uuid_v7" },
+        "documentFolio": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 40 }, { "type": "null" }] },
+        "documentSubtotalCents": { "oneOf": [{ "$ref": "#/$defs/cents" }, { "type": "null" }] },
+        "lines": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/purchase_receipt_line" } },
+        "totalCents": { "$ref": "#/$defs/cents" },
+        "receivedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
+        "receivedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
 
     "customer_upserted": {
-      "description": "The register added or changed a customer (F2-04, ADR 0090). It is the whole state of the customer, so the core keeps the one with the highest revision and, on a tie or an older revision, keeps its own copy and publishes it again. A customer is never deleted: it is given up (isActive false) or, when the person asks for it under the LFPDPPP, erased: every personal field is gone and the name becomes a placeholder, but the sales keep pointing at the id. Personal data travels only to the core of the same business. savedBy is who saved it and authorizedBy the owner who approved a change that needs one (null when none was needed).",
+      "description": "The register added or changed a customer (F2-04, ADR 0091). It is the whole state of the customer, so the core keeps the one with the highest revision and, on a tie or an older revision, keeps its own copy and publishes it again. A customer is never deleted: it is given up (isActive false) or, when the person asks for it under the LFPDPPP, erased: every personal field is gone and the name becomes a placeholder, but the sales keep pointing at the id. Personal data travels only to the core of the same business. savedBy is who saved it and authorizedBy the owner who approved a change that needs one (null when none was needed).",
       "type": "object",
       "additionalProperties": false,
       "required": ["customerId", "name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacy", "revision", "savedBy", "authorizedBy"],

@@ -29,6 +29,8 @@ interface OrderEditorProps {
   /** The order to open, or null for a new one. */
   readonly orderId: string | null;
   readonly onManageSuppliers: () => void;
+  /** Opens the receipt of a sent order (F2-13). */
+  readonly onReceive?: (orderId: string) => void;
   /** Called to go back to the list. */
   readonly onBack: () => void;
 }
@@ -51,10 +53,11 @@ interface LevelForm {
  * @param props.suppliers the suppliers that can be chosen
  * @param props.orderId the order to open, or null for a new one
  * @param props.onManageSuppliers opens the suppliers
+ * @param props.onReceive opens the receipt of a sent order
  * @param props.onBack called to go back to the list
  * @returns the screen, to put inside a dialog
  */
-export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSuppliers, onBack }: OrderEditorProps): ReactElement {
+export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSuppliers, onReceive, onBack }: OrderEditorProps): ReactElement {
   const [order, setOrder] = useState<PurchaseOrder | null>(null);
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? '');
   const [notes, setNotes] = useState('');
@@ -388,7 +391,7 @@ export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSupplier
       F4: isSent ? undefined : markSent,
       F5: () => exportAs('xlsx'),
       F6: () => exportAs('pdf'),
-      F7: isSent ? undefined : suggest,
+      F7: isSent ? (onReceive === undefined || order === null ? undefined : () => onReceive(order.id)) : suggest,
       F8: isSent ? undefined : discard,
       F9: savedFile === null ? undefined : revealFile,
       Escape: () => (confirming !== null ? setConfirming(null) : onBack()),
@@ -403,7 +406,7 @@ export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSupplier
       <h2 id="order-title">{title}</h2>
       {isSent && order !== null && (
         <p className="notice notice-info" role="status">
-          Enviado el {formatSaleMoment(order.sentAt ?? order.updatedAt)}. Ya no se puede cambiar. Puedes sacar el archivo otra vez.
+          Enviado el {formatSaleMoment(order.sentAt ?? order.updatedAt)}. Ya no se puede cambiar. Puedes sacar el archivo otra vez, o registrar lo que llegó con F7.
         </p>
       )}
       {suppliers.length === 0 && order === null ? (
@@ -579,6 +582,11 @@ export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSupplier
         <button type="button" className="button" tabIndex={-1} disabled={isBusy} onClick={() => exportAs('pdf')}>
           PDF <kbd>F6</kbd>
         </button>
+        {isSent && order !== null && onReceive !== undefined && (
+          <button type="button" className="button button-primary" tabIndex={-1} disabled={isBusy} onClick={() => onReceive(order.id)}>
+            Recibir mercancía <kbd>F7</kbd>
+          </button>
+        )}
         {savedFile !== null && (
           <button type="button" className="button" tabIndex={-1} onClick={revealFile}>
             Abrir carpeta <kbd>F9</kbd>

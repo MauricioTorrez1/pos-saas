@@ -7,7 +7,7 @@ interface EraseCustomerButtonProps {
   customerName: string;
 }
 
-/** Erases the personal data of a customer after asking twice in one prompt. It cannot be undone (ADR 0090). */
+/** Erases the personal data of a customer after asking twice in one prompt. It cannot be undone (ADR 0091). */
 export function EraseCustomerButton({ action, customerName }: EraseCustomerButtonProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
