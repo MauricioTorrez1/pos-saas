@@ -83,7 +83,7 @@ async function addSupplierWithTerms(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
 }
 
-test('a product below its minimum becomes a suggested order of its supplier, which is reviewed and sent (F2-11, F2-12)', async ({ userDataDir, launch }) => {
+test('a product below its minimum becomes a suggested order of its supplier, which is sent and received in part (F2-11 to F2-13)', async ({ userDataDir, launch }) => {
   const register = await launch();
   const page = await signInWindow(register);
   const { databasePath } = testSalePaths(userDataDir);
@@ -125,6 +125,24 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   await page.keyboard.press('F4');
   await expect(dialog).toContainText('PED-0001 quedó como enviado');
 
+  // Half of it arrives, at another cost, with its invoice: the stock goes up and the rest stays pending (F2-13).
+  await page.keyboard.press('F7');
+  await expect(page.getByRole('heading', { name: 'Recibir PED-0001 · Ferretera del Centro' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: `Llegó de ${HAMMER_NAME}` })).toHaveValue('20');
+  await page.getByRole('textbox', { name: `Llegó de ${HAMMER_NAME}` }).fill('12');
+  await page.getByRole('textbox', { name: `Costo real de ${HAMMER_NAME}` }).fill('57.75');
+  await page.getByRole('textbox', { name: 'Folio de factura o remisión (opcional)' }).fill('FAC-1234');
+  await page.getByRole('textbox', { name: 'Subtotal del documento antes de IVA (opcional)' }).fill('693');
+  await page.keyboard.press('F2');
+  await expect(dialog).toContainText('REC-0001 entró al inventario por $693.00 antes de IVA. Lo que falta queda pendiente en el pedido.');
+  await expect(page.getByRole('list', { name: 'Diferencias' })).toContainText(`${HAMMER_NAME}: faltaron 8 pza.`);
+  await expect(page.getByRole('list', { name: 'Diferencias' })).toContainText('el costo subió de $55.00 a $57.75 (5.00 %)');
+  await expect(page.getByRole('textbox', { name: `Llegó de ${HAMMER_NAME}` })).toHaveValue('8');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Pedido PED-0001 · Enviado' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('row', { name: /PED-0001/ })).toContainText('Recibido en parte');
+
   expect(await readRows(register, databasePath, 'SELECT payment_terms_days, lead_time_days FROM supplier')).toEqual([{ payment_terms_days: 30, lead_time_days: 3 }]);
   expect(await readRows(register, databasePath, 'SELECT quantity_milli, unit_cost_e6, line_total_cents FROM purchase_order_line')).toEqual([
     { quantity_milli: 20_000, unit_cost_e6: 55_000_000, line_total_cents: 110_000 },
@@ -132,4 +150,11 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   expect(
     await readRows(register, databasePath, "SELECT type FROM sync_outbox WHERE type IN ('supplier.upserted', 'supplier_product.upserted', 'reorder_level.set', 'purchase_order.sent') ORDER BY device_seq"),
   ).toEqual([{ type: 'supplier.upserted' }, { type: 'supplier_product.upserted' }, { type: 'reorder_level.set' }, { type: 'purchase_order.sent' }]);
+  expect(await readRows(register, databasePath, "SELECT type, quantity_milli, unit_cost_e6 FROM stock_movement WHERE type = 'purchase'")).toEqual([
+    { type: 'purchase', quantity_milli: 12_000, unit_cost_e6: 57_750_000 },
+  ]);
+  expect(await readRows(register, databasePath, 'SELECT folio, document_folio, document_subtotal_cents, total_cents FROM purchase_receipt')).toEqual([
+    { folio: 1, document_folio: 'FAC-1234', document_subtotal_cents: 69_300, total_cents: 69_300 },
+  ]);
+  expect(await readRows(register, databasePath, "SELECT count(*) AS operations FROM sync_outbox WHERE type = 'purchase_receipt.recorded'")).toEqual([{ operations: 1 }]);
 });

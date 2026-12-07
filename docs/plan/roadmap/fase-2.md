@@ -141,6 +141,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-12, E1-28 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué pasa si llega de más? (2) ¿Cómo cambia el costo promedio? (3) ¿Quién recibe?
 - **Entrevista:** (1) ¿Cómo manejas documentos parciales? (2) ¿Cómo garantizas atomicidad?
+- **Hecho (en revisión, ADR 0090):** en un pedido enviado, F7 «Recibir mercancía» registra lo que llegó con su costo real antes de IVA y el folio de la factura o remisión; varias recepciones por pedido (parcial). Cada renglón entra al libro como `purchase` con su costo, así que la existencia y el costo promedio se actualizan en la misma transacción. Faltantes, excedentes, cambios de costo y un documento que no cuadra se señalan sin rechazar. El núcleo la guarda (V21) y la entrada va por `InventoryValuation`.
 
 ### F2-14 · Cuentas por pagar
 - **Objetivo:** se registran saldos y pagos a proveedores.

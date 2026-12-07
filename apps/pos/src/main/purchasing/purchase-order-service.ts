@@ -92,6 +92,7 @@ interface SummaryRow {
   readonly updated_at: string;
   readonly line_count: number;
   readonly total_cents: number;
+  readonly received_state: 'none' | 'partial' | 'complete';
 }
 
 interface CodeRow {
@@ -253,7 +254,19 @@ export class PurchaseOrderService {
     this.#summaries = store.prepare(`
       SELECT purchase_order.id, purchase_order.folio, purchase_order.supplier_name, purchase_order.status, purchase_order.updated_at,
         (SELECT count(*) FROM purchase_order_line WHERE order_id = purchase_order.id) AS line_count,
-        (SELECT coalesce(sum(line_total_cents), 0) FROM purchase_order_line WHERE order_id = purchase_order.id) AS total_cents
+        (SELECT coalesce(sum(line_total_cents), 0) FROM purchase_order_line WHERE order_id = purchase_order.id) AS total_cents,
+        CASE
+          WHEN NOT EXISTS (SELECT 1 FROM purchase_receipt WHERE order_id = purchase_order.id) THEN 'none'
+          WHEN EXISTS (
+            SELECT 1 FROM purchase_order_line AS line
+            WHERE line.order_id = purchase_order.id AND line.quantity_milli > (
+              SELECT coalesce(sum(received.quantity_milli), 0)
+              FROM purchase_receipt_line AS received JOIN purchase_receipt AS receipt ON receipt.id = received.receipt_id
+              WHERE receipt.order_id = purchase_order.id AND received.order_line_number = line.line_number
+            )
+          ) THEN 'partial'
+          ELSE 'complete'
+        END AS received_state
       FROM purchase_order WHERE purchase_order.tenant_id = ?
       ORDER BY purchase_order.status = 'draft' DESC, purchase_order.folio DESC
     `);
@@ -461,6 +474,7 @@ export class PurchaseOrderService {
       updatedAt: row.updated_at,
       lineCount: row.line_count,
       totalCents: row.total_cents,
+      receivedState: row.received_state,
     }));
   }
 

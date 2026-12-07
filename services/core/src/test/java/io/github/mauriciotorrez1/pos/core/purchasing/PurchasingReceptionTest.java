@@ -212,6 +212,84 @@ class PurchasingReceptionTest {
 
     // helpers -------------------------------------------------------------------------------------------------
 
+    @Test
+    void aPartialReceiptIsStoredOnceAndEntersTheStockOfTheCoreWithItsCost() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, null)));
+        UUID orderId = Uuid7.next();
+        push(tenant, op("purchase_order.sent", order(orderId, 7, 50_000_000L, 10_000)));
+        ObjectNode receipt = receipt(Uuid7.next(), orderId, 1, 6_000, 52_500_000L);
+
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", receipt)))).containsExactly("accepted");
+        assertThat(admin.queryForMap("SELECT folio, total_cents, document_folio FROM purchase_receipt WHERE tenant_id = ?", tenant))
+                .containsEntry("folio", 1).containsEntry("total_cents", 31_500L).containsEntry("document_folio", "FAC-1234");
+        assertThat(admin.queryForMap("SELECT source, quantity_milli, unit_cost_e6 FROM stock_receipt WHERE tenant_id = ?", tenant))
+                .containsEntry("source", "purchase").containsEntry("quantity_milli", 6_000L).containsEntry("unit_cost_e6", 52_500_000L);
+        assertThat(admin.queryForObject("SELECT count(*) FROM audit_log WHERE tenant_id = ? AND action = 'purchase_receipt.record'", Integer.class, tenant))
+                .isOne();
+        // The same receipt under another operation is not stored twice, and the stock does not enter twice.
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", receipt)))).containsExactly("quarantined");
+        assertThat(count("stock_receipt", tenant)).isOne();
+        try {
+            admin.update("UPDATE purchase_receipt_line SET quantity_milli = 1");
+            throw new AssertionError("The receipt accepted an edit");
+        } catch (org.springframework.dao.DataAccessException expected) {
+            assertThat(expected.getMostSpecificCause().getMessage()).contains("append-only");
+        }
+    }
+
+    @Test
+    void aReceiptOfAnUnknownOrderOrOfALineTheOrderLacksIsKeptForReview() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        UUID orderId = Uuid7.next();
+
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", receipt(Uuid7.next(), orderId, 1, 1_000, 1L))))).containsExactly("quarantined");
+        push(tenant, op("purchase_order.sent", order(orderId, 7, 50_000_000L, 10_000)));
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", receipt(Uuid7.next(), orderId, 2, 1_000, 1L))))).containsExactly("quarantined");
+        ObjectNode wrongTotal = receipt(Uuid7.next(), orderId, 1, 1_000, 50_000_000L);
+        wrongTotal.put("totalCents", 1);
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", wrongTotal)))).containsExactly("quarantined");
+        assertThat(count("purchase_receipt", tenant)).isZero();
+        assertThat(count("stock_receipt", tenant)).isZero();
+    }
+
+    @Test
+    void businessesNeverSeeEachOthersReceipts() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 0, null)));
+        UUID orderId = Uuid7.next();
+        push(tenant, op("purchase_order.sent", order(orderId, 7, 50_000_000L, 10_000)));
+        push(tenant, op("purchase_receipt.recorded", receipt(Uuid7.next(), orderId, 1, 10_000, 50_000_000L)));
+
+        assertThat(seenByApplication(tenant, "purchase_receipt")).isOne();
+        assertThat(seenByApplication(tenant, "purchase_receipt_line")).isOne();
+        assertThat(seenByApplication(otherTenant, "purchase_receipt")).isZero();
+        assertThat(seenByApplication(otherTenant, "purchase_receipt_line")).isZero();
+    }
+
+    private ObjectNode receipt(UUID receiptId, UUID orderId, int orderLineNumber, long quantityMilli, long unitCostE6) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("receiptId", receiptId.toString());
+        payload.put("folio", 1);
+        payload.put("orderId", orderId.toString());
+        payload.put("supplierId", supplier.toString());
+        payload.put("documentFolio", "FAC-1234");
+        payload.putNull("documentSubtotalCents");
+        ObjectNode line = payload.putArray("lines").addObject();
+        line.put("lineId", Uuid7.next().toString());
+        line.put("orderLineNumber", orderLineNumber);
+        line.put("productId", product.toString());
+        line.put("description", "Cinta métrica 5 m");
+        line.put("unit", "piece");
+        line.put("quantityMilli", quantityMilli);
+        line.put("unitCostE6", unitCostE6);
+        long cents = (unitCostE6 * quantityMilli + 5_000_000L) / 10_000_000L;
+        line.put("lineTotalCents", cents);
+        payload.put("totalCents", cents);
+        payload.put("receivedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        payload.put("receivedAt", OCCURRED_AT);
+        return payload;
+    }
+
     private ObjectNode supplier(UUID id, String name, long revision, Integer paymentTermsDays, Integer leadTimeDays) {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("supplierId", id.toString());
