@@ -1,8 +1,10 @@
 import { cancellationLabel, formatCents, mayAskToCancel } from '@/lib/invoicing/messages';
-import type { CfdiActionState, CreditNoteView, InvoiceRow } from '@/lib/invoicing/types';
+import type { CfdiActionState, CreditNoteView, InvoiceRow, PaymentActionState } from '@/lib/invoicing/types';
 import { CancelForm, CreditNoteButton, ReplaceForm } from './cfdi-forms';
+import { PaymentForm } from './payment-forms';
 
 type CfdiAction = (previous: CfdiActionState, data: FormData) => Promise<CfdiActionState>;
+type PaymentAction = (previous: PaymentActionState, data: FormData) => Promise<PaymentActionState>;
 
 interface InvoiceListProps {
   invoices: InvoiceRow[];
@@ -10,6 +12,8 @@ interface InvoiceListProps {
   mayCancel: boolean;
   cancelAction: CfdiAction;
   replaceAction: CfdiAction;
+  /** Registers a payment of a PPD invoice (ADR 0094); the owner and the manager both may. */
+  paymentAction: PaymentAction;
 }
 
 const STATUS_LABELS: Record<InvoiceRow['status'], string> = {
@@ -20,9 +24,10 @@ const STATUS_LABELS: Record<InvoiceRow['status'], string> = {
 
 /**
  * The latest individual invoices with their cancellation (ADR 0082). A replacement shows which invoice it replaces,
- * and the original offers its UUID as the substitute of motive 01.
+ * and the original offers its UUID as the substitute of motive 01. An invoice paid later (PPD) shows what is still owed
+ * and a form to register a payment against it.
  */
-export function InvoiceList({ invoices, mayCancel, cancelAction, replaceAction }: InvoiceListProps) {
+export function InvoiceList({ invoices, mayCancel, cancelAction, replaceAction, paymentAction }: InvoiceListProps) {
   if (invoices.length === 0) {
     return <p>Todavía no hay facturas.</p>;
   }
@@ -38,13 +43,14 @@ export function InvoiceList({ invoices, mayCancel, cancelAction, replaceAction }
           <th scope="col">Total</th>
           <th scope="col">Estado</th>
           <th scope="col">UUID</th>
-          {mayCancel && <th scope="col">Acciones</th>}
+          <th scope="col">Acciones</th>
         </tr>
       </thead>
       <tbody>
         {invoices.map((row) => {
           const replacement = replacementOf.get(row.id);
           const stamped = row.status === 'stamped' && !row.superseded;
+          const owed = stamped && row.paymentMethod === 'PPD' && row.balanceCents !== null ? row.balanceCents : null;
           return (
             <tr key={row.id}>
               <td>{row.folio}</td>
@@ -55,24 +61,30 @@ export function InvoiceList({ invoices, mayCancel, cancelAction, replaceAction }
                 {row.cancellationMotive && ` (motivo ${row.cancellationMotive})`}
                 {row.replacesInvoiceId && ' · Sustituye a otra factura'}
                 {replacement && !row.superseded && ' · Ya tiene sustituta: cancélala con motivo 01'}
+                {owed !== null && (owed > 0 ? ` · A crédito: se deben ${formatCents(owed)}` : ' · A crédito: pagada')}
               </td>
               <td className="mono">{row.fiscalUuid ?? '—'}</td>
-              {mayCancel && (
-                <td>
-                  {mayAskToCancel(stamped, row.cancellationStatus) || row.cancellationStatus === 'pending' ? (
-                    <CancelForm
-                      action={cancelAction}
-                      kind="invoice"
-                      id={row.id}
-                      status={row.cancellationStatus}
-                      substituteFiscalUuid={replacement?.fiscalUuid ?? null}
-                    />
-                  ) : null}
-                  {stamped && !replacement && !row.cancellationStatus && (
-                    <ReplaceForm action={replaceAction} saleId={row.saleId} invoiceId={row.id} />
-                  )}
-                </td>
-              )}
+              <td>
+                {owed !== null && owed > 0 && (
+                  <PaymentForm action={paymentAction} invoiceId={row.id} folio={row.folio} balanceCents={owed} />
+                )}
+                {mayCancel && (
+                  <>
+                    {mayAskToCancel(stamped, row.cancellationStatus) || row.cancellationStatus === 'pending' ? (
+                      <CancelForm
+                        action={cancelAction}
+                        kind="invoice"
+                        id={row.id}
+                        status={row.cancellationStatus}
+                        substituteFiscalUuid={replacement?.fiscalUuid ?? null}
+                      />
+                    ) : null}
+                    {stamped && !replacement && !row.cancellationStatus && (
+                      <ReplaceForm action={replaceAction} saleId={row.saleId} invoiceId={row.id} />
+                    )}
+                  </>
+                )}
+              </td>
             </tr>
           );
         })}

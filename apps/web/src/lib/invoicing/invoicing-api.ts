@@ -10,6 +10,8 @@ import type {
   InvoiceResult,
   InvoiceRow,
   InvoicingSettingsView,
+  PaymentRequest,
+  PaymentView,
   ReceiverData,
 } from './types';
 
@@ -30,17 +32,24 @@ export interface InvoicingApi {
   issueCreditNote(returnId: string): Promise<CoreResult<CreditNoteView>>;
   getSettings(): Promise<CoreResult<InvoicingSettingsView>>;
   changeSettings(settings: InvoicingSettingsView): Promise<CoreResult<InvoicingSettingsView>>;
+  listPayments(): Promise<CoreResult<PaymentView[]>>;
+  registerPayment(invoiceId: string, payment: PaymentRequest): Promise<CoreResult<PaymentView>>;
 }
 
-/** The path of a CFDI: individual invoices live under `/invoices/{id}`, globals under `/invoices/global/{id}`. */
+const CFDI_PREFIXES: Record<CfdiKind, string> = {
+  invoice: '/invoices/',
+  global: '/invoices/global/',
+  payment: '/invoices/payments/',
+};
+
+/** The path of a CFDI: `/invoices/{id}`, `/invoices/global/{id}` or `/invoices/payments/{id}`. */
 function cfdiPath(kind: CfdiKind, id: string): string {
-  const prefix = kind === 'global' ? '/invoices/global/' : '/invoices/';
-  return prefix + encodeURIComponent(id);
+  return CFDI_PREFIXES[kind] + encodeURIComponent(id);
 }
 
 /**
  * Creates a client of the invoicing endpoints: the global invoice (ADR 0080), cancellations and credit notes (ADR 0082)
- * and the invoicing settings (ADR 0093).
+ * the invoicing settings (ADR 0093) and the payments of PPD invoices (ADR 0094).
  *
  * @param config - Panel settings; only `coreApiUrl` is used.
  * @param accessToken - Access token of the session.
@@ -101,6 +110,16 @@ export function createInvoicingApi(config: PanelConfig, accessToken: string, fet
     },
     changeSettings(settings) {
       return call<InvoicingSettingsView>('/invoices/settings', { method: 'PUT', body: JSON.stringify(settings) });
+    },
+    listPayments() {
+      return call<PaymentView[]>('/invoices/payments');
+    },
+    registerPayment(invoiceId, payment) {
+      return call<PaymentView>(`/invoices/${encodeURIComponent(invoiceId)}/payments`, {
+        method: 'POST',
+        body: JSON.stringify(payment),
+        timeoutMs: STAMP_TIMEOUT_MS,
+      });
     },
   };
 }

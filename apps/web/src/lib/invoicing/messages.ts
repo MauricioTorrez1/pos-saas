@@ -170,6 +170,8 @@ export function cfdiFailureMessage(result: Extract<CoreResult<unknown>, { ok: fa
       return 'Facturapi no respondió y no sabemos si se hizo. Vuelve a intentarlo: antes se consulta en Facturapi.';
     case 'not_found':
       return 'No encontramos ese comprobante o esa devolución en este negocio.';
+    case 'has_payments':
+      return 'Esa factura tiene pagos vigentes. Cancela primero sus complementos de pago.';
     case 'sale_in_global':
       return 'Esa venta ya va en una factura global timbrada y este negocio no las factura aparte. Cámbialo en «Ajustes de facturación» si el contador lo autoriza.';
     default:
@@ -213,4 +215,55 @@ export function settingsFailureMessage(result: Extract<CoreResult<unknown>, { ok
     return 'Elige una de las tres opciones.';
   }
   return globalFailureMessage(result);
+}
+
+/**
+ * Reads an amount in pesos as a person types it, such as `$1,234.50`.
+ *
+ * @param typed - The amount as typed.
+ * @returns The amount in cents, or `null` when it is not a positive amount with at most two decimals.
+ */
+export function parsePesosToCents(typed: string): number | null {
+  const compact = typed.replace(/[\s$,]/gu, '');
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/u.exec(compact);
+  if (!match) {
+    return null;
+  }
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return cents > 0 ? cents : null;
+}
+
+/**
+ * Turns a failed payment of a PPD invoice into a sentence for the user, using the `code` of the core (ADR 0094).
+ *
+ * @param result - The failed call.
+ */
+export function paymentFailureMessage(result: Extract<CoreResult<unknown>, { ok: false }>): string {
+  const code = typeof result.problem.code === 'string' ? result.problem.code : null;
+  switch (code) {
+    case 'not_ppd':
+      return 'Esa factura se pagó al emitirse (PUE): no lleva complementos de pago.';
+    case 'exceeds_balance':
+      return 'El pago es mayor que lo que se debe de esa factura. Revisa el importe.';
+    case 'already_paid':
+      return 'Esa factura ya está pagada por completo.';
+    case 'amount_not_positive':
+      return 'Escribe un importe mayor que cero.';
+    case 'payment_form_invalid':
+      return 'Elige cómo se recibió el pago; «99 · Por definir» no aplica a un pago.';
+    case 'paid_in_the_future':
+      return 'La fecha del pago no puede ser posterior a hoy.';
+    case 'payment_id_reused':
+      return 'Ese pago ya se registró con otro importe o en otra factura. Recarga la página y vuelve a capturarlo.';
+    case 'payment_id_required':
+      return 'Recarga la página y vuelve a capturar el pago.';
+    case 'has_payments':
+      return 'Esa factura tiene pagos vigentes. Cancela primero sus complementos de pago.';
+    default:
+      break;
+  }
+  if (result.status === 403) {
+    return 'Tu rol no permite registrar pagos. Solo el dueño y el encargado pueden.';
+  }
+  return cfdiFailureMessage(result);
 }

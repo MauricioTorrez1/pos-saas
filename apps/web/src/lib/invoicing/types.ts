@@ -82,13 +82,17 @@ export const EMPTY_GLOBAL_STATE: GlobalInvoiceState = { preview: null, issued: n
 /** Where a cancellation stands at the SAT. */
 export type CancellationStatus = 'requested' | 'pending' | 'accepted' | 'rejected' | 'failed';
 
-/** Which CFDI a cancellation is about. */
-export type CfdiKind = 'invoice' | 'global';
+/** Which CFDI a cancellation is about: an individual invoice, a global or a payment complement (ADR 0094). */
+export type CfdiKind = 'invoice' | 'global' | 'payment';
 
-/** SAT motives to cancel a CFDI and who may use them: 01 to 03 an individual invoice; 02 to 04 a global. */
+/**
+ * SAT motives to cancel a CFDI and who may use them: 01 to 03 an individual invoice; 02 to 04 a global; 02 and 03 a
+ * payment complement, which is never replaced with relation 01.
+ */
 export const CANCELLATION_MOTIVES: Record<CfdiKind, readonly string[]> = {
   invoice: ['01', '02', '03'],
   global: ['02', '03', '04'],
+  payment: ['02', '03'],
 };
 
 export const MOTIVE_LABELS: Record<string, string> = {
@@ -114,12 +118,16 @@ export interface InvoiceRow {
   cancellationStatus: CancellationStatus | null;
   cancellationMotive: string | null;
   createdAt: string;
+  /** `PUE` paid when issued, or `PPD` paid later with payment complements (ADR 0094). */
+  paymentMethod: 'PUE' | 'PPD';
+  /** What is still owed of a stamped PPD invoice, in cents; `null` for any other invoice. */
+  balanceCents: number | null;
 }
 
 /** Where a cancellation stands after asking for it or refreshing it. */
 export interface CancellationView {
   id: string;
-  kind: 'invoice' | 'global_invoice';
+  kind: 'invoice' | 'global_invoice' | 'invoice_payment';
   fiscalUuid: string | null;
   cancellationStatus: CancellationStatus | null;
   motive: string | null;
@@ -202,3 +210,52 @@ export interface SettingsActionState {
 }
 
 export const EMPTY_SETTINGS_STATE: SettingsActionState = { saved: null, error: null };
+
+// --- payment complements (ADR 0094) ----------------------------------------------------------------------------------
+
+/** SAT payment forms a received payment may have; 99 «por definir» is only for the PPD invoice itself. */
+export const PAYMENT_FORMS: Record<string, string> = {
+  '01': '01 · Efectivo',
+  '02': '02 · Cheque nominativo',
+  '03': '03 · Transferencia',
+  '04': '04 · Tarjeta de crédito',
+  '28': '28 · Tarjeta de débito',
+};
+
+/** A payment received against a PPD invoice and its complement, as the core lists it (`GET /invoices/payments`). */
+export interface PaymentView {
+  id: string;
+  invoiceId: string;
+  /** Folio of the sale of the paid invoice. */
+  folio: number;
+  /** SAT NumParcialidad: which live payment of the invoice this is. */
+  installment: number;
+  amountCents: number;
+  /** What was owed before this payment. */
+  previousBalanceCents: number;
+  paymentForm: string;
+  paidAt: string;
+  status: 'pending' | 'stamped' | 'failed';
+  fiscalUuid: string | null;
+  errorCode: string | null;
+  cancellationStatus: CancellationStatus | null;
+}
+
+/** What the core needs to register a payment. `paymentId` is a UUIDv7 and the idempotency key of the payment. */
+export interface PaymentRequest {
+  paymentId: string;
+  amountCents: number;
+  paymentForm: string;
+  /** When the money arrived, as an ISO instant; `null` means now. */
+  paidAt: string | null;
+}
+
+/**
+ * What the payment form shows after an action. `keepPaymentId` is true only when the outcome is unknown, so the next
+ * click sends the same payment id and the core looks the complement up instead of stamping a second one.
+ */
+export interface PaymentActionState extends CfdiActionState {
+  keepPaymentId: boolean;
+}
+
+export const EMPTY_PAYMENT_STATE: PaymentActionState = { ...EMPTY_CFDI_STATE, keepPaymentId: false };
