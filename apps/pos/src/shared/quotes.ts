@@ -59,6 +59,8 @@ export interface SaveQuoteRequest {
   readonly idempotencyKey: string;
   readonly customerName: string | null;
   readonly customerPhone: string | null;
+  /** The registered customer the quote is for, if any (F2-04); its name and phone go in the fields above. */
+  readonly customerId?: string | null;
   readonly notes: string | null;
   /** The last day the prices hold, as `YYYY-MM-DD` in the time of the register. */
   readonly validUntil: string;
@@ -96,6 +98,8 @@ export interface Quote {
   readonly folio: string;
   readonly customerName: string | null;
   readonly customerPhone: string | null;
+  /** The registered customer the quote is for, or null (F2-04). */
+  readonly customerId: string | null;
   readonly notes: string | null;
   readonly validUntil: string;
   readonly createdAt: string;

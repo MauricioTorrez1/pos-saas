@@ -65,7 +65,13 @@ public final class EndpointPermissions {
             open(POST, "/public/self-invoice"),
             open(GET, "/public/self-invoice/files/{kind}"),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
-            requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW));
+            requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
+            requires(GET, "/customers", Permission.CUSTOMER_READ),
+            requires(POST, "/customers", Permission.CUSTOMER_WRITE),
+            requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),
+            requires(PATCH, "/customers/{id}", Permission.CUSTOMER_WRITE),
+            requires(POST, "/customers/{id}/erase", Permission.CUSTOMER_ERASE),
+            requires(GET, "/customers/{id}/history", Permission.CUSTOMER_PRIVATE_READ));
 
     private EndpointPermissions() {
     }

@@ -1,6 +1,7 @@
 import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
+import type { CustomersApi } from '../../shared/customers';
 import type { UserSummary } from '../../shared/auth';
 import type { PosApi } from '../../shared/pos-api';
 import {
@@ -33,6 +34,8 @@ interface QuotesDialogProps {
   readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly quotesApi: QuotesApi;
   readonly user: UserSummary;
+  /** The customers, so a quote can name a registered one (F2-04). */
+  readonly customersApi?: Pick<CustomersApi, 'search'>;
   /** Takes a quote to the register to be charged. */
   readonly onConvert: (quote: ReadyQuote) => void;
   readonly onClose: () => void;
@@ -49,7 +52,7 @@ interface QuotesDialogProps {
  * @param props.onClose closes the panel
  * @returns the dialog
  */
-export function QuotesDialog({ posApi, quotesApi, user, onConvert, onClose }: QuotesDialogProps): ReactElement {
+export function QuotesDialog({ posApi, quotesApi, user, customersApi, onConvert, onClose }: QuotesDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [info, setInfo] = useState<string | null>(null);
 
@@ -82,6 +85,7 @@ export function QuotesDialog({ posApi, quotesApi, user, onConvert, onClose }: Qu
         <QuoteEditor
           posApi={posApi}
           quotesApi={quotesApi}
+          {...(customersApi === undefined ? {} : { customersApi })}
           mode={view.mode}
           onSaved={(quote) => showQuote(quote, `Cotización ${quote.folio} guardada. Puedes imprimirla o venderla.`)}
           onCancel={() => setView(view.mode.kind === 'new' ? { kind: 'list' } : { kind: 'detail', quoteId: view.mode.quote.id })}

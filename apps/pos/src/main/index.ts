@@ -22,6 +22,7 @@ import { DashboardExporter } from './reports/dashboard-exporter';
 import { DashboardService } from './reports/dashboard-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
+import { CustomerBook } from './customers/customer-book';
 import { ExpenseBook } from './expenses/expense-book';
 import { printHtmlToPdf } from './reports/pdf-printer';
 import { ReportService } from './reports/report-service';
@@ -155,9 +156,6 @@ async function pickSavePath(title: string, defaultName: string, filterName: stri
 async function start(): Promise<void> {
   await app.whenReady();
   const store = openLocalStore();
-  // Without POS_SYNC_URL the register sells as usual and keeps its operations until a core is configured.
-  const sync = startSyncIfConfigured(store, LOCAL_TENANT_ID, process.env.POS_SYNC_URL, process.env.POS_DEVICE_TOKEN);
-  app.once('will-quit', () => sync?.stop());
   const rendererEntry = resolveRendererEntry();
   const catalog = new ProductCatalog(store, LOCAL_TENANT_ID);
   const sales = new SaleStore(store, LOCAL_TENANT_ID);
@@ -167,6 +165,10 @@ async function start(): Promise<void> {
     captureDays: new CaptureDays(store, LOCAL_TENANT_ID),
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
+  const customers = new CustomerBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
+  // Without POS_SYNC_URL the register sells as usual and keeps its operations until a core is configured.
+  const sync = startSyncIfConfigured(store, LOCAL_TENANT_ID, process.env.POS_SYNC_URL, process.env.POS_DEVICE_TOKEN, customers);
+  app.once('will-quit', () => sync?.stop());
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   const admin = new AdminActions({
@@ -269,6 +271,7 @@ async function start(): Promise<void> {
       log: new MissingItemsLog(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID)),
       exporter: { pickSavePath, renderPdf: printHtmlToPdf, businessName: () => appearance.read().businessName || UNNAMED_BUSINESS },
     },
+    customers,
     // Quotes never touch stock, sales or the cash; they become a sale only when one is collected from them (F2-07).
     quotes: {
       book: new QuoteBook(store, LOCAL_TENANT_ID, {

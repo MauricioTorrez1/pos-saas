@@ -30,7 +30,7 @@
       "required": ["seq", "entityType", "entityId", "deleted", "schemaVersion", "changedAt"],
       "properties": {
         "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier"] },
+        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier", "customer"] },
         "entityId": { "$ref": "#/$defs/uuid_v7" },
         "deleted": { "type": "boolean" },
         "schemaVersion": { "const": 1 },
@@ -58,6 +58,10 @@
         {
           "if": { "properties": { "entityType": { "const": "supplier" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
           "then": { "properties": { "payload": { "$ref": "#/$defs/supplier" } } }
+        },
+        {
+          "if": { "properties": { "entityType": { "const": "customer" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
+          "then": { "properties": { "payload": { "$ref": "#/$defs/customer" } } }
         }
       ]
     },
@@ -118,6 +122,41 @@
         "permissions": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z]+(\\.[a-z]+)+$" } },
         "active": { "type": "boolean" }
       }
+    },
+    "customer": {
+      "description": "A customer as the core keeps it (F2-04, ADR 0092). The id is the entityId. A register keeps the copy with the highest revision and, on a tie, the one of the core. A customer is never a tombstone: an erased one arrives with its personal fields empty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "phone", "email", "fiscal", "notes", "isActive", "erased", "privacyNoticeVersion", "privacyAcceptedAt", "revision"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+        "phone": { "type": ["string", "null"], "pattern": "^\\+?[0-9]{7,15}$" },
+        "email": { "type": ["string", "null"], "maxLength": 254 },
+        "fiscal": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rfc", "legalName", "taxRegime", "postalCode", "cfdiUse"],
+              "properties": {
+                "rfc": { "type": "string", "pattern": "^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$" },
+                "legalName": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "taxRegime": { "type": "string", "pattern": "^[0-9]{3}$" },
+                "postalCode": { "type": "string", "pattern": "^[0-9]{5}$" },
+                "cfdiUse": { "type": "string", "pattern": "^[A-Z]{1,2}[0-9]{2}$" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "notes": { "type": ["string", "null"], "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "erased": { "type": "boolean" },
+        "privacyNoticeVersion": { "type": "integer", "minimum": 1 },
+        "privacyAcceptedAt": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$" },
+        "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      }
     }
+
   }
 }

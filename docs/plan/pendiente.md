@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-05 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-06 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -122,13 +122,13 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 6 de 24 tareas hechas · ⚠️ 18 faltan (77 h)
+✅ 8 de 24 tareas hechas · ⚠️ 16 faltan (70 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
 - ⚠️ **F2-03 · Complementos de pago** (5 h): una factura a crédito emite complemento al pagarse.
-- ⚠️ **F2-04 · Clientes y aviso de privacidad** (5 h): se guardan datos fiscales con aviso de privacidad y acceso restringido.
-- ⚠️ **F2-05 · Historial del cliente** (2 h): se consultan compras y facturas de un cliente.
+- ✅ **F2-04 · Clientes y aviso de privacidad** (5 h) _(En revisión)_: se guardan datos fiscales con aviso de privacidad y acceso restringido.
+- ✅ **F2-05 · Historial del cliente** (2 h) _(En revisión)_: se consultan compras y facturas de un cliente.
 - ⚠️ **F2-06 · Club de maestros** (5 h): un maestro compra con su lista y acumula puntos.
 - ✅ **F2-07 · Cotizaciones** (5 h) _(En revisión)_: una cotización vigente se convierte en venta, desde un panel propio que también la imprime, la duplica y la cancela.
 - ⚠️ **F2-08 · Apartados** (5 h): un anticipo reserva mercancía y registra el saldo.
@@ -223,4 +223,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 97 de 172 tareas hechas (419 h de 771 h) · ⚠️ 75 faltan (352 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 99 de 172 tareas hechas (426 h de 771 h) · ⚠️ 73 faltan (345 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

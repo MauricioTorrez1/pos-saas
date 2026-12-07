@@ -1292,4 +1292,60 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a purchase receipt is never deleted'); END;
     `,
   },
+  {
+    version: 32,
+    name: 'create_customers',
+    // F2-04 and F2-05 (ADR 0092): the customers of the business, created at the counter even without internet. A customer
+    // holds personal data (LFPDPPP): nothing is kept without the accepted privacy notice, and a customer is never deleted,
+    // only given up or, when the person asks, erased (every personal field emptied). The copy with the highest revision
+    // wins between the register and the core. A sale and a quote may name the customer they were for.
+    sql: `
+      CREATE TABLE customer (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        name TEXT NOT NULL CHECK (name = trim(name) AND length(name) BETWEEN 1 AND 120),
+        search_text TEXT NOT NULL,
+        phone TEXT CHECK (phone IS NULL OR (length(phone) BETWEEN 7 AND 16 AND phone NOT GLOB '*[^0-9+]*')),
+        email TEXT CHECK (email IS NULL OR (length(email) BETWEEN 3 AND 254 AND email LIKE '%_@_%')),
+        rfc TEXT CHECK (rfc IS NULL OR length(rfc) BETWEEN 12 AND 13),
+        legal_name TEXT CHECK (legal_name IS NULL OR length(trim(legal_name)) BETWEEN 1 AND 254),
+        tax_regime TEXT CHECK (tax_regime IS NULL OR tax_regime GLOB '[0-9][0-9][0-9]'),
+        postal_code TEXT CHECK (postal_code IS NULL OR postal_code GLOB '[0-9][0-9][0-9][0-9][0-9]'),
+        cfdi_use TEXT CHECK (cfdi_use IS NULL OR length(cfdi_use) BETWEEN 3 AND 4),
+        notes TEXT CHECK (notes IS NULL OR length(notes) BETWEEN 1 AND 500),
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        erased_at TEXT,
+        privacy_notice_version INTEGER NOT NULL CHECK (privacy_notice_version >= 1),
+        privacy_accepted_at TEXT NOT NULL,
+        privacy_recorded_by TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((rfc IS NULL) = (legal_name IS NULL) AND (rfc IS NULL) = (tax_regime IS NULL)
+          AND (rfc IS NULL) = (postal_code IS NULL) AND (rfc IS NULL) = (cfdi_use IS NULL)),
+        CHECK (erased_at IS NULL OR (phone IS NULL AND email IS NULL AND rfc IS NULL AND notes IS NULL AND is_active = 0))
+      ) STRICT;
+
+      CREATE INDEX customer_by_search ON customer (tenant_id, search_text);
+      CREATE INDEX customer_by_phone ON customer (tenant_id, phone) WHERE phone IS NOT NULL;
+
+      CREATE TRIGGER customer_stays_erased BEFORE UPDATE ON customer
+      WHEN OLD.erased_at IS NOT NULL AND (NEW.erased_at IS NOT OLD.erased_at OR NEW.name IS NOT OLD.name
+        OR NEW.phone IS NOT NULL OR NEW.email IS NOT NULL OR NEW.rfc IS NOT NULL OR NEW.notes IS NOT NULL OR NEW.is_active = 1)
+      BEGIN SELECT RAISE(ABORT, 'an erased customer is never changed back'); END;
+
+      CREATE TRIGGER customer_is_never_deleted BEFORE DELETE ON customer
+      BEGIN SELECT RAISE(ABORT, 'a customer is given up or erased, never deleted'); END;
+
+      ALTER TABLE sale ADD COLUMN customer_id TEXT;
+      CREATE INDEX sale_by_customer ON sale (tenant_id, customer_id) WHERE customer_id IS NOT NULL;
+
+      CREATE TRIGGER sale_keeps_its_customer BEFORE UPDATE OF customer_id ON sale
+      WHEN NEW.customer_id IS NOT OLD.customer_id
+      BEGIN SELECT RAISE(ABORT, 'the customer of a sale never changes'); END;
+
+      ALTER TABLE quote ADD COLUMN customer_id TEXT;
+      CREATE INDEX quote_by_customer ON quote (tenant_id, customer_id) WHERE customer_id IS NOT NULL;
+    `,
+  },
 ];

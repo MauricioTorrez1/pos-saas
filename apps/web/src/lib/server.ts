@@ -5,6 +5,7 @@ import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
+import { createCustomersApi, type CustomersApi } from './customers/customers-api';
 import { readSession } from './session-cookies';
 import type { Session } from './session';
 
@@ -65,4 +66,14 @@ export async function getCoreApi(): Promise<CoreApi> {
 export async function getInvoicingApi(): Promise<InvoicingApi> {
   const session = await requireSession();
   return createInvoicingApi(getConfig(), session.accessToken);
+}
+
+/**
+ * A client of the customer endpoints with the token of this request.
+ *
+ * @returns The client; it lives only on the server.
+ */
+export async function getCustomersApi(): Promise<CustomersApi> {
+  const session = await requireSession();
+  return createCustomersApi(getConfig(), session.accessToken);
 }

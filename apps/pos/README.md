@@ -200,6 +200,8 @@ Boxes for amounts, quantities and PINs take digits and one decimal point only (`
 - «Descargar PDF con gráficas» saves the log of the period with three SVG charts and every item.
 
 ## Quotes
+**Clientes** (header button) searches customers by name or phone and adds one at the counter, even without internet, once the customer accepted the privacy notice shown in the form ([ADR 0092](../../docs/adr/0092-clientes-y-aviso-de-privacidad.md)). The sale screen has «Asignar cliente»: the sale keeps its customer (`sale.customer_id`, never changed later) and sends it to the core in `sale.completed`. Quotes can pick a registered customer too. Reading the whole customer (e-mail, fiscal data), changing it or erasing it needs the owner or the owner PIN; the audit log records which fields changed, never their values. Each change raises the customer's revision and travels as `customer.upserted`; the highest revision wins. The customer view shows their purchases, returns and quotes at this register.
+
 **Cotizaciones** (`Shift+F12`, or the header button) is a panel of its own for quotes ([ADR 0077](../../docs/adr/0077-cotizaciones-en-la-caja.md)). Cashiers and owners create them with an optional customer name and phone, products by barcode or name, quantities in the unit of each product, notes, and a last valid day (15 days by default).
 
 - A quote lives in `quote`, `quote_line`, `quote_status` and `quote_print` (migration 24) and never writes stock, sales, payments or cash: it does not show in cuts, the summary or the inventory. Each line copies the name, unit, price (e4) and VAT rate at the time it was quoted; the price always comes from the catalog in the main process.
