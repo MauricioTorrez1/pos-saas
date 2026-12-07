@@ -14,9 +14,11 @@ import java.util.UUID;
  * @param privacyRecordedBy    the person who recorded the acceptance
  * @param revision             the revision of this copy; the higher one wins
  * @param savedBy              the person who saved this copy at the register
+ * @param creditLimitCents     the credit limit the register sent, or {@code null} for a register that does not know about
+ *                             credit, which leaves the limit of the core as it is
  */
 record RegisterCustomer(UUID id, CustomerDraft draft, boolean erased, int privacyNoticeVersion, Instant privacyAcceptedAt,
-                        UUID privacyRecordedBy, long revision, UUID savedBy) {
+                        UUID privacyRecordedBy, long revision, UUID savedBy, Long creditLimitCents) {
 
     @Override
     public String toString() {

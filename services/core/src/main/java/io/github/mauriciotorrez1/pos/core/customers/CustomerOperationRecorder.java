@@ -51,6 +51,7 @@ class CustomerOperationRecorder implements OperationRecorder {
         JsonNode privacy = payload.get("privacy");
         return new RegisterCustomer(Payload.uuid(payload, "customerId"), draft, payload.get("erased").asBoolean(),
                 (int) Payload.number(privacy, "noticeVersion"), Payload.moment(privacy, "acceptedAt").toInstant(),
-                Payload.uuid(privacy, "recordedBy"), Payload.number(payload, "revision"), Payload.uuid(payload, "savedBy"));
+                Payload.uuid(privacy, "recordedBy"), Payload.number(payload, "revision"), Payload.uuid(payload, "savedBy"),
+                payload.hasNonNull("creditLimitCents") ? Long.valueOf(Payload.number(payload, "creditLimitCents")) : null);
     }
 }

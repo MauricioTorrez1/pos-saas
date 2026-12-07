@@ -47,7 +47,11 @@ public enum Permission {
     /** Read the whole customer, with its e-mail, fiscal data and history (F2-05). */
     CUSTOMER_PRIVATE_READ("customer.private.read", Role.OWNER, Role.MANAGER),
     /** Erase the personal data of a customer who asked for it (LFPDPPP). It cannot be undone. */
-    CUSTOMER_ERASE("customer.erase", Role.OWNER);
+    CUSTOMER_ERASE("customer.erase", Role.OWNER),
+    /** Set what a customer may owe on credit (F2-09, ADR 0091). */
+    CUSTOMER_CREDIT("customer.credit", Role.OWNER),
+    /** Read the aging of balances and the statement of a customer (F2-10). */
+    RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER);
 
     private final String id;
     private final Set<Role> roles;
