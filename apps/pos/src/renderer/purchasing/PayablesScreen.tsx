@@ -90,7 +90,7 @@ interface PayablesScreenProps {
 }
 
 /**
- * The accounts payable to suppliers (F2-14, ADR 0091): what is owed to each supplier by how long it is past due, the
+ * The accounts payable to suppliers (F2-14, ADR 0092): what is owed to each supplier by how long it is past due, the
  * statement of one supplier with its running balance, and the payment of a receipt in cash from the drawer, which counts in
  * the cut, or by transfer, which does not. It works with no internet.
  *

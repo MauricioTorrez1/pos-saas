@@ -222,6 +222,18 @@ A stamped CFDI is never deleted: it is cancelled before the SAT with a motive ([
 
 The cancellation state is `requested` (asked, outcome unknown), `pending` (the receiver must accept), `accepted`, `rejected` or `failed` (the provider refused the request). A request whose answer was lost is read at the provider before it is sent again. Every change goes to the audit log as `invoice.cancellation.<state>`.
 
+
+### Self-invoicing portal (`/public/self-invoice`)
+A buyer invoices their own ticket without a session ([ADR 0091](../../docs/adr/0091-portal-de-autofactura.md), RF-057). The ticket prints a 12-character code: the last 60 bits of the sale id in Crockford base 32, computed by the register offline and by the generated column `sale.self_invoice_code` (V20). A transaction with no business pinned sees only the sales whose code it set in `app.self_invoice_code` (policy `sale_self_invoice_lookup`); the core then pins that sale's business and stamps through `IndividualInvoiceService`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /public/self-invoice/challenge` | A signed bot challenge: find a nonce whose `SHA-256(challenge:nonce)` starts with `bits` zero bits. Expires in 5 minutes, works once |
+| `POST /public/self-invoice/lookup` | `{"code","totalCents","challenge","solution"}` returns the ticket and its `state`: `AVAILABLE`, `ALREADY_INVOICED`, `OUT_OF_WINDOW` (not the month of the sale), `IN_GLOBAL` or `HAS_RETURNS`. An unknown code and a wrong total both answer `404 ticket_not_found`; 5 wrong totals lock the code for an hour (`429`) |
+| `POST /public/self-invoice` | Same plus `privacyNoticeAccepted: true` and `receiver`. `201` with the fiscal UUID and a signed `downloadToken` (24 h). The same RFC again gets the same invoice; another RFC gets `409 already_invoiced` |
+| `GET /public/self-invoice/files/{pdf\|xml}?link=` | The file of the invoice as an attachment |
+
+`SELF_INVOICE_SECRET` (32+ characters) signs the challenges and the links; `SELF_INVOICE_POW_BITS` sets the difficulty (16). Answers are `no-store` and never echo fiscal data except the provider's refusal to the caller who sent it.
 ## Observability
 The core sends traces, metrics and logs over OTLP to the collector of the `observability` profile and errors to Sentry ([ADR 0037](../../docs/adr/0037-observabilidad-del-nucleo.md)). Every log line shows `[service,traceId,spanId,tenant_id]`; spans carry `tenant.id`, and no metric uses it as a label. Never log names, phones, emails, PINs, tokens or card data, only ids.
 
@@ -241,7 +253,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `payments` | Manually entered card payments (the integrated terminal was cancelled, ADR 0085) |
 | `cash` | Register sessions and cash closings |
 | `inventory` | The inventory movement ledger and the average cost |
-| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0091, V22) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
+| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0092, V23) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
 | `invoicing` | CFDI invoices through Facturapi |
 | `sync` | Register batches, cursors, and discrepancies |
 | `reporting` | Reports and the audit log |

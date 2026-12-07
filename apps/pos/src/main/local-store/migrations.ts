@@ -1295,7 +1295,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 32,
     name: 'create_supplier_payables_and_payments',
-    // What is owed to the suppliers (F2-14, ADR 0091). Each receipt opens one payable for what the goods cost with VAT, due
+    // What is owed to the suppliers (F2-14, ADR 0092). Each receipt opens one payable for what the goods cost with VAT, due
     // the days of credit the supplier had when the goods arrived; those days are copied, so changing the terms later does
     // not move what is already owed. A payment goes against one payable and never above its balance. Cash leaves the drawer
     // with a cash movement written in the same transaction, so the cut counts it; a transfer does not touch the drawer.

@@ -64,7 +64,7 @@ const PAYABLE_COLUMNS = `
 `;
 
 /**
- * The accounts payable to suppliers (F2-14, ADR 0091). Each receipt opens one payable for what the goods cost with VAT,
+ * The accounts payable to suppliers (F2-14, ADR 0092). Each receipt opens one payable for what the goods cost with VAT,
  * due the days of credit of the supplier after the goods arrived. A payment goes against one payable and never above its
  * balance. Cash leaves the drawer with a cash movement in the same transaction, so the cut of the day counts it; a transfer
  * does not touch the drawer. Balances are calculated from payables and payments, which are never edited or deleted.

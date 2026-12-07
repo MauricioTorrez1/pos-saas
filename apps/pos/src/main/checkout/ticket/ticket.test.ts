@@ -185,3 +185,31 @@ describe('renderTicket', () => {
     expect(lines.every((line) => [...line].length <= 24)).toBe(true);
   });
 });
+
+describe('the self-invoicing section (F2-01)', () => {
+  const withPortal = { ...DEFAULT_TICKET_DESIGN, selfInvoiceUrl: 'https://panel.tlapaleria-torres.example.mx/factura' };
+
+  it('prints the portal, the code in groups of four and a QR only when the owner set the address', () => {
+    const lines = layoutTicket(aTicket({ selfInvoiceCode: 'PF2XDSZR14D2' }), withPortal);
+
+    expect(lines).toContain('Factura en línea:');
+    expect(lines.join('\n')).toContain('Código: PF2X-DSZR-14D2');
+    expect(lines).toContain('[QR para facturar]');
+    expect(layoutTicket(aTicket({ selfInvoiceCode: 'PF2XDSZR14D2' }))).not.toContain('Factura en línea:');
+  });
+
+  it('splits an address longer than the paper instead of cutting it', () => {
+    const lines = layoutTicket(aTicket({ selfInvoiceCode: 'PF2XDSZR14D2' }), { ...withPortal, columns: 32 });
+
+    expect(lines.every((line) => [...line].length <= 32)).toBe(true);
+    expect(lines.join('')).toContain(withPortal.selfInvoiceUrl);
+  });
+
+  it('puts the address with the code in the QR the printer draws', () => {
+    const bytes = renderTicket(aTicket({ selfInvoiceCode: 'PF2XDSZR14D2' }), withPortal);
+    const text = new TextDecoder('latin1').decode(bytes);
+
+    expect(text).toContain(`${withPortal.selfInvoiceUrl}?codigo=PF2XDSZR14D2`);
+    expect(text).not.toContain('[QR para facturar]');
+  });
+});

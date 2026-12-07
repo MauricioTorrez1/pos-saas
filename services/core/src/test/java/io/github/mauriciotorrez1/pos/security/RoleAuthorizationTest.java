@@ -46,7 +46,7 @@ class RoleAuthorizationTest extends SecuredApiTest {
             case PERMISSION -> rule.permission().grantedTo(role);
         };
 
-        int status = status(actors.get(role), rule.method(), rule.pattern().replace("{id}", actors.get(role).id().toString()),
+        int status = status(actors.get(role), rule.method(), rule.pattern().replaceAll("\\{[^}]+}", actors.get(role).id().toString()),
                 rule.method() == HttpMethod.GET ? null : "{}");
 
         if (allowed) {

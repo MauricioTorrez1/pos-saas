@@ -1,6 +1,7 @@
 import { saleTotals } from '@pos-saas/money';
 
 import type { SalePayment, SaleToSave } from '../sale-recorder';
+import { selfInvoiceCode } from '../../../shared/self-invoice-code';
 import { formatFolio, type TicketData } from './ticket';
 
 /** What turns a saved sale into a ticket. */
@@ -45,5 +46,6 @@ export function toTicketData(businessName: string, sale: SaleToSave, source: Tic
     changeCents: source.changeCents,
     isReprint: source.isReprint,
     backdatedDay: source.businessDay ?? null,
+    selfInvoiceCode: selfInvoiceCode(sale.saleId),
   };
 }

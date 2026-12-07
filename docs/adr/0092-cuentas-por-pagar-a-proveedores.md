@@ -1,4 +1,4 @@
-# ADR 0091: Cada recepción abre una cuenta por pagar con IVA, que vence según el crédito del proveedor, y se paga en efectivo de la caja o por transferencia
+# ADR 0092: Cada recepción abre una cuenta por pagar con IVA, que vence según el crédito del proveedor, y se paga en efectivo de la caja o por transferencia
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-14. Se apoya en los ADR 0001 (monolito modular), 0011 (dinero en enteros), 0040 (outbox), 0089 (proveedores con días de crédito) y 0090 (recepción de mercancía).
 
@@ -15,7 +15,7 @@ Desde F2-13 lo que llega del proveedor entra al inventario con su costo real, pe
 
 **Antigüedad y estado de cuenta se calculan en la caja.** «Por pagar» (**F5** en «Pedido al proveedor») muestra lo que se debe a cada proveedor en cinco columnas: por vencer, 1 a 30, 31 a 60, 61 a 90 y más de 90 días vencido, con totales. Al elegir un proveedor se ve su estado de cuenta: cargos por recepción y abonos por pago con saldo acumulado, y las recepciones con saldo, cada una con «Pagar». El importe empieza con el saldo; **F2** guarda. Solo el dueño, o un cajero con el PIN de un dueño. Funciona sin internet.
 
-**El núcleo lo guarda en `purchasing`.** Los tipos nuevos `supplier_payable.opened` y `supplier_payment.recorded` llegan a `PayablesRecorder`. Una cuenta pide que su recepción exista y sea del mismo proveedor; un pago pide que su cuenta exista, sea del mismo proveedor y no pase del saldo; si no, va a cuarentena. Flyway V22 crea `supplier_payable` y `supplier_payment` con RLS forzada y solo agregar. El id del movimiento de efectivo se guarda sin llave foránea porque la tabla es del módulo `cash` (ADR 0001).
+**El núcleo lo guarda en `purchasing`.** Los tipos nuevos `supplier_payable.opened` y `supplier_payment.recorded` llegan a `PayablesRecorder`. Una cuenta pide que su recepción exista y sea del mismo proveedor; un pago pide que su cuenta exista, sea del mismo proveedor y no pase del saldo; si no, va a cuarentena. Flyway V23 crea `supplier_payable` y `supplier_payment` con RLS forzada y solo agregar. El id del movimiento de efectivo se guarda sin llave foránea porque la tabla es del módulo `cash` (ADR 0001).
 
 ## Alternativas descartadas
 - **Calcular la cuenta al vuelo desde las recepciones.** No guardaría los días de crédito ni la tasa del momento; un cambio posterior movería saldos viejos.

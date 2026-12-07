@@ -126,6 +126,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except the home page, the auth routes, the no-permission page, and Next's own files.
-  matcher: ['/((?!$|auth/|forbidden|_next/|favicon\\.ico|icon\\.).+)'],
+  // Everything except the home page, the auth routes, the no-permission page, the public self-invoicing portal
+  // (ADR 0091), and Next's own files.
+  matcher: ['/((?!$|auth/|forbidden|factura(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
 };

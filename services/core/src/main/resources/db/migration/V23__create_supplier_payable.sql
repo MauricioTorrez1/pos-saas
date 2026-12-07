@@ -1,4 +1,4 @@
--- F2-14: what each receipt leaves owed to its supplier and the payments against it (ADR 0091). Both are documents of only
+-- F2-14: what each receipt leaves owed to its supplier and the payments against it (ADR 0092). Both are documents of only
 -- adding: a balance is the payable minus its payments, never a column that changes.
 
 CREATE TABLE supplier_payable
