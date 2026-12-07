@@ -1,6 +1,8 @@
 import type { Unit } from '@pos-saas/money';
 
 /** The longest name of a supplier. It is the limit of the contract with the core. */
+import type { ReceivedState, ReceivingSheetResult, RecordReceiptRequest, RecordReceiptResult } from './purchase-receipt';
+
 export const MAX_SUPPLIER_NAME_LENGTH = 100;
 /** The longest contact text of a supplier (phone, e-mail, who to ask for). */
 export const MAX_SUPPLIER_CONTACT_LENGTH = 200;
@@ -308,6 +310,8 @@ export interface PurchaseOrderSummary {
   readonly updatedAt: string;
   readonly lineCount: number;
   readonly totalCents: number;
+  /** How far a sent order arrived (F2-13); a draft is always `none`. */
+  readonly receivedState: ReceivedState;
 }
 
 /** How saving a draft ended. */
@@ -482,6 +486,10 @@ export interface PurchasingApi {
   reorderReport(): Promise<ReorderReport>;
   /** Turns groups of the reorder report into drafts: a new one per supplier, or its newest draft (F2-12). */
   createSuggestedOrders(request: CreateSuggestedOrdersRequest): Promise<CreateSuggestedOrdersResult>;
+  /** What arrived of a sent order and its receipts (F2-13). */
+  receivingSheet(orderId: string): Promise<ReceivingSheetResult>;
+  /** Records goods that arrived against a sent order (F2-13). */
+  recordReceipt(request: RecordReceiptRequest): Promise<RecordReceiptResult>;
 }
 
 /** The names of the channels of the purchase order bridge. */
@@ -506,6 +514,8 @@ export const PURCHASING_CHANNELS = {
   orderMore: 'purchasing:order-more',
   reorderReport: 'purchasing:reorder-report',
   createSuggestedOrders: 'purchasing:create-suggested-orders',
+  receivingSheet: 'purchasing:receiving-sheet',
+  recordReceipt: 'purchasing:record-receipt',
 } as const;
 
 /**

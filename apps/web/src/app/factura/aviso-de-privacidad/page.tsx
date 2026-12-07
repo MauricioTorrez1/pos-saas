@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Simplified privacy notice of the self-invoicing portal (ADR 0090, LFPDPPP). The business that sold is the one
+ * Simplified privacy notice of the self-invoicing portal (ADR 0091, LFPDPPP). The business that sold is the one
  * responsible for the data; the owner must review this text with their accountant before publishing the portal.
  */
 export default function PrivacyNoticePage() {

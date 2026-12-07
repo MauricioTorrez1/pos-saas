@@ -1,4 +1,4 @@
--- F2-01: the self-invoicing code of a sale (ADR 0090).
+-- F2-01: the self-invoicing code of a sale (ADR 0091).
 -- The ticket prints a 12-letter code that a customer types in the public portal. The register prints it without
 -- internet, so it is not stored by the register: it is the last 60 bits of the sale id (UUIDv7, random there) written
 -- in Crockford base 32. The register and the core compute it with the same rule; this column lets the core find it.

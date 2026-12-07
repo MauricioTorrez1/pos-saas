@@ -1,6 +1,6 @@
 package io.github.mauriciotorrez1.pos.core.invoicing;
 
-/** Why the public self-invoicing portal refused a request (ADR 0090). None of them carries fiscal data. */
+/** Why the public self-invoicing portal refused a request (ADR 0091). None of them carries fiscal data. */
 public final class SelfInvoiceFailures {
 
     private SelfInvoiceFailures() {

@@ -252,7 +252,7 @@ export interface TicketDesign {
   /** Whether a sale asks before printing, always prints, or never prints. */
   readonly printPolicy: TicketPrintPolicy;
   /**
-   * Address of the self-invoicing portal (F2-01, ADR 0090). When set, each sale ticket prints it with the code of the
+   * Address of the self-invoicing portal (F2-01, ADR 0091). When set, each sale ticket prints it with the code of the
    * sale and a QR that opens it with the code filled in. Empty prints neither.
    */
   readonly selfInvoiceUrl: string;

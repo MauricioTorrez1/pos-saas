@@ -5,7 +5,7 @@ import type { LocalStore } from '../local-store/local-store';
 import { uuidV7 } from '../uuid-v7';
 
 /** What can move the stock of a product. */
-export const STOCK_MOVEMENT_TYPES = ['opening_balance', 'sale', 'return', 'adjustment', 'waste'] as const;
+export const STOCK_MOVEMENT_TYPES = ['opening_balance', 'sale', 'return', 'adjustment', 'waste', 'purchase'] as const;
 
 /** One of the kinds of movement. */
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];

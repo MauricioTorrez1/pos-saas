@@ -67,7 +67,7 @@ invoicing:
   # ZIP code of the place of issue, the address of the generic receiver of the global invoice (ADR 0080). Not secret.
   issuer-zip-code: ${INVOICING_ISSUER_ZIP_CODE:}
 self-invoice:
-  # Signs the bot challenges and the download links of the public self-invoicing portal (ADR 0090). Secret: at least
+  # Signs the bot challenges and the download links of the public self-invoicing portal (ADR 0091). Secret: at least
   # 32 characters, from the environment only. Empty means a random key per start, so links die on restart.
   secret: ${SELF_INVOICE_SECRET:}
   # Leading zero bits the browser must find before each request; about 65 000 tries on average at 16.

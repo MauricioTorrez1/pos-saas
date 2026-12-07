@@ -17,4 +17,5 @@ export const MOVEMENT_LABELS: Readonly<Record<string, string>> = {
   return: 'Devolución',
   adjustment: 'Ajuste',
   waste: 'Merma',
+  purchase: 'Compra',
 };
