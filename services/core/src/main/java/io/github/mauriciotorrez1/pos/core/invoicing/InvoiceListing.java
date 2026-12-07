@@ -33,10 +33,12 @@ class InvoiceListing {
      *     or {@code null}
      * @param cancellationMotive SAT motive of the cancellation, or {@code null}
      * @param createdAt when it was asked for
+     * @param paymentMethod {@code PUE} or {@code PPD} (ADR 0094)
+     * @param balanceCents for a stamped PPD invoice, what is still owed after its live payments; otherwise {@code null}
      */
     record InvoiceRow(UUID id, UUID saleId, long folio, String status, String receiverTaxId, UUID fiscalUuid,
             Long totalCents, UUID replacesInvoiceId, boolean superseded, String cancellationStatus,
-            String cancellationMotive, Instant createdAt) {
+            String cancellationMotive, Instant createdAt, String paymentMethod, Long balanceCents) {
     }
 
     /**
@@ -50,7 +52,12 @@ class InvoiceListing {
         return jdbc.query("""
                 SELECT i.id, i.sale_id, s.folio, i.status, i.receiver_tax_id, i.fiscal_uuid, i.total_cents,
                        i.replaces_invoice_id, i.superseded_at IS NOT NULL AS superseded, i.cancellation_status,
-                       i.cancellation_motive, i.created_at
+                       i.cancellation_motive, i.created_at, i.payment_method,
+                       CASE WHEN i.payment_method = 'PPD' AND i.status = 'stamped' THEN
+                           i.total_cents - (SELECT COALESCE(sum(p.amount_cents), 0) FROM invoice_payment p
+                                            WHERE p.invoice_id = i.id AND p.status IN ('pending', 'stamped')
+                                              AND p.cancellation_status IS DISTINCT FROM 'accepted')
+                       END AS balance_cents
                 FROM invoice i JOIN sale s ON s.id = i.sale_id
                 ORDER BY i.created_at DESC LIMIT ?
                 """, (rs, row) -> {
@@ -60,7 +67,8 @@ class InvoiceListing {
                     rs.getString("status"), rs.getString("receiver_tax_id"), rs.getObject("fiscal_uuid", UUID.class), stamped,
                     rs.getObject("replaces_invoice_id", UUID.class), rs.getBoolean("superseded"),
                     rs.getString("cancellation_status"), rs.getString("cancellation_motive"),
-                    rs.getTimestamp("created_at").toInstant());
+                    rs.getTimestamp("created_at").toInstant(), rs.getString("payment_method"),
+                    rs.getObject("balance_cents") == null ? null : rs.getLong("balance_cents"));
         }, Math.max(1, Math.min(limit, 200)));
     }
 }

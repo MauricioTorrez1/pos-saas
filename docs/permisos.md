@@ -55,6 +55,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /invoices/credit-notes` | `invoice.issue` | Sí | Sí | — |
 | `GET /invoices/credit-notes/candidates` | `invoice.issue` | Sí | Sí | — |
 | `POST /invoices/credit-notes` | `invoice.issue` | Sí | Sí | — |
+| `GET /invoices/payments` | `invoice.issue` | Sí | Sí | — |
+| `POST /invoices/{id}/payments` | `invoice.issue` | Sí | Sí | — |
+| `POST /invoices/payments/{id}/cancel` | `invoice.cancel` | Sí | — | — |
+| `POST /invoices/payments/{id}/cancellation-refresh` | `invoice.cancel` | Sí | — | — |
 | `GET /invoices/settings` | `invoice.issue` | Sí | Sí | — |
 | `PUT /invoices/settings` | `invoice.settings` | Sí | — | — |
 | `GET /public/self-invoice/challenge` | (public) | Sí | Sí | Sí |

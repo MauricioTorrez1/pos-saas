@@ -14,9 +14,17 @@ import java.util.UUID;
  * @param actorId the user who asks for the invoice
  * @param replacesInvoiceId a stamped invoice of the same sale that this one replaces (SAT relation 04), so the
  *     original can then be cancelled with motive 01; {@code null} for a first invoice
+ * @param paymentMethod {@code PUE} (paid in one payment, the default when {@code null}) or {@code PPD} (paid later in
+ *     one or more payments, each with its payment complement, ADR 0094)
  */
 public record IssueInvoiceCommand(UUID saleId, Receiver receiver, String paymentForm, Map<UUID, String> satProductKeys,
-        UUID actorId, UUID replacesInvoiceId) {
+        UUID actorId, UUID replacesInvoiceId, String paymentMethod) {
+
+    /** Creates the command of an invoice paid in one payment ({@code PUE}). */
+    public IssueInvoiceCommand(UUID saleId, Receiver receiver, String paymentForm, Map<UUID, String> satProductKeys,
+            UUID actorId, UUID replacesInvoiceId) {
+        this(saleId, receiver, paymentForm, satProductKeys, actorId, replacesInvoiceId, null);
+    }
 
     /** Creates the command of a first invoice. */
     public IssueInvoiceCommand(UUID saleId, Receiver receiver, String paymentForm, Map<UUID, String> satProductKeys,

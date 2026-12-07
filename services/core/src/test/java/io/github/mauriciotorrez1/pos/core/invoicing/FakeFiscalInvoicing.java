@@ -62,6 +62,7 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
     final AtomicInteger createCalls = new AtomicInteger();
     final AtomicInteger lookupCalls = new AtomicInteger();
     final List<InvoiceDraft> drafts = new CopyOnWriteArrayList<>();
+    final List<PaymentComplementDraft> payments = new CopyOnWriteArrayList<>();
     /** Invoices e-mailed, as {@code providerId -> address}. */
     final List<String> emails = new CopyOnWriteArrayList<>();
     volatile boolean emailFails;
@@ -77,6 +78,7 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
         createCalls.set(0);
         lookupCalls.set(0);
         drafts.clear();
+        payments.clear();
         customers.clear();
         emails.clear();
         emailFails = false;
@@ -143,6 +145,28 @@ class FakeFiscalInvoicing implements FiscalInvoicing {
         byProviderId.put(stamped.id(), stamped);
         if (mode == Mode.STAMP_THEN_TIME_OUT) {
             throw new FacturapiUnavailableException("createInvoice", 0, new java.net.SocketTimeoutException("read timed out"));
+        }
+        return stamped;
+    }
+
+    @Override
+    public IssuedInvoice createPaymentComplement(PaymentComplementDraft draft) {
+        createCalls.incrementAndGet();
+        payments.add(draft);
+        switch (mode) {
+            case REJECT -> throw new FacturapiRejectedException("createPaymentComplement", 400, "La parcialidad no es válida");
+            case FAIL_WITHOUT_STAMPING -> throw new FacturapiUnavailableException("createPaymentComplement", 503, null);
+            case NOT_CONFIGURED -> throw new FacturapiNotConfiguredException("createPaymentComplement");
+            default -> {
+            }
+        }
+        IssuedInvoice stamped = new IssuedInvoice("pay_" + sequence.incrementAndGet(), UUID.randomUUID().toString(),
+                "valid", "none", 0);
+        stampedByExternalId.put(draft.externalId(), stamped);
+        byProviderId.put(stamped.id(), stamped);
+        if (mode == Mode.STAMP_THEN_TIME_OUT) {
+            throw new FacturapiUnavailableException("createPaymentComplement", 0,
+                    new java.net.SocketTimeoutException("read timed out"));
         }
         return stamped;
     }

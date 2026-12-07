@@ -10,6 +10,9 @@ import io.github.mauriciotorrez1.pos.core.invoicing.CfdiFailures.InvalidCfdiRequ
 import io.github.mauriciotorrez1.pos.core.invoicing.CfdiFailures.ProviderNotDoneException;
 import io.github.mauriciotorrez1.pos.core.invoicing.CreditNoteService.CreditNoteView;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceListing.InvoiceRow;
+import io.github.mauriciotorrez1.pos.core.invoicing.PaymentComplementService.PaymentView;
+import io.github.mauriciotorrez1.pos.core.invoicing.PaymentComplementService.RegisterPaymentCommand;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -26,21 +29,24 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Cancellations (RF-037) and credit notes (RF-038) of ADR 0082, plus the list of individual invoices the panel shows.
- * Cancelling needs {@code invoice.cancel} (owner only); the rest {@code invoice.issue} (ADR 0042).
+ * Cancellations (RF-037) and credit notes (RF-038) of ADR 0082, the payments of PPD invoices with their complements
+ * (RF-058, ADR 0094), plus the list of individual invoices the panel shows. Cancelling needs {@code invoice.cancel}
+ * (owner only); the rest {@code invoice.issue} (ADR 0042).
  */
 @RestController
 class CfdiController {
 
     private final CancellationService cancellations;
     private final CreditNoteService creditNotes;
+    private final PaymentComplementService payments;
     private final InvoiceListing invoices;
     private final UserDirectory directory;
 
-    CfdiController(CancellationService cancellations, CreditNoteService creditNotes, InvoiceListing invoices,
-            UserDirectory directory) {
+    CfdiController(CancellationService cancellations, CreditNoteService creditNotes, PaymentComplementService payments,
+            InvoiceListing invoices, UserDirectory directory) {
         this.cancellations = cancellations;
         this.creditNotes = creditNotes;
+        this.payments = payments;
         this.invoices = invoices;
         this.directory = directory;
     }
@@ -128,6 +134,57 @@ class CfdiController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creditNotes.issue(request.returnId(), actor(jwt)));
     }
 
+    /** @return the latest payments of PPD invoices with their complements */
+    @GetMapping("/invoices/payments")
+    List<PaymentView> recentPayments() {
+        return payments.recent();
+    }
+
+    /**
+     * Registers a payment of a PPD invoice and stamps its complement. Sending the same {@code paymentId} again is
+     * safe: it returns the same complement, or finishes the attempt that did not end.
+     *
+     * @param id the PPD invoice
+     * @param request the payment
+     * @param jwt the token of the caller
+     * @return 201 with the payment and its complement
+     */
+    @PostMapping("/invoices/{id}/payments")
+    ResponseEntity<PaymentView> registerPayment(@PathVariable UUID id, @RequestBody PaymentRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (request.amountCents() == null) {
+            throw new InvalidCfdiRequestException("amount_not_positive");
+        }
+        PaymentView registered = payments.register(new RegisterPaymentCommand(id, request.paymentId(),
+                request.amountCents(), request.paymentForm(), request.paidAt(), actor(jwt)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(registered);
+    }
+
+    /**
+     * Asks to cancel a payment complement; once accepted, what it paid is owed again.
+     *
+     * @param id the payment
+     * @param request the motive: {@code 02} for a wrong complement, {@code 03} for money that never arrived
+     * @param jwt the token of the caller
+     * @return where the cancellation stands
+     */
+    @PostMapping("/invoices/payments/{id}/cancel")
+    CancellationView cancelPayment(@PathVariable UUID id, @RequestBody CancelRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return cancellations.cancel(CfdiKind.PAYMENT, id, request.motive(), null, actor(jwt));
+    }
+
+    /**
+     * Reads at the provider whether a pending cancellation of a payment complement was accepted or refused.
+     *
+     * @param id the payment
+     * @param jwt the token of the caller
+     * @return where the cancellation stands
+     */
+    @PostMapping("/invoices/payments/{id}/cancellation-refresh")
+    CancellationView refreshPayment(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return cancellations.refresh(CfdiKind.PAYMENT, id, actor(jwt));
+    }
+
     private UUID actor(Jwt jwt) {
         return directory.findActiveBySubject(jwt.getSubject()).map(AppUser::id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
@@ -185,5 +242,16 @@ class CfdiController {
      * @param returnId the return of an invoiced sale
      */
     record CreditNoteRequest(UUID returnId) {
+    }
+
+    /**
+     * Body of a payment of a PPD invoice.
+     *
+     * @param paymentId the client's UUIDv7 for the payment, its idempotency key
+     * @param amountCents what was paid, in cents
+     * @param paymentForm SAT payment form, such as {@code 01} cash or {@code 03} transfer
+     * @param paidAt when the money was received; now when absent
+     */
+    record PaymentRequest(UUID paymentId, Long amountCents, String paymentForm, Instant paidAt) {
     }
 }

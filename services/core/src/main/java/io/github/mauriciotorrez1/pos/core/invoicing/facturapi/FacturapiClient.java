@@ -9,6 +9,7 @@ import io.github.mauriciotorrez1.pos.core.invoicing.FiscalCustomerData;
 import io.github.mauriciotorrez1.pos.core.invoicing.FiscalInvoicing;
 import io.github.mauriciotorrez1.pos.core.invoicing.GlobalPeriod;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceDraft;
+import io.github.mauriciotorrez1.pos.core.invoicing.PaymentComplementDraft;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceLineDraft;
 import io.github.mauriciotorrez1.pos.core.invoicing.IssuedInvoice;
 import java.math.BigDecimal;
@@ -123,11 +124,51 @@ public class FacturapiClient implements FiscalInvoicing {
         send("sendByEmail", HttpMethod.POST, "/invoices/" + invoiceId + "/email", Map.of("email", email), false);
     }
 
+    @Override
+    public IssuedInvoice createPaymentComplement(PaymentComplementDraft draft) {
+        return toInvoice("createPaymentComplement",
+                send("createPaymentComplement", HttpMethod.POST, "/invoices", paymentBody(draft), false));
+    }
+
+    /**
+     * The «Pagos 2.0» complement as Facturapi takes it: one payment with one related document. The taxes of the
+     * related document are the VAT inside the payment, so the SAT can follow the VAT actually collected.
+     */
+    private Map<String, Object> paymentBody(PaymentComplementDraft draft) {
+        Map<String, Object> related = new LinkedHashMap<>();
+        related.put("uuid", draft.relatedFiscalUuid());
+        related.put("amount", cents(draft.amountCents()));
+        related.put("installment", draft.installment());
+        related.put("last_balance", cents(draft.previousBalanceCents()));
+        related.put("taxability", draft.taxes().isEmpty() ? "01" : "02");
+        List<Map<String, Object>> taxes = new ArrayList<>();
+        draft.taxes().forEach(tax -> taxes.add(Map.of("base", cents(tax.baseCents()), "type", "IVA",
+                "rate", BigDecimal.valueOf(tax.rateBasisPoints()).movePointLeft(4))));
+        related.put("taxes", taxes);
+        Map<String, Object> payment = new LinkedHashMap<>();
+        payment.put("payment_form", draft.paymentForm());
+        payment.put("date", draft.paidAt().toString());
+        payment.put("related_documents", List.of(related));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "P");
+        body.put("customer", draft.customerId());
+        body.put("external_id", draft.externalId());
+        body.put("complements", List.of(Map.of("type", "pago", "data", List.of(payment))));
+        return body;
+    }
+
+    private static BigDecimal cents(long cents) {
+        return BigDecimal.valueOf(cents).movePointLeft(2);
+    }
+
     private Map<String, Object> invoiceBody(InvoiceDraft draft) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", draft.type().satCode());
         body.put("customer", draft.customerId());
         body.put("payment_form", draft.paymentForm());
+        if (draft.paymentMethod() != null) {
+            body.put("payment_method", draft.paymentMethod());
+        }
         body.put("use", draft.cfdiUse());
         List<Map<String, Object>> items = new ArrayList<>();
         draft.lines().forEach(line -> items.add(itemBody(line)));

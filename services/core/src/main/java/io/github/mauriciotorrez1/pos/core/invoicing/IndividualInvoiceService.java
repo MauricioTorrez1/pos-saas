@@ -100,20 +100,24 @@ public class IndividualInvoiceService {
         List<FieldError> errors = new ArrayList<>(FiscalDataValidator.validate(receiver));
         SaleView sale = sales.find(command.saleId()).orElseThrow(() -> new SaleNotFoundException(command.saleId()));
         List<InvoiceLineDraft> lines = lines(sale, command.satProductKeys(), errors);
-        String paymentForm = paymentForm(sale, command.paymentForm(), errors);
+        String paymentMethod = paymentMethod(command.paymentMethod(), errors);
+        String paymentForm = "PPD".equals(paymentMethod)
+                ? deferredPaymentForm(command.paymentForm(), errors)
+                : paymentForm(sale, command.paymentForm(), errors);
         if (!errors.isEmpty()) {
             throw new InvalidFiscalDataException(errors);
         }
 
         Claim claim = transaction.execute(status -> claim(sale, receiver, command.replacesInvoiceId(), command.actorId(),
-                channel));
+                channel, paymentMethod));
         if (claim.recover()) {
             Optional<InvoiceResult> recovered = recover(claim.id(), sale, command.actorId());
             if (recovered.isPresent()) {
                 return recovered.get();
             }
         }
-        return stamp(claim.id(), sale, receiver, lines, paymentForm, claim.replacedFiscalUuid(), command.actorId());
+        return stamp(claim.id(), sale, receiver, lines, paymentForm, paymentMethod, claim.replacedFiscalUuid(),
+                command.actorId());
     }
 
     // --- claiming the sale ------------------------------------------------------------------------------------
@@ -131,7 +135,7 @@ public class IndividualInvoiceService {
      * cancellation superseded. A replacement (ADR 0082) is the one exception, claimed by the invoice it replaces.
      */
     private Claim claim(SaleView sale, Receiver receiver, UUID replacesInvoiceId, UUID actorId,
-            InvoiceChannel channel) {
+            InvoiceChannel channel, String paymentMethod) {
         InvoicingLock.acquire(jdbc);
         UUID overlappedGlobal = stampedGlobalHolding(sale.id(), channel);
         String replacedFiscalUuid = replacesInvoiceId == null ? null : replaceable(replacesInvoiceId, sale.id());
@@ -145,9 +149,9 @@ public class IndividualInvoiceService {
             UUID id = Uuid7.next();
             jdbc.update("""
                     INSERT INTO invoice (id, sale_id, status, receiver_tax_id, requested_by, overlaps_global_invoice_id,
-                                         replaces_invoice_id)
-                    VALUES (?, ?, 'pending', ?, ?, ?, ?)
-                    """, id, sale.id(), receiver.taxId(), actorId, overlappedGlobal, replacesInvoiceId);
+                                         replaces_invoice_id, payment_method)
+                    VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)
+                    """, id, sale.id(), receiver.taxId(), actorId, overlappedGlobal, replacesInvoiceId, paymentMethod);
             return new Claim(id, false, replacedFiscalUuid);
         }
         Map<String, Object> row = live.get(0);
@@ -166,9 +170,9 @@ public class IndividualInvoiceService {
         jdbc.update("""
                 UPDATE invoice SET status = 'pending', error_code = NULL, provider_http_status = NULL,
                        attempts = attempts + 1, attempt_started_at = now(), updated_at = now(), requested_by = ?,
-                       overlaps_global_invoice_id = ?
+                       overlaps_global_invoice_id = ?, payment_method = ?
                 WHERE id = ?
-                """, actorId, overlappedGlobal, existingId);
+                """, actorId, overlappedGlobal, paymentMethod, existingId);
         return new Claim(existingId, outcomeUnknown, replacedFiscalUuid);
     }
 
@@ -237,7 +241,7 @@ public class IndividualInvoiceService {
     // --- stamping ---------------------------------------------------------------------------------------------
 
     private InvoiceResult stamp(UUID invoiceId, SaleView sale, Receiver receiver, List<InvoiceLineDraft> lines,
-            String paymentForm, String replacedFiscalUuid, UUID actorId) {
+            String paymentForm, String paymentMethod, String replacedFiscalUuid, UUID actorId) {
         IssuedInvoice issued;
         String customerId;
         try {
@@ -246,7 +250,8 @@ public class IndividualInvoiceService {
             customerId = customer.id();
             List<String> related = replacedFiscalUuid == null ? List.of() : List.of(replacedFiscalUuid);
             issued = provider.createInvoice(new InvoiceDraft(customer.id(), lines, paymentForm, receiver.cfdiUse(),
-                    InvoiceType.INCOME, null, related, invoiceId.toString(), replacedFiscalUuid == null ? null : "04"));
+                    InvoiceType.INCOME, null, related, invoiceId.toString(), replacedFiscalUuid == null ? null : "04",
+                    paymentMethod));
         } catch (FacturapiNotConfiguredException failure) {
             markFailed(invoiceId, sale, "provider_not_configured", null, actorId);
             throw new InvoiceNotIssuedException(Reason.PROVIDER_NOT_CONFIGURED, invoiceId, null);
@@ -389,6 +394,26 @@ public class IndividualInvoiceService {
             case "card", "card_manual" -> "04";
             default -> "01";
         };
+    }
+
+    /** {@code PUE} unless the request asks for {@code PPD}: an invoice paid later, in payments (ADR 0094). */
+    private static String paymentMethod(String requested, List<FieldError> errors) {
+        if (requested == null || requested.isBlank()) {
+            return "PUE";
+        }
+        String method = requested.trim().toUpperCase();
+        if (!"PUE".equals(method) && !"PPD".equals(method)) {
+            errors.add(new FieldError("paymentMethod", "invalid_value"));
+        }
+        return method;
+    }
+
+    /** A PPD invoice is not paid yet, so the SAT asks for payment form 99 «Por definir»; each payment says its own. */
+    private static String deferredPaymentForm(String requested, List<FieldError> errors) {
+        if (requested != null && !"99".equals(requested.trim())) {
+            errors.add(new FieldError("paymentForm", "must_be_99_for_ppd"));
+        }
+        return "99";
     }
 
     private static Receiver normalize(Receiver receiver) {
