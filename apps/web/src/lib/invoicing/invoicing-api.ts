@@ -9,6 +9,7 @@ import type {
   GlobalSummary,
   InvoiceResult,
   InvoiceRow,
+  InvoicingSettingsView,
   ReceiverData,
 } from './types';
 
@@ -27,6 +28,8 @@ export interface InvoicingApi {
   creditNoteCandidates(): Promise<CoreResult<CreditNoteView[]>>;
   recentCreditNotes(): Promise<CoreResult<CreditNoteView[]>>;
   issueCreditNote(returnId: string): Promise<CoreResult<CreditNoteView>>;
+  getSettings(): Promise<CoreResult<InvoicingSettingsView>>;
+  changeSettings(settings: InvoicingSettingsView): Promise<CoreResult<InvoicingSettingsView>>;
 }
 
 /** The path of a CFDI: individual invoices live under `/invoices/{id}`, globals under `/invoices/global/{id}`. */
@@ -36,7 +39,8 @@ function cfdiPath(kind: CfdiKind, id: string): string {
 }
 
 /**
- * Creates a client of the invoicing endpoints: the global invoice (ADR 0080), cancellations and credit notes (ADR 0082).
+ * Creates a client of the invoicing endpoints: the global invoice (ADR 0080), cancellations and credit notes (ADR 0082)
+ * and the invoicing settings (ADR 0092).
  *
  * @param config - Panel settings; only `coreApiUrl` is used.
  * @param accessToken - Access token of the session.
@@ -91,6 +95,12 @@ export function createInvoicingApi(config: PanelConfig, accessToken: string, fet
         body: JSON.stringify({ returnId }),
         timeoutMs: STAMP_TIMEOUT_MS,
       });
+    },
+    getSettings() {
+      return call<InvoicingSettingsView>('/invoices/settings');
+    },
+    changeSettings(settings) {
+      return call<InvoicingSettingsView>('/invoices/settings', { method: 'PUT', body: JSON.stringify(settings) });
     },
   };
 }

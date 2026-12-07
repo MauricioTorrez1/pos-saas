@@ -697,3 +697,15 @@ textarea[aria-invalid='true'] {
     position: static;
   }
 }
+
+/* One option of a radio group with its explanation (invoicing settings, ADR 0092). */
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.choice input {
+  margin-top: 0.3rem;
+}
