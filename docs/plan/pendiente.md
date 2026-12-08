@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-07 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-08 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 65 de 65 tareas hechas
+✅ 66 de 66 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -105,6 +105,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-64 · Vender por importe lo que se pesa o se mide** (3 h) _(En revisión)_: en el diálogo de cantidad, F3 cambia a «Importe $»: la cajera escribe $10 y ve los kilos o metros que alcanzan y lo que se cobra, nunca más de lo pedido; la caja recuerda el modo de cada producto.
 - ✅ **E1-65 · Comparador de proveedores con IVA y más gráfico** (5 h) _(En revisión)_: «Comparar precios» muestra cada costo con IVA y, debajo, sin IVA a la tasa de cada producto; arriba dice cuánto se ahorra y qué proveedor es el más barato, cada producto es una gráfica de barras con el más barato en verde, y se filtra por ahorro, proveedor o «solo donde conviene cambiar».
 - ✅ **E1-66 · Vincular un producto nuevo con la lista del proveedor** (3 h) _(En revisión)_: al dar de alta un producto cuyo código está en una lista ya importada, la caja pregunta «¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo con IVA y deja el producto ligado a ese proveedor con su código.
+- ✅ **E1-68 · «Resumen» resta las ventas canceladas y lista las ventas del día** (5 h) _(En revisión)_: una venta cancelada ya no infla ventas, tickets, más vendidos ni formas de pago en F11, y «Ventas del día» muestra cada ticket del día con su estado, sus acciones y totales por forma de pago que cuadran con el corte.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -223,4 +224,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 106 de 172 tareas hechas (458 h de 771 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 107 de 173 tareas hechas (463 h de 776 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
