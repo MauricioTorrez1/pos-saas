@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Cancellations (RF-037) and credit notes (RF-038) of ADR 0082, the payments of PPD invoices with their complements
- * (RF-058, ADR 0094), plus the list of individual invoices the panel shows. Cancelling needs {@code invoice.cancel}
+ * (RF-058, ADR 0095), plus the list of individual invoices the panel shows. Cancelling needs {@code invoice.cancel}
  * (owner only); the rest {@code invoice.issue} (ADR 0042).
  */
 @RestController

@@ -80,7 +80,7 @@ public interface FiscalInvoicing {
     void sendByEmail(String invoiceId, String email);
 
     /**
-     * Stamps a payment complement (CFDI of type P) for one payment of a PPD invoice (ADR 0094). Like
+     * Stamps a payment complement (CFDI of type P) for one payment of a PPD invoice (ADR 0095). Like
      * {@link #createInvoice}, it is not retried automatically: after a lost answer, look it up by its external id.
      *
      * @param draft the payment and the invoice it pays

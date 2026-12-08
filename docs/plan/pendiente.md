@@ -122,6 +122,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
+✅ 11 de 24 tareas hechas · ⚠️ 13 faltan (58 h)
 ✅ 10 de 24 tareas hechas · ⚠️ 14 faltan (62 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
@@ -137,7 +138,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **F2-11 · Proveedores** (3 h) _(En revisión)_: se registran proveedores con sus costos y sus días de crédito y de entrega, y el núcleo los guarda y los regresa a las cajas.
 - ✅ **F2-12 · Órdenes de compra sugeridas** (5 h) _(En revisión)_: productos en el punto de reorden o abajo se agrupan por proveedor y se vuelven borradores de pedido.
 - ✅ **F2-13 · Recepción de mercancía** (5 h) _(En revisión)_: una recepción parcial contra el pedido crea movimientos con costo real y señala las diferencias.
-- ⚠️ **F2-14 · Cuentas por pagar** (4 h): se registran saldos y pagos a proveedores.
+- ✅ **F2-14 · Cuentas por pagar** (4 h) _(En revisión)_: cada recepción abre un saldo con IVA que vence según el crédito, con antigüedad, estado de cuenta y pagos en efectivo de la caja o por transferencia.
 - ✅ **F2-15 · Comparativo de proveedores** (3 h) _(Cubierta por E1-52)_: se compara el costo de cada proveedor por unidad del producto.
 - ⚠️ **F2-16 · Conteos cíclicos y reorden** (5 h): un conteo crea ajustes, y se configuran mínimos y máximos.
 - ⚠️ **F2-17 · Orden de reparación y folio** (5 h): un equipo recibido obtiene un folio.
@@ -223,4 +224,5 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
+✅ 102 de 172 tareas hechas (438 h de 771 h) · ⚠️ 70 faltan (333 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
 ✅ 101 de 172 tareas hechas (434 h de 771 h) · ⚠️ 71 faltan (337 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

@@ -146,7 +146,7 @@ class InvoiceController {
      * @param paymentForm optional SAT payment form; derived from the sale when absent
      * @param satProductKeys optional SAT product key per sale line id
      * @param replacesInvoiceId optional stamped invoice of the same sale this one replaces (motive 01, ADR 0082)
-     * @param paymentMethod optional {@code PUE} (default) or {@code PPD} for an invoice paid later (ADR 0094)
+     * @param paymentMethod optional {@code PUE} (default) or {@code PPD} for an invoice paid later (ADR 0095)
      */
     record IssueInvoiceRequest(UUID saleId, ReceiverRequest receiver, String paymentForm, Map<UUID, String> satProductKeys,
             UUID replacesInvoiceId, String paymentMethod) {

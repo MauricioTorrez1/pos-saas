@@ -29,7 +29,7 @@ interface PaymentFormProps {
 }
 
 /**
- * Registers a payment received against a PPD invoice and stamps its complement (ADR 0094). The payment id is drawn
+ * Registers a payment received against a PPD invoice and stamps its complement (ADR 0095). The payment id is drawn
  * in the browser and kept while the outcome is unknown, so clicking again never stamps a second complement; after any
  * other answer the next payment gets a new id.
  */

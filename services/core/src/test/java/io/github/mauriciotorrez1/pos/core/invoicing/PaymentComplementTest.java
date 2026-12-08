@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Invoices paid later (PPD) and their payment complements (F2-03, RF-058, ADR 0094): real PostgreSQL with row-level
+ * Invoices paid later (PPD) and their payment complements (F2-03, RF-058, ADR 0095): real PostgreSQL with row-level
  * security, the real HTTP layer and permissions, and a fake provider. The test sale is $116.00: a $100.00 base at 16 %.
  */
 @SpringBootTest(classes = CoreApplication.class, properties = {

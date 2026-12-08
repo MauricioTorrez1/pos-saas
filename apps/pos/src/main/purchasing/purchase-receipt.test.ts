@@ -19,6 +19,8 @@ import { ProductService } from '../products/product-service';
 import { contractErrorsOfPushRequest } from '../sync/fakes/contract-validator';
 import { registerIdOf } from '../sync/register-identity';
 import { SyncOutbox } from '../sync/sync-outbox';
+import { CashSessionStore } from '../cash/cash-session-store';
+import { PayableBook } from './payable-book';
 import { PurchaseOrderService } from './purchase-order-service';
 import { parseRecordReceiptRequest } from './purchasing-request';
 import { PurchaseReceiptService } from './purchase-receipt-service';
@@ -51,7 +53,7 @@ beforeEach(() => {
   const products = new ProductService(store, TENANT, auth, audit, reader, catalog, inventory);
   const suppliers = new SupplierService(store, TENANT, auth, audit);
   orders = new PurchaseOrderService(store, TENANT, auth, audit, suppliers, reader, catalog);
-  receipts = new PurchaseReceiptService(store, TENANT, auth, audit, orders, stock);
+  receipts = new PurchaseReceiptService(store, TENANT, auth, audit, orders, stock, new PayableBook(store, TENANT, auth, audit, new CashSessionStore(store, TENANT)));
   const owner = auth.setupOwner('Mauricio', '4321');
   auth.login(owner.id, '4321');
   cashier = auth.createUser('Ana', 'cashier', '5555');

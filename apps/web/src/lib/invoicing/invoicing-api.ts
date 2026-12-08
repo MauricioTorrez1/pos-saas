@@ -49,7 +49,7 @@ function cfdiPath(kind: CfdiKind, id: string): string {
 
 /**
  * Creates a client of the invoicing endpoints: the global invoice (ADR 0080), cancellations and credit notes (ADR 0082)
- * the invoicing settings (ADR 0093) and the payments of PPD invoices (ADR 0094).
+ * the invoicing settings (ADR 0093) and the payments of PPD invoices (ADR 0095).
  *
  * @param config - Panel settings; only `coreApiUrl` is used.
  * @param accessToken - Access token of the session.

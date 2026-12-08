@@ -30,8 +30,8 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Conceptos:** [Facturapi]
 - **Claude / tú:** en modo automático Claude escribe la factura PPD, el servicio de pagos con su complemento, la cancelación, la sección del panel y las pruebas. Tú revisas el cálculo del IVA con el contador.
 - **Pruebas:** JUnit con PostgreSQL real (factura PPD con forma 99, pago total, varios abonos, pago mayor que el saldo, mismo pago reenviado, respuesta perdida, rechazo de Facturapi, cancelación de un complemento, factura con pagos que no se cancela, roles y aislamiento entre negocios); Vitest del formulario, la lista, el cliente y los mensajes.
-- **Criterios:** cumple RF-058 y el ADR 0094: el saldo se calcula dentro del candado de facturación y un pago reenviado no timbra dos complementos.
-- **Hecho (en revisión, ADR 0094):** sin F2-09/F2-10 todavía, el panel registra el pago contra la factura PPD; F2-10 llamará al mismo servicio.
+- **Criterios:** cumple RF-058 y el ADR 0095: el saldo se calcula dentro del candado de facturación y un pago reenviado no timbra dos complementos.
+- **Hecho (en revisión, ADR 0095):** sin F2-09/F2-10 todavía, el panel registra el pago contra la factura PPD; F2-10 llamará al mismo servicio.
 - **Depende de:** F2-10, E1-31 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es PPD? (2) ¿Cuándo se emite? (3) ¿Cómo manejas abonos parciales?
 - **Entrevista:** (1) ¿Cómo garantizas orden en procesos externos? (2) ¿Cómo manejas fallos parciales?
@@ -154,6 +154,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-13 · **Estimación:** 4 h
 - **Autoevaluación:** (1) ¿Cómo se relaciona con caja? (2) ¿Qué es un vencimiento? (3) ¿Quién autoriza?
 - **Entrevista:** (1) ¿Cómo evitas pagos dobles? (2) ¿Cómo diseñas un flujo de aprobación?
+- **Hecho (en revisión, ADR 0094):** cada recepción abre una cuenta por pagar con IVA por renglón que vence según los días de crédito del proveedor de ese momento. «Por pagar» (F5 en «Pedido al proveedor») muestra la antigüedad por proveedor (por vencer, 1-30, 31-60, 61-90, más de 90) y el estado de cuenta con saldo acumulado. Un pago va contra una recepción y nunca pasa de su saldo; en efectivo sale de la caja abierta como salida que cuenta en el corte, por transferencia no toca la caja. El núcleo los guarda (V25) con `PayablesRecorder`.
 
 ### F2-15 · Comparativo de proveedores
 - **Objetivo:** se compara el último costo por proveedor.

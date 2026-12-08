@@ -16,7 +16,7 @@ function field(data: FormData, name: string): string {
 }
 
 /**
- * Registers a payment received against a PPD invoice and stamps its payment complement (ADR 0094). The form sends the
+ * Registers a payment received against a PPD invoice and stamps its payment complement (ADR 0095). The form sends the
  * payment id it generated when it was drawn, so clicking again after a timeout never stamps a second complement.
  *
  * Fields: `invoiceId`, `paymentId` (UUIDv7), `amount` in pesos, `paymentForm` and, optionally, `paidOn` as

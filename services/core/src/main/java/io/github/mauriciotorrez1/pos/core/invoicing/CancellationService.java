@@ -44,7 +44,7 @@ public class CancellationService {
         GLOBAL("global_invoice", Set.of(CancellationMotive.WITHOUT_RELATED_DOCUMENT,
                 CancellationMotive.OPERATION_NOT_CARRIED_OUT, CancellationMotive.GLOBAL_INVOICE_RELATED)),
         /**
-         * A payment complement of a PPD invoice (ADR 0094). A wrong one is cancelled with motive 02 and the payment
+         * A payment complement of a PPD invoice (ADR 0095). A wrong one is cancelled with motive 02 and the payment
          * registered again; one for money that never arrived, with motive 03.
          */
         PAYMENT("invoice_payment", Set.of(CancellationMotive.WITHOUT_RELATED_DOCUMENT,
@@ -182,7 +182,7 @@ public class CancellationService {
             throw new CfdiConflictException("not_stamped");
         }
         if (kind == CfdiKind.INVOICE && hasLivePayments(id)) {
-            // The SAT asks to cancel the payment complements of a PPD invoice before the invoice itself (ADR 0094).
+            // The SAT asks to cancel the payment complements of a PPD invoice before the invoice itself (ADR 0095).
             throw new CfdiConflictException("has_payments");
         }
         String state = (String) row.get("cancellation_status");

@@ -234,7 +234,7 @@ export function parsePesosToCents(typed: string): number | null {
 }
 
 /**
- * Turns a failed payment of a PPD invoice into a sentence for the user, using the `code` of the core (ADR 0094).
+ * Turns a failed payment of a PPD invoice into a sentence for the user, using the `code` of the core (ADR 0095).
  *
  * @param result - The failed call.
  */

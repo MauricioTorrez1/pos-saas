@@ -396,7 +396,7 @@ public class IndividualInvoiceService {
         };
     }
 
-    /** {@code PUE} unless the request asks for {@code PPD}: an invoice paid later, in payments (ADR 0094). */
+    /** {@code PUE} unless the request asks for {@code PPD}: an invoice paid later, in payments (ADR 0095). */
     private static String paymentMethod(String requested, List<FieldError> errors) {
         if (requested == null || requested.isBlank()) {
             return "PUE";

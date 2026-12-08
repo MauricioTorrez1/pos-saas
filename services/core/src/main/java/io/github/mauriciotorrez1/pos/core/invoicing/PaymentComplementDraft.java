@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A payment complement (CFDI of type P, «Pagos 2.0») to stamp: one payment against one PPD invoice (ADR 0094).
+ * A payment complement (CFDI of type P, «Pagos 2.0») to stamp: one payment against one PPD invoice (ADR 0095).
  *
  * @param customerId the provider's id of the receiver, the same as in the paid invoice
  * @param externalId our own id of the payment, sent as {@code external_id} so a lost answer can be looked up

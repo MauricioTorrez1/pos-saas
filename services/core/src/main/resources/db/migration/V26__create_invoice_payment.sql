@@ -1,4 +1,4 @@
--- F2-03: invoices paid later (PPD) and their payment complements (ADR 0094, RF-058).
+-- F2-03: invoices paid later (PPD) and their payment complements (ADR 0095, RF-058).
 
 -- How the invoice is paid: PUE in one payment when it is issued, PPD later in one or more payments.
 ALTER TABLE invoice

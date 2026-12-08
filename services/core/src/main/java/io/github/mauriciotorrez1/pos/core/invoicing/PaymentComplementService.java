@@ -27,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registers the payments of an invoice paid later (PPD) and stamps the payment complement of each (RF-058, ADR 0094).
+ * Registers the payments of an invoice paid later (PPD) and stamps the payment complement of each (RF-058, ADR 0095).
  * It follows the individual invoice (ADR 0050): the attempt is committed as {@code pending} before calling the
  * provider, no transaction stays open during the call, and a lost answer is looked up by our id before stamping
  * again. The payment id comes from the client, so sending the same payment twice never stamps two complements.

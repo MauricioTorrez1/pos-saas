@@ -82,7 +82,7 @@ export const EMPTY_GLOBAL_STATE: GlobalInvoiceState = { preview: null, issued: n
 /** Where a cancellation stands at the SAT. */
 export type CancellationStatus = 'requested' | 'pending' | 'accepted' | 'rejected' | 'failed';
 
-/** Which CFDI a cancellation is about: an individual invoice, a global or a payment complement (ADR 0094). */
+/** Which CFDI a cancellation is about: an individual invoice, a global or a payment complement (ADR 0095). */
 export type CfdiKind = 'invoice' | 'global' | 'payment';
 
 /**
@@ -118,7 +118,7 @@ export interface InvoiceRow {
   cancellationStatus: CancellationStatus | null;
   cancellationMotive: string | null;
   createdAt: string;
-  /** `PUE` paid when issued, or `PPD` paid later with payment complements (ADR 0094). */
+  /** `PUE` paid when issued, or `PPD` paid later with payment complements (ADR 0095). */
   paymentMethod: 'PUE' | 'PPD';
   /** What is still owed of a stamped PPD invoice, in cents; `null` for any other invoice. */
   balanceCents: number | null;
@@ -211,7 +211,7 @@ export interface SettingsActionState {
 
 export const EMPTY_SETTINGS_STATE: SettingsActionState = { saved: null, error: null };
 
-// --- payment complements (ADR 0094) ----------------------------------------------------------------------------------
+// --- payment complements (ADR 0095) ----------------------------------------------------------------------------------
 
 /** SAT payment forms a received payment may have; 99 «por definir» is only for the PPD invoice itself. */
 export const PAYMENT_FORMS: Record<string, string> = {

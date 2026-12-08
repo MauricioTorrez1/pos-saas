@@ -1,4 +1,4 @@
-# ADR 0094: Complementos de pago: un pago por complemento, el id del pago como llave de idempotencia y el saldo siempre calculado
+# ADR 0095: Complementos de pago: un pago por complemento, el id del pago como llave de idempotencia y el saldo siempre calculado
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-03 (RF-058). Usa los ADR 0050, 0080 y 0082.
 
@@ -15,8 +15,8 @@ Las cuentas por cobrar (F2-09) y los abonos (F2-10) todavía no existen, así qu
 ## Decisión
 Opción 2.
 
-- **Factura PPD:** `POST /invoices` acepta `paymentMethod` (`PUE` por omisión, o `PPD`). Con PPD la forma de pago es 99, que el núcleo pone si no viene. Cualquier otra forma se rechaza con `must_be_99_for_ppd`. La columna `invoice.payment_method` (V25) lo guarda.
-- **Tabla `invoice_payment`** (V25, con RLS):
+- **Factura PPD:** `POST /invoices` acepta `paymentMethod` (`PUE` por omisión, o `PPD`). Con PPD la forma de pago es 99, que el núcleo pone si no viene. Cualquier otra forma se rechaza con `must_be_99_for_ppd`. La columna `invoice.payment_method` (V26) lo guarda.
+- **Tabla `invoice_payment`** (V26, con RLS):
   - Una fila por pago recibido y su complemento.
   - El `id` es el UUIDv7 que manda el cliente y es la llave de idempotencia. Mandar el mismo pago otra vez devuelve el mismo complemento.
   - Usa la misma máquina de intentos que `invoice` (`pending` → `stamped` | `failed`) y las mismas columnas de cancelación.

@@ -33,7 +33,7 @@ class InvoiceListing {
      *     or {@code null}
      * @param cancellationMotive SAT motive of the cancellation, or {@code null}
      * @param createdAt when it was asked for
-     * @param paymentMethod {@code PUE} or {@code PPD} (ADR 0094)
+     * @param paymentMethod {@code PUE} or {@code PPD} (ADR 0095)
      * @param balanceCents for a stamped PPD invoice, what is still owed after its live payments; otherwise {@code null}
      */
     record InvoiceRow(UUID id, UUID saleId, long folio, String status, String receiverTaxId, UUID fiscalUuid,

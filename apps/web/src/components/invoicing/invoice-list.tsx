@@ -12,7 +12,7 @@ interface InvoiceListProps {
   mayCancel: boolean;
   cancelAction: CfdiAction;
   replaceAction: CfdiAction;
-  /** Registers a payment of a PPD invoice (ADR 0094); the owner and the manager both may. */
+  /** Registers a payment of a PPD invoice (ADR 0095); the owner and the manager both may. */
   paymentAction: PaymentAction;
 }
 

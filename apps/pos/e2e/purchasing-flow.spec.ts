@@ -83,7 +83,7 @@ async function addSupplierWithTerms(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
 }
 
-test('a product below its minimum becomes a suggested order of its supplier, which is sent and received in part (F2-11 to F2-13)', async ({ userDataDir, launch }) => {
+test('a product below its minimum becomes a suggested order of its supplier, which is sent, received in part and paid (F2-11 to F2-14)', async ({ userDataDir, launch }) => {
   const register = await launch();
   const page = await signInWindow(register);
   const { databasePath } = testSalePaths(userDataDir);
@@ -143,6 +143,23 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   await page.keyboard.press('Escape');
   await expect(page.getByRole('row', { name: /PED-0001/ })).toContainText('Recibido en parte');
 
+  // The receipt left $803.88 owed with VAT, due in 30 days; part of it is paid by transfer (F2-14).
+  await page.keyboard.press('F5');
+  await expect(page.getByRole('heading', { name: 'Cuentas por pagar' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Antigüedad de saldos' })).toContainText('$803.88');
+  await page.getByRole('button', { name: 'Ferretera del Centro' }).click();
+  await expect(page.getByRole('heading', { name: 'Cuenta de Ferretera del Centro' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pagar REC-0001' }).click();
+  await expect(page.getByRole('textbox', { name: 'Importe' })).toHaveValue('803.88');
+  await page.getByRole('textbox', { name: 'Importe' }).fill('500');
+  await page.getByRole('textbox', { name: 'Referencia (opcional)' }).fill('SPEI 123');
+  await page.keyboard.press('F2');
+  await expect(dialog).toContainText('Listo: $500.00 a REC-0001. Quedan $303.88.');
+  await expect(page.getByRole('table', { name: 'Estado de cuenta' })).toContainText('Pago por transferencia de REC-0001 · SPEI 123');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+
   expect(await readRows(register, databasePath, 'SELECT payment_terms_days, lead_time_days FROM supplier')).toEqual([{ payment_terms_days: 30, lead_time_days: 3 }]);
   expect(await readRows(register, databasePath, 'SELECT quantity_milli, unit_cost_e6, line_total_cents FROM purchase_order_line')).toEqual([
     { quantity_milli: 20_000, unit_cost_e6: 55_000_000, line_total_cents: 110_000 },
@@ -157,4 +174,8 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
     { folio: 1, document_folio: 'FAC-1234', document_subtotal_cents: 69_300, total_cents: 69_300 },
   ]);
   expect(await readRows(register, databasePath, "SELECT count(*) AS operations FROM sync_outbox WHERE type = 'purchase_receipt.recorded'")).toEqual([{ operations: 1 }]);
+  expect(await readRows(register, databasePath, 'SELECT amount_cents, julianday(due_day) - julianday(received_day) AS days FROM supplier_payable')).toEqual([{ amount_cents: 80_388, days: 30 }]);
+  expect(await readRows(register, databasePath, 'SELECT amount_cents, method, reference, cash_movement_id FROM supplier_payment')).toEqual([
+    { amount_cents: 50_000, method: 'transfer', reference: 'SPEI 123', cash_movement_id: null },
+  ]);
 });
