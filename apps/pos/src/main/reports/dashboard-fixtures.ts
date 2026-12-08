@@ -19,7 +19,11 @@ export interface SeededSale {
   readonly cashierId?: string;
   readonly sessionId?: string;
   /** The means of payment. The first parts get an even share and the last one the rest. Cash by default. */
-  readonly pay?: readonly ('cash' | 'card' | 'transfer' | 'card_manual')[];
+  readonly pay?: readonly ('cash' | 'card' | 'transfer' | 'card_manual' | 'account')[];
+  /** The customer it was for; a sale on credit needs one. */
+  readonly customerId?: string;
+  /** For a sale captured later for a past day (E1-60): that day as `YYYY-MM-DD` and the moment it counts on. */
+  readonly backdated?: { readonly day: string; readonly at: string };
 }
 
 export interface SeededSaleResult {
@@ -77,6 +81,25 @@ export class DashboardFixture {
     this.#store
       .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, unit_cost_e6, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(uuidV7(), this.#tenantId, productId, type, milli, unitCostE6 ?? null, 'fixture', uuidV7(), new Date().toISOString());
+  }
+
+  /**
+   * Adds a customer, who can buy on credit up to the limit.
+   *
+   * @param name the name
+   * @param creditLimitCents how much they may owe
+   * @returns its id
+   */
+  customer(name: string, creditLimitCents = 1_000_000): string {
+    const id = uuidV7();
+    const moment = new Date().toISOString();
+    this.#store
+      .prepare(
+        `INSERT INTO customer (id, tenant_id, name, search_text, privacy_notice_version, privacy_accepted_at, privacy_recorded_by, revision, created_at, updated_at, credit_limit_cents)
+         VALUES (?, ?, ?, ?, 1, ?, 'fixture', 1, ?, ?, ?)`,
+      )
+      .run(id, this.#tenantId, name, name.toLowerCase(), moment, moment, moment, creditLimitCents);
+    return id;
   }
 
   /**
@@ -266,8 +289,10 @@ export class DashboardFixture {
   #insert(prepared: SeededSaleResult, sale: Omit<SeededSale, 'pay'> & { pay?: SeededSale['pay'] }, sessionId: string, status: string, withPayments = true): void {
     this.#store.transaction((connection) => {
       connection
-        .prepare('INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at, cash_session_id, cashier_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier');
+        .prepare(
+          'INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at, cash_session_id, cashier_id, customer_id, business_day, business_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier', sale.customerId ?? null, sale.backdated?.day ?? null, sale.backdated?.at ?? null);
       for (const [index, line] of sale.lines.entries()) {
         const product = this.#productOf(line.productId);
         const price = line.priceE4 ?? product.price;

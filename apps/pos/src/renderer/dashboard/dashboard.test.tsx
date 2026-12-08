@@ -12,6 +12,7 @@ import type {
   SaveConceptsResult,
   VoidExpenseResult,
 } from '../../shared/expenses';
+import type { DaySale, DaySalesList, DaySalesRequest, DaySalesResult } from '../../shared/day-sales';
 import type { IncomeStatement, StatementResult } from '../../shared/income-statement';
 import { DashboardDialog } from './DashboardDialog';
 
@@ -112,9 +113,59 @@ function apiWith(answer: (request: DashboardRequest) => DashboardResult, exportA
   const getIncomeStatement = vi.fn(() => Promise.resolve<StatementResult>({ status: 'ok', statement: STATEMENT }));
   const exportIncomeStatement = vi.fn(() => Promise.resolve(exportAnswer));
   const exportBusinessReport = vi.fn((_request: BusinessReportRequest) => Promise.resolve(exportAnswer));
-  const api: DashboardApi = { getDashboard, exportDashboard, getIncomeStatement, exportIncomeStatement, exportBusinessReport };
-  return { api, getDashboard, exportDashboard, getIncomeStatement, exportIncomeStatement, exportBusinessReport };
+  const getDaySales = vi.fn((_request: DaySalesRequest) => Promise.resolve<DaySalesResult>({ status: 'ok', list: DAY_LIST }));
+  const exportDaySales = vi.fn((_request: DaySalesRequest, _format: string) => Promise.resolve(exportAnswer));
+  const api: DashboardApi = { getDashboard, exportDashboard, getIncomeStatement, exportIncomeStatement, exportBusinessReport, getDaySales, exportDaySales };
+  return { api, getDashboard, exportDashboard, getIncomeStatement, exportIncomeStatement, exportBusinessReport, getDaySales, exportDaySales };
 }
+
+function daySale(overrides: Partial<DaySale>): DaySale {
+  return {
+    saleId: 'sale-1',
+    folio: 'T1-000001',
+    countedAt: '2026-11-10T16:00:00.000Z',
+    chargedAt: '2026-11-10T16:00:00.000Z',
+    backdatedTo: null,
+    cashierName: 'Mauricio',
+    customerName: null,
+    payments: [{ method: 'cash', amountCents: 11_600 }],
+    lines: [{ name: 'Martillo', unit: 'piece', quantityMilli: 1_000, totalCents: 11_600, returnedMilli: 0 }],
+    totalCents: 11_600,
+    refundedCents: 0,
+    status: 'completed',
+    onCredit: false,
+    counts: true,
+    ticketPrinted: true,
+    ...overrides,
+  };
+}
+
+/** Two sales of the day: the second, by Ana, was cancelled. */
+const DAY_LIST: DaySalesList = {
+  scope: 'business',
+  day: '2026-11-10',
+  sessionOpenedAt: null,
+  sales: [
+    daySale({ saleId: 'sale-2', folio: 'T1-000002', cashierName: 'Ana', totalCents: 23_200, refundedCents: 23_200, status: 'cancelled', counts: false, payments: [{ method: 'card', amountCents: 23_200 }] }),
+    daySale({}),
+  ],
+  totals: {
+    salesCount: 1,
+    salesCents: 11_600,
+    cancelledCount: 1,
+    cancelledCents: 23_200,
+    returnsCount: 0,
+    returnsCents: 0,
+    netCents: 11_600,
+    byMethod: [
+      { method: 'cash', salesCents: 11_600, refundsCents: 0, netCents: 11_600 },
+      { method: 'card', salesCents: 0, refundsCents: 0, netCents: 0 },
+      { method: 'transfer', salesCents: 0, refundsCents: 0, netCents: 0 },
+      { method: 'account', salesCents: 0, refundsCents: 0, netCents: 0 },
+      { method: 'layaway', salesCents: 0, refundsCents: 0, netCents: 0 },
+    ],
+  },
+};
 
 const ok = (summary: DashboardSummary): DashboardResult => ({ status: 'ok', summary });
 
@@ -148,6 +199,78 @@ describe('the search bar of «Resumen» (E1-50)', () => {
     await screen.findByLabelText('Indicadores del periodo');
 
     expect(screen.queryByLabelText('Buscar ticket, producto o código')).toBeNull();
+  });
+});
+
+describe('«Ventas del día» (E1-68)', () => {
+  async function openTab(props: Partial<Parameters<typeof DashboardDialog>[0]> = {}) {
+    const apis = apiWith(() => ok(summaryOf()));
+    render(<DashboardDialog api={apis.api} user={OWNER} onClose={() => undefined} {...props} />);
+    await screen.findByLabelText('Indicadores del periodo');
+    fireEvent.click(screen.getByRole('tab', { name: 'Ventas del día' }));
+    const table = await screen.findByRole('table', { name: 'Ventas del día', hidden: true });
+    return { ...apis, table };
+  }
+
+  it('lists every sale of the day with its ticket, marks the cancelled one and leaves it out of the totals', async () => {
+    const { table, getDaySales } = await openTab();
+
+    expect(getDaySales).toHaveBeenCalledWith(expect.objectContaining({ scope: { kind: 'day', day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) } }));
+    const rows = within(table).getAllByRole('row', { hidden: true }).filter((row) => row.closest('tbody') !== null);
+    expect(rows.map((row) => row.getAttribute('data-status'))).toEqual(['cancelled', 'completed']);
+    expect(rows[0]!.className).toContain('day-sale-void');
+    expect(rows[0]!.textContent).toContain('T1-000002');
+    expect(rows[0]!.textContent).toContain('Cancelada');
+    expect(rows[0]!.textContent).toContain('Ana');
+    expect(rows[1]!.textContent).toContain('Completada');
+    const totals = screen.getByRole('table', { name: 'Totales por forma de pago', hidden: true });
+    expect(within(totals).getByText('Efectivo').closest('tr')!.textContent).toContain('$116.00');
+    expect(screen.getByLabelText('Totales del día').textContent).toContain('1 cancelada(s) por $232.00 ya no cuentan');
+  });
+
+  it('filters by state, cashier, way of payment and text', async () => {
+    const { table } = await openTab();
+    const bodyRows = (): HTMLElement[] => within(table).getAllByRole('row', { hidden: true }).filter((row) => row.closest('tbody') !== null);
+
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'cancelled' } });
+    expect(bodyRows().map((row) => row.getAttribute('data-status'))).toEqual(['cancelled']);
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+    fireEvent.change(screen.getByLabelText('Cajero'), { target: { value: 'Mauricio' } });
+    expect(bodyRows()).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Cajero'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Forma de pago'), { target: { value: 'card' } });
+    expect(bodyRows()[0]!.textContent).toContain('T1-000002');
+    fireEvent.change(screen.getByLabelText('Forma de pago'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Buscar folio, cliente o producto'), { target: { value: '1' } });
+    expect(bodyRows().map((row) => row.textContent?.slice(0, 9))).toEqual(['T1-000001']);
+  });
+
+  it('shows the products of a ticket, reprints it, and hands a sale to the dialogs that cancel or return it', async () => {
+    const printTicket = vi.fn(() => Promise.resolve({ status: 'printed' as const, folio: 'T1-000001' }));
+    const onOpenSale = vi.fn();
+    await openTab({ printTicket, onOpenSale });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver el ticket T1-000001', hidden: true }));
+    expect(screen.getByRole('table', { name: 'Productos del ticket T1-000001', hidden: true }).textContent).toContain('Martillo');
+    fireEvent.click(screen.getByRole('button', { name: 'Reimprimir el ticket T1-000001', hidden: true }));
+    await waitFor(() => expect(printTicket).toHaveBeenCalledWith('sale-1'));
+    expect(await screen.findByText('Ticket T1-000001 reimpreso.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar el ticket T1-000001', hidden: true }));
+    expect(onOpenSale).toHaveBeenCalledWith('T1-000001', 'cancel');
+    fireEvent.click(screen.getByRole('button', { name: 'Devolver del ticket T1-000001', hidden: true }));
+    expect(onOpenSale).toHaveBeenLastCalledWith('T1-000001', 'return');
+    // A cancelled sale cannot be cancelled again.
+    expect(screen.queryByRole('button', { name: 'Cancelar el ticket T1-000002', hidden: true })).toBeNull();
+  });
+
+  it('reads the open session, and saves the list as Excel with F3', async () => {
+    const { getDaySales, exportDaySales } = await openTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Caja abierta' }));
+    await waitFor(() => expect(getDaySales).toHaveBeenLastCalledWith({ scope: { kind: 'session' } }));
+    fireEvent.keyDown(window, { key: 'F3' });
+
+    await waitFor(() => expect(exportDaySales).toHaveBeenCalledWith({ scope: { kind: 'session' } }, 'xlsx'));
   });
 });
 
@@ -312,7 +435,13 @@ describe('the summary for the owner', () => {
 
   it('tells the person when the summary could not be read', async () => {
     const getDashboard = vi.fn(() => Promise.reject(new Error('boom')));
-    render(<DashboardDialog api={{ getDashboard, exportDashboard: vi.fn(), getIncomeStatement: vi.fn(), exportIncomeStatement: vi.fn(), exportBusinessReport: vi.fn() }} user={OWNER} onClose={() => undefined} />);
+    render(
+      <DashboardDialog
+        api={{ getDashboard, exportDashboard: vi.fn(), getIncomeStatement: vi.fn(), exportIncomeStatement: vi.fn(), exportBusinessReport: vi.fn(), getDaySales: vi.fn(), exportDaySales: vi.fn() }}
+        user={OWNER}
+        onClose={() => undefined}
+      />,
+    );
 
     expect((await screen.findByRole('alert')).textContent).toContain('No se pudo leer el resumen');
   });

@@ -234,11 +234,25 @@ export function summarySheets(summary: DashboardSummary, statement: IncomeStatem
   return sheets;
 }
 
-function escapeHtml(text: string): string {
+/**
+ * Escapes text for a page of HTML.
+ *
+ * @param text any text
+ * @returns the text, safe inside HTML
+ */
+export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function table(caption: string, headers: readonly string[], rows: readonly (readonly string[])[]): string {
+/**
+ * Builds a table of the PDF: the first cell of each row is its heading. With no rows, nothing.
+ *
+ * @param caption the title of the table
+ * @param headers the names of the columns
+ * @param rows the rows, as text
+ * @returns the HTML
+ */
+export function table(caption: string, headers: readonly string[], rows: readonly (readonly string[])[]): string {
   if (rows.length === 0) {
     return '';
   }
@@ -350,7 +364,14 @@ export function summaryHtml(summary: DashboardSummary, businessName: string, sta
   return pdfPage('Resumen del negocio', parts.join(''));
 }
 
-function pdfPage(title: string, body: string): string {
+/**
+ * Wraps the body of a PDF in its page, with the styles of every report of «Resumen».
+ *
+ * @param title the title of the document
+ * @param body the HTML of the body
+ * @returns the whole page
+ */
+export function pdfPage(title: string, body: string): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escapeHtml(title)}</title><style>${PDF_STYLES}</style></head><body>${body}</body></html>`;
 }
 

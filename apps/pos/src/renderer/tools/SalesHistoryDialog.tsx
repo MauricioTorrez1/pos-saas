@@ -1,5 +1,5 @@
 import { formatCents } from '@pos-saas/money';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { captureDayLabel } from '../../shared/capture-day';
 import type { PosApi, PrintTicketResult } from '../../shared/pos-api';
@@ -18,6 +18,8 @@ interface SalesHistoryDialogProps {
   /** Called after a sale was cancelled, so the cash of the register is read again. */
   readonly onCancelled: () => void;
   readonly onClose: () => void;
+  /** A folio to search for as the list opens, such as the one chosen in «Ventas del día» (E1-68). */
+  readonly initialSearch?: string;
 }
 
 function stateOf(sale: SaleSummary): { readonly label: string; readonly tone: 'ok' | 'partial' | 'cancelled' } {
@@ -69,10 +71,11 @@ function describeRefusal(result: Exclude<ReturnResult, { status: 'returned' }>):
  * @param props.isOwner whether the owner is signed in; a cashier needs the PIN of the owner
  * @param props.onCancelled called after a sale was cancelled
  * @param props.onClose called when the person closes the list
+ * @param props.initialSearch a folio to search for as the list opens
  * @returns the dialog
  */
-export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onClose }: SalesHistoryDialogProps): ReactElement {
-  const [search, setSearch] = useState('');
+export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onClose, initialSearch = '' }: SalesHistoryDialogProps): ReactElement {
+  const [search, setSearch] = useState(initialSearch);
   const [sales, setSales] = useState<readonly SaleSummary[] | null>(null);
   const [chosen, setChosen] = useState<SaleSummary | null>(null);
   const [reason, setReason] = useState('');
@@ -87,7 +90,9 @@ export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onC
     [toolsApi, setMessage],
   );
 
-  useEffect(() => load(''), [load]);
+  // Only the first search comes from outside; after that the box drives it.
+  const firstSearch = useRef(initialSearch);
+  useEffect(() => load(firstSearch.current), [load]);
 
   const choose = (sale: SaleSummary): void => {
     setChosen(sale);
