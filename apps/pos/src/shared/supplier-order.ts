@@ -2,6 +2,21 @@ import type { Unit } from '@pos-saas/money';
 
 /** The longest name of a supplier. It is the limit of the contract with the core. */
 import type { ReceivedState, ReceivingSheetResult, RecordReceiptRequest, RecordReceiptResult } from './purchase-receipt';
+import type {
+  ApproveCountResult,
+  ChooseProductsRequest,
+  CloseCountRequest,
+  CountReview,
+  CountSheet,
+  DiscardCountResult,
+  LevelSheetLine,
+  OpenCount,
+  SaveCountRequest,
+  SaveCountResult,
+  SetReorderLevelsRequest,
+  SetReorderLevelsResult,
+  StartCountResult,
+} from './cycle-count';
 import type { PayablesReport, PaySupplierRequest, PaySupplierResult, SupplierStatement } from './supplier-payable';
 
 export const MAX_SUPPLIER_NAME_LENGTH = 100;
@@ -497,6 +512,24 @@ export interface PurchasingApi {
   supplierStatement(supplierId: string): Promise<SupplierStatement | null>;
   /** Pays a supplier against one receipt (F2-14). */
   paySupplier(request: PaySupplierRequest): Promise<PaySupplierResult>;
+  /** Starts a blind count of the chosen products (F2-16). */
+  startCount(request: ChooseProductsRequest): Promise<StartCountResult>;
+  /** The counts that are not closed (F2-16). */
+  openCounts(): Promise<OpenCount[]>;
+  /** The sheet of an open count, or null (F2-16). */
+  countSheet(countId: string): Promise<CountSheet | null>;
+  /** Saves what was counted and gives the differences (F2-16). */
+  saveCount(request: SaveCountRequest): Promise<SaveCountResult>;
+  /** The differences of a count, or null (F2-16). */
+  countReview(countId: string): Promise<CountReview | null>;
+  /** Approves a count: its differences become adjustments (F2-16). */
+  approveCount(request: CloseCountRequest): Promise<ApproveCountResult>;
+  /** Closes a count without touching the stock (F2-16). */
+  discardCount(request: CloseCountRequest): Promise<DiscardCountResult>;
+  /** The minimums and maximums of the chosen products (F2-16). */
+  levelSheet(request: ChooseProductsRequest): Promise<LevelSheetLine[]>;
+  /** Saves the levels of several products with one approval (F2-16). */
+  setReorderLevels(request: SetReorderLevelsRequest): Promise<SetReorderLevelsResult>;
 }
 
 /** The names of the channels of the purchase order bridge. */
@@ -526,6 +559,15 @@ export const PURCHASING_CHANNELS = {
   payablesReport: 'purchasing:payables-report',
   supplierStatement: 'purchasing:supplier-statement',
   paySupplier: 'purchasing:pay-supplier',
+  startCount: 'purchasing:start-count',
+  openCounts: 'purchasing:open-counts',
+  countSheet: 'purchasing:count-sheet',
+  saveCount: 'purchasing:save-count',
+  countReview: 'purchasing:count-review',
+  approveCount: 'purchasing:approve-count',
+  discardCount: 'purchasing:discard-count',
+  levelSheet: 'purchasing:level-sheet',
+  setReorderLevels: 'purchasing:set-reorder-levels',
 } as const;
 
 /**

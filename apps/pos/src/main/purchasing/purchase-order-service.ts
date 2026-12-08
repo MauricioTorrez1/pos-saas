@@ -35,6 +35,8 @@ import {
   type SupplierCode,
   type SuggestedOrderRef,
 } from '../../shared/supplier-order';
+import { MAX_COUNT_PRODUCTS, type SetReorderLevelsRequest, type SetReorderLevelsResult } from '../../shared/cycle-count';
+import type { ProductDetail } from '../../shared/product-admin';
 import type { AuditLog } from '../audit/audit-log';
 import type { UserSummary } from '../../shared/auth';
 import type { AuthService } from '../auth/auth-service';
@@ -45,6 +47,13 @@ import type { ProductReader } from '../products/product-reader';
 import { SyncOutbox } from '../sync/sync-outbox';
 import { uuidV7 } from '../uuid-v7';
 import { optionalText, type SupplierService } from './supplier-service';
+
+/** The levels of one product as they are written. */
+interface LevelsToWrite {
+  readonly minimumMilli: number;
+  readonly reorderPointMilli: number | null;
+  readonly maximumMilli: number | null;
+}
 
 /** One unit of any product, in thousandths: what «Pedir más» orders of a product without a reorder level. */
 const MILLI_PER_UNIT = 1000;
@@ -432,31 +441,79 @@ export class PurchaseOrderService {
     if (isRefusal(approval)) {
       return approval;
     }
+    this.#store.transaction(() => this.#writeLevel(product, { minimumMilli: request.minimumMilli, reorderPointMilli, maximumMilli: request.maximumMilli }, user.id, approval.ownerId));
+    return { status: 'saved', candidate: this.#candidate(product.id, null, 'name', null)! };
+  }
+
+  /**
+   * Sets the levels of several products with one approval, in one transaction: each one is audited and sent as
+   * `reorder_level.set` like a single one (F2-16, ADR 0095).
+   *
+   * @param request the levels of each product and the PIN of an owner when a cashier asks
+   * @returns how many were saved, or why nothing was written
+   * @throws Error if nobody is signed in
+   * @throws RangeError if there are none, more than 100, or a level breaks the rules of a single one
+   */
+  setReorderLevels(request: SetReorderLevelsRequest): SetReorderLevelsResult {
+    const user = this.#auth.currentUser();
+    if (user === null) {
+      throw new Error('Setting reorder levels needs a person signed in');
+    }
+    if (request.levels.length === 0 || request.levels.length > MAX_COUNT_PRODUCTS) {
+      throw new RangeError(`Levels are saved for 1 to ${MAX_COUNT_PRODUCTS} products at a time`);
+    }
+    const products: { readonly product: ProductDetail; readonly levels: LevelsToWrite }[] = [];
+    for (const levels of request.levels) {
+      const product = this.#reader.detail(levels.productId);
+      if (product === null) {
+        return { status: 'product_not_found', productId: levels.productId };
+      }
+      assertLevels(levels.minimumMilli, levels.reorderPointMilli, levels.maximumMilli, product.unit);
+      products.push({ product, levels });
+    }
+    const approval = this.#gate.authorize({
+      user,
+      ownerPin: request.ownerPin,
+      deniedAction: 'reorder_level.set_denied',
+      entity: 'product',
+      entityId: products[0]!.product.id,
+      deniedDetail: `tried to set the levels of ${products.length} products`,
+    });
+    if (isRefusal(approval)) {
+      return approval;
+    }
+    this.#store.transaction(() => {
+      for (const { product, levels } of products) {
+        this.#writeLevel(product, levels, user.id, approval.ownerId);
+      }
+    });
+    return { status: 'saved', saved: products.length };
+  }
+
+  #writeLevel(product: ProductDetail, levels: LevelsToWrite, userId: string, ownerId: string): void {
     const previous = this.#levelOf.get(this.#tenantId, product.id) as unknown as LevelRow | undefined;
     const now = new Date().toISOString();
-    this.#store.transaction(() => {
-      this.#upsertLevel.run(this.#tenantId, product.id, request.minimumMilli, reorderPointMilli, request.maximumMilli, now);
-      this.#audit.record({
-        userId: user.id,
-        action: 'reorder_level.set',
-        entity: 'product',
-        entityId: product.id,
-        detail: `${product.name}: minimum ${previous?.minimum_milli ?? 'none'} -> ${request.minimumMilli}, reorder point ${previous?.reorder_point_milli ?? 'none'} -> ${reorderPointMilli ?? 'none'}, maximum ${previous?.maximum_milli ?? 'none'} -> ${request.maximumMilli ?? 'none'} thousandths; approved by ${approval.ownerId}`,
-      });
-      this.#outbox.enqueue(
-        'reorder_level.set',
-        {
-          productId: product.id,
-          minimumMilli: request.minimumMilli,
-          reorderPointMilli,
-          maximumMilli: request.maximumMilli,
-          savedBy: user.id,
-          authorizedBy: approval.ownerId,
-        },
-        now,
-      );
+    const reorderPointMilli = levels.reorderPointMilli;
+    this.#upsertLevel.run(this.#tenantId, product.id, levels.minimumMilli, reorderPointMilli, levels.maximumMilli, now);
+    this.#audit.record({
+      userId,
+      action: 'reorder_level.set',
+      entity: 'product',
+      entityId: product.id,
+      detail: `${product.name}: minimum ${previous?.minimum_milli ?? 'none'} -> ${levels.minimumMilli}, reorder point ${previous?.reorder_point_milli ?? 'none'} -> ${reorderPointMilli ?? 'none'}, maximum ${previous?.maximum_milli ?? 'none'} -> ${levels.maximumMilli ?? 'none'} thousandths; approved by ${ownerId}`,
     });
-    return { status: 'saved', candidate: this.#candidate(product.id, null, 'name', null)! };
+    this.#outbox.enqueue(
+      'reorder_level.set',
+      {
+        productId: product.id,
+        minimumMilli: levels.minimumMilli,
+        reorderPointMilli,
+        maximumMilli: levels.maximumMilli,
+        savedBy: userId,
+        authorizedBy: ownerId,
+      },
+      now,
+    );
   }
 
   /**

@@ -175,6 +175,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** E1-27 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es un conteo cíclico? (2) ¿Qué pasa con ventas durante el conteo? (3) ¿Quién aprueba?
 - **Entrevista:** (1) ¿Cómo tomas una foto consistente de datos? (2) ¿Cómo manejas conteos concurrentes?
+- **Hecho (en revisión, ADR 0095):** «Conteo cíclico» (F6 en «Pedido al proveedor») toma hasta 100 productos por búsqueda, clase A de ventas de 90 días, al azar o lo que está bajo; guarda la existencia al empezar y la hoja es ciega. La revisión muestra diferencia y valor, y marca lo que se movió durante el conteo; al aprobar (dueño o PIN) cada diferencia es un ajuste «Conteo cíclico CC-0001» que viaja como `stock.adjusted`. «Mínimos y máximos» (F7) guarda los niveles de varios productos con una sola aprobación. Sin categorías ni ubicaciones todavía.
 
 ## Hito F2-E: Taller
 

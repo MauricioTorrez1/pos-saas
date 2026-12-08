@@ -1410,4 +1410,60 @@ export const MIGRATIONS: readonly Migration[] = [
       FROM purchase_receipt AS receipt JOIN supplier ON supplier.id = receipt.supplier_id;
     `,
   },
+  {
+    version: 34,
+    name: 'create_cycle_counts',
+    // Cycle counts (F2-16, ADR 0095). A count keeps the stock of each product when it started, so the difference is against
+    // that moment; the count is blind, so the screen never shows it. What was counted can be typed again until the count is
+    // closed; then nothing of it changes. Approving posts the differences as adjustments of the ledger.
+    sql: `
+      CREATE TABLE cycle_count (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        folio INTEGER NOT NULL CHECK (folio >= 1),
+        selection TEXT NOT NULL CHECK (selection IN ('search', 'abc', 'random', 'low_stock')),
+        criteria TEXT CHECK (criteria IS NULL OR length(criteria) BETWEEN 1 AND 100),
+        started_by TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        UNIQUE (tenant_id, folio)
+      ) STRICT;
+
+      CREATE TABLE cycle_count_line (
+        count_id TEXT NOT NULL REFERENCES cycle_count (id),
+        line_number INTEGER NOT NULL CHECK (line_number >= 1),
+        product_id TEXT NOT NULL REFERENCES product (id),
+        expected_milli INTEGER NOT NULL,
+        counted_milli INTEGER CHECK (counted_milli IS NULL OR counted_milli >= 0),
+        counted_at TEXT,
+        PRIMARY KEY (count_id, line_number),
+        UNIQUE (count_id, product_id)
+      ) STRICT;
+
+      CREATE TABLE cycle_count_close (
+        count_id TEXT PRIMARY KEY REFERENCES cycle_count (id),
+        tenant_id TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK (outcome IN ('approved', 'discarded')),
+        adjusted_lines INTEGER NOT NULL CHECK (adjusted_lines >= 0),
+        closed_by TEXT NOT NULL,
+        authorized_by TEXT,
+        closed_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TRIGGER cycle_count_never_changes BEFORE UPDATE ON cycle_count
+      BEGIN SELECT RAISE(ABORT, 'a cycle count never changes'); END;
+      CREATE TRIGGER cycle_count_is_never_deleted BEFORE DELETE ON cycle_count
+      BEGIN SELECT RAISE(ABORT, 'a cycle count is never deleted'); END;
+      CREATE TRIGGER cycle_count_line_keeps_what_it_expected BEFORE UPDATE OF count_id, line_number, product_id, expected_milli ON cycle_count_line
+      BEGIN SELECT RAISE(ABORT, 'a counted line keeps its product and the stock it started with'); END;
+      CREATE TRIGGER cycle_count_line_is_counted_while_open BEFORE UPDATE OF counted_milli, counted_at ON cycle_count_line
+      WHEN EXISTS (SELECT 1 FROM cycle_count_close WHERE count_id = OLD.count_id)
+      BEGIN SELECT RAISE(ABORT, 'a closed cycle count never changes'); END;
+      CREATE TRIGGER cycle_count_line_is_never_deleted BEFORE DELETE ON cycle_count_line
+      BEGIN SELECT RAISE(ABORT, 'a cycle count is never deleted'); END;
+      CREATE TRIGGER cycle_count_close_never_changes BEFORE UPDATE ON cycle_count_close
+      BEGIN SELECT RAISE(ABORT, 'a closed cycle count never changes'); END;
+      CREATE TRIGGER cycle_count_close_is_never_deleted BEFORE DELETE ON cycle_count_close
+      BEGIN SELECT RAISE(ABORT, 'a closed cycle count never changes'); END;
+    `,
+  },
 ];

@@ -83,7 +83,7 @@ async function addSupplierWithTerms(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
 }
 
-test('a product below its minimum becomes a suggested order of its supplier, which is sent, received in part and paid (F2-11 to F2-14)', async ({ userDataDir, launch }) => {
+test('a product below its minimum becomes a suggested order of its supplier, which is sent, received in part, paid and counted (F2-11 to F2-16)', async ({ userDataDir, launch }) => {
   const register = await launch();
   const page = await signInWindow(register);
   const { databasePath } = testSalePaths(userDataDir);
@@ -160,6 +160,22 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
 
+  // A blind count finds 11 hammers where the ledger has 12; the owner approves the difference (F2-16).
+  await page.keyboard.press('F6');
+  await expect(page.getByRole('heading', { name: 'Conteo cíclico' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Buscar' }).fill('martillo');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('heading', { name: 'Contar CC-0001' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Productos a contar' })).not.toContainText('12');
+  await page.getByRole('textbox', { name: `Contado de ${HAMMER_NAME}` }).fill('11');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('heading', { name: 'Revisar CC-0001' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Diferencias del conteo' })).toContainText('−1 pza');
+  await page.keyboard.press('F2');
+  await expect(dialog).toContainText(/CC-0001 quedó aprobado: 1 ajustes por −\$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+
   expect(await readRows(register, databasePath, 'SELECT payment_terms_days, lead_time_days FROM supplier')).toEqual([{ payment_terms_days: 30, lead_time_days: 3 }]);
   expect(await readRows(register, databasePath, 'SELECT quantity_milli, unit_cost_e6, line_total_cents FROM purchase_order_line')).toEqual([
     { quantity_milli: 20_000, unit_cost_e6: 55_000_000, line_total_cents: 110_000 },
@@ -175,6 +191,8 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   ]);
   expect(await readRows(register, databasePath, "SELECT count(*) AS operations FROM sync_outbox WHERE type = 'purchase_receipt.recorded'")).toEqual([{ operations: 1 }]);
   expect(await readRows(register, databasePath, 'SELECT amount_cents, julianday(due_day) - julianday(received_day) AS days FROM supplier_payable')).toEqual([{ amount_cents: 80_388, days: 30 }]);
+  expect(await readRows(register, databasePath, "SELECT quantity_milli FROM stock_movement WHERE type = 'adjustment'")).toEqual([{ quantity_milli: -1_000 }]);
+  expect(await readRows(register, databasePath, "SELECT json_extract(payload, '$.reason') AS reason FROM sync_outbox WHERE type = 'stock.adjusted'")).toEqual([{ reason: 'Conteo cíclico CC-0001' }]);
   expect(await readRows(register, databasePath, 'SELECT amount_cents, method, reference, cash_movement_id FROM supplier_payment')).toEqual([
     { amount_cents: 50_000, method: 'transfer', reference: 'SPEI 123', cash_movement_id: null },
   ]);
