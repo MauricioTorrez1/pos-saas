@@ -1,4 +1,4 @@
--- F2-09 and F2-10: credit for customers and the ledger of what they owe (ADR 0093).
+-- F2-09 and F2-10: credit for customers and the ledger of what they owe (ADR 0094).
 -- The balance of a customer is never stored: it is the sum of an append-only ledger, so entries written by several
 -- registers, even offline, merge without conflicts. A charge adds what a sale left on credit, a payment and a refund
 -- subtract.

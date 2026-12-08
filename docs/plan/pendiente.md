@@ -122,10 +122,10 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 11 de 24 tareas hechas · ⚠️ 13 faltan (55 h)
+✅ 12 de 24 tareas hechas · ⚠️ 12 faltan (52 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
-- ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
+- ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
 - ⚠️ **F2-03 · Complementos de pago** (5 h): una factura a crédito emite complemento al pagarse.
 - ✅ **F2-04 · Clientes y aviso de privacidad** (5 h) _(En revisión)_: se guardan datos fiscales con aviso de privacidad y acceso restringido.
 - ✅ **F2-05 · Historial del cliente** (2 h) _(En revisión)_: se consultan compras y facturas de un cliente.
@@ -223,4 +223,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 102 de 172 tareas hechas (441 h de 771 h) · ⚠️ 70 faltan (330 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 103 de 172 tareas hechas (444 h de 771 h) · ⚠️ 69 faltan (327 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

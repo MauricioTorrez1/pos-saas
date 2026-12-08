@@ -174,7 +174,7 @@ async function start(): Promise<void> {
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
-  // needs the owner (F2-09, ADR 0093). The payments on account and the layaway deposits land in today's drawer.
+  // needs the owner (F2-09, ADR 0094). The payments on account and the layaway deposits land in today's drawer.
   const accounts = new AccountBook(store, LOCAL_TENANT_ID, {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),

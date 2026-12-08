@@ -41,8 +41,8 @@ class BaseModelMigrationTest {
         String latestState = jdbc.queryForObject("""
                 SELECT success::text FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1
                 """, String.class);
-        assertThat(tables).containsExactly("app_user", "audit_log", "branch", "cash_cut", "cash_movement", "cash_session",
-                "account_entry", "credit_note", "customer", "cut_report_delivery", "enrollment_code", "event_publication", "global_invoice", "global_invoice_sale", "invoice", "product", "product_code", "product_code_history", "product_presentation",
+        assertThat(tables).containsExactly("account_entry", "app_user", "audit_log", "branch", "cash_cut", "cash_movement", "cash_session",
+                "credit_note", "customer", "cut_report_delivery", "enrollment_code", "event_publication", "global_invoice", "global_invoice_sale", "invoice", "invoicing_setting", "product", "product_code", "product_code_history", "product_presentation",
                 "product_price_change", "product_price_history", "product_reorder_level", "purchase_order", "purchase_order_line", "purchase_receipt", "purchase_receipt_line", "register", "register_device", "review_resolution", "sale", "sale_line", "sale_payment", "sale_return",
                 "sale_return_line", "sale_return_refund", "stock_movement", "stock_receipt", "supplier", "supplier_product_code", "sync_change", "sync_change_counter", "sync_operation",
                 "tenant", "user_pin");

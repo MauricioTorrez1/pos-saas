@@ -12,3 +12,7 @@ fceda9f72df390c1c2912979821da38f7964d975:apps/pos/src/main/checkout/pending-sale
 3688d8f56e9f294e8494797af64fbc2276185be5:apps/pos/src/shared/payment-plan.test.ts:card-number:163
 3688d8f56e9f294e8494797af64fbc2276185be5:apps/pos/src/shared/payment-plan.test.ts:card-number-dashes:163
 3688d8f56e9f294e8494797af64fbc2276185be5:apps/pos/src/shared/payment-plan.test.ts:card-number-spaces:163
+
+# A made-up card number in a test of the payment on account (F2-10). A later commit of the same change builds it from parts,
+# but the scan reads every commit, so the old one needs this entry.
+406cef8299644c7a31f15a7b7db05ec000ce8eb8:apps/pos/src/main/layaways/accounts-and-layaways.test.ts:card-number-spaces:266

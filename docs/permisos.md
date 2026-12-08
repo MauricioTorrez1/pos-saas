@@ -55,6 +55,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /invoices/credit-notes` | `invoice.issue` | Sí | Sí | — |
 | `GET /invoices/credit-notes/candidates` | `invoice.issue` | Sí | Sí | — |
 | `POST /invoices/credit-notes` | `invoice.issue` | Sí | Sí | — |
+| `GET /invoices/settings` | `invoice.issue` | Sí | Sí | — |
+| `PUT /invoices/settings` | `invoice.settings` | Sí | — | — |
 | `GET /public/self-invoice/challenge` | (public) | Sí | Sí | Sí |
 | `POST /public/self-invoice/lookup` | (public) | Sí | Sí | Sí |
 | `POST /public/self-invoice` | (public) | Sí | Sí | Sí |
@@ -84,6 +86,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `discrepancy.resolve` | Resolver una diferencia o una cuarentena: aplicarla, corregirla o rechazarla con un motivo. Es definitivo y queda en la bitácora con quién y cuándo |
 | `invoice.issue` | Emitir una factura |
 | `invoice.cancel` | Cancelar una factura ante el SAT |
+| `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.role.change` | Cambiar el rol de una persona |
 | `pin.set` | Poner o cambiar el PIN de una persona (el encargado solo el de cajeros y el suyo) |

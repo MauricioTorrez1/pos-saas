@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The ledger of what customers owe (ADR 0093). It only appends: a charge for the part of a sale left on credit, a refund
+ * The ledger of what customers owe (ADR 0094). It only appends: a charge for the part of a sale left on credit, a refund
  * when such a sale comes back, and a payment on account. Each entry is published to the registers, which add up the
  * same entries, so every register sees the balance that the core sees.
  *

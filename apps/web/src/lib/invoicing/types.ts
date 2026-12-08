@@ -168,3 +168,37 @@ export interface InvoiceResult {
   providerInvoiceId: string | null;
   totalCents: number;
 }
+
+/** What the business does with a sale already in a stamped global (ADR 0093). */
+export const SALE_IN_GLOBAL_POLICIES = ['refuse', 'store_only', 'allow'] as const;
+export type SaleInGlobalPolicy = (typeof SALE_IN_GLOBAL_POLICIES)[number];
+
+/** How each policy reads in the settings, in the words of the owner. */
+export const SALE_IN_GLOBAL_POLICY_LABELS: Record<SaleInGlobalPolicy, { title: string; detail: string }> = {
+  refuse: {
+    title: 'No facturarla aparte',
+    detail: 'Nadie la factura: se explica al cliente que la venta ya va en la factura global.',
+  },
+  store_only: {
+    title: 'Solo en la tienda (recomendado)',
+    detail:
+      'El panel la factura y marca la global para cancelarla con motivo 04 y emitirla de nuevo; el portal de autofactura manda al cliente a la tienda.',
+  },
+  allow: {
+    title: 'También en el portal',
+    detail: 'El cliente la factura solo en el portal y la global queda marcada igual. Una global que se está timbrando siempre espera.',
+  },
+};
+
+/** The invoicing settings of the business, as the core answers them. */
+export interface InvoicingSettingsView {
+  saleInGlobalPolicy: SaleInGlobalPolicy;
+}
+
+/** What the settings form shows after saving. */
+export interface SettingsActionState {
+  saved: SaleInGlobalPolicy | null;
+  error: string | null;
+}
+
+export const EMPTY_SETTINGS_STATE: SettingsActionState = { saved: null, error: null };

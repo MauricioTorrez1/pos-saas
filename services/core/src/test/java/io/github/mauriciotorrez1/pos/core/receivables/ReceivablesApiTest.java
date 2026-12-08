@@ -28,7 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The accounts of customers through the real API, real Keycloak tokens and a real PostgreSQL (F2-08, F2-09, F2-10,
- * ADR 0093): the credit limit only the owner sets, the charges that sales on credit write, the payments and refunds,
+ * ADR 0094): the credit limit only the owner sets, the charges that sales on credit write, the payments and refunds,
  * the audit of a balance above the limit, the aging buckets, the statement, the isolation between businesses and the
  * append-only ledger.
  */

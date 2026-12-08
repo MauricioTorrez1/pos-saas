@@ -1351,7 +1351,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 33,
     name: 'create_customer_accounts_and_layaways',
-    // F2-08, F2-09 and F2-10 (ADR 0093). What a customer owes is never stored: it is the sum of the append-only ledger
+    // F2-08, F2-09 and F2-10 (ADR 0094). What a customer owes is never stored: it is the sum of the append-only ledger
     // `account_entry`, which also holds the entries other registers wrote and the core sent down. A sale part paid with
     // `account` writes its charge in the same transaction through a trigger, so one never exists without the other; a
     // refund to the account does the same. A layaway reserves goods apart from the stock ledger: the goods stay in the

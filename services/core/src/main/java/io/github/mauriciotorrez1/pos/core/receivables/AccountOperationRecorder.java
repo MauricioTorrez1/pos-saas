@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Stores the payments on account that a register collected (F2-10, ADR 0093). The schema already checked the shape; a
+ * Stores the payments on account that a register collected (F2-10, ADR 0094). The schema already checked the shape; a
  * payment for a customer the core does not know goes to quarantine, because the customer always reaches the core first.
  */
 @Component

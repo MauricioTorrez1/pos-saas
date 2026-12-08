@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import io.github.mauriciotorrez1.pos.core.CoreApplication;
 import io.github.mauriciotorrez1.pos.db.PostgresTestConfiguration;
@@ -252,6 +253,51 @@ class GlobalInvoiceTest {
     }
 
     @Test
+    void aBusinessThatRefusesKeepsASaleInAStampedGlobalFromBeingInvoicedApart() throws Exception {
+        UUID inGlobal = seedSale(tenant, OCTOBER_3, 11600, false);
+        issue(tenant, "owner", request("monthly", "2026-10-01", null));
+        UUID global = admin.queryForObject("SELECT id FROM global_invoice WHERE tenant_id = ?", UUID.class, tenant);
+        UUID notInGlobal = seedSale(tenant, LocalDate.of(2026, 11, 3), 11600, false);
+        UUID alreadyInvoiced = seedSale(tenant, LocalDate.of(2026, 11, 4), 11600, false);
+        stampIndividually(tenant, alreadyInvoiced);
+        assertThat(changeSettings(tenant, "owner", "refuse").getResponse().getStatus()).isEqualTo(200);
+        int draftsBefore = provider.drafts.size();
+
+        MvcResult refused = invoice(tenant, inGlobal);
+        MvcResult outside = invoice(tenant, notInGlobal);
+        MvcResult duplicate = invoice(tenant, alreadyInvoiced);
+
+        assertThat(refused.getResponse().getStatus()).isEqualTo(422);
+        assertThat(refused.getResponse().getContentAsString()).contains("sale_in_global").contains(global.toString());
+        assertThat(admin.queryForObject("SELECT count(*) FROM invoice WHERE sale_id = ?", Long.class, inGlobal)).isZero();
+        assertThat(outside.getResponse().getStatus()).isEqualTo(201);
+        assertThat(duplicate.getResponse().getStatus()).isEqualTo(409);
+        assertThat(provider.drafts).hasSize(draftsBefore + 1);
+    }
+
+    @Test
+    void settingsDefaultToTheStoreOnlyTheOwnerChangesThemAndEveryChangeIsAudited() throws Exception {
+        assertThat(settings(tenant, "manager").get("saleInGlobalPolicy").asString()).isEqualTo("store_only");
+        assertThat(changeSettings(tenant, "manager", "allow").getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(get("/invoices/settings").with(token(tenant, "cashier"))).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
+        MvcResult unknown = changeSettings(tenant, "owner", "sometimes");
+        assertThat(unknown.getResponse().getStatus()).isEqualTo(422);
+        assertThat(unknown.getResponse().getContentAsString()).contains("invalid_setting");
+
+        assertThat(changeSettings(tenant, "owner", "allow").getResponse().getContentAsString()).contains("\"allow\"");
+        changeSettings(tenant, "owner", "allow");
+
+        assertThat(settings(tenant, "manager").get("saleInGlobalPolicy").asString()).isEqualTo("allow");
+        assertThat(settings(otherTenant, "owner").get("saleInGlobalPolicy").asString()).isEqualTo("store_only");
+        assertThat(admin.queryForList("""
+                SELECT old_value->>'saleInGlobalPolicy' || '>' || (new_value->>'saleInGlobalPolicy') FROM audit_log
+                WHERE tenant_id = ? AND action = 'invoicing.settings.changed'""", String.class, tenant))
+                .containsExactly("store_only>allow");
+        assertThat(count("invoicing_setting", otherTenant)).isZero();
+    }
+
+    @Test
     void aSaleInAGlobalBeingStampedWaitsForIt() throws Exception {
         UUID sale = seedSale(tenant, OCTOBER_3, 11600, false);
         UUID global = insertGlobal(tenant, "04", LocalDate.of(2026, 10, 1), "pending");
@@ -291,6 +337,22 @@ class GlobalInvoiceTest {
     private MvcResult issue(UUID business, String role, ObjectNode body) throws Exception {
         return mvc.perform(post("/invoices/global").with(token(business, role)).contentType(MediaType.APPLICATION_JSON)
                 .content(body.toString())).andReturn();
+    }
+
+    private MvcResult invoice(UUID business, UUID sale) throws Exception {
+        return mvc.perform(post("/invoices").with(token(business, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content(individualBody(sale).toString())).andReturn();
+    }
+
+    private JsonNode settings(UUID business, String role) throws Exception {
+        MvcResult result = mvc.perform(get("/invoices/settings").with(token(business, role))).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        return JSON.readTree(result.getResponse().getContentAsString());
+    }
+
+    private MvcResult changeSettings(UUID business, String role, String policy) throws Exception {
+        return mvc.perform(put("/invoices/settings").with(token(business, role)).contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.createObjectNode().put("saleInGlobalPolicy", policy).toString())).andReturn();
     }
 
     private static ObjectNode request(String periodicity, String day, Integer expectedSaleCount) {

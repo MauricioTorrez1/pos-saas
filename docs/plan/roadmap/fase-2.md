@@ -9,7 +9,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Conceptos:** [Next.js], [Facturas en Facturapi]
 - **Claude / tú:** en modo automático Claude escribe la página pública `/factura` del panel, el código y el QR del ticket, los endpoints públicos del núcleo y las pruebas. Tú configuras la dirección del portal en el diseño del ticket y revisas el plazo y el aviso de privacidad con el contador.
 - **Pruebas:** JUnit con PostgreSQL real (código igual en Java y SQL, búsqueda sin negocio solo del código pedido, timbrado y descarga, total equivocado igual que código inexistente, bloqueo por código, reto gastado, mismo RFC idempotente, fuera de plazo y en global); Vitest del RFC y la pantalla; Playwright del QR al PDF y del RFC inválido.
-- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0092: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
+- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0091: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
 - **Depende de:** E1-31 · **Estimación:** 6 h
 - **Autoevaluación:** (1) ¿Cómo evitas que alguien adivine folios? (2) ¿Qué datos fiscales pides? (3) ¿Hasta cuándo se puede facturar?
 - **Entrevista:** (1) ¿Cómo proteges una página pública sin login? (2) ¿Qué es el rate limiting?
@@ -17,9 +17,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ### F2-02 · Autofactura de una venta en global
 - **Objetivo:** el sistema aplica el tratamiento validado con el contador.
 - **Conceptos:** [Referencia de Facturapi]
-- **Claude / tú:** Claude prepara casos. Tú escribes la regla que apruebe el contador.
-- **Pruebas:** venta en global, sin global y ya facturada.
-- **Criterios:** una venta no queda facturada dos veces.
+- **Claude / tú:** en modo automático Claude escribe el ajuste por negocio (`refuse`, `store_only` por omisión, `allow`), su sección en el panel y las pruebas. Tú eliges el valor con el contador.
+- **Pruebas:** JUnit con PostgreSQL real (venta en global timbrada con cada ajuste en el panel y en el portal, global que se timbra, venta sin global y ya facturada, solo el dueño cambia el ajuste, bitácora y aislamiento entre negocios); unitaria de la regla por canal; Vitest del formulario y del cliente.
+- **Criterios:** una venta no queda facturada dos veces y el ADR 0093: el ajuste se decide dentro del candado de facturación.
+- **Hecho (en revisión, ADR 0093):** por omisión el panel factura y marca la global para motivo 04, y el portal manda al cliente a la tienda.
 - **Depende de:** F2-01, E1-32 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué estados tiene `invoice_state`? (2) ¿Quién valida la regla? (3) ¿Qué pasa si cambia la norma?
 - **Entrevista:** (1) ¿Cómo codificas reglas fiscales cambiantes? (2) ¿Cómo pruebas reglas de negocio con fechas?
@@ -79,7 +80,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Copiar o referenciar datos? (2) ¿Cómo modelas documentos con vigencia?
 
 ### F2-08 · Apartados
-- **Objetivo:** un anticipo reserva mercancía y registra el saldo. Hecho en modo automático (ADR 0093): el apartado vive en la caja, reserva aparte del libro de inventario («Apartado» y «Disponible» en el kardex) y se vuelve venta al entregarse.
+- **Objetivo:** un anticipo reserva mercancía y registra el saldo. Hecho en modo automático (ADR 0094): el apartado vive en la caja, reserva aparte del libro de inventario («Apartado» y «Disponible» en el kardex) y se vuelve venta al entregarse.
 - **Conceptos:** [Transacciones en Spring], [Reserva contra movimiento], [Reconocer el ingreso al entregar]
 - **Claude / tú:** en modo automático Claude escribe la migración, el libro de apartados, las pantallas y las pruebas. Tú pruebas en la tienda apartar, abonar, entregar, cancelar y extender.
 - **Pruebas:** Vitest de anticipo mínimo, reserva sin movimiento, vencimiento, extensión con PIN, cancelación con retención y entrega como venta; Playwright de apartado y entrega.
@@ -89,9 +90,9 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Cómo evitas sobrevender con reservas? (2) ¿Bloqueo optimista o pesimista?
 
 ### F2-09 · Crédito y límite
-- **Objetivo:** se vende a crédito sin rebasar el límite. Hecho en modo automático (ADR 0093): límite por cliente puesto por el dueño, cargo escrito por un disparador junto con el pago, y PIN del dueño para pasar el límite o vender con un saldo que puede estar viejo.
+- **Objetivo:** se vende a crédito sin rebasar el límite. Hecho en modo automático (ADR 0094): límite por cliente puesto por el dueño, cargo escrito por un disparador junto con el pago, y PIN del dueño para pasar el límite o vender con un saldo que puede estar viejo.
 - **Conceptos:** [Niveles de aislamiento], [Libro de solo agregar], [Riesgo aceptado sin internet]
-- **Claude / tú:** en modo automático Claude escribe la regla, la migración V24, el módulo `receivables` y las pantallas. Tú pruebas en la tienda una venta a crédito y una que pasa el límite.
+- **Claude / tú:** en modo automático Claude escribe la regla, la migración V25, el módulo `receivables` y las pantallas. Tú pruebas en la tienda una venta a crédito y una que pasa el límite.
 - **Pruebas:** JUnit con Testcontainers (límite exacto, dos cajas a la vez, RLS, cuarentena sin cliente, idempotencia); Vitest de la regla y del cobro; Playwright de venta a crédito.
 - **Criterios:** cumple RF-048; sin internet y con núcleo, el crédito pide el PIN del dueño (el riesgo con varias cajas queda escrito en el ADR).
 - **Depende de:** F2-04 · **Estimación:** 6 h
@@ -99,7 +100,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Qué nivel de aislamiento usarías? (2) ¿Qué es una lectura fantasma?
 
 ### F2-10 · Abonos y cuentas por cobrar
-- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos. Hecho en modo automático (ADR 0093): abonos en efectivo, transferencia o tarjeta tecleada que cuentan en el corte, antigüedad 0–30, 31–60, 61–90 y más de 90 días con el abono aplicado a lo más viejo, y estado de cuenta impreso en la caja y para PDF en el panel.
+- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos. Hecho en modo automático (ADR 0094): abonos en efectivo, transferencia o tarjeta tecleada que cuentan en el corte, antigüedad 0–30, 31–60, 61–90 y más de 90 días con el abono aplicado a lo más viejo, y estado de cuenta impreso en la caja y para PDF en el panel.
 - **Conceptos:** [Agregaciones SQL], [FIFO], [Sumas acumuladas]
 - **Claude / tú:** en modo automático Claude escribe la aplicación, el reporte y las pantallas. Tú pruebas en la tienda un abono y el estado de cuenta impreso.
 - **Pruebas:** abono parcial, abono que pasaría el saldo (se rechaza), antigüedad con bordes de 30, 60 y 90 días, estado de cuenta por periodo; Playwright de abono.

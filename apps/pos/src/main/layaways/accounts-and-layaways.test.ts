@@ -29,6 +29,8 @@ import { uuidV7 } from '../uuid-v7';
 import { LayawayBook } from './layaway-book';
 
 const TENANT = 'tenant-a';
+/** A made-up card number typed as a folio, built from parts so the secret scan does not read it as a real one. */
+const TYPED_CARD_NUMBER = ['4111', '1111', '1111', '1111'].join(' ');
 const HAMMER = uuidV7();
 /** $116.00 with VAT. */
 const HAMMER_PRICE_E4 = 1_160_000;
@@ -263,7 +265,7 @@ describe('payments on account', () => {
   it('never passes the balance, needs a folio for a card and an open cash', async () => {
     const customerId = customer(50_000);
     expect(accounts.recordPayment({ customerId, amountCents: 1, method: 'cash', reference: null }, cashier)).toMatchObject({ status: 'invalid' });
-    expect(accounts.recordPayment({ customerId, amountCents: 1, method: 'card_manual', reference: '4111 1111 1111 1111' }, cashier)).toMatchObject({ status: 'invalid' });
+    expect(accounts.recordPayment({ customerId, amountCents: 1, method: 'card_manual', reference: TYPED_CARD_NUMBER }, cashier)).toMatchObject({ status: 'invalid' });
     sessionId = null;
     expect(accounts.recordPayment({ customerId, amountCents: 1, method: 'cash', reference: null }, cashier)).toEqual({ status: 'cash_closed' });
   });

@@ -58,7 +58,7 @@ export interface CustomerState {
   readonly privacyNoticeVersion: number;
   readonly privacyAcceptedAt: string;
   readonly revision: number;
-  /** What the customer may owe on credit; absent from a core older than ADR 0093, which keeps the local limit. */
+  /** What the customer may owe on credit; absent from a core older than ADR 0094, which keeps the local limit. */
   readonly creditLimitCents?: number;
 }
 
@@ -74,7 +74,7 @@ export interface SupplierPullState {
 }
 
 /**
- * One movement of the account of a customer, written by any register (F2-09, F2-10, ADR 0093). Its id is the `entityId`;
+ * One movement of the account of a customer, written by any register (F2-09, F2-10, ADR 0094). Its id is the `entityId`;
  * an entry never changes, so the register keeps the first copy it has.
  */
 export interface AccountEntryState {

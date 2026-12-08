@@ -19,7 +19,7 @@ interface OwnerQuestion {
 }
 
 /**
- * Says why a part on credit was not let through (F2-09, ADR 0093).
+ * Says why a part on credit was not let through (F2-09, ADR 0094).
  *
  * @param refusal the answer of the register
  * @returns the message for the cashier

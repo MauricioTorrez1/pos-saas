@@ -58,7 +58,7 @@ export interface Customer {
   readonly privacyNoticeVersion: number;
   readonly privacyAcceptedAt: string;
   readonly revision: number;
-  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0093). */
+  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0094). */
   readonly creditLimitCents: number;
 }
 

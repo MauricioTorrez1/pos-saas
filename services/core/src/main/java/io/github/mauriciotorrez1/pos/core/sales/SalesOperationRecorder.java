@@ -30,7 +30,7 @@ class SalesOperationRecorder implements OperationRecorder {
 
     private static final String SALE_COMPLETED = "sale.completed";
     private static final String RETURN_REGISTERED = "return.registered";
-    /** The part of a sale left on the customer's credit (ADR 0093). */
+    /** The part of a sale left on the customer's credit (ADR 0094). */
     private static final String ACCOUNT = "account";
     /** The zone the register reads its days in (ADR 0060). A sale without a business date counts on its local day. */
     static final ZoneId REGISTER_ZONE = ZoneId.of("America/Mexico_City");
@@ -91,7 +91,7 @@ class SalesOperationRecorder implements OperationRecorder {
                     Payload.uuid(payment, "id"), saleId, Payload.text(payment, "method"),
                     Payload.number(payment, "amountCents"), Payload.nullableText(payment, "reference"));
             if (ACCOUNT.equals(Payload.text(payment, "method"))) {
-                // The part left on credit becomes a charge in the same transaction (ADR 0093).
+                // The part left on credit becomes a charge in the same transaction (ADR 0094).
                 chargeToAccount(saleId, Payload.nullableUuid(sale, "customerId"), Payload.uuid(payment, "id"),
                         Payload.number(payment, "amountCents"), completedAt.toInstant(), Payload.nullableUuid(sale, "cashierId"));
             }

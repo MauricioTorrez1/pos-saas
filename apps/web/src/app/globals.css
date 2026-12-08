@@ -705,6 +705,17 @@ textarea[aria-invalid='true'] {
   gap: 0.5rem;
   cursor: pointer;
 }
+/* One option of a radio group with its explanation (invoicing settings, ADR 0093). */
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.choice input {
+  margin-top: 0.3rem;
+}
 
 /* Receivables (F2-10): a customer over their limit, and a statement that prints without the controls of the panel. */
 .badge--danger {

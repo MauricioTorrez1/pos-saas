@@ -28,6 +28,8 @@ public enum Permission {
     INVOICE_ISSUE("invoice.issue", Role.OWNER, Role.MANAGER),
     /** Cancel an invoice before the tax authority. */
     INVOICE_CANCEL("invoice.cancel", Role.OWNER),
+    /** Change the invoicing settings of the business, which decide a fiscal rule (ADR 0093). */
+    INVOICE_SETTINGS("invoice.settings", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */
@@ -48,7 +50,7 @@ public enum Permission {
     CUSTOMER_PRIVATE_READ("customer.private.read", Role.OWNER, Role.MANAGER),
     /** Erase the personal data of a customer who asked for it (LFPDPPP). It cannot be undone. */
     CUSTOMER_ERASE("customer.erase", Role.OWNER),
-    /** Set what a customer may owe on credit (F2-09, ADR 0093). */
+    /** Set what a customer may owe on credit (F2-09, ADR 0094). */
     CUSTOMER_CREDIT("customer.credit", Role.OWNER),
     /** Read the aging of balances and the statement of a customer (F2-10). */
     RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER);

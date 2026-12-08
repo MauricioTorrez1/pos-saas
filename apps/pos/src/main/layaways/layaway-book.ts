@@ -85,7 +85,7 @@ export interface LayawayBookDependencies {
 }
 
 /**
- * The layaways of this register (F2-08, ADR 0093). A layaway keeps the goods for a customer who pays them over time. It is
+ * The layaways of this register (F2-08, ADR 0094). A layaway keeps the goods for a customer who pays them over time. It is
  * a document of its own, apart from the stock ledger: the goods stay in the store, so nothing moves until the pickup, which
  * is an ordinary sale paid with `layaway`. The money of each payment and refund is counted in the cut of its cash session.
  */

@@ -1,4 +1,4 @@
-/** What a customer owes by age, in cents (F2-10, ADR 0093). */
+/** What a customer owes by age, in cents (F2-10, ADR 0094). */
 export interface Buckets {
   upTo30Cents: number;
   upTo60Cents: number;

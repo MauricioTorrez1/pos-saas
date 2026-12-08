@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand';
 
-/** Frame of the receivables. The proxy already let in only the owner and the manager (ADR 0093). */
+/** Frame of the receivables. The proxy already let in only the owner and the manager (ADR 0094). */
 export default function ReceivablesLayout({ children }: { children: ReactNode }) {
   return (
     <>
