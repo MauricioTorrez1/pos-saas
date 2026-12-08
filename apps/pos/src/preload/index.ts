@@ -89,6 +89,9 @@ const purchasingApi: PurchasingApi = {
   createSuggestedOrders: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.createSuggestedOrders, request),
   receivingSheet: (orderId) => ipcRenderer.invoke(PURCHASING_CHANNELS.receivingSheet, orderId),
   recordReceipt: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.recordReceipt, request),
+  payablesReport: () => ipcRenderer.invoke(PURCHASING_CHANNELS.payablesReport),
+  supplierStatement: (supplierId) => ipcRenderer.invoke(PURCHASING_CHANNELS.supplierStatement, supplierId),
+  paySupplier: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.paySupplier, request),
 };
 
 /** The log of what customers ask for and the store does not carry (E1-49). */

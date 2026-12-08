@@ -265,6 +265,92 @@ class PurchasingReceptionTest {
         assertThat(seenByApplication(otherTenant, "purchase_receipt_line")).isZero();
     }
 
+    @Test
+    void aReceiptOpensWhatItOwesAndPaymentsLowerItButNeverBelowZero() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, null)));
+        UUID orderId = Uuid7.next();
+        push(tenant, op("purchase_order.sent", order(orderId, 7, 50_000_000L, 10_000)));
+        UUID receiptId = Uuid7.next();
+        ObjectNode receipt = receipt(receiptId, orderId, 1, 10_000, 50_000_000L);
+
+        // The receipt and what it leaves owed travel in one batch, in that order.
+        assertThat(statuses(push(tenant, op("purchase_receipt.recorded", receipt), op("supplier_payable.opened", payable(receiptId, 58_000)))))
+                .containsExactly("accepted", "accepted");
+        assertThat(admin.queryForMap("SELECT amount_cents, due_day::text FROM supplier_payable WHERE tenant_id = ?", tenant))
+                .containsEntry("amount_cents", 58_000L).containsEntry("due_day", "2027-01-04");
+
+        assertThat(statuses(push(tenant, op("supplier_payment.recorded", payment(receiptId, 50_000, true))))).containsExactly("accepted");
+        // Above the 80.00 left, so it waits for review and nothing is stored.
+        assertThat(statuses(push(tenant, op("supplier_payment.recorded", payment(receiptId, 8_001, false))))).containsExactly("quarantined");
+        assertThat(statuses(push(tenant, op("supplier_payment.recorded", payment(receiptId, 8_000, false))))).containsExactly("accepted");
+        assertThat(admin.queryForObject("SELECT sum(amount_cents) FROM supplier_payment WHERE tenant_id = ?", Long.class, tenant)).isEqualTo(58_000L);
+        assertThat(admin.queryForObject("SELECT count(*) FROM audit_log WHERE tenant_id = ? AND action = 'supplier_payment.record'", Integer.class, tenant))
+                .isEqualTo(2);
+        assertThat(statuses(push(tenant, op("supplier_payable.opened", payable(receiptId, 58_000))))).containsExactly("quarantined");
+        try {
+            admin.update("UPDATE supplier_payment SET amount_cents = 1");
+            throw new AssertionError("A payment accepted an edit");
+        } catch (org.springframework.dao.DataAccessException expected) {
+            assertThat(expected.getMostSpecificCause().getMessage()).contains("append-only");
+        }
+    }
+
+    @Test
+    void aPayableOfAnUnknownReceiptOrAPaymentOfAnUnknownPayableIsKeptForReview() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, null)));
+        UUID receiptId = Uuid7.next();
+
+        assertThat(statuses(push(tenant, op("supplier_payable.opened", payable(receiptId, 1_000))))).containsExactly("quarantined");
+        assertThat(statuses(push(tenant, op("supplier_payment.recorded", payment(receiptId, 1_000, false))))).containsExactly("quarantined");
+        assertThat(count("supplier_payable", tenant)).isZero();
+        assertThat(count("supplier_payment", tenant)).isZero();
+    }
+
+    @Test
+    void businessesNeverSeeEachOthersPayablesOrPayments() throws Exception {
+        push(tenant, op("supplier.upserted", supplier(supplier, "Ferretera del Centro", 1, 30, null)));
+        UUID orderId = Uuid7.next();
+        push(tenant, op("purchase_order.sent", order(orderId, 7, 50_000_000L, 10_000)));
+        UUID receiptId = Uuid7.next();
+        push(tenant, op("purchase_receipt.recorded", receipt(receiptId, orderId, 1, 10_000, 50_000_000L)),
+                op("supplier_payable.opened", payable(receiptId, 58_000)), op("supplier_payment.recorded", payment(receiptId, 1_000, false)));
+
+        assertThat(seenByApplication(tenant, "supplier_payable")).isOne();
+        assertThat(seenByApplication(tenant, "supplier_payment")).isOne();
+        assertThat(seenByApplication(otherTenant, "supplier_payable")).isZero();
+        assertThat(seenByApplication(otherTenant, "supplier_payment")).isZero();
+    }
+
+    private ObjectNode payable(UUID receiptId, long amountCents) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("receiptId", receiptId.toString());
+        payload.put("supplierId", supplier.toString());
+        payload.put("amountCents", amountCents);
+        payload.put("receivedDay", "2026-12-05");
+        payload.put("dueDay", "2027-01-04");
+        return payload;
+    }
+
+    private ObjectNode payment(UUID receiptId, long amountCents, boolean inCash) {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("paymentId", Uuid7.next().toString());
+        payload.put("receiptId", receiptId.toString());
+        payload.put("supplierId", supplier.toString());
+        payload.put("amountCents", amountCents);
+        payload.put("method", inCash ? "cash" : "transfer");
+        if (inCash) {
+            payload.putNull("reference");
+            payload.put("cashMovementId", Uuid7.next().toString());
+        } else {
+            payload.put("reference", "SPEI 123");
+            payload.putNull("cashMovementId");
+        }
+        payload.put("paidBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        payload.put("paidAt", OCCURRED_AT);
+        return payload;
+    }
+
     private ObjectNode receipt(UUID receiptId, UUID orderId, int orderLineNumber, long quantityMilli, long unitCostE6) {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("receiptId", receiptId.toString());
