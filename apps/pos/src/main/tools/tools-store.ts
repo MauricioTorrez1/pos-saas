@@ -9,11 +9,13 @@ import {
   type Keymap,
   type TicketDesign,
 } from '../../shared/register-tools';
+import { DEFAULT_CUT_TICKET_SETTINGS, isCutTicketSettings, type CutTicketSettings } from '../../shared/cut-ticket';
 import type { LocalStore } from '../local-store/local-store';
 
 const KEYMAP_SETTING = 'keymap';
 const TICKET_DESIGN_SETTING = 'ticket_design';
 const PRINTER_SETTING = 'printer_share';
+const CUT_TICKET_SETTING = 'cut_ticket';
 
 /**
  * Keeps what the owner tunes at the register: the keys, the look of the ticket, and the printer. Each one is a row of
@@ -82,6 +84,18 @@ export class ToolsStore {
   /** @param share the path of the shared printer, or an empty text for none */
   savePrinterShare(share: string): void {
     this.#writeText(PRINTER_SETTING, share);
+  }
+
+  /** @returns how the cut ticket prints (E1-69); a setting saved by an older version takes the defaults it lacks */
+  cutTicketSettings(): CutTicketSettings {
+    const saved = this.#readJson(CUT_TICKET_SETTING);
+    const merged = typeof saved === 'object' && saved !== null ? { ...DEFAULT_CUT_TICKET_SETTINGS, ...saved } : DEFAULT_CUT_TICKET_SETTINGS;
+    return isCutTicketSettings(merged) ? { printPolicy: merged.printPolicy, version: merged.version, cashierSeesProfit: merged.cashierSeesProfit } : DEFAULT_CUT_TICKET_SETTINGS;
+  }
+
+  /** @param settings how the cut ticket prints, already checked */
+  saveCutTicketSettings(settings: CutTicketSettings): void {
+    this.#writeText(CUT_TICKET_SETTING, JSON.stringify(settings));
   }
 
   #readJson(name: string): unknown {

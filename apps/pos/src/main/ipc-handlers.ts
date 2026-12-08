@@ -62,6 +62,7 @@ import { registerCatalogExportHandlers } from './catalog-export/catalog-export-i
 import type { CatalogExporter } from './catalog-export/catalog-exporter';
 import { registerMissingItemsHandlers, type MissingItemsServices } from './missing/missing-items-ipc';
 import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
+import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
 import type { CustomerBook } from './customers/customer-book';
 import { registerCustomerHandlers } from './customers/customers-ipc';
 import { registerAccountHandlers, type AccountServices } from './layaways/accounts-ipc';
@@ -107,6 +108,8 @@ export interface IpcServices {
   readonly expenses: ExpenseBook;
   /** Saves the illustrated report of the business as a PDF (E1-57). */
   readonly reportExporter: Pick<ReportExporter, 'export'>;
+  /** The ticket of each cash cut (E1-69); absent in tests that do not use it. */
+  readonly cutTicket?: CutTicketServices;
 }
 
 /** Nobody is signed in, or the person signed in may not do this. The screen should have shown the sign-in first. */
@@ -136,7 +139,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -260,4 +263,7 @@ export function registerIpcHandlers(
   }
   registerSupplierCatalogHandlers(answerSignedIn, (message) => new NotAllowedError(message), supplierCatalog);
   registerCatalogExportHandlers(answerSignedIn, catalogExporter);
+  if (cutTicket !== undefined) {
+    registerCutTicketHandlers(answerSignedIn, (message) => new NotAllowedError(message), cutTicket);
+  }
 }

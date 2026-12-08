@@ -10,7 +10,7 @@ import { EscPosBuilder } from './escpos';
 export const TICKET_COLUMNS = 48;
 
 /** The code of this register in the folio, until F0-15 registers each register with the server. */
-const PROVISIONAL_REGISTER_CODE = 'T1';
+export const PROVISIONAL_REGISTER_CODE = 'T1';
 const FOLIO_DIGITS = 6;
 const MILLI_PER_UNIT = 1000;
 const QUANTITY_DECIMALS = 3;
