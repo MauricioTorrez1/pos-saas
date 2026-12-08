@@ -47,6 +47,7 @@ function summaryOf(overrides: Partial<DashboardSummary> = {}): DashboardSummary 
     totals: TOTALS,
     previousTotals: { ...TOTALS, totalCents: 25_247, salesCount: 0 },
     cancellations: { count: 1, totalCents: 11_600 },
+    cancelledSales: { count: 0, totalCents: 0 },
     paymentKinds: [
       { kind: 'cash', salesCount: 1, totalCents: 23_200 },
       { kind: 'card', salesCount: 0, totalCents: 0 },

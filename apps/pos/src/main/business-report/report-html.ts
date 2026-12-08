@@ -347,11 +347,12 @@ function inventorySection(summary: DashboardSummary): string {
 }
 
 function returnsSection(summary: DashboardSummary): string {
-  const { totals, previousTotals, cancellations } = summary;
-  return `<section><h2>Devoluciones y cancelaciones</h2><p class="lead">Lo que regresó el cliente después de pagar, y las ventas que se cancelaron antes de cobrarse.</p>${tiles([
+  const { totals, previousTotals, cancellations, cancelledSales } = summary;
+  return `<section><h2>Devoluciones y cancelaciones</h2><p class="lead">Lo que regresó el cliente después de pagar, las ventas cobradas que se cancelaron completas y los cobros que no se terminaron.</p>${tiles([
     { name: 'Devoluciones', value: String(totals.returnsCount), change: compared(totals, previousTotals, (t) => t.returnsCount, false) },
     { name: 'Monto devuelto', value: pesosLabel(totals.returnsCents), change: compared(totals, previousTotals, (t) => t.returnsCents, false) },
-    { name: 'Cancelaciones', value: `${String(cancellations.count)} por ${pesosLabel(cancellations.totalCents)}` },
+    { name: 'Ventas canceladas', value: `${String(cancelledSales.count)} por ${pesosLabel(cancelledSales.totalCents)}` },
+    { name: 'Cobros no terminados', value: `${String(cancellations.count)} por ${pesosLabel(cancellations.totalCents)}` },
   ])}${reading(returnsReading(summary))}</section>`;
 }
 

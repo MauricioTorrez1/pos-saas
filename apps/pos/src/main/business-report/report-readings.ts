@@ -168,12 +168,12 @@ export function inventoryReading(summary: DashboardSummary): string {
 
 /** Returns and cancellations, against the sales. */
 export function returnsReading(summary: DashboardSummary): string {
-  const { totals, cancellations } = summary;
-  if (totals.returnsCount === 0 && cancellations.count === 0) {
+  const { totals, cancellations, cancelledSales } = summary;
+  if (totals.returnsCount === 0 && cancellations.count === 0 && cancelledSales.count === 0) {
     return 'No hubo devoluciones ni cancelaciones en el periodo.';
   }
   const share = shareOf(totals.returnsCents, totals.totalCents);
-  return `Se devolvieron ${pesosLabel(totals.returnsCents)} en ${String(totals.returnsCount)} devolución(es)${share === null ? '' : ` (${percentLabel(share)} de lo vendido)`}, y se cancelaron ${String(cancellations.count)} venta(s) por ${pesosLabel(cancellations.totalCents)} antes de cobrarse. Muchas devoluciones del mismo producto pueden ser un defecto o un error de precio.`;
+  return `Se devolvieron ${pesosLabel(totals.returnsCents)} en ${String(totals.returnsCount)} devolución(es)${share === null ? '' : ` (${percentLabel(share)} de lo vendido)`}; se cancelaron completas ${String(cancelledSales.count)} venta(s) cobradas por ${pesosLabel(cancelledSales.totalCents)}, que ya no cuentan en las ventas; y ${String(cancellations.count)} cobro(s) por ${pesosLabel(cancellations.totalCents)} no se terminaron. Muchas devoluciones del mismo producto pueden ser un defecto o un error de precio.`;
 }
 
 /** The orders to suppliers. */

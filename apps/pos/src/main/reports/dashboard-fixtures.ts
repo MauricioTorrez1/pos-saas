@@ -192,6 +192,46 @@ export class DashboardFixture {
       connection
         .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(uuidV7(), this.#tenantId, line.productId, 'return', milli, 'return_line', returnId, at);
+      connection
+        .prepare('INSERT INTO refund_payment (id, tenant_id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(uuidV7(), this.#tenantId, returnId, 'cash', refundCents, null);
+    });
+  }
+
+  /**
+   * Cancels a charged sale the way «Ventas» does (ADR 0061): one return of every line, whole, with the money given back
+   * by the way it came in. The sale stays completed and is never erased.
+   *
+   * @param sale the sale that came from `sale`
+   * @param at when it was cancelled
+   * @param method how the money went back
+   * @param sessionId the cash session of the cancellation; the open one by default
+   */
+  cancelCharged(sale: SeededSaleResult, at: string, method: 'cash' | 'card' | 'transfer' = 'cash', sessionId?: string): void {
+    const returnId = uuidV7();
+    const lines = this.#store.prepare('SELECT id, product_id AS productId, quantity_milli AS milli, line_total_cents AS total FROM sale_line WHERE sale_id = ?').all(sale.saleId) as unknown as {
+      id: string;
+      productId: string;
+      milli: number;
+      total: number;
+    }[];
+    this.#store.transaction((connection) => {
+      connection
+        .prepare('INSERT INTO sale_return (id, tenant_id, sale_id, cash_session_id, requested_by, authorized_by, reason, total_cents, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(returnId, this.#tenantId, sale.saleId, sessionId ?? this.openSession(), 'fixture', 'fixture', 'Cancelación de venta: prueba', sale.totalCents, at);
+      for (const line of lines) {
+        connection
+          .prepare('INSERT INTO sale_return_line (id, tenant_id, return_id, sale_line_id, quantity_milli, refund_cents) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(uuidV7(), this.#tenantId, returnId, line.id, line.milli, line.total);
+        if (line.productId !== MISC_PRODUCT_ID) {
+          connection
+            .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(uuidV7(), this.#tenantId, line.productId, 'return', line.milli, 'return_line', returnId, at);
+        }
+      }
+      connection
+        .prepare('INSERT INTO refund_payment (id, tenant_id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(uuidV7(), this.#tenantId, returnId, method, sale.totalCents, method === 'cash' ? null : 'REF-1');
     });
   }
 

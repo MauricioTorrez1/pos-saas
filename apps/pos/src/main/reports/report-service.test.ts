@@ -15,6 +15,7 @@ import { StockStore } from '../inventory/stock-store';
 import { LocalStore } from '../local-store/local-store';
 import { SaleStore } from '../local-store/sale-store';
 import { uuidV7 } from '../uuid-v7';
+import { DashboardFixture } from './dashboard-fixtures';
 import { ReportService } from './report-service';
 
 const TENANT = 'tenant-a';
@@ -95,6 +96,23 @@ describe('the daily report', () => {
 
     expect(report).toMatchObject({ date: TODAY, salesCount: 2, totalCents: first.totalCents + second.totalCents });
     expect(report.averageTicketCents).toBe(Math.round((first.totalCents + second.totalCents) / 2));
+  });
+
+  it('leaves out a sale cancelled the same day, on both sides, and its margin (E1-68)', () => {
+    const kept = sell(cableId, 1000);
+    const cancelled = sell(cableId, 3275);
+    new DashboardFixture(store, TENANT).cancelCharged(
+      { saleId: cancelled.saleId, lineIds: [], subtotalCents: cancelled.subtotalCents, taxCents: cancelled.taxCents, totalCents: cancelled.totalCents },
+      new Date().toISOString(),
+      'cash',
+      cash.openSessionId()!,
+    );
+
+    const report = reports.daily(TODAY);
+
+    expect(report).toMatchObject({ salesCount: 1, totalCents: kept.totalCents, returnsCount: 0, returnsCents: 0 });
+    // One meter at $12.50 is $10.78 before VAT, less $5.00 of cost.
+    expect(report.marginCents).toBe(1_078 - 500);
   });
 
   it('groups the sales by the hour they happened, in local time, and by cashier', () => {

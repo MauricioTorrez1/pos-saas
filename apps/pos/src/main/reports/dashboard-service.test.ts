@@ -187,6 +187,77 @@ describe('the indicators of a day', () => {
   });
 });
 
+describe('a charged sale that was cancelled (E1-68, ADR 0098)', () => {
+  /** A hammer sold at 11:00 and cancelled from «Ventas» at 11:15 the same day. */
+  function sellAndCancel(cancelAt = at('2026-11-10T11:15:00.000')): void {
+    const sale = fixture.sale({ at: at('2026-11-10T11:00:00.000'), lines: [{ productId: hammer, milli: 1_000 }], cashierId: cashier.id });
+    fixture.cancelCharged(sale, cancelAt);
+  }
+
+  it('leaves every number of the day as if the sale had never been made, and counts it apart as cancelled', () => {
+    seedTheDay();
+    const before = ownerSummary();
+    sellAndCancel();
+
+    const after = ownerSummary();
+
+    expect(after.totals).toEqual(before.totals);
+    expect(after.totals).toMatchObject({ salesCount: 3, totalCents: 50_494, averageTicketCents: 16_831, returnsCount: 1, returnsCents: 11_600, netCents: 38_894 });
+    expect(after.paymentKinds).toEqual(before.paymentKinds);
+    expect(after.methodAmounts).toEqual(before.methodAmounts);
+    expect(after.byCashier).toEqual(before.byCashier);
+    expect(after.trend).toEqual(before.trend);
+    expect(after.byHour).toEqual(before.byHour);
+    expect(after.topSellers).toEqual(before.topSellers);
+    expect(after.inventory?.runningLow).toEqual(before.inventory?.runningLow);
+    expect(after.cancelledSales).toEqual({ count: 1, totalCents: 11_600 });
+    // The sale abandoned before it was charged is still counted apart, as it was.
+    expect(after.cancellations).toEqual({ count: 1, totalCents: 11_600 });
+  });
+
+  it('leaves the income statement as if the sale had never been made', () => {
+    seedTheDay();
+    const before = service.businessView(request()).statement;
+    sellAndCancel();
+
+    const after = service.businessView(request()).statement;
+
+    expect({ ...after, generatedAt: '' }).toEqual({ ...before, generatedAt: '' });
+  });
+
+  it('keeps a sale cancelled on a later day in the day it was made, and counts the refund as a return of the later day', () => {
+    sellAndCancel(at('2026-11-11T09:00:00.000'));
+
+    expect(ownerSummary({ date: '2026-11-10' }).totals).toMatchObject({ salesCount: 1, totalCents: 11_600, returnsCount: 0, netCents: 11_600 });
+    expect(ownerSummary({ date: '2026-11-10' }).cancelledSales).toEqual({ count: 0, totalCents: 0 });
+    expect(ownerSummary({ date: '2026-11-11' }).totals).toMatchObject({ salesCount: 0, returnsCount: 1, returnsCents: 11_600, netCents: -11_600 });
+    // A week that holds both the sale and its cancellation counts neither.
+    expect(ownerSummary({ period: 'week', date: '2026-11-10' }).totals).toMatchObject({ salesCount: 0, totalCents: 0, returnsCount: 0, netCents: 0 });
+    expect(ownerSummary({ period: 'week', date: '2026-11-10' }).cancelledSales).toEqual({ count: 1, totalCents: 11_600 });
+  });
+
+  it('still counts a partial return as a return, against a sale that still counts', () => {
+    const sale = fixture.sale({ at: at('2026-11-10T11:00:00.000'), lines: [{ productId: hammer, milli: 2_000 }] });
+    fixture.saleReturn(sale, 0, 1_000, at('2026-11-10T12:00:00.000'), 11_600);
+
+    expect(ownerSummary().totals).toMatchObject({ salesCount: 1, totalCents: 23_200, returnsCount: 1, returnsCents: 11_600, netCents: 11_600 });
+    expect(ownerSummary().cancelledSales).toEqual({ count: 0, totalCents: 0 });
+  });
+
+  it('takes a cancelled sale out of the shift of the cashier too', () => {
+    const shift = fixture.session('2026-11-12T14:00:00.000Z', null);
+    const kept = fixture.sale({ at: '2026-11-12T15:00:00.000Z', lines: [{ productId: hammer, milli: 1_000 }], cashierId: cashier.id, sessionId: shift });
+    const cancelled = fixture.sale({ at: '2026-11-12T15:10:00.000Z', lines: [{ productId: hammer, milli: 2_000 }], cashierId: cashier.id, sessionId: shift });
+    expect(kept.totalCents).toBe(11_600);
+    fixture.cancelCharged(cancelled, '2026-11-12T15:20:00.000Z', 'cash', shift);
+
+    const result = service.summary(request(), cashier);
+
+    expect(result.status === 'ok' && result.summary.totals).toMatchObject({ salesCount: 1, totalCents: 11_600, returnsCount: 0, netCents: 11_600 });
+    expect(result.status === 'ok' && result.summary.cancelledSales).toEqual({ count: 1, totalCents: 23_200 });
+  });
+});
+
 describe('the limits of a day, a week, a month and a year', () => {
   function salesIn(period: DashboardRequest['period'], date: string): number {
     return ownerSummary({ period, date }).totals.salesCount;

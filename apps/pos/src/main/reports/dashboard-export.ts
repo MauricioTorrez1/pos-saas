@@ -136,7 +136,12 @@ export function summarySheets(summary: DashboardSummary, statement: IncomeStatem
     }
     summaryRows.push(row);
   }
-  summaryRows.push(['Cancelaciones (cantidad)', count(summary.cancellations.count)], ['Cancelaciones (monto)', money(summary.cancellations.totalCents)]);
+  summaryRows.push(
+    ['Ventas canceladas (cantidad)', count(summary.cancelledSales.count)],
+    ['Ventas canceladas (monto)', money(summary.cancelledSales.totalCents)],
+    ['Cobros no terminados (cantidad)', count(summary.cancellations.count)],
+    ['Cobros no terminados (monto)', money(summary.cancellations.totalCents)],
+  );
   if (summary.inventory !== null) {
     summaryRows.push(['Valor del inventario a costo', money(summary.inventory.valueCents)]);
   }
@@ -280,7 +285,7 @@ export function summaryHtml(summary: DashboardSummary, businessName: string, sta
     `<p>${summary.scope === 'shift' ? 'Resumen de mi turno' : 'Resumen del negocio'} · ${escapeHtml(periodLabel(summary.period))}</p>`,
     `<p>Generado el ${escapeHtml(summary.generatedAt)}</p>`,
     table('Indicadores', ['Indicador', 'Periodo', ...(previousTotals === null ? [] : ['Periodo anterior', 'Cambio'])], indicatorRows),
-    `<p>Cancelaciones: ${summary.cancellations.count} por ${escapeHtml(pesosLabel(summary.cancellations.totalCents))}. La caja todavía no maneja descuentos.</p>`,
+    `<p>Ventas canceladas (no cuentan en las ventas ni en las devoluciones): ${summary.cancelledSales.count} por ${escapeHtml(pesosLabel(summary.cancelledSales.totalCents))}. Cobros no terminados: ${summary.cancellations.count} por ${escapeHtml(pesosLabel(summary.cancellations.totalCents))}. La caja todavía no maneja descuentos.</p>`,
     summary.inventory === null ? '' : `<p>Valor del inventario a costo: ${escapeHtml(pesosLabel(summary.inventory.valueCents))}</p>`,
     summary.cashMovements === null
       ? ''
