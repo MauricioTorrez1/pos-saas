@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-06 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-07 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
