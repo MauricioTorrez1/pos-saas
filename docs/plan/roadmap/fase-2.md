@@ -28,9 +28,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ### F2-03 · Complementos de pago
 - **Objetivo:** una factura a crédito emite complemento al pagarse.
 - **Conceptos:** [Facturapi]
-- **Claude / tú:** Claude prepara el cliente. Tú escribes la relación con cada abono.
-- **Pruebas:** pago total, parcial y varios abonos.
-- **Criterios:** cumple RF-058.
+- **Claude / tú:** en modo automático Claude escribe la factura PPD, el servicio de pagos con su complemento, la cancelación, la sección del panel y las pruebas. Tú revisas el cálculo del IVA con el contador.
+- **Pruebas:** JUnit con PostgreSQL real (factura PPD con forma 99, pago total, varios abonos, pago mayor que el saldo, mismo pago reenviado, respuesta perdida, rechazo de Facturapi, cancelación de un complemento, factura con pagos que no se cancela, roles y aislamiento entre negocios); Vitest del formulario, la lista, el cliente y los mensajes.
+- **Criterios:** cumple RF-058 y el ADR 0095: el saldo se calcula dentro del candado de facturación y un pago reenviado no timbra dos complementos.
+- **Hecho (en revisión, ADR 0095):** sin F2-09/F2-10 todavía, el panel registra el pago contra la factura PPD; F2-10 llamará al mismo servicio.
 - **Depende de:** F2-10, E1-31 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es PPD? (2) ¿Cuándo se emite? (3) ¿Cómo manejas abonos parciales?
 - **Entrevista:** (1) ¿Cómo garantizas orden en procesos externos? (2) ¿Cómo manejas fallos parciales?

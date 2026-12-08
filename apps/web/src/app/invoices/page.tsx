@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { CreditNoteLists, InvoiceList } from '@/components/invoicing/invoice-list';
 import { InvoicingSettingsForm } from '@/components/invoicing/invoicing-settings-form';
-import { cfdiFailureMessage, settingsFailureMessage } from '@/lib/invoicing/messages';
+import { PaymentList } from '@/components/invoicing/payment-forms';
+import { cfdiFailureMessage, paymentFailureMessage, settingsFailureMessage } from '@/lib/invoicing/messages';
 import { getInvoicingApi, getMe } from '@/lib/server';
 import { cancellationAction, creditNoteAction, replaceInvoiceAction } from './cfdi-actions';
+import { registerPaymentAction } from './payment-actions';
 import { settingsAction } from './settings-actions';
 
 export const metadata: Metadata = { title: 'Facturas' };
@@ -11,16 +13,17 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Individual invoices, their cancellation, the credit notes of returns (RF-037, RF-038, ADR 0082) and the invoicing
- * settings (ADR 0093). The proxy lets
+ * settings (ADR 0093), and the payments of invoices paid later with their complements (RF-058, ADR 0095). The proxy lets
  * in the owner and the manager; only the owner sees the cancel and replace forms, and the core checks it again.
  */
 export default async function InvoicesPage() {
   const [api, me] = await Promise.all([getInvoicingApi(), getMe()]);
-  const [invoices, candidates, recent, settings] = await Promise.all([
+  const [invoices, candidates, recent, settings, payments] = await Promise.all([
     api.listInvoices(),
     api.creditNoteCandidates(),
     api.recentCreditNotes(),
     api.getSettings(),
+    api.listPayments(),
   ]);
   const isOwner = me.status === 'ok' && me.role === 'owner';
   const creditFailure = !candidates.ok ? candidates : !recent.ok ? recent : null;
@@ -41,9 +44,22 @@ export default async function InvoicesPage() {
             mayCancel={isOwner}
             cancelAction={cancellationAction}
             replaceAction={replaceInvoiceAction}
+            paymentAction={registerPaymentAction}
           />
         ) : (
           <p className="notice notice--danger">{cfdiFailureMessage(invoices)}</p>
+        )}
+      </section>
+      <section className="panel stack" aria-labelledby="payments-title">
+        <h2 id="payments-title">Pagos de facturas a crédito</h2>
+        <p>
+          Una factura a crédito (PPD) se paga después: cada pago recibido lleva su complemento de pago. Regístralo desde
+          la factura en «Registrar pago».
+        </p>
+        {payments.ok ? (
+          <PaymentList payments={payments.data} mayCancel={isOwner} cancelAction={cancellationAction} />
+        ) : (
+          <p className="notice notice--danger">{paymentFailureMessage(payments)}</p>
         )}
       </section>
       <section className="panel stack" aria-labelledby="credit-notes-title">
