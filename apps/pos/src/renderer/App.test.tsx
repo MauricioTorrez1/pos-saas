@@ -1763,7 +1763,7 @@ describe('administration (E1-29, E1-35)', () => {
 
   it('registers a loss with its reason and shows the new stock in the history of the product', async () => {
     const hammer = { id: '01900000-0000-7000-8000-000000000001', name: 'Martillo', unit: 'piece' as const, unitPriceE4: 1_000_000, taxRate: { factor: 'rate' as const, rateBp: 1600 } };
-    const kardex = (stockMilli: number) => ({ productId: hammer.id, productName: 'Martillo', unit: 'piece' as const, stockMilli, rows: [], totalMovements: 0 });
+    const kardex = (stockMilli: number) => ({ productId: hammer.id, productName: 'Martillo', unit: 'piece' as const, stockMilli, reservedMilli: 0, rows: [], totalMovements: 0 });
     const adjustStock = vi.fn<PosApi['adjustStock']>(() => Promise.resolve({ status: 'recorded', kardex: kardex(4000) }));
     const dialog = await openAdmin({ findProductByCode: () => Promise.resolve(hammer), getKardex: () => Promise.resolve(kardex(5000)), adjustStock });
 
@@ -1785,7 +1785,7 @@ describe('administration (E1-29, E1-35)', () => {
     const adjustStock = vi.fn<PosApi['adjustStock']>();
     const dialog = await openAdmin({
       findProductByCode: () => Promise.resolve(hammer),
-      getKardex: () => Promise.resolve({ productId: hammer.id, productName: 'Martillo', unit: 'piece', stockMilli: 5000, rows: [], totalMovements: 0 }),
+      getKardex: () => Promise.resolve({ productId: hammer.id, productName: 'Martillo', unit: 'piece', stockMilli: 5000, reservedMilli: 0, rows: [], totalMovements: 0 }),
       adjustStock,
     });
     pressKey('F2');

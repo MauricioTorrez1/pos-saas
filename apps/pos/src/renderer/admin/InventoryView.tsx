@@ -186,6 +186,12 @@ function KardexView({ posApi, pricingApi, productApi, isChangingPrice, setIsChan
       <p className="quantity-price">
         Existencia: <strong>{kardex.stockMilli < 0 ? signed(kardex.stockMilli, kardex.unit) : formatQuantity({ milli: kardex.stockMilli, unit: kardex.unit })}</strong>
       </p>
+      {kardex.reservedMilli > 0 && (
+        <p className="quantity-price" aria-label="Apartado y disponible">
+          Apartado: <strong>{formatQuantity({ milli: kardex.reservedMilli, unit: kardex.unit })}</strong> · Disponible:{' '}
+          <strong>{signed(kardex.stockMilli - kardex.reservedMilli, kardex.unit)}</strong>
+        </p>
+      )}
       <table aria-label="Movimientos del producto">
         <thead>
           <tr>

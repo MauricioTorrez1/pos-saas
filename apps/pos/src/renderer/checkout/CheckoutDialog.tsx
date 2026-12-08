@@ -1,6 +1,7 @@
 import { formatCents } from '@pos-saas/money';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 
+import type { CreditRefusal } from '../../shared/accounts';
 import type { CheckoutProblem, PendingSale, PosApi } from '../../shared/pos-api';
 import { describePlan } from './amount-input';
 import { describeReprint, REPRINT_FAILED } from './reprint-message';
@@ -10,6 +11,31 @@ import { PrintQuestion } from './PrintQuestion';
 const SAVE_FAILED = 'No se pudo registrar el cobro. Intenta de nuevo y, si sigue fallando, reinicia la caja.';
 const PRINT_FAILED = 'No se pudo imprimir el ticket. La venta quedó registrada; puedes imprimirlo desde «Reimprimir» o desde Ventas.';
 const CANCEL_FAILED = 'No se pudo cancelar la venta. Intenta de nuevo y, si sigue fallando, reinicia la caja.';
+
+/** A part on credit the owner has to let through, with what was entered so it is sent again with the PIN. */
+interface OwnerQuestion {
+  readonly payment: EnteredPayment;
+  readonly refusal: Extract<CreditRefusal, { status: 'credit_needs_owner' }>;
+}
+
+/**
+ * Says why a part on credit was not let through (F2-09, ADR 0097).
+ *
+ * @param refusal the answer of the register
+ * @returns the message for the cashier
+ */
+export function describeCreditRefusal(refusal: CreditRefusal): string {
+  if (refusal.status === 'credit_refused') {
+    return refusal.reason === 'no_customer' ? 'Para vender a crédito, asigna un cliente a la venta.' : 'Ese cliente fue borrado; no se le puede vender a crédito.';
+  }
+  const pinProblem =
+    refusal.ownerRefusal === 'wrong_pin' ? ' El PIN no es correcto.' : refusal.ownerRefusal === 'locked' ? ' El PIN quedó bloqueado unos minutos.' : '';
+  const why =
+    refusal.reason === 'over_limit'
+      ? `Debe ${formatCents(refusal.balanceCents)} y su límite es ${formatCents(refusal.creditLimitCents)}; esta venta lo pasa.`
+      : 'No se ha podido confirmar su saldo con el servidor en los últimos minutos.';
+  return `${why} Pide al dueño su PIN para autorizarlo.${pinProblem}`;
+}
 
 interface Collected {
   readonly folio: string;
@@ -25,6 +51,8 @@ interface CheckoutDialogProps {
   readonly sale: PendingSale;
   /** Called when the dialog is done, with whether the sale was collected. */
   readonly onFinished: (wasCollected: boolean) => void;
+  /** The customer of the sale, who can take part of it on credit (F2-09). */
+  readonly customerName?: string | null;
 }
 
 /**
@@ -34,10 +62,13 @@ interface CheckoutDialogProps {
  * @param props.posApi bridge to the main process
  * @param props.sale the saved sale
  * @param props.onFinished called once the sale was collected or cancelled
+ * @param props.customerName the customer of the sale, if any
  * @returns the dialog
  */
-export function CheckoutDialog({ posApi, sale, onFinished }: CheckoutDialogProps): ReactElement {
+export function CheckoutDialog({ posApi, sale, onFinished, customerName = null }: CheckoutDialogProps): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'paying' });
+  const [ownerQuestion, setOwnerQuestion] = useState<OwnerQuestion | null>(null);
+  const [ownerPin, setOwnerPin] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [reprintMessage, setReprintMessage] = useState<string | null>(null);
@@ -72,14 +103,20 @@ export function CheckoutDialog({ posApi, sale, onFinished }: CheckoutDialogProps
     }
   };
 
-  const collect = (payment: EnteredPayment): Promise<void> =>
+  const collect = (payment: EnteredPayment, pin?: string): Promise<void> =>
     run(async () => {
-      const result = await posApi.checkoutSale({ saleId: sale.id, ...payment });
+      const result = await posApi.checkoutSale({ saleId: sale.id, ...payment, ...(pin === undefined ? {} : { ownerPin: pin }) });
       if (result.status === 'completed') {
+        setOwnerQuestion(null);
         const collected = { folio: result.folio, changeCents: result.changeCents, problems: result.problems };
         setPhase(result.ticket === 'ask' ? { kind: 'asking', ...collected } : { kind: 'done', ...collected });
-      } else {
+      } else if (result.status === 'payment_refused') {
         setMessage(describePlan(result.plan).text);
+      } else if (result.status === 'credit_needs_owner') {
+        setOwnerPin('');
+        setOwnerQuestion({ payment, refusal: result });
+      } else {
+        setMessage(describeCreditRefusal(result));
       }
     }, SAVE_FAILED);
 
@@ -124,8 +161,36 @@ export function CheckoutDialog({ posApi, sale, onFinished }: CheckoutDialogProps
         <span>Total</span>
         <output aria-label="Total a cobrar">{formatCents(sale.totalCents)}</output>
       </p>
+      {phase.kind === 'paying' && ownerQuestion !== null && (
+        <form
+          className="payment-owner"
+          aria-label="Autorizar crédito"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void collect(ownerQuestion.payment, ownerPin);
+          }}
+        >
+          <p role="alert">{describeCreditRefusal(ownerQuestion.refusal)}</p>
+          <label className="payment-field">
+            <span>PIN del dueño</span>
+            <input
+              aria-label="PIN del dueño"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={8}
+              value={ownerPin}
+              onChange={(event) => setOwnerPin(event.target.value.replace(/\D/gu, ''))}
+            />
+          </label>
+          <button type="submit" className="button button-primary" disabled={isBusy || ownerPin.length === 0}>
+            Autorizar y cobrar
+          </button>
+        </form>
+      )}
       {!isOpen ? null : phase.kind === 'paying' ? (
         <PaymentForm
+          creditCustomerName={customerName}
           totalCents={sale.totalCents}
           isBusy={isBusy}
           onSubmit={(payment) => void collect(payment)}

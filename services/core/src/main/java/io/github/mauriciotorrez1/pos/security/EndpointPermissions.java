@@ -77,7 +77,10 @@ public final class EndpointPermissions {
             requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),
             requires(PATCH, "/customers/{id}", Permission.CUSTOMER_WRITE),
             requires(POST, "/customers/{id}/erase", Permission.CUSTOMER_ERASE),
-            requires(GET, "/customers/{id}/history", Permission.CUSTOMER_PRIVATE_READ));
+            requires(GET, "/customers/{id}/history", Permission.CUSTOMER_PRIVATE_READ),
+            requires(PUT, "/customers/{id}/credit-limit", Permission.CUSTOMER_CREDIT),
+            requires(GET, "/customers/{id}/statement", Permission.RECEIVABLES_READ),
+            requires(GET, "/receivables/aging", Permission.RECEIVABLES_READ));
 
     private EndpointPermissions() {
     }

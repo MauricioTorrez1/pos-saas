@@ -44,7 +44,7 @@ export function describePlan(plan: PaymentPlan): PlanDescription {
     case 'short':
       return { tone: 'short', text: `Faltan ${formatCents(plan.missingCents)}` };
     case 'transfers_exceed_total':
-      return { tone: 'problem', text: `La transferencia y la tarjeta pasan el total por ${formatCents(plan.excessCents)}. No dan cambio.` };
+      return { tone: 'problem', text: `La transferencia, la tarjeta y el crédito pasan el total por ${formatCents(plan.excessCents)}. No dan cambio.` };
     case 'cash_not_needed':
       return { tone: 'problem', text: 'Las transferencias ya cubren el total. Quita el efectivo.' };
     case 'reference_missing':

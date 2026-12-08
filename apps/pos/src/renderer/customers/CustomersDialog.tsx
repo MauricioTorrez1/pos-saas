@@ -1,6 +1,7 @@
 import { formatCents } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import type { AccountsApi } from '../../shared/accounts';
 import type { UserSummary } from '../../shared/auth';
 import {
   CFDI_USES,
@@ -16,6 +17,7 @@ import {
 } from '../../shared/customers';
 import { CheckField, Field, Message, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
+import { AccountPanel } from './AccountPanel';
 
 interface CustomersDialogProps {
   readonly api: CustomersApi;
@@ -23,12 +25,15 @@ interface CustomersDialogProps {
   /** When given, the dialog picks a customer for the sale: choosing one calls it and closes. */
   readonly onPick?: (customer: CustomerSummary) => void;
   readonly onClose: () => void;
+  /** The customer accounts (F2-09); when given, each customer offers its credit and payments. */
+  readonly accountsApi?: AccountsApi;
 }
 
 type View =
   | { readonly kind: 'list' }
   | { readonly kind: 'form'; readonly customer: Customer | null }
-  | { readonly kind: 'detail'; readonly customer: Customer; readonly history: readonly CustomerHistoryEntry[] };
+  | { readonly kind: 'detail'; readonly customer: Customer; readonly history: readonly CustomerHistoryEntry[] }
+  | { readonly kind: 'account'; readonly customerId: string };
 
 interface FormValues {
   name: string;
@@ -81,9 +86,10 @@ function describeRefusal(status: string, attemptsLeft?: number): string {
  * @param props.user who is signed in
  * @param props.onPick when given, choosing a customer attaches it to the sale
  * @param props.onClose closes the dialog
+ * @param props.accountsApi the customer accounts, to see the credit and take payments
  * @returns the dialog
  */
-export function CustomersDialog({ api, user, onPick, onClose }: CustomersDialogProps): ReactElement {
+export function CustomersDialog({ api, user, onPick, onClose, accountsApi }: CustomersDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly CustomerSummary[]>([]);
@@ -147,6 +153,11 @@ export function CustomersDialog({ api, user, onPick, onClose }: CustomersDialogP
                     <button type="button" className="button" disabled={isBusy} onClick={() => openDetail(customer)}>
                       Ver {customer.name}
                     </button>
+                    {accountsApi !== undefined && (
+                      <button type="button" className="button" onClick={() => setView({ kind: 'account', customerId: customer.id })}>
+                        Cuenta de {customer.name}
+                      </button>
+                    )}
                   </span>
                 </li>
               ))}
@@ -192,6 +203,9 @@ export function CustomersDialog({ api, user, onPick, onClose }: CustomersDialogP
           }}
           onCancel={() => setView({ kind: 'list' })}
         />
+      )}
+      {view.kind === 'account' && accountsApi !== undefined && (
+        <AccountPanel api={accountsApi} customerId={view.customerId} isOwner={isOwner} onBack={() => setView({ kind: 'list' })} />
       )}
       {view.kind === 'detail' && (
         <CustomerDetail

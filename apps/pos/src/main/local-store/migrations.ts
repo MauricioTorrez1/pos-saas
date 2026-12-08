@@ -1466,4 +1466,170 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a closed cycle count never changes'); END;
     `,
   },
+  {
+    version: 35,
+    name: 'create_customer_accounts_and_layaways',
+    // F2-08, F2-09 and F2-10 (ADR 0097). What a customer owes is never stored: it is the sum of the append-only ledger
+    // `account_entry`, which also holds the entries other registers wrote and the core sent down. A sale part paid with
+    // `account` writes its charge in the same transaction through a trigger, so one never exists without the other; a
+    // refund to the account does the same. A layaway reserves goods apart from the stock ledger: the goods stay in the
+    // store until the pickup, which is an ordinary sale paid with `layaway`.
+    sql: `
+      ALTER TABLE customer ADD COLUMN credit_limit_cents INTEGER NOT NULL DEFAULT 0 CHECK (credit_limit_cents >= 0);
+
+      DROP TRIGGER payment_has_known_method;
+      CREATE TRIGGER payment_has_known_method BEFORE INSERT ON payment
+      WHEN NEW.method NOT IN ('cash', 'transfer', 'card', 'card_manual', 'account', 'layaway')
+      BEGIN SELECT RAISE(ABORT, 'unknown payment method'); END;
+
+      DROP TRIGGER refund_payment_has_known_method;
+      CREATE TRIGGER refund_payment_has_known_method BEFORE INSERT ON refund_payment
+      WHEN NEW.method NOT IN ('cash', 'transfer', 'card', 'card_manual', 'account')
+      BEGIN SELECT RAISE(ABORT, 'unknown payment method'); END;
+
+      CREATE TABLE account_entry (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        customer_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('charge', 'payment', 'refund')),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        occurred_at TEXT NOT NULL,
+        sale_id TEXT,
+        method TEXT CHECK (method IS NULL OR method IN ('cash', 'transfer', 'card_manual')),
+        reference TEXT CHECK (reference IS NULL OR length(reference) BETWEEN 1 AND 100),
+        cash_session_id TEXT,
+        recorded_by TEXT,
+        CHECK ((kind = 'payment') = (method IS NOT NULL)),
+        CHECK (kind = 'payment' OR sale_id IS NOT NULL),
+        CHECK (method IS NULL OR method = 'cash' OR reference IS NOT NULL)
+      ) STRICT;
+
+      CREATE INDEX account_entry_by_customer ON account_entry (tenant_id, customer_id, occurred_at, id);
+      CREATE INDEX account_entry_by_session ON account_entry (tenant_id, cash_session_id) WHERE cash_session_id IS NOT NULL;
+
+      CREATE TRIGGER account_entry_never_changes BEFORE UPDATE ON account_entry
+      BEGIN SELECT RAISE(ABORT, 'an account entry never changes'); END;
+      CREATE TRIGGER account_entry_is_never_deleted BEFORE DELETE ON account_entry
+      BEGIN SELECT RAISE(ABORT, 'an account entry is never deleted'); END;
+
+      CREATE TRIGGER account_sale_needs_customer BEFORE INSERT ON payment
+      WHEN NEW.method = 'account' AND (SELECT customer_id FROM sale WHERE id = NEW.sale_id) IS NULL
+      BEGIN SELECT RAISE(ABORT, 'a sale on credit needs its customer'); END;
+
+      CREATE TRIGGER account_sale_charges_the_account AFTER INSERT ON payment
+      WHEN NEW.method = 'account'
+      BEGIN
+        INSERT INTO account_entry (id, tenant_id, customer_id, kind, amount_cents, occurred_at, sale_id)
+        SELECT NEW.id, NEW.tenant_id, s.customer_id, 'charge', NEW.amount_cents, NEW.recorded_at, NEW.sale_id
+        FROM sale s WHERE s.id = NEW.sale_id;
+      END;
+
+      CREATE TRIGGER account_refund_needs_customer BEFORE INSERT ON refund_payment
+      WHEN NEW.method = 'account'
+        AND (SELECT s.customer_id FROM sale_return r JOIN sale s ON s.id = r.sale_id WHERE r.id = NEW.return_id) IS NULL
+      BEGIN SELECT RAISE(ABORT, 'a refund to an account needs the customer of the sale'); END;
+
+      CREATE TRIGGER account_refund_lowers_the_account AFTER INSERT ON refund_payment
+      WHEN NEW.method = 'account'
+      BEGIN
+        INSERT INTO account_entry (id, tenant_id, customer_id, kind, amount_cents, occurred_at, sale_id)
+        SELECT NEW.id, NEW.tenant_id, s.customer_id, 'refund', NEW.amount_cents, r.occurred_at, r.sale_id
+        FROM sale_return r JOIN sale s ON s.id = r.sale_id WHERE r.id = NEW.return_id;
+      END;
+
+      CREATE TABLE layaway (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        folio INTEGER NOT NULL CHECK (folio >= 1),
+        customer_id TEXT NOT NULL REFERENCES customer (id),
+        subtotal_cents INTEGER NOT NULL CHECK (subtotal_cents >= 0),
+        tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
+        total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+        expires_on TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        CHECK (subtotal_cents + tax_cents = total_cents),
+        UNIQUE (tenant_id, folio)
+      ) STRICT;
+
+      CREATE INDEX layaway_by_customer ON layaway (tenant_id, customer_id);
+
+      CREATE TABLE layaway_line (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        layaway_id TEXT NOT NULL REFERENCES layaway (id),
+        line_number INTEGER NOT NULL CHECK (line_number >= 1),
+        product_id TEXT NOT NULL,
+        product_name TEXT NOT NULL CHECK (length(trim(product_name)) > 0),
+        unit TEXT NOT NULL CHECK (unit IN ('piece', 'meter', 'kilogram', 'liter')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        unit_price_e4 INTEGER NOT NULL CHECK (unit_price_e4 >= 0),
+        tax_factor TEXT NOT NULL,
+        tax_rate_bp INTEGER,
+        subtotal_cents INTEGER NOT NULL CHECK (subtotal_cents >= 0),
+        tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
+        total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+        UNIQUE (layaway_id, line_number)
+      ) STRICT;
+
+      CREATE INDEX layaway_line_by_product ON layaway_line (tenant_id, product_id);
+
+      CREATE TABLE layaway_payment (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        layaway_id TEXT NOT NULL REFERENCES layaway (id),
+        kind TEXT NOT NULL CHECK (kind IN ('payment', 'refund')),
+        method TEXT NOT NULL CHECK (method IN ('cash', 'transfer', 'card_manual')),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        reference TEXT CHECK (reference IS NULL OR length(reference) BETWEEN 1 AND 100),
+        cash_session_id TEXT NOT NULL,
+        recorded_by TEXT NOT NULL,
+        recorded_at TEXT NOT NULL,
+        CHECK (method = 'cash' OR reference IS NOT NULL)
+      ) STRICT;
+
+      CREATE INDEX layaway_payment_by_layaway ON layaway_payment (layaway_id);
+      CREATE INDEX layaway_payment_by_session ON layaway_payment (tenant_id, cash_session_id);
+
+      -- What happened to a layaway, oldest first: the last event is its state. Expired is computed, never stored.
+      CREATE TABLE layaway_event (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        layaway_id TEXT NOT NULL REFERENCES layaway (id),
+        status TEXT NOT NULL CHECK (status IN ('open', 'delivered', 'cancelled', 'extended')),
+        sale_id TEXT,
+        note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 300),
+        expires_on TEXT,
+        retained_cents INTEGER CHECK (retained_cents IS NULL OR retained_cents >= 0),
+        user_id TEXT NOT NULL,
+        authorized_by TEXT,
+        occurred_at TEXT NOT NULL,
+        CHECK ((status = 'delivered') = (sale_id IS NOT NULL)),
+        CHECK ((status = 'extended') = (expires_on IS NOT NULL))
+      ) STRICT;
+
+      CREATE INDEX layaway_event_by_layaway ON layaway_event (layaway_id, occurred_at, id);
+
+      CREATE TRIGGER layaway_closed_stays_closed BEFORE INSERT ON layaway_event
+      WHEN (SELECT status FROM layaway_event WHERE layaway_id = NEW.layaway_id AND status IN ('delivered', 'cancelled') LIMIT 1) IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'a delivered or cancelled layaway never changes'); END;
+
+      CREATE TRIGGER layaway_never_changes BEFORE UPDATE ON layaway
+      BEGIN SELECT RAISE(ABORT, 'a layaway never changes'); END;
+      CREATE TRIGGER layaway_is_never_deleted BEFORE DELETE ON layaway
+      BEGIN SELECT RAISE(ABORT, 'a layaway is never deleted'); END;
+      CREATE TRIGGER layaway_line_never_changes BEFORE UPDATE ON layaway_line
+      BEGIN SELECT RAISE(ABORT, 'a layaway line never changes'); END;
+      CREATE TRIGGER layaway_line_is_never_deleted BEFORE DELETE ON layaway_line
+      BEGIN SELECT RAISE(ABORT, 'a layaway line is never deleted'); END;
+      CREATE TRIGGER layaway_payment_never_changes BEFORE UPDATE ON layaway_payment
+      BEGIN SELECT RAISE(ABORT, 'a layaway payment never changes'); END;
+      CREATE TRIGGER layaway_payment_is_never_deleted BEFORE DELETE ON layaway_payment
+      BEGIN SELECT RAISE(ABORT, 'a layaway payment is never deleted'); END;
+      CREATE TRIGGER layaway_event_never_changes BEFORE UPDATE ON layaway_event
+      BEGIN SELECT RAISE(ABORT, 'a layaway event never changes'); END;
+      CREATE TRIGGER layaway_event_is_never_deleted BEFORE DELETE ON layaway_event
+      BEGIN SELECT RAISE(ABORT, 'a layaway event is never deleted'); END;
+    `,
+  },
 ];

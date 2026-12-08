@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CustomerForm } from '@/components/customers/customer-form';
 import { EraseCustomerButton } from '@/components/customers/erase-customer-button';
+import { CreditLimitForm } from '@/components/receivables/credit-limit-form';
 import { customerFailure, HISTORY_KIND_WORDS } from '@/lib/customers/customer-form';
 import { formatCents } from '@/lib/invoicing/messages';
 import { getCustomersApi, getMe } from '@/lib/server';
-import { eraseCustomerAction, updateCustomerAction } from '../actions';
+import { eraseCustomerAction, setCreditLimitAction, updateCustomerAction } from '../actions';
 
 export const metadata: Metadata = { title: 'Cliente' };
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ const DATE_TIME = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeSt
 
 interface CustomerPageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ created?: string; saved?: string; erased?: string; page?: string }>;
+  searchParams: Promise<{ created?: string; saved?: string; erased?: string; limit?: string; page?: string }>;
 }
 
 function pageIndex(raw: string | undefined): number {
@@ -48,6 +49,7 @@ export default async function CustomerPage({ params, searchParams }: CustomerPag
   const isOwner = me.status === 'ok' && me.role === 'owner';
   const update = updateCustomerAction.bind(null, customer.id);
   const erase = eraseCustomerAction.bind(null, customer.id, customer.revision);
+  const setLimit = setCreditLimitAction.bind(null, customer.id, customer.revision);
 
   return (
     <>
@@ -64,6 +66,7 @@ export default async function CustomerPage({ params, searchParams }: CustomerPag
       {flags.created && <p className="notice notice--ok" role="status">Cliente guardado.</p>}
       {flags.saved && <p className="notice notice--ok" role="status">Cambios guardados.</p>}
       {flags.erased && <p className="notice notice--ok" role="status">Los datos personales del cliente se borraron.</p>}
+      {flags.limit && <p className="notice notice--ok" role="status">Límite de crédito guardado.</p>}
 
       {customer.erased ? (
         <section className="panel">
@@ -76,6 +79,17 @@ export default async function CustomerPage({ params, searchParams }: CustomerPag
           {isOwner && <EraseCustomerButton action={erase} customerName={customer.name} />}
         </section>
       )}
+
+      <section className="panel stack" aria-labelledby="credit-title">
+        <h2 id="credit-title">Crédito</h2>
+        <p>
+          Límite de crédito: <strong>{formatCents(customer.creditLimitCents)}</strong>.{' '}
+          <Link href={`/customers/${customer.id}/statement`}>Ver estado de cuenta</Link>
+        </p>
+        {isOwner && !customer.erased && (
+          <CreditLimitForm action={setLimit} current={formatCents(customer.creditLimitCents).replace(/[$,\s]/gu, '')} />
+        )}
+      </section>
 
       <section className="panel stack" aria-labelledby="history-title">
         <h2 id="history-title">Historial</h2>

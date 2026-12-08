@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -123,6 +124,23 @@ class CustomersController {
     }
 
     /**
+     * Sets what a customer may owe on credit (F2-09, ADR 0097). Only the owner may; 0 takes the credit away.
+     *
+     * @param id      the customer
+     * @param request the new limit in cents and the revision that was read
+     * @param jwt     the token of the caller
+     * @return the customer after the change
+     */
+    @PutMapping("/{id}/credit-limit")
+    CustomerView setCreditLimit(@PathVariable UUID id, @RequestBody CreditLimitRequest request, @AuthenticationPrincipal Jwt jwt) {
+        if (request.creditLimitCents() == null) {
+            throw invalid("creditLimitCents", "required");
+        }
+        return CustomerView.of(customers.setCreditLimit(actorOf(jwt).id(), id, expectedRevision(request.expectedRevision()),
+                request.creditLimitCents()));
+    }
+
+    /**
      * Reads the purchases, returns and invoices of a customer, newest first.
      *
      * @param id   the customer
@@ -175,6 +193,10 @@ class CustomersController {
     record EraseRequest(Long expectedRevision) {
     }
 
+    /** The body of a change of the credit limit. */
+    record CreditLimitRequest(Long creditLimitCents, Long expectedRevision) {
+    }
+
     /** The fiscal data of a customer, as the panel sends and reads it. */
     record FiscalView(String rfc, String legalName, String taxRegime, String postalCode, String cfdiUse) {
 
@@ -191,13 +213,13 @@ class CustomersController {
     /** A whole customer. */
     record CustomerView(UUID id, String name, String phone, String email, FiscalView fiscal, String notes, boolean active,
                         boolean erased, int privacyNoticeVersion, Instant privacyAcceptedAt, long revision, Instant createdAt,
-                        Instant updatedAt) {
+                        Instant updatedAt, long creditLimitCents) {
 
         static CustomerView of(Customer customer) {
             return new CustomerView(customer.id(), customer.name(), customer.phone(), customer.email(),
                     FiscalView.of(customer.fiscal()), customer.notes(), customer.active(), customer.erased(),
                     customer.privacyNoticeVersion(), customer.privacyAcceptedAt(), customer.revision(), customer.createdAt(),
-                    customer.updatedAt());
+                    customer.updatedAt(), customer.creditLimitCents());
         }
     }
 

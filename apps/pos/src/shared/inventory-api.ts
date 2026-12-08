@@ -21,6 +21,11 @@ export interface Kardex {
   readonly unit: 'piece' | 'meter' | 'kilogram' | 'liter';
   /** The sum of every movement. */
   readonly stockMilli: number;
+  /**
+   * What open layaways keep for their customers (F2-08, ADR 0097). It is not a movement: the goods stay in the stock
+   * until they are picked up, and what can still be sold is the stock less this.
+   */
+  readonly reservedMilli: number;
   /** The newest movements first, at most 50. */
   readonly rows: readonly KardexRow[];
   /** How many movements the product has in all. */

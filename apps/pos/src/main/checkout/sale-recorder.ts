@@ -4,7 +4,9 @@ import type { LineTotals, Quantity } from '@pos-saas/money';
  * How a customer can pay. A card payment keeps its authorization code or the folio of the terminal, never card data.
  * `card_manual` is a card charged on the standalone terminal, with the folio typed by the cashier (RF-016).
  */
-export const PAYMENT_METHODS = ['cash', 'transfer', 'card', 'card_manual'] as const;
+// `account` is the part left on the customer's credit and `layaway` what a layaway already collected; neither counts in
+// the cut, because no money came in when the sale was completed (ADR 0097).
+export const PAYMENT_METHODS = ['cash', 'transfer', 'card', 'card_manual', 'account', 'layaway'] as const;
 
 /** One of the ways to pay. */
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

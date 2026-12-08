@@ -20,6 +20,8 @@ interface PaymentFormProps {
   readonly onBack: () => void;
   readonly submitLabel: string;
   readonly backLabel: string;
+  /** The customer of the sale; when given, part or all of it can go on their account (F2-09). */
+  readonly creditCustomerName?: string | null;
 }
 
 interface TypedPayment {
@@ -28,19 +30,22 @@ interface TypedPayment {
   readonly reference: string;
   readonly cardText: string;
   readonly folio: string;
+  readonly accountText: string;
 }
 
 function toPlan(totalCents: number, typed: TypedPayment): PaymentPlan | 'invalid' {
   const cashReceivedCents = readTypedCents(typed.cashText);
   const transferCents = readTypedCents(typed.transferText);
   const cardCents = readTypedCents(typed.cardText);
-  if (cashReceivedCents === null || transferCents === null || cardCents === null) {
+  const accountCents = readTypedCents(typed.accountText);
+  if (cashReceivedCents === null || transferCents === null || cardCents === null || accountCents === null) {
     return 'invalid';
   }
   return planPayments(totalCents, {
     cashReceivedCents,
     transfers: transferCents === 0 ? [] : [{ amountCents: transferCents, reference: typed.reference }],
     cards: cardCents === 0 ? [] : [{ amountCents: cardCents, reference: typed.folio }],
+    ...(accountCents === 0 ? {} : { accountCents }),
   });
 }
 
@@ -55,25 +60,28 @@ function toPlan(totalCents: number, typed: TypedPayment): PaymentPlan | 'invalid
  * @param props.onBack called with Esc
  * @param props.submitLabel the action of F2, such as "Cobrar"
  * @param props.backLabel the action of Esc
+ * @param props.creditCustomerName the customer of the sale, who may take part of it on credit with F8
  * @returns the form
  */
-export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel, backLabel }: PaymentFormProps): ReactElement {
+export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel, backLabel, creditCustomerName = null }: PaymentFormProps): ReactElement {
   const [cashText, setCashText] = useState('');
   const [transferText, setTransferText] = useState('');
   const [reference, setReference] = useState('');
   const [cardText, setCardText] = useState('');
   const [folio, setFolio] = useState('');
+  const [accountText, setAccountText] = useState('');
   const cashRef = useRef<HTMLInputElement>(null);
   const transferRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLInputElement>(null);
   const folioRef = useRef<HTMLInputElement>(null);
+  const accountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     cashRef.current?.focus();
   }, []);
 
-  const typed: TypedPayment = { cashText, transferText, reference, cardText, folio };
+  const typed: TypedPayment = { cashText, transferText, reference, cardText, folio, accountText };
   const plan = toPlan(totalCents, typed);
   const description = plan === 'invalid' ? { tone: 'problem' as const, text: INVALID_AMOUNT } : describePlan(plan);
 
@@ -89,32 +97,43 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
         ),
         // Only when there is a card payment, so a sale without one sends what it always sent.
         ...(cards.length === 0 ? {} : { cards }),
+        ...(plan.payments.some((payment) => payment.method === 'account')
+          ? { accountCents: plan.payments.reduce((sum, payment) => (payment.method === 'account' ? sum + payment.amountCents : sum), 0) }
+          : {}),
       });
     }
   };
 
   // The cash and the transfer cannot both be asked to cover the same peso, so each shortcut fills what the other leaves.
   const fillCash = (): void => {
-    const otherCents = (readTypedCents(transferText) ?? 0) + (readTypedCents(cardText) ?? 0);
+    const otherCents = (readTypedCents(transferText) ?? 0) + (readTypedCents(cardText) ?? 0) + (readTypedCents(accountText) ?? 0);
     setCashText(centsToText(Math.max(totalCents - otherCents, 0)));
     cashRef.current?.focus();
   };
   const fillTransfer = (): void => {
-    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(cardText) ?? 0);
+    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(cardText) ?? 0) + (readTypedCents(accountText) ?? 0);
     setTransferText(centsToText(Math.max(totalCents - otherCents, 0)));
     referenceRef.current?.focus();
   };
   const fillCard = (): void => {
-    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(transferText) ?? 0);
+    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(transferText) ?? 0) + (readTypedCents(accountText) ?? 0);
     setCardText(centsToText(Math.max(totalCents - otherCents, 0)));
     folioRef.current?.focus();
+  };
+  const fillAccount = (): void => {
+    if (creditCustomerName === null) {
+      return;
+    }
+    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(transferText) ?? 0) + (readTypedCents(cardText) ?? 0);
+    setAccountText(centsToText(Math.max(totalCents - otherCents, 0)));
+    accountRef.current?.focus();
   };
 
   // On the window, because a click on the backdrop leaves the keyboard outside the form. It runs after every render so
   // the keys always act on what is on the screen.
   useLayoutEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
-      const actions: Readonly<Record<string, (() => void) | undefined>> = { F2: submit, F5: fillCash, F6: fillTransfer, F7: fillCard, Escape: onBack };
+      const actions: Readonly<Record<string, (() => void) | undefined>> = { F2: submit, F5: fillCash, F6: fillTransfer, F7: fillCard, F8: fillAccount, Escape: onBack };
       const action = actions[event.key];
       if (action === undefined) {
         return;
@@ -210,9 +229,27 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           maxLength={60}
           value={folio}
           onChange={(event) => setFolio(event.target.value)}
-          onKeyDown={moveOnEnter(null)}
+          onKeyDown={moveOnEnter(accountRef.current)}
         />
       </label>
+      {creditCustomerName !== null && (
+        <label className="payment-field">
+          <span>A crédito de {creditCustomerName}</span>
+          <input
+            ref={accountRef}
+            aria-label="A crédito"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            value={accountText}
+            onChange={(event) => setAccountText(keepNumeric(event.target.value, 'decimal'))}
+            onKeyDown={moveOnEnter(null)}
+          />
+          <kbd>F8</kbd>
+          <small>Todo a crédito</small>
+        </label>
+      )}
       <p className="payment-status" role="status" aria-label="Estado del cobro" data-tone={description.tone}>
         {description.text}
       </p>

@@ -22,7 +22,9 @@ import { DashboardExporter } from './reports/dashboard-exporter';
 import { DashboardService } from './reports/dashboard-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
+import { AccountBook } from './customers/account-book';
 import { CustomerBook } from './customers/customer-book';
+import { LayawayBook } from './layaways/layaway-book';
 import { ExpenseBook } from './expenses/expense-book';
 import { printHtmlToPdf } from './reports/pdf-printer';
 import { ReportService } from './reports/report-service';
@@ -173,6 +175,21 @@ async function start(): Promise<void> {
   app.once('will-quit', () => sync?.stop());
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
+  // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
+  // needs the owner (F2-09, ADR 0097). The payments on account and the layaway deposits land in today's drawer.
+  const accounts = new AccountBook(store, LOCAL_TENANT_ID, {
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+    openSessionId: () => cash.openSessionId(),
+    coreConfigured: Boolean(process.env.POS_SYNC_URL?.trim()),
+  });
+  const layaways = new LayawayBook(store, LOCAL_TENANT_ID, {
+    catalog,
+    sales,
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+    openSessionId: () => cash.openSessionId(),
+  });
   const admin = new AdminActions({
     store,
     importer: new CatalogImporter(store, LOCAL_TENANT_ID, new StockStore(store, LOCAL_TENANT_ID)),
@@ -196,7 +213,7 @@ async function start(): Promise<void> {
       renderTicket(toTicketData(appearance.read().businessName || UNNAMED_BUSINESS, sale, { ...receipt, isReprint: false }), tools.ticketDesign()),
   });
   const prices = new PriceChangeService(store, LOCAL_TENANT_ID, auth, catalog, new AuditLog(store, LOCAL_TENANT_ID));
-  const inventory = new InventoryService(store, LOCAL_TENANT_ID, auth, new StockStore(store, LOCAL_TENANT_ID), new AuditLog(store, LOCAL_TENANT_ID), catalog);
+  const inventory = new InventoryService(store, LOCAL_TENANT_ID, auth, new StockStore(store, LOCAL_TENANT_ID), new AuditLog(store, LOCAL_TENANT_ID), catalog, (productId) => layaways.reservedMilli(productId));
   const suppliers = new SupplierService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
   const supplierCatalog = new SupplierCatalogService(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID), suppliers);
   // A new product whose code is in a supplier's list can be linked to that item as it is created (E1-66).
@@ -247,6 +264,15 @@ async function start(): Promise<void> {
         audit: new AuditLog(store, LOCAL_TENANT_ID),
         currentUserId: () => auth.currentUser()?.id ?? null,
       }),
+    }, {
+      customerOf: (saleId) => sales.customerOf(saleId),
+      check: (check) => {
+        const user = auth.currentUser();
+        if (user === null) {
+          throw new Error('Nobody is signed in to sell on credit');
+        }
+        return accounts.checkCredit(check, user);
+      },
     }),
     tools: {
       store: tools,
@@ -276,6 +302,14 @@ async function start(): Promise<void> {
       exporter: { pickSavePath, renderPdf: printHtmlToPdf, businessName: () => appearance.read().businessName || UNNAMED_BUSINESS },
     },
     customers,
+    accounts: {
+      accounts,
+      layaways,
+      customers,
+      printer,
+      ticketDesign: () => tools.ticketDesign(),
+      businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
+    },
     // Quotes never touch stock, sales or the cash; they become a sale only when one is collected from them (F2-07).
     quotes: {
       book: new QuoteBook(store, LOCAL_TENANT_ID, {

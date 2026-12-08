@@ -35,7 +35,7 @@ public class CustomerDirectory {
 
     private static final String COLUMNS = """
             id, name, phone, email, rfc, legal_name, tax_regime, postal_code, cfdi_use, notes, is_active, erased_at,
-            privacy_notice_version, privacy_accepted_at, revision, created_at, updated_at
+            privacy_notice_version, privacy_accepted_at, revision, created_at, updated_at, credit_limit_cents
             """;
 
     private final JdbcTemplate jdbc;
@@ -242,6 +242,7 @@ public class CustomerDirectory {
             if (incoming.erased()) {
                 jdbc.update("UPDATE customer SET is_active = false, erased_at = now() WHERE id = ?", incoming.id());
             }
+            receiveCreditLimit(incoming, null);
             Customer created = get(incoming.id());
             auditLog.record(new AuditEntry(incoming.savedBy(), "customer.created", "customer", incoming.id(), null,
                     fieldsJson(presentFields(created))));
@@ -276,9 +277,55 @@ public class CustomerDirectory {
                     """, withRevision);
             auditLog.record(new AuditEntry(incoming.savedBy(), "customer.updated", "customer", incoming.id(),
                     revisionJson(current.revision()), fieldsJson(changed)));
+            receiveCreditLimit(incoming, current);
         }
         publish(get(incoming.id()));
         return true;
+    }
+
+    /**
+     * Sets what a customer may owe on credit (F2-09, ADR 0097). Only the owner calls it; the permission table checks it.
+     * The audit log keeps the limit before and after, because it is a decision of the business, not personal data.
+     *
+     * @param actorId          who changed it
+     * @param id               the customer
+     * @param expectedRevision the revision that was read
+     * @param creditLimitCents the new limit in cents; 0 takes the credit away
+     * @return the customer after the change
+     * @throws InvalidCustomerException   if the limit is negative
+     * @throws CustomerNotFoundException  if the customer does not exist
+     * @throws StaleCustomerException     if someone changed it meanwhile
+     * @throws ErasedCustomerException    if it was erased
+     */
+    @Transactional
+    public Customer setCreditLimit(UUID actorId, UUID id, long expectedRevision, long creditLimitCents) {
+        if (creditLimitCents < 0) {
+            throw new InvalidCustomerException(List.of(new CustomerFieldError("creditLimitCents", "invalid_format")));
+        }
+        Customer before = lockForChange(id, expectedRevision);
+        if (before.creditLimitCents() == creditLimitCents) {
+            return before;
+        }
+        jdbc.update("UPDATE customer SET credit_limit_cents = ?, revision = revision + 1, updated_at = now() WHERE id = ?",
+                creditLimitCents, id);
+        Customer after = get(id);
+        auditLog.record(new AuditEntry(actorId, "customer.credit_limit_changed", "customer", id,
+                json.createObjectNode().put("creditLimitCents", before.creditLimitCents()).toString(),
+                json.createObjectNode().put("creditLimitCents", creditLimitCents).toString()));
+        publish(after);
+        return after;
+    }
+
+    private void receiveCreditLimit(RegisterCustomer incoming, Customer current) {
+        Long limit = incoming.creditLimitCents();
+        long before = current == null ? 0 : current.creditLimitCents();
+        if (limit == null || limit == before || incoming.erased()) {
+            return;
+        }
+        jdbc.update("UPDATE customer SET credit_limit_cents = ? WHERE id = ?", limit, incoming.id());
+        auditLog.record(new AuditEntry(incoming.savedBy(), "customer.credit_limit_changed", "customer", incoming.id(),
+                json.createObjectNode().put("creditLimitCents", before).toString(),
+                json.createObjectNode().put("creditLimitCents", limit).toString()));
     }
 
     private Customer lockForChange(UUID id, long expectedRevision) {
@@ -329,7 +376,7 @@ public class CustomerDirectory {
         return new Customer(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("phone"), rs.getString("email"), fiscal,
                 rs.getString("notes"), rs.getBoolean("is_active"), erased == null ? null : erased.toInstant(),
                 rs.getInt("privacy_notice_version"), rs.getTimestamp("privacy_accepted_at").toInstant(), rs.getLong("revision"),
-                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("credit_limit_cents"));
     }
 
     /** The names of the fields that differ, never their values. */
@@ -406,6 +453,7 @@ public class CustomerDirectory {
         payload.put("privacyNoticeVersion", customer.privacyNoticeVersion());
         payload.put("privacyAcceptedAt", customer.privacyAcceptedAt().toString());
         payload.put("revision", customer.revision());
+        payload.put("creditLimitCents", customer.creditLimitCents());
         feed.publish(ChangePublisher.CUSTOMER, customer.id(), payload);
     }
 

@@ -23,6 +23,8 @@ public interface ChangePublisher {
     String SUPPLIER = "supplier";
     /** A customer with its contact and fiscal data; an erased one arrives with them empty, never as a tombstone (F2-04). */
     String CUSTOMER = "customer";
+    /** One movement of the account of a customer; it never changes (ADR 0097). */
+    String ACCOUNT_ENTRY = "account_entry";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

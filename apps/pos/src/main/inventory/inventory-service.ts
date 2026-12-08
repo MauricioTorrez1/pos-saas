@@ -48,6 +48,7 @@ export class InventoryService {
   readonly #kardexRows: StatementSync;
   readonly #movementCount: StatementSync;
   readonly #outbox: SyncOutbox;
+  readonly #reservedMilli: (productId: string) => number;
 
   /**
    * @param store the open local database
@@ -56,8 +57,18 @@ export class InventoryService {
    * @param stock the ledger
    * @param audit the audit log
    * @param catalog where the products are
+   * @param reservedMilli how much of a product open layaways keep (F2-08); none when not given
    */
-  constructor(store: LocalStore, tenantId: string, auth: AuthService, stock: StockStore, audit: AuditLog, catalog: ProductCatalog) {
+  constructor(
+    store: LocalStore,
+    tenantId: string,
+    auth: AuthService,
+    stock: StockStore,
+    audit: AuditLog,
+    catalog: ProductCatalog,
+    reservedMilli: (productId: string) => number = () => 0,
+  ) {
+    this.#reservedMilli = reservedMilli;
     this.#store = store;
     this.#tenantId = tenantId;
     this.#auth = auth;
@@ -162,6 +173,7 @@ export class InventoryService {
       productName: product.name,
       unit: product.unit,
       stockMilli: this.#stock.levelOf(productId),
+      reservedMilli: this.#reservedMilli(productId),
       rows: this.#kardexRows.all(this.#tenantId, productId) as unknown as KardexRow[],
       totalMovements: total,
     };

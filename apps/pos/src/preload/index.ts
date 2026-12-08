@@ -7,6 +7,7 @@ import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
+import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CUSTOMER_CHANNELS, type CustomersApi } from '../shared/customers';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
@@ -122,6 +123,26 @@ const customersApi: CustomersApi = {
   erase: (request) => ipcRenderer.invoke(CUSTOMER_CHANNELS.erase, request),
 };
 
+/** The accounts of the customers who buy on credit (F2-09, F2-10). */
+const accountsApi: AccountsApi = {
+  summary: (customerId) => ipcRenderer.invoke(ACCOUNT_CHANNELS.summary, customerId),
+  statement: (customerId) => ipcRenderer.invoke(ACCOUNT_CHANNELS.statement, customerId),
+  aging: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.aging),
+  recordPayment: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.recordPayment, request),
+  setLimit: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.setLimit, request),
+  printStatement: (customerId) => ipcRenderer.invoke(ACCOUNT_CHANNELS.printStatement, customerId),
+};
+
+/** The layaways (F2-08). */
+const layawaysApi: LayawaysApi = {
+  list: (includeClosed) => ipcRenderer.invoke(ACCOUNT_CHANNELS.listLayaways, includeClosed),
+  create: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.createLayaway, request),
+  pay: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.payLayaway, request),
+  deliver: (layawayId) => ipcRenderer.invoke(ACCOUNT_CHANNELS.deliverLayaway, layawayId),
+  cancel: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.cancelLayaway, request),
+  extend: (request) => ipcRenderer.invoke(ACCOUNT_CHANNELS.extendLayaway, request),
+};
+
 /** The quotes of the store (F2-07). */
 const quotesApi: QuotesApi = {
   list: (search) => ipcRenderer.invoke(QUOTE_CHANNELS.list, search),
@@ -210,3 +231,5 @@ contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
+contextBridge.exposeInMainWorld('accounts', accountsApi);
+contextBridge.exposeInMainWorld('layaways', layawaysApi);

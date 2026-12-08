@@ -17,6 +17,7 @@ export const SYNC_OPERATION_TYPES = [
   'purchase_receipt.recorded',
   'supplier_payable.opened',
   'supplier_payment.recorded',
+  'account_payment.recorded',
 ] as const;
 
 /** One of the kinds of operation. */
