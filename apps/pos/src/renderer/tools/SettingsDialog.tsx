@@ -31,14 +31,18 @@ import {
   type TicketTextSize,
   type ToolsApi,
 } from '../../shared/register-tools';
+import type { CutTicketApi } from '../../shared/cut-ticket';
+import { CutTicketSettingsTab } from '../cash/CutTicketSettingsTab';
+import { windowCutTicketApi } from '../cash/CutTicketActions';
 import { CheckField, Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
 
-type Tab = 'keys' | 'ticket' | 'printer';
+type Tab = 'keys' | 'ticket' | 'cutTicket' | 'printer';
 
 const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
   { id: 'keys', label: 'Atajos de teclado' },
   { id: 'ticket', label: 'Diseño del ticket' },
+  { id: 'cutTicket', label: 'Ticket del corte' },
   { id: 'printer', label: 'Impresora' },
 ];
 
@@ -84,6 +88,8 @@ interface SettingsDialogProps {
   /** Called after the keys were saved, so the sale screen answers to the new ones at once. */
   readonly onKeymapSaved: (keymap: Keymap) => void;
   readonly onClose: () => void;
+  /** How the ticket of each cut prints (E1-69). Without it, the bridge of the preload is used, if there is one. */
+  readonly cutTicketApi?: CutTicketApi;
 }
 
 /**
@@ -94,16 +100,18 @@ interface SettingsDialogProps {
  * @param props.keymap the keys in use
  * @param props.onKeymapSaved called after the keys were saved
  * @param props.onClose called when the owner closes the settings
+ * @param props.cutTicketApi bridge of the cut ticket
  * @returns the dialog
  */
-export function SettingsDialog({ toolsApi, keymap, onKeymapSaved, onClose }: SettingsDialogProps): ReactElement {
+export function SettingsDialog({ toolsApi, keymap, onKeymapSaved, onClose, cutTicketApi }: SettingsDialogProps): ReactElement {
+  const ticketApi = cutTicketApi ?? windowCutTicketApi();
   const [tab, setTab] = useState<Tab>('keys');
   const [isCapturing, setIsCapturing] = useState(false);
   return (
     // While a key is being captured Esc belongs to the capture, not to the dialog.
     <Modal title="Ajustes de la caja" className="settings" onClose={isCapturing ? () => undefined : onClose}>
       <div className="tabs" role="tablist" aria-label="Secciones de los ajustes">
-        {TABS.map(({ id, label }) => (
+        {TABS.filter(({ id }) => id !== 'cutTicket' || ticketApi !== undefined).map(({ id, label }) => (
           <button key={id} type="button" role="tab" className="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
             {label}
           </button>
@@ -112,6 +120,7 @@ export function SettingsDialog({ toolsApi, keymap, onKeymapSaved, onClose }: Set
       <div className="scroll-area settings-body" role="tabpanel">
         {tab === 'keys' && <KeysTab toolsApi={toolsApi} saved={keymap} onSaved={onKeymapSaved} onCapturing={setIsCapturing} />}
         {tab === 'ticket' && <TicketTab toolsApi={toolsApi} />}
+        {tab === 'cutTicket' && ticketApi !== undefined && <CutTicketSettingsTab cutTicketApi={ticketApi} />}
         {tab === 'printer' && <PrinterTab toolsApi={toolsApi} />}
       </div>
       <div className="payment-actions">

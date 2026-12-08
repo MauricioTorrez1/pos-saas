@@ -5,12 +5,15 @@ import { captureDayLabel } from '../../shared/capture-day';
 import type { UserSummary } from '../../shared/auth';
 import { countCash, DENOMINATIONS_CENTS } from '../../shared/cash';
 import type { AmendedCut, CashCut, CashMovementKind, CashStatus, CutComparisonView } from '../../shared/cash-api';
+import type { CutTicketApi } from '../../shared/cut-ticket';
 import type { PosApi } from '../../shared/pos-api';
 import { readTypedCents } from '../checkout/amount-input';
 import { formatSignedCents } from '../sale/format';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
+import { CutHistoryView } from './CutHistoryView';
+import { CutTicketActions, windowCutTicketApi } from './CutTicketActions';
 
 const MOMENT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 const INVALID_AMOUNT = 'Escribe solo números, por ejemplo 500 o 500.50.';
@@ -20,7 +23,8 @@ type View =
   | { readonly kind: 'movement'; readonly movement: CashMovementKind }
   | { readonly kind: 'close' }
   | { readonly kind: 'cut'; readonly cut: CashCut }
-  | { readonly kind: 'limit' };
+  | { readonly kind: 'limit' }
+  | { readonly kind: 'history' };
 
 /**
  * Why the dialog is open.
@@ -48,6 +52,8 @@ interface CashDialogProps {
   readonly onCutDone?: () => void;
   /** The past day of a backdated capture, whose cash is its own (E1-60). Null or absent for today's drawer. */
   readonly captureDay?: string | null;
+  /** The ticket of each cut (E1-69). Without it, the bridge of the preload is used, if there is one. */
+  readonly cutTicketApi?: CutTicketApi;
 }
 
 /**
@@ -64,10 +70,12 @@ interface CashDialogProps {
  * @param props.onSignOut in `opening`, signs the person out instead of opening the cash
  * @param props.onCutDone in `exit_cut`, called after the cut
  * @param props.captureDay the past day of a backdated capture, which the opening and the cut name
+ * @param props.cutTicketApi bridge of the cut ticket, which prints each cut and lists the past ones
  * @returns the dialog
  */
-export function CashDialog({ posApi, user, status, onStatusChange, onClose, mode = 'normal', onSignOut, onCutDone, captureDay = null }: CashDialogProps): ReactElement {
+export function CashDialog({ posApi, user, status, onStatusChange, onClose, mode = 'normal', onSignOut, onCutDone, captureDay = null, cutTicketApi }: CashDialogProps): ReactElement {
   const [view, setView] = useState<View>(mode === 'exit_cut' ? { kind: 'close' } : { kind: 'summary' });
+  const ticketApi = cutTicketApi ?? windowCutTicketApi();
   const back = (): void => (mode === 'exit_cut' ? onClose() : setView({ kind: 'summary' }));
 
   return (
@@ -82,6 +90,7 @@ export function CashDialog({ posApi, user, status, onStatusChange, onClose, mode
           onGo={setView}
           isOpeningShift={mode === 'opening'}
           captureDay={captureDay}
+          canListCuts={ticketApi !== undefined}
           {...(onSignOut === undefined ? {} : { onSignOut })}
         />
       )}
@@ -98,7 +107,10 @@ export function CashDialog({ posApi, user, status, onStatusChange, onClose, mode
           onCut={(cut) => setView({ kind: 'cut', cut })}
         />
       )}
-      {view.kind === 'cut' && <CutView cut={view.cut} onDone={mode === 'exit_cut' && onCutDone !== undefined ? onCutDone : onClose} />}
+      {view.kind === 'cut' && (
+        <CutView cut={view.cut} onDone={mode === 'exit_cut' && onCutDone !== undefined ? onCutDone : onClose} {...(ticketApi === undefined ? {} : { cutTicketApi: ticketApi })} />
+      )}
+      {view.kind === 'history' && ticketApi !== undefined && <CutHistoryView cutTicketApi={ticketApi} onBack={back} />}
       {view.kind === 'limit' && <LimitView posApi={posApi} onStatusChange={onStatusChange} onBack={back} current={status.withdrawalLimitCents} />}
     </ModalDialog>
   );
@@ -114,10 +126,12 @@ interface SummaryViewProps {
   /** True right after signing in: the float cannot be skipped by a cashier. */
   readonly isOpeningShift: boolean;
   readonly captureDay: string | null;
+  /** Whether the past cuts can be listed and printed again (E1-69). */
+  readonly canListCuts: boolean;
   readonly onSignOut?: () => void;
 }
 
-function SummaryView({ posApi, user, status, onStatusChange, onClose, onGo, isOpeningShift, captureDay, onSignOut }: SummaryViewProps): ReactElement {
+function SummaryView({ posApi, user, status, onStatusChange, onClose, onGo, isOpeningShift, captureDay, canListCuts, onSignOut }: SummaryViewProps): ReactElement {
   const [floatText, setFloatText] = useState('');
   const { isBusy, message, setMessage, run } = useAction();
   const isOwner = user.role === 'owner';
@@ -138,10 +152,12 @@ function SummaryView({ posApi, user, status, onStatusChange, onClose, onGo, isOp
     });
   };
 
+  const listCuts = canListCuts && !isOpeningShift ? (): void => onGo({ kind: 'history' }) : undefined;
   useWindowKeys(
     session === null
-      ? { F2: open, Escape: canSkip ? onClose : undefined }
+      ? { F2: open, F9: listCuts, Escape: canSkip ? onClose : undefined }
       : {
+          F9: listCuts,
           F5: () => onGo({ kind: 'movement', movement: 'in' }),
           F6: () => onGo({ kind: 'movement', movement: 'out' }),
           F7: () => onGo({ kind: 'close' }),
@@ -179,6 +195,11 @@ function SummaryView({ posApi, user, status, onStatusChange, onClose, onGo, isOp
           {canSkip && (
             <button type="button" className="button" tabIndex={-1} onClick={onClose}>
               {isOpeningShift ? 'Solo administrar' : 'Cerrar'} <kbd>Esc</kbd>
+            </button>
+          )}
+          {listCuts !== undefined && (
+            <button type="button" className="button" tabIndex={-1} onClick={listCuts}>
+              Cortes anteriores <kbd>F9</kbd>
             </button>
           )}
           <button type="button" className="button button-primary" tabIndex={-1} disabled={isBusy} onClick={open}>
@@ -245,6 +266,11 @@ function SummaryView({ posApi, user, status, onStatusChange, onClose, onGo, isOp
         {isOwner && (
           <li>
             <kbd>F8</kbd> Cambiar el aviso de retiro
+          </li>
+        )}
+        {listCuts !== undefined && (
+          <li>
+            <kbd>F9</kbd> Cortes anteriores: ver o reimprimir su ticket
           </li>
         )}
         <li>
@@ -496,7 +522,7 @@ function formatDifference(differenceCents: number): string {
   return `${differenceCents < 0 ? 'Faltan' : 'Sobran'} ${formatCents(Math.abs(differenceCents))}`;
 }
 
-function CutView({ cut, onDone }: { readonly cut: CashCut; readonly onDone: () => void }): ReactElement {
+function CutView({ cut, onDone, cutTicketApi }: { readonly cut: CashCut; readonly onDone: () => void; readonly cutTicketApi?: CutTicketApi }): ReactElement {
   useWindowKeys({ Enter: onDone, Escape: onDone });
   return (
     <>
@@ -511,6 +537,7 @@ function CutView({ cut, onDone }: { readonly cut: CashCut; readonly onDone: () =
       <p className="payment-change" role="status" aria-label="Resultado del corte">
         {cut.isBalanced ? 'El corte cuadra' : 'El corte quedó con diferencia'}
       </p>
+      {cutTicketApi !== undefined && <CutTicketActions cutTicketApi={cutTicketApi} cutId={cut.id} followsPolicy />}
       <button type="button" className="button button-primary" tabIndex={-1} onClick={onDone}>
         Terminar <kbd>Enter</kbd>
       </button>
