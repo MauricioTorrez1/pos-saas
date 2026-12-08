@@ -1,0 +1,311 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`composeCutTicket > lays out a supplementary cut with the whole day, as a reprint 1`] = `
+"               Tlapalería Torres
+             Av. Juárez 12, Puebla
+              CORTE SUPLEMENTARIO
+               Caja T1 · C-000043
+                  REIMPRESIÓN
+------------------------------------------------
+Día: lunes 7 de diciembre
+Abrió: Ana
+  2026-12-07 14:00
+Cerró: Ana
+  2026-12-08 02:00
+Sesión: 0190a000
+------------------------------------------------
+CONTEO DEL EFECTIVO
+1 x $500                                 $500.00
+1 x $200                                 $200.00
+1 x $100                                 $100.00
+1 x $20                                   $20.00
+1 x $10                                   $10.00
+2 x $2                                     $4.00
+Total contado                            $834.00
+------------------------------------------------
+EFECTIVO EN CAJA
+Fondo inicial                            $500.00
++ Ventas                                 $626.40
++ Abonos a cuentas                        $50.00
++ Abonos apartados                        $70.00
++ Entradas (1)                           $100.00
+- Retiros (1)                            $200.00
+- Proveedores (1)                         $40.00
+- Gastos (1)                              $30.00
+- Devoluciones                           $232.00
+- Devol. apartados                        $10.00
+= Esperado                               $834.40
+Contado                                  $834.00
+FALTANTE                                   $0.40
+------------------------------------------------
+TARJETA Y TRANSFERENCIA
+Tarjeta esperado                         $116.00
+Tarjeta contado                          $116.00
+Diferencia                                CUADRA
+Transf. esperado                         $116.00
+Transf. contado                          $116.00
+Diferencia                                CUADRA
+Motivo: Faltó cambio para un cliente de la
+mañana
+------------------------------------------------
+DÍA COMPLETO
+Complementa el corte de Mauricio del 2026-12-08
+02:00, que no cambia.
+Efectivo esperado                        $950.40
+Efectivo contado                         $950.00
+FALTANTE                                   $0.40
+Tarjeta esperado                         $116.00
+Tarjeta contado                          $116.00
+Transf. esperado                         $116.00
+Transf. contado                          $116.00
+------------------------------------------------
+VENTAS POR FORMA DE PAGO
+Efectivo                                 $626.40
+Tarjeta                                  $116.00
+Transferencia                            $116.00
+Crédito                                  $116.00
+Apartados entregados                       $0.00
+------------------------------------------------
+VENTAS
+Tickets                                        8
+Brutas con IVA                         $1,094.40
+Brutas sin IVA                           $943.45
+IVA bruto                                $150.95
+- Devoluciones (2)                       $232.00
+Netas con IVA                            $862.40
+Netas sin IVA                            $743.45
+IVA neto                                 $118.95
+------------------------------------------------
+CANCELACIONES Y CAMBIOS
+Ventas canceladas (1)                    $116.00
+Sin cobrar (1)                           $116.00
+Abandonadas (1)                           $50.00
+Cambios de precio (1)                     $11.60
+Varios (1)                               $116.00
+------------------------------------------------
+
+
+          ____________________________
+                  Cajero: Ana
+
+
+          ____________________________
+           Revisó: dueño o encargado
+
+            Impreso 2026-12-08 02:05"
+`;
+
+exports[`composeCutTicket > lays out the full ticket on 58 mm paper 1`] = `
+"       Tlapalería Torres
+         CORTE DE CAJA
+       Caja T1 · C-000042
+--------------------------------
+Día: lunes 7 de diciembre
+Abrió: Ana
+  2026-12-07 14:00
+Cerró: Ana
+  2026-12-08 02:00
+Sesión: 0190a000
+--------------------------------
+CONTEO DEL EFECTIVO
+1 x $500                 $500.00
+1 x $200                 $200.00
+1 x $100                 $100.00
+1 x $20                   $20.00
+1 x $10                   $10.00
+2 x $2                     $4.00
+Total contado            $834.00
+--------------------------------
+EFECTIVO EN CAJA
+Fondo inicial            $500.00
++ Ventas                 $626.40
++ Abonos a cuentas        $50.00
++ Abonos apartados        $70.00
++ Entradas (1)           $100.00
+- Retiros (1)            $200.00
+- Proveedores (1)         $40.00
+- Gastos (1)              $30.00
+- Devoluciones           $232.00
+- Devol. apartados        $10.00
+= Esperado               $834.40
+Contado                  $834.00
+FALTANTE                   $0.40
+--------------------------------
+TARJETA Y TRANSFERENCIA
+Tarjeta esperado         $116.00
+Tarjeta contado          $116.00
+Diferencia                CUADRA
+Transf. esperado         $116.00
+Transf. contado          $116.00
+Diferencia                CUADRA
+Motivo: Faltó cambio para un
+cliente de la mañana
+--------------------------------
+VENTAS POR FORMA DE PAGO
+Efectivo                 $626.40
+Tarjeta                  $116.00
+Transferencia            $116.00
+Crédito                  $116.00
+Apartados entregados       $0.00
+--------------------------------
+VENTAS
+Tickets                        8
+Brutas con IVA         $1,094.40
+Brutas sin IVA           $943.45
+IVA bruto                $150.95
+- Devoluciones (2)       $232.00
+Netas con IVA            $862.40
+Netas sin IVA            $743.45
+IVA neto                 $118.95
+--------------------------------
+CANCELACIONES Y CAMBIOS
+Ventas canceladas (1)    $116.00
+Sin cobrar (1)           $116.00
+Abandonadas (1)           $50.00
+Cambios de precio (1)     $11.60
+Varios (1)               $116.00
+--------------------------------
+INDICADORES
+Ticket promedio          $136.80
+Venta mayor              $232.00
+Partidas                       8
+Piezas                         6
+Primer folio           T1-000001
+Último folio           T1-000008
+Vendido a crédito        $116.00
+Cobrado en cuentas        $50.00
+Abonos a apartados        $70.00
+Apartados devueltos       $10.00
+--------------------------------
+UTILIDAD
+Costo de lo vendido      $300.00
+Utilidad bruta           $343.45
+Margen                   53.38 %
+1 producto(s) sin costo no
+cuentan en la utilidad.
+--------------------------------
+MÁS VENDIDOS
+1. Martillo de uña 16 oz $792.40
+   7 pza
+2. Cable calibre 12       $58.00
+   2.500 m
+--------------------------------
+
+
+  ____________________________
+          Cajero: Ana
+
+
+  ____________________________
+   Revisó: dueño o encargado
+
+    Impreso 2026-12-08 02:05"
+`;
+
+exports[`composeCutTicket > lays out the full ticket on 80 mm paper 1`] = `
+"               Tlapalería Torres
+             Av. Juárez 12, Puebla
+                 CORTE DE CAJA
+               Caja T1 · C-000042
+------------------------------------------------
+Día: lunes 7 de diciembre
+Abrió: Ana
+  2026-12-07 14:00
+Cerró: Ana
+  2026-12-08 02:00
+Sesión: 0190a000
+------------------------------------------------
+CONTEO DEL EFECTIVO
+1 x $500                                 $500.00
+1 x $200                                 $200.00
+1 x $100                                 $100.00
+1 x $20                                   $20.00
+1 x $10                                   $10.00
+2 x $2                                     $4.00
+Total contado                            $834.00
+------------------------------------------------
+EFECTIVO EN CAJA
+Fondo inicial                            $500.00
++ Ventas                                 $626.40
++ Abonos a cuentas                        $50.00
++ Abonos apartados                        $70.00
++ Entradas (1)                           $100.00
+- Retiros (1)                            $200.00
+- Proveedores (1)                         $40.00
+- Gastos (1)                              $30.00
+- Devoluciones                           $232.00
+- Devol. apartados                        $10.00
+= Esperado                               $834.40
+Contado                                  $834.00
+FALTANTE                                   $0.40
+------------------------------------------------
+TARJETA Y TRANSFERENCIA
+Tarjeta esperado                         $116.00
+Tarjeta contado                          $116.00
+Diferencia                                CUADRA
+Transf. esperado                         $116.00
+Transf. contado                          $116.00
+Diferencia                                CUADRA
+Motivo: Faltó cambio para un cliente de la
+mañana
+------------------------------------------------
+VENTAS POR FORMA DE PAGO
+Efectivo                                 $626.40
+Tarjeta                                  $116.00
+Transferencia                            $116.00
+Crédito                                  $116.00
+Apartados entregados                       $0.00
+------------------------------------------------
+VENTAS
+Tickets                                        8
+Brutas con IVA                         $1,094.40
+Brutas sin IVA                           $943.45
+IVA bruto                                $150.95
+- Devoluciones (2)                       $232.00
+Netas con IVA                            $862.40
+Netas sin IVA                            $743.45
+IVA neto                                 $118.95
+------------------------------------------------
+CANCELACIONES Y CAMBIOS
+Ventas canceladas (1)                    $116.00
+Sin cobrar (1)                           $116.00
+Abandonadas (1)                           $50.00
+Cambios de precio (1)                     $11.60
+Varios (1)                               $116.00
+------------------------------------------------
+INDICADORES
+Ticket promedio                          $136.80
+Venta mayor                              $232.00
+Partidas                                       8
+Piezas                                         6
+Primer folio                           T1-000001
+Último folio                           T1-000008
+Vendido a crédito                        $116.00
+Cobrado en cuentas                        $50.00
+Abonos a apartados                        $70.00
+Apartados devueltos                       $10.00
+------------------------------------------------
+UTILIDAD
+Costo de lo vendido                      $300.00
+Utilidad bruta                           $343.45
+Margen                                   53.38 %
+1 producto(s) sin costo no cuentan en la
+utilidad.
+------------------------------------------------
+MÁS VENDIDOS
+1. Martillo de uña 16 oz mango de fibra  $792.40
+   7 pza
+2. Cable calibre 12                       $58.00
+   2.500 m
+------------------------------------------------
+
+
+          ____________________________
+                  Cajero: Ana
+
+
+          ____________________________
+           Revisó: dueño o encargado
+
+            Impreso 2026-12-08 02:05"
+`;
