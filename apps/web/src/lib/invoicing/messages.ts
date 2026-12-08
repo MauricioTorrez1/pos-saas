@@ -170,6 +170,8 @@ export function cfdiFailureMessage(result: Extract<CoreResult<unknown>, { ok: fa
       return 'Facturapi no respondió y no sabemos si se hizo. Vuelve a intentarlo: antes se consulta en Facturapi.';
     case 'not_found':
       return 'No encontramos ese comprobante o esa devolución en este negocio.';
+    case 'sale_in_global':
+      return 'Esa venta ya va en una factura global timbrada y este negocio no las factura aparte. Cámbialo en «Ajustes de facturación» si el contador lo autoriza.';
     default:
       break;
   }
@@ -196,4 +198,19 @@ export function replaceFailureMessage(result: Extract<CoreResult<unknown>, { ok:
     return 'Esa factura ya tiene una sustituta, o alguien la está timbrando ahora.';
   }
   return cfdiFailureMessage(result);
+}
+
+/**
+ * Turns a failed change of the invoicing settings into a sentence for the user.
+ *
+ * @param result - The failed call.
+ */
+export function settingsFailureMessage(result: Extract<CoreResult<unknown>, { ok: false }>): string {
+  if (result.status === 403) {
+    return 'Solo el dueño cambia los ajustes de facturación.';
+  }
+  if (result.problem.code === 'invalid_setting') {
+    return 'Elige una de las tres opciones.';
+  }
+  return globalFailureMessage(result);
 }

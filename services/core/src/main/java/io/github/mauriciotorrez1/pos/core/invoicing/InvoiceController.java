@@ -6,6 +6,7 @@ import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.InvoiceInPro
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.InvoiceNotIssuedException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.NotReplaceableException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleAlreadyInvoicedException;
+import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInPendingGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleNotFoundException;
 import java.util.List;
@@ -102,6 +103,16 @@ class InvoiceController {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The sale is in a global invoice that is being stamped. Wait until it ends and try again.");
         problem.setProperty("code", "in_pending_global");
+        return problem;
+    }
+
+    @ExceptionHandler(SaleInGlobalException.class)
+    ProblemDetail inGlobal(SaleInGlobalException refused) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
+                "The sale is in a stamped global invoice and this business does not invoice those sales apart. "
+                        + "Nothing was sent.");
+        problem.setProperty("code", "sale_in_global");
+        problem.setProperty("globalInvoiceId", refused.globalInvoiceId());
         return problem;
     }
 

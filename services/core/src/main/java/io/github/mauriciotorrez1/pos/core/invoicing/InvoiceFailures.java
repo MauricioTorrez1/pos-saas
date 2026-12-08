@@ -50,6 +50,29 @@ public final class InvoiceFailures {
     }
 
     /** The invoice to replace is not a stamped, live invoice of the same sale. Nothing was sent. */
+    /**
+     * The sale is in a stamped global invoice and the settings of the business do not let this channel invoice it
+     * (ADR 0093). Nothing was sent to the provider.
+     */
+    public static class SaleInGlobalException extends RuntimeException {
+
+        private final UUID globalInvoiceId;
+
+        public SaleInGlobalException(UUID saleId, UUID globalInvoiceId) {
+            super("Sale " + saleId + " is in the stamped global invoice " + globalInvoiceId);
+            this.globalInvoiceId = globalInvoiceId;
+        }
+
+        /**
+         * Returns the global invoice that holds the sale.
+         *
+         * @return its id
+         */
+        public UUID globalInvoiceId() {
+            return globalInvoiceId;
+        }
+    }
+
     public static class NotReplaceableException extends RuntimeException {
         /** @param invoiceId the invoice asked to be replaced */
         public NotReplaceableException(UUID invoiceId) {
