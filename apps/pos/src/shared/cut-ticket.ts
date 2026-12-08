@@ -1,5 +1,5 @@
 /**
- * The cut ticket (E1-69, ADR 0098): a paper record of a cash cut, printed on the ticket printer when the cut is made and
+ * The cut ticket (E1-69, ADR 0099): a paper record of a cash cut, printed on the ticket printer when the cut is made and
  * again from the list of past cuts. Every figure comes from the same reads as the cut and «Resumen» (F11), in cents.
  */
 

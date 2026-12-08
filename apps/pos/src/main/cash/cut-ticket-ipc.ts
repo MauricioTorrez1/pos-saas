@@ -128,7 +128,7 @@ export function cutTicketHtml(lines: readonly string[], columns: number, title: 
 }
 
 /**
- * Registers the channels of the cut ticket (E1-69, ADR 0098). Anyone signed in may list the cuts and print one; what the
+ * Registers the channels of the cut ticket (E1-69, ADR 0099). Anyone signed in may list the cuts and print one; what the
  * ticket shows depends on who asks: cost and profit only for an owner, or for a cashier when the owner allowed it.
  *
  * @param answerSignedIn registers a channel that needs a person signed in

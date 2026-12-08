@@ -686,6 +686,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué volver a leer el artículo en el servicio si la pantalla ya lo encontró? (2) ¿Qué ganas al escribir el producto y su vínculo en la misma transacción en lugar de en dos llamadas?
 
+### E1-67 · Avisos compactos y menú principal ordenado
+- **Objetivo:** los avisos de la caja (captura atrasada, «Solo administrar», caja sin abrir, retiro sugerido, corte antes de cerrar) dejan de ocupar media pantalla: cada uno es una línea delgada con ícono, «ver más», su botón y, si no es crítico, una «×»; la barra superior queda en una fila a 1366 y 1920 px con menús agrupados (Venta, Clientes, Inventario, Caja, Dueño, Salir), cada opción con su tecla.
+- **Conceptos:** [Filas de CSS Grid y la fila elástica `1fr`], [Un componente para todos los avisos], [Patrón de botón de menú (menu button) accesible], [Navegación con flechas y Esc], [Foco que vuelve a la caja de búsqueda], [Agrupar por tarea y no por orden de llegada]
+- **Claude / tú:** Claude escribe el componente de aviso, los menús, las teclas nuevas, las pruebas, las capturas y el ADR. Tú revisas en la PC de la tienda que la barra quepa en una fila y que los avisos ya no empujen la venta.
+- **Pruebas:** Vitest de la agrupación (todo para el dueño, botón directo con una sola opción, sin teclas repetidas), del teclado del menú (↓, ↑, Inicio, Fin, ← →, Esc, clic fuera), del aviso (ver más, cerrar, crítico sin cerrar, acción con tecla) y de la caja (Mayús F5 abre Clientes, Esc devuelve el foco, las teclas de venta no corren con el menú abierto, el retiro se cierra y la captura atrasada no); Playwright a 1366×768 y 1920×1080 con capturas.
+- **Criterios:** ADR 0098; ningún aviso pasa de una línea salvo con «ver más»; los estados críticos no se pueden cerrar; todas las teclas de antes siguen iguales; tema claro y oscuro.
+- **Depende de:** E1-48, E1-54, E1-60 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué un aviso de una línea ocupaba media pantalla en una cuadrícula `auto 1fr auto`? (2) ¿Qué debe pasar con el foco cuando un menú se cierra con Esc en una pantalla que vive del lector de código?
+
 ### E1-63 · Productos equivalentes entre catálogos de proveedores
 - **Objetivo:** el dueño compara el precio de un mismo producto aunque cada proveedor lo escriba distinto y con otro código («BROCAS HSS 1/4"» y «Broca de alta velocidad 6.35 mm»): la caja propone grupos equivalentes sin internet, la IA ayuda si hay conexión, el dueño aprueba cada uno y el comparador los muestra juntos; el lector de catálogos en papel acepta también PDF escaneados.
 - **Conceptos:** [Normalización de texto], [Diccionario de sinónimos], [Extracción de atributos], [IDF y coeficiente de Dice], [Bloqueo para no comparar todo contra todo], [Union-find], [Decisiones de solo agregar], [Humano en el ciclo]

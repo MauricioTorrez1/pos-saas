@@ -1,4 +1,4 @@
-# ADR 0098: Ticket del corte de caja con todos sus datos
+# ADR 0099: Ticket del corte de caja con todos sus datos
 
 Estado: Aceptada · Fecha: 2026-12-08 · Concreta E1-69. Se apoya en los ADR 0011 (dinero en enteros), 0060 (resumen F11 de solo lectura), 0061 (diseño del ticket), 0072 (estado de resultados), 0075 (preguntar si imprimir), 0078 (corte suplementario), 0094 (pagos a proveedores desde la caja) y 0097 (apartados, crédito y abonos).
 

@@ -6,7 +6,9 @@ import type { UserSummary } from '../shared/auth';
 import type { CashStatus } from '../shared/cash-api';
 import type { ReturnableSale } from '../shared/returns-api';
 import type { CatalogProduct, CheckoutSaleResult, PendingSale, PosApi } from '../shared/pos-api';
-import { App } from './App';
+import type { CustomersApi } from '../shared/customers';
+import type { LayawaysApi } from '../shared/accounts';
+import { App, shiftMomentLabel } from './App';
 
 const HAMMER: CatalogProduct = {
   id: 'hammer',
@@ -1465,7 +1467,10 @@ describe('the cash of the register (E1-21, E1-22, E1-23)', () => {
   it('warns about withdrawing cash without stopping the sale (RF-026)', async () => {
     await renderApp(fakePosApi({ getCashStatus: () => Promise.resolve({ ...OPEN_CASH, shouldWithdraw: true }) }));
 
-    expect((await screen.findByText(/Hay mucho efectivo en el cajón/)).textContent).toContain('Puedes seguir vendiendo');
+    const notice = await screen.findByRole('status', { name: 'Retiro sugerido' });
+    expect(notice.textContent).toContain('Hay mucho efectivo en el cajón');
+    fireEvent.click(within(notice).getByRole('button', { name: 'ver más' }));
+    expect(within(notice).getByText(/Puedes seguir vendiendo/)).toBeDefined();
     await addByCode();
     expect(totalShown()).toBe('$116.00');
   });
@@ -2323,5 +2328,71 @@ describe('resuming a past day left without its cut (E1-61)', () => {
     expect(report.textContent).toContain('Complementa el corte de Ana');
     expect(report.textContent).toContain('$316.00');
     expect(report.textContent).toContain('$432.00');
+  });
+});
+
+describe('the top bar and its notices (E1-67)', () => {
+  /** A bridge whose every call waits forever: enough to open a dialog and see its title. */
+  function pendingBridge<T>(): T {
+    return new Proxy({}, { get: () => () => new Promise(() => undefined) }) as T;
+  }
+
+  it('opens the customers with Shift+F5, a key they lacked', async () => {
+    render(<App posApi={fakePosApi()} customersApi={pendingBridge<CustomersApi>()} />);
+    await screen.findByRole('combobox', { name: 'Buscar producto' });
+
+    fireEvent.keyDown(lookupBox(), { key: 'F5', shiftKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Clientes', hidden: true })).toBeDefined();
+  });
+
+  it('opens the layaways with Shift+F6', async () => {
+    render(<App posApi={fakePosApi()} layawaysApi={pendingBridge<LayawaysApi>()} />);
+    await screen.findByRole('combobox', { name: 'Buscar producto' });
+
+    fireEvent.keyDown(lookupBox(), { key: 'F6', shiftKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Apartados', hidden: true })).toBeDefined();
+  });
+
+  it('runs an entry of a menu and gives the keyboard back to the lookup box when the menu closes', async () => {
+    await renderApp(fakePosApi());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dueño' }));
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Dueño' }), { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(lookupBox()));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dueño' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Apariencia/ }));
+    expect(await screen.findByRole('dialog', { name: 'Apariencia de la caja', hidden: true })).toBeDefined();
+  });
+
+  it('leaves the keys of the sale alone while a menu is open', async () => {
+    const savePendingSale = vi.fn<PosApi['savePendingSale']>();
+    await renderApp(fakePosApi({ savePendingSale }));
+    await addByCode();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dueño' }));
+    press('F12');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(savePendingSale).not.toHaveBeenCalled();
+  });
+
+  it('says when the shift opened in few words: the hour today, the day and hour before', () => {
+    const now = new Date(2026, 11, 8, 12, 0);
+
+    expect(shiftMomentLabel(new Date(2026, 11, 8, 10, 15).toISOString(), now)).toMatch(/^10:15/u);
+    expect(shiftMomentLabel(new Date(2026, 11, 7, 10, 15).toISOString(), now)).toMatch(/^7 dic/u);
+  });
+
+  it('lets the cashier close the suggestion to withdraw cash, but never the backdated capture', async () => {
+    render(<App posApi={fakePosApi({ getCashStatus: () => Promise.resolve({ ...OPEN_CASH, shouldWithdraw: true }), getAuthState: () => Promise.resolve({ needsSetup: false, users: [OWNER], current: OWNER, captureDay: '2026-11-17', captureDays: ['2026-11-17'] }) })} />);
+    const withdraw = await screen.findByRole('status', { name: 'Retiro sugerido' });
+
+    fireEvent.click(within(withdraw).getByRole('button', { name: 'Cerrar aviso' }));
+
+    expect(screen.queryByRole('status', { name: 'Retiro sugerido' })).toBeNull();
+    const backdated = screen.getByRole('status', { name: 'Captura atrasada' });
+    expect(backdated.textContent).toContain('No cobres aquí las ventas de hoy');
+    expect(within(backdated).queryByRole('button', { name: 'Cerrar aviso' })).toBeNull();
   });
 });

@@ -309,7 +309,7 @@ export class DashboardService {
   }
 
   /**
-   * The sales of one cash session for its cut ticket (E1-69, ADR 0098): the totals, the cancellations and «Más vendidos» of
+   * The sales of one cash session for its cut ticket (E1-69, ADR 0099): the totals, the cancellations and «Más vendidos» of
    * «Resumen», read by the same queries narrowed to the sales and returns of the session, with the cost of the owner's view.
    * It has no gate of its own: the cut ticket decides who sees the cost.
    *

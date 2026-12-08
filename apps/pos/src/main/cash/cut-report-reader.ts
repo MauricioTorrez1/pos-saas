@@ -126,7 +126,7 @@ function addCuts(first: ExpectedCut, second: ExpectedCut): ExpectedCut {
 }
 
 /**
- * Gathers everything the ticket of a cash cut prints (E1-69, ADR 0098). The cash comes from the same tables the cut adds
+ * Gathers everything the ticket of a cash cut prints (E1-69, ADR 0099). The cash comes from the same tables the cut adds
  * up, split by where it came from; the sales come from «Resumen» narrowed to the session, so the ticket, the cut and F11
  * never disagree. It only reads.
  */

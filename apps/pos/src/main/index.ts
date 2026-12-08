@@ -331,7 +331,7 @@ async function start(): Promise<void> {
       renderPdf: printLandscapePdf,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     }),
-    // The ticket of each cash cut reads its sales through «Resumen», so both always agree (E1-69, ADR 0098).
+    // The ticket of each cash cut reads its sales through «Resumen», so both always agree (E1-69, ADR 0099).
     cutTicket: {
       reader: new CutReportReader(store, LOCAL_TENANT_ID, dashboard),
       settings: tools,

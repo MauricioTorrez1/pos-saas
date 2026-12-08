@@ -55,7 +55,7 @@ function wrap(text: string, width: number): string[] {
 }
 
 /**
- * Lays out the ticket of a cash cut (E1-69, ADR 0098) with the owner's design: the same paper, font and letters as a sale
+ * Lays out the ticket of a cash cut (E1-69, ADR 0099) with the owner's design: the same paper, font and letters as a sale
  * ticket. The short ticket has the count, the cash, the other ways of payment, the sales and the cancellations; the full
  * one adds the indicators, the top products and, for whoever may see them, cost, profit and margin.
  *
