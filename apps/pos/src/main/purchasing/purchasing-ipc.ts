@@ -23,6 +23,7 @@ import { parseProductId } from '../inventory/inventory-request';
 import type { OrderExporter } from './order-exporter';
 import type { PurchaseOrderService } from './purchase-order-service';
 import type { PurchaseReceiptService } from './purchase-receipt-service';
+import type { CycleCountService } from '../inventory/cycle-count-service';
 import type { PayableBook } from './payable-book';
 import type { PayablesReport, PaySupplierResult, SupplierStatement } from '../../shared/supplier-payable';
 import type { ReceivingSheetResult, RecordReceiptResult } from '../../shared/purchase-receipt';
@@ -43,6 +44,10 @@ import {
   parseSupplierProductRef,
   parseUnlinkSupplierRequest,
   parseUuid,
+  parseChooseProductsRequest,
+  parseCloseCountRequest,
+  parseSaveCountRequest,
+  parseSetReorderLevelsRequest,
 } from './purchasing-request';
 import type { SupplierService } from './supplier-service';
 
@@ -52,6 +57,7 @@ export interface PurchasingServices {
   readonly orders: PurchaseOrderService;
   readonly receipts: PurchaseReceiptService;
   readonly payables: PayableBook;
+  readonly counts: CycleCountService;
   readonly exporter: OrderExporter;
 }
 
@@ -65,7 +71,7 @@ export type AnswerSignedIn = <Result>(channel: string, respond: (argument: unkno
  * @param answerSignedIn registers a channel that refuses calls from any other page and while nobody is signed in
  * @param services the local data the answers come from
  */
-export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, receipts, payables, exporter }: PurchasingServices): void {
+export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, receipts, payables, counts, exporter }: PurchasingServices): void {
   answerSignedIn(PURCHASING_CHANNELS.listSuppliers, (includeInactive): Supplier[] => suppliers.list(includeInactive === true));
   answerSignedIn(PURCHASING_CHANNELS.saveSupplier, (request): SaveSupplierResult => suppliers.save(parseSaveSupplierRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.getSupplierLinks, (productId): SupplierProductLink[] => suppliers.linksOfProduct(parseProductId(productId)));
@@ -91,4 +97,13 @@ export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { sup
   answerSignedIn(PURCHASING_CHANNELS.payablesReport, (): PayablesReport => payables.report());
   answerSignedIn(PURCHASING_CHANNELS.supplierStatement, (supplierId): SupplierStatement | null => payables.statement(parseUuid(supplierId, 'a supplier')));
   answerSignedIn(PURCHASING_CHANNELS.paySupplier, (request): PaySupplierResult => payables.pay(parsePaySupplierRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.startCount, (request) => counts.start(parseChooseProductsRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.openCounts, () => counts.listOpen());
+  answerSignedIn(PURCHASING_CHANNELS.countSheet, (countId) => counts.sheet(parseUuid(countId, 'a count')));
+  answerSignedIn(PURCHASING_CHANNELS.saveCount, (request) => counts.save(parseSaveCountRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.countReview, (countId) => counts.review(parseUuid(countId, 'a count')));
+  answerSignedIn(PURCHASING_CHANNELS.approveCount, (request) => counts.approve(parseCloseCountRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.discardCount, (request) => counts.discard(parseCloseCountRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.levelSheet, (request) => counts.levelSheet(parseChooseProductsRequest(request)));
+  answerSignedIn(PURCHASING_CHANNELS.setReorderLevels, (request) => orders.setReorderLevels(parseSetReorderLevelsRequest(request)));
 }
