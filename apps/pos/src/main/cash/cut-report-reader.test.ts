@@ -221,7 +221,7 @@ describe('CutReportReader', () => {
   it('counts the sales like «Resumen»: completed only, returns apart, the cancelled before payment left out', () => {
     const { cutId } = busyDay();
     const { sales, credit, layaways } = read(cutId);
-    const result = dashboard.summary({ period: 'day', date: localDayOf(Date.now()), topMetric: 'amount', topLimit: 5 }, owner);
+    const result = dashboard.summary({ period: 'day', date: localDayOf(Date.now()), topMetric: 'amount', topLimit: 10 }, owner);
     if (result.status !== 'ok') {
       throw new Error('expected the summary');
     }
@@ -260,7 +260,7 @@ describe('CutReportReader', () => {
   it('works out cost and profit with the costs of «Resumen», and names the products without a cost', () => {
     const { cutId } = busyDay();
     const { profit, topProducts } = read(cutId);
-    const result = dashboard.summary({ period: 'day', date: localDayOf(Date.now()), topMetric: 'amount', topLimit: 5 }, owner);
+    const result = dashboard.summary({ period: 'day', date: localDayOf(Date.now()), topMetric: 'amount', topLimit: 10 }, owner);
     if (result.status !== 'ok') {
       throw new Error('expected the summary');
     }
