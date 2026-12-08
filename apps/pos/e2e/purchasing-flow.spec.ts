@@ -161,9 +161,13 @@ test('a product below its minimum becomes a suggested order of its supplier, whi
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
 
   // A blind count finds 11 hammers where the ledger has 12; the owner approves the difference (F2-16).
-  await page.keyboard.press('F6');
-  await expect(page.getByRole('heading', { name: 'Conteo cíclico' })).toBeVisible();
+  // The order screen may still be busy after coming back, so the key is pressed again until it opens.
+  await expect(async () => {
+    await page.keyboard.press('F6');
+    await expect(page.getByRole('heading', { name: 'Conteo cíclico' })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.getByRole('textbox', { name: 'Buscar' }).fill('martillo');
+  await expect(page.getByRole('button', { name: 'Empezar conteo' })).toBeEnabled();
   await page.keyboard.press('F2');
   await expect(page.getByRole('heading', { name: 'Contar CC-0001' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Productos a contar' })).not.toContainText('12');
