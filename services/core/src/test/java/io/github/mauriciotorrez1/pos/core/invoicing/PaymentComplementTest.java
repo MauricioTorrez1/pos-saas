@@ -199,7 +199,7 @@ class PaymentComplementTest {
         assertThat(problemCode(pay(tenant, "owner", ppd, Uuid7.next(), 0, "01"))).isEqualTo("amount_not_positive");
         assertThat(problemCode(pay(tenant, "owner", ppd, UUID.randomUUID(), 100, "01"))).isEqualTo("payment_id_required");
         assertThat(provider.payments).isEmpty();
-        assertThat(admin.queryForObject("SELECT count(*) FROM invoice_payment", Long.class)).isZero();
+        assertThat(admin.queryForObject("SELECT count(*) FROM invoice_payment WHERE tenant_id = ?", Long.class, tenant)).isZero();
     }
 
     // --- helpers ----------------------------------------------------------------------------------------------
