@@ -122,7 +122,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 8 de 24 tareas hechas · ⚠️ 16 faltan (70 h)
+✅ 11 de 24 tareas hechas · ⚠️ 13 faltan (55 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ⚠️ **F2-02 · Autofactura de una venta en global** (3 h): el sistema aplica el tratamiento validado con el contador.
@@ -131,9 +131,9 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **F2-05 · Historial del cliente** (2 h) _(En revisión)_: se consultan compras y facturas de un cliente.
 - ⚠️ **F2-06 · Club de maestros** (5 h): un maestro compra con su lista y acumula puntos.
 - ✅ **F2-07 · Cotizaciones** (5 h) _(En revisión)_: una cotización vigente se convierte en venta, desde un panel propio que también la imprime, la duplica y la cancela.
-- ⚠️ **F2-08 · Apartados** (5 h): un anticipo reserva mercancía y registra el saldo.
-- ⚠️ **F2-09 · Crédito y límite** (6 h): se vende a crédito sin rebasar el límite.
-- ⚠️ **F2-10 · Abonos y cuentas por cobrar** (4 h): se aplican abonos y se ve la antigüedad de saldos.
+- ✅ **F2-08 · Apartados** (5 h) _(En revisión)_: un anticipo reserva mercancía sin moverla del inventario, y el apartado se vuelve venta al entregarse.
+- ✅ **F2-09 · Crédito y límite** (6 h) _(En revisión)_: se vende a crédito hasta el límite; pasarlo, o vender con un saldo que puede estar viejo, pide el PIN del dueño.
+- ✅ **F2-10 · Abonos y cuentas por cobrar** (4 h) _(En revisión)_: los abonos cuentan en el corte, se ve la antigüedad de saldos y se imprime el estado de cuenta.
 - ✅ **F2-11 · Proveedores** (3 h) _(En revisión)_: se registran proveedores con sus costos y sus días de crédito y de entrega, y el núcleo los guarda y los regresa a las cajas.
 - ✅ **F2-12 · Órdenes de compra sugeridas** (5 h) _(En revisión)_: productos en el punto de reorden o abajo se agrupan por proveedor y se vuelven borradores de pedido.
 - ✅ **F2-13 · Recepción de mercancía** (5 h) _(En revisión)_: una recepción parcial contra el pedido crea movimientos con costo real y señala las diferencias.
@@ -223,4 +223,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 99 de 172 tareas hechas (426 h de 771 h) · ⚠️ 73 faltan (345 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 102 de 172 tareas hechas (441 h de 771 h) · ⚠️ 70 faltan (330 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

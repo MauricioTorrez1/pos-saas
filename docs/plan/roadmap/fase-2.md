@@ -79,30 +79,30 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Copiar o referenciar datos? (2) ¿Cómo modelas documentos con vigencia?
 
 ### F2-08 · Apartados
-- **Objetivo:** un anticipo reserva mercancía y registra el saldo.
-- **Conceptos:** [Transacciones en Spring]
-- **Claude / tú:** Claude revisa. Tú escribes reserva, abonos y liberación.
-- **Pruebas:** liquidar, cancelar y vencer.
+- **Objetivo:** un anticipo reserva mercancía y registra el saldo. Hecho en modo automático (ADR 0093): el apartado vive en la caja, reserva aparte del libro de inventario («Apartado» y «Disponible» en el kardex) y se vuelve venta al entregarse.
+- **Conceptos:** [Transacciones en Spring], [Reserva contra movimiento], [Reconocer el ingreso al entregar]
+- **Claude / tú:** en modo automático Claude escribe la migración, el libro de apartados, las pantallas y las pruebas. Tú pruebas en la tienda apartar, abonar, entregar, cancelar y extender.
+- **Pruebas:** Vitest de anticipo mínimo, reserva sin movimiento, vencimiento, extensión con PIN, cancelación con retención y entrega como venta; Playwright de apartado y entrega.
 - **Criterios:** cumple RF-047.
 - **Depende de:** F2-07 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿La reserva es un movimiento? (2) ¿Qué pasa con el anticipo? (3) ¿Cómo afecta al corte?
 - **Entrevista:** (1) ¿Cómo evitas sobrevender con reservas? (2) ¿Bloqueo optimista o pesimista?
 
 ### F2-09 · Crédito y límite
-- **Objetivo:** se vende a crédito sin rebasar el límite.
-- **Conceptos:** [Niveles de aislamiento]
-- **Claude / tú:** Claude revisa concurrencia. Tú escribes la regla.
-- **Pruebas:** dos ventas simultáneas y límite exacto.
-- **Criterios:** cumple RF-048, sin crédito sin internet.
+- **Objetivo:** se vende a crédito sin rebasar el límite. Hecho en modo automático (ADR 0093): límite por cliente puesto por el dueño, cargo escrito por un disparador junto con el pago, y PIN del dueño para pasar el límite o vender con un saldo que puede estar viejo.
+- **Conceptos:** [Niveles de aislamiento], [Libro de solo agregar], [Riesgo aceptado sin internet]
+- **Claude / tú:** en modo automático Claude escribe la regla, la migración V24, el módulo `receivables` y las pantallas. Tú pruebas en la tienda una venta a crédito y una que pasa el límite.
+- **Pruebas:** JUnit con Testcontainers (límite exacto, dos cajas a la vez, RLS, cuarentena sin cliente, idempotencia); Vitest de la regla y del cobro; Playwright de venta a crédito.
+- **Criterios:** cumple RF-048; sin internet y con núcleo, el crédito pide el PIN del dueño (el riesgo con varias cajas queda escrito en el ADR).
 - **Depende de:** F2-04 · **Estimación:** 6 h
 - **Autoevaluación:** (1) ¿Por qué no se ofrece sin internet? (2) ¿Qué condición de carrera existe? (3) ¿Quién aprueba el límite?
 - **Entrevista:** (1) ¿Qué nivel de aislamiento usarías? (2) ¿Qué es una lectura fantasma?
 
 ### F2-10 · Abonos y cuentas por cobrar
-- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos.
-- **Conceptos:** [Agregaciones SQL]
-- **Claude / tú:** Claude revisa. Tú escribes aplicación y reporte.
-- **Pruebas:** abono parcial y excedente.
+- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos. Hecho en modo automático (ADR 0093): abonos en efectivo, transferencia o tarjeta tecleada que cuentan en el corte, antigüedad 0–30, 31–60, 61–90 y más de 90 días con el abono aplicado a lo más viejo, y estado de cuenta impreso en la caja y para PDF en el panel.
+- **Conceptos:** [Agregaciones SQL], [FIFO], [Sumas acumuladas]
+- **Claude / tú:** en modo automático Claude escribe la aplicación, el reporte y las pantallas. Tú pruebas en la tienda un abono y el estado de cuenta impreso.
+- **Pruebas:** abono parcial, abono que pasaría el saldo (se rechaza), antigüedad con bordes de 30, 60 y 90 días, estado de cuenta por periodo; Playwright de abono.
 - **Criterios:** los saldos cuadran con el historial.
 - **Depende de:** F2-09 · **Estimación:** 4 h
 - **Autoevaluación:** (1) ¿A qué documento aplica un abono? (2) ¿Qué es antigüedad de saldos? (3) ¿Cómo corriges un error?
