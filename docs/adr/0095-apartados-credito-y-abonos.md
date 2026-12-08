@@ -1,4 +1,4 @@
-# ADR 0094: Apartados, crédito con límite y abonos con antigüedad de saldos
+# ADR 0095: Apartados, crédito con límite y abonos con antigüedad de saldos
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-08, F2-09 y F2-10 (RF-047, RF-048). Se apoya en los ADR 0011 (dinero en enteros), 0023 (IVA por línea), 0026 (formas de pago en un disparador), 0032 (libro de inventario), 0077 (cotizaciones en la caja) y 0092 (clientes).
 
@@ -8,7 +8,7 @@ La tlapalería fía a clientes de confianza (maestros, vecinos) y aparta mercanc
 ## Decisiones
 
 ### Cuentas de clientes: un libro de movimientos de solo agregar
-- Cada cliente tiene un **límite de crédito** en centavos (`creditLimitCents`, 0 = sin crédito). Solo el dueño lo pone: en la caja con su PIN, en el panel con el permiso `customer.credit` (solo dueño). Viaja con el cliente (`customer.upserted`, ADR 0092; una caja anterior a 0.2.22 lo manda sin límite y el núcleo conserva el que tenía).
+- Cada cliente tiene un **límite de crédito** en centavos (`creditLimitCents`, 0 = sin crédito). Solo el dueño lo pone: en la caja con su PIN, en el panel con el permiso `customer.credit` (solo dueño). Viaja con el cliente (`customer.upserted`, ADR 0092; una caja anterior a 0.2.23 lo manda sin límite y el núcleo conserva el que tenía).
 - El saldo **no se guarda**: se calcula del libro `account_entry` (en la caja y en el núcleo), que nunca se cambia ni se borra. Movimientos: `charge` (venta a crédito), `payment` (abono) y `refund` (devolución de una venta a crédito, que baja el saldo). Cada uno con UUIDv7.
 - **Venta a crédito**: es una venta normal con una parte de pago `account` («A crédito»). Un disparador de la caja escribe el cargo en el libro en la misma transacción que el pago, así no puede existir uno sin el otro. La venta necesita cliente: lo exige otro disparador en la caja, y el núcleo pone en cuarentena una venta a crédito sin cliente. `account` no cuenta en el corte: no entró dinero.
 - **Abono**: `account_payment.recorded` con forma de pago (efectivo, transferencia o tarjeta tecleada con folio), sesión de caja y quién lo cobró. Cuenta en el corte por forma de pago, como una venta. Un abono **no puede pasar el saldo**: la caja ofrece cobrar solo el saldo (no hay «saldo a favor», que sería un pasivo nuevo sin pedirlo).
@@ -36,8 +36,8 @@ RF-048 dice «sin internet, no se ofrece crédito». La regla de la caja:
 
 ## Consecuencias
 - Contrato: nueva operación `account_payment.recorded`, formas de pago `account` y `layaway` en `sale.completed`, `account` en `return.registered`, y la entidad `account_entry` en la descarga, para que cada caja vea los cargos y abonos de las otras.
-- Núcleo: Flyway V25 (`account_entry` con RLS y sin UPDATE/DELETE para `pos_app`), módulo `receivables`, permisos `customer.credit` (dueño) y `receivables.read` (dueño y gerente), `PUT /customers/{id}/credit-limit`, `GET /customers/{id}/statement` y `GET /receivables/aging`.
-- Caja: migración local 33, versión 0.2.22. Campo «A crédito» (F8) en el cobro cuando la venta tiene cliente; cuenta del cliente con abonos, límite e impresión del estado de cuenta; «Apartar» en la venta; diálogos «Apartados» y «Por cobrar».
+- Núcleo: Flyway V26 (`account_entry` con RLS y sin UPDATE/DELETE para `pos_app`), módulo `receivables`, permisos `customer.credit` (dueño) y `receivables.read` (dueño y gerente), `PUT /customers/{id}/credit-limit`, `GET /customers/{id}/statement` y `GET /receivables/aging`.
+- Caja: migración local 34, versión 0.2.23. Campo «A crédito» (F8) en el cobro cuando la venta tiene cliente; cuenta del cliente con abonos, límite e impresión del estado de cuenta; «Apartar» en la venta; diálogos «Apartados» y «Por cobrar».
 - Panel: «Por cobrar», estado de cuenta imprimible por periodo y el límite en la ficha del cliente (solo dueño).
 
 ## Alternativas descartadas

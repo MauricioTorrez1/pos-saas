@@ -20,7 +20,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: '/settings', roles: ['owner'] },
   // customer.private.read: the owner and the manager read and change customers; only the owner erases (ADR 0092).
   { prefix: '/customers', roles: ['owner', 'manager'] },
-  // receivables.read: the owner and the manager see what customers owe (ADR 0094).
+  // receivables.read: the owner and the manager see what customers owe (ADR 0095).
   { prefix: '/receivables', roles: ['owner', 'manager'] },
 ];
 

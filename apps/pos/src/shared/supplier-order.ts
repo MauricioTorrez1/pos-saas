@@ -2,6 +2,7 @@ import type { Unit } from '@pos-saas/money';
 
 /** The longest name of a supplier. It is the limit of the contract with the core. */
 import type { ReceivedState, ReceivingSheetResult, RecordReceiptRequest, RecordReceiptResult } from './purchase-receipt';
+import type { PayablesReport, PaySupplierRequest, PaySupplierResult, SupplierStatement } from './supplier-payable';
 
 export const MAX_SUPPLIER_NAME_LENGTH = 100;
 /** The longest contact text of a supplier (phone, e-mail, who to ask for). */
@@ -490,6 +491,12 @@ export interface PurchasingApi {
   receivingSheet(orderId: string): Promise<ReceivingSheetResult>;
   /** Records goods that arrived against a sent order (F2-13). */
   recordReceipt(request: RecordReceiptRequest): Promise<RecordReceiptResult>;
+  /** What is owed to every supplier, by age (F2-14). */
+  payablesReport(): Promise<PayablesReport>;
+  /** The account of one supplier, or null if there is no such supplier (F2-14). */
+  supplierStatement(supplierId: string): Promise<SupplierStatement | null>;
+  /** Pays a supplier against one receipt (F2-14). */
+  paySupplier(request: PaySupplierRequest): Promise<PaySupplierResult>;
 }
 
 /** The names of the channels of the purchase order bridge. */
@@ -516,6 +523,9 @@ export const PURCHASING_CHANNELS = {
   createSuggestedOrders: 'purchasing:create-suggested-orders',
   receivingSheet: 'purchasing:receiving-sheet',
   recordReceipt: 'purchasing:record-receipt',
+  payablesReport: 'purchasing:payables-report',
+  supplierStatement: 'purchasing:supplier-statement',
+  paySupplier: 'purchasing:pay-supplier',
 } as const;
 
 /**

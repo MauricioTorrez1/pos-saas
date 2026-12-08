@@ -22,7 +22,7 @@ export interface Kardex {
   /** The sum of every movement. */
   readonly stockMilli: number;
   /**
-   * What open layaways keep for their customers (F2-08, ADR 0094). It is not a movement: the goods stay in the stock
+   * What open layaways keep for their customers (F2-08, ADR 0095). It is not a movement: the goods stay in the stock
    * until they are picked up, and what can still be sold is the stock less this.
    */
   readonly reservedMilli: number;

@@ -15,6 +15,8 @@ export const SYNC_OPERATION_TYPES = [
   'reorder_level.set',
   'customer.upserted',
   'purchase_receipt.recorded',
+  'supplier_payable.opened',
+  'supplier_payment.recorded',
   'account_payment.recorded',
 ] as const;
 

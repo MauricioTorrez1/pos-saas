@@ -1350,8 +1350,70 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 33,
+    name: 'create_supplier_payables_and_payments',
+    // What is owed to the suppliers (F2-14, ADR 0094). Each receipt opens one payable for what the goods cost with VAT, due
+    // the days of credit the supplier had when the goods arrived; those days are copied, so changing the terms later does
+    // not move what is already owed. A payment goes against one payable and never above its balance. Cash leaves the drawer
+    // with a cash movement written in the same transaction, so the cut counts it; a transfer does not touch the drawer.
+    // Neither is ever edited or deleted. The receipts recorded before this migration open their payables here.
+    sql: `
+      CREATE TABLE supplier_payable (
+        receipt_id TEXT PRIMARY KEY REFERENCES purchase_receipt (id),
+        tenant_id TEXT NOT NULL,
+        supplier_id TEXT NOT NULL REFERENCES supplier (id),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+        received_day TEXT NOT NULL CHECK (received_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        due_day TEXT NOT NULL CHECK (due_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND due_day >= received_day),
+        opened_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX supplier_payable_by_supplier ON supplier_payable (tenant_id, supplier_id);
+
+      CREATE TABLE supplier_payment (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        receipt_id TEXT NOT NULL REFERENCES supplier_payable (receipt_id),
+        supplier_id TEXT NOT NULL REFERENCES supplier (id),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        method TEXT NOT NULL CHECK (method IN ('cash', 'transfer')),
+        reference TEXT CHECK (reference IS NULL OR length(trim(reference)) BETWEEN 1 AND 60),
+        cash_movement_id TEXT REFERENCES cash_movement (id),
+        paid_by TEXT NOT NULL,
+        authorized_by TEXT NOT NULL,
+        paid_at TEXT NOT NULL,
+        CHECK ((method = 'cash') = (cash_movement_id IS NOT NULL))
+      ) STRICT;
+
+      CREATE INDEX supplier_payment_by_receipt ON supplier_payment (tenant_id, receipt_id);
+
+      CREATE TRIGGER supplier_payment_never_exceeds_the_payable BEFORE INSERT ON supplier_payment
+      WHEN NEW.amount_cents + (SELECT coalesce(sum(amount_cents), 0) FROM supplier_payment WHERE receipt_id = NEW.receipt_id)
+        > (SELECT amount_cents FROM supplier_payable WHERE receipt_id = NEW.receipt_id)
+      BEGIN SELECT RAISE(ABORT, 'a payment never goes above what is owed'); END;
+
+      CREATE TRIGGER supplier_payable_never_changes BEFORE UPDATE ON supplier_payable
+      BEGIN SELECT RAISE(ABORT, 'what is owed never changes: a payment lowers it'); END;
+      CREATE TRIGGER supplier_payable_is_never_deleted BEFORE DELETE ON supplier_payable
+      BEGIN SELECT RAISE(ABORT, 'what is owed is never deleted'); END;
+      CREATE TRIGGER supplier_payment_never_changes BEFORE UPDATE ON supplier_payment
+      BEGIN SELECT RAISE(ABORT, 'a payment never changes'); END;
+      CREATE TRIGGER supplier_payment_is_never_deleted BEFORE DELETE ON supplier_payment
+      BEGIN SELECT RAISE(ABORT, 'a payment is never deleted'); END;
+
+      INSERT INTO supplier_payable (receipt_id, tenant_id, supplier_id, amount_cents, received_day, due_day, opened_at)
+      SELECT receipt.id, receipt.tenant_id, receipt.supplier_id,
+        (SELECT coalesce(sum((line.line_total_cents * (10000 + product.tax_rate_bp) * 2 + 10000) / 20000), 0)
+         FROM purchase_receipt_line AS line JOIN product ON product.id = line.product_id WHERE line.receipt_id = receipt.id),
+        date(receipt.received_at, 'localtime'),
+        date(receipt.received_at, 'localtime', '+' || supplier.payment_terms_days || ' days'),
+        receipt.received_at
+      FROM purchase_receipt AS receipt JOIN supplier ON supplier.id = receipt.supplier_id;
+    `,
+  },
+  {
+    version: 34,
     name: 'create_customer_accounts_and_layaways',
-    // F2-08, F2-09 and F2-10 (ADR 0094). What a customer owes is never stored: it is the sum of the append-only ledger
+    // F2-08, F2-09 and F2-10 (ADR 0095). What a customer owes is never stored: it is the sum of the append-only ledger
     // `account_entry`, which also holds the entries other registers wrote and the core sent down. A sale part paid with
     // `account` writes its charge in the same transaction through a trigger, so one never exists without the other; a
     // refund to the account does the same. A layaway reserves goods apart from the stock ledger: the goods stay in the
