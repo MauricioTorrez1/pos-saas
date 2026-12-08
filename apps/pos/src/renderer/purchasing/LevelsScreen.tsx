@@ -71,7 +71,7 @@ interface LevelsScreenProps {
 }
 
 /**
- * Minimums and maximums in bulk (F2-16, ADR 0095): choose products like a count, see their stock and what they sell per day,
+ * Minimums and maximums in bulk (F2-16, ADR 0096): choose products like a count, see their stock and what they sell per day,
  * and save the levels of all of them with one approval.
  *
  * @param props.api bridge of the purchases

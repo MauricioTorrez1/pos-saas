@@ -447,7 +447,7 @@ export class PurchaseOrderService {
 
   /**
    * Sets the levels of several products with one approval, in one transaction: each one is audited and sent as
-   * `reorder_level.set` like a single one (F2-16, ADR 0095).
+   * `reorder_level.set` like a single one (F2-16, ADR 0096).
    *
    * @param request the levels of each product and the PIN of an owner when a cashier asks
    * @returns how many were saved, or why nothing was written

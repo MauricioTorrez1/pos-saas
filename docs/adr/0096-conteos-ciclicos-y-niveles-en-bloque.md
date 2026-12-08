@@ -1,4 +1,4 @@
-# ADR 0095: Los conteos cíclicos son ciegos, guardan la existencia de cuando empezaron, y al aprobarse sus diferencias son ajustes del libro; los mínimos y máximos se guardan en bloque
+# ADR 0096: Los conteos cíclicos son ciegos, guardan la existencia de cuando empezaron, y al aprobarse sus diferencias son ajustes del libro; los mínimos y máximos se guardan en bloque
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-16. Se apoya en los ADR 0003 (inventario como libro inmutable), 0032 (ajustes con motivo y bitácora), 0040 (outbox) y 0089 (niveles de reorden).
 

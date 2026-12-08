@@ -1413,7 +1413,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 34,
     name: 'create_cycle_counts',
-    // Cycle counts (F2-16, ADR 0095). A count keeps the stock of each product when it started, so the difference is against
+    // Cycle counts (F2-16, ADR 0096). A count keeps the stock of each product when it started, so the difference is against
     // that moment; the count is blind, so the screen never shows it. What was counted can be typed again until the count is
     // closed; then nothing of it changes. Approving posts the differences as adjustments of the ledger.
     sql: `

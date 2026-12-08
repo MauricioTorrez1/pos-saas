@@ -51,7 +51,7 @@ interface LineRow {
 }
 
 /**
- * The cycle counts (F2-16, ADR 0095): a few products at a time, chosen by text, by class A of sales, at random or because
+ * The cycle counts (F2-16, ADR 0096): a few products at a time, chosen by text, by class A of sales, at random or because
  * they are low. The register keeps what the ledger had when the count started and never shows it while counting (a blind
  * count). The owner reviews the differences and approves them, and each one becomes an adjustment of the ledger with the
  * reason "Conteo cíclico CC-0001", which travels as `stock.adjusted` like any other. It works with no internet.

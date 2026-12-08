@@ -69,7 +69,7 @@ interface CycleCountScreenProps {
 }
 
 /**
- * The cycle count (F2-16, ADR 0095): choose a few products, count them blind (the screen never says what the register has),
+ * The cycle count (F2-16, ADR 0096): choose a few products, count them blind (the screen never says what the register has),
  * review the differences against the moment the count started, and approve them as adjustments with the reason of the count.
  *
  * @param props.api bridge of the purchases and the stock

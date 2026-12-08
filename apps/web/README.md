@@ -38,6 +38,9 @@ Pages read with Server Components and write with Server Actions, so the access t
 
 `/invoices` lists the individual invoices with their cancellation and the returns of invoiced sales waiting for a credit note ([ADR 0082](../../docs/adr/0082-cancelacion-y-nota-de-credito.md)). The owner sees «Sustituir» (stamps the replacement of an invoice with errors) and «Cancelar» (SAT motive; motive 01 pre-fills the replacement UUID); «Consultar cancelación» reads a cancellation the customer has not answered. Owner and manager issue credit notes. `/invoices/global` adds «Cancelar» to each stamped global, with motive 04 pre-selected when one of its sales was invoiced on its own.
 
+## Payments of invoices paid later
+In `/invoices`, an invoice paid later (PPD) shows what is still owed and «Registrar pago» (amount, SAT payment form, date). The browser draws the payment's UUIDv7 and keeps it only while the outcome is unknown, so a retry never stamps a second complement. «Pagos de facturas a crédito» lists the payments; the owner cancels a complement with motive 02 or 03 ([ADR 0095](../../docs/adr/0095-complementos-de-pago.md)).
+
 ## Invoicing settings
 `/invoices` ends with «Ajustes de facturación»: what the business does with a sale already in a stamped global ([ADR 0093](../../docs/adr/0093-venta-en-global-ajuste-por-negocio.md)). The owner picks one of three options; a manager sees the one in force.
 

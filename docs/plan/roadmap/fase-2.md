@@ -28,9 +28,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ### F2-03 · Complementos de pago
 - **Objetivo:** una factura a crédito emite complemento al pagarse.
 - **Conceptos:** [Facturapi]
-- **Claude / tú:** Claude prepara el cliente. Tú escribes la relación con cada abono.
-- **Pruebas:** pago total, parcial y varios abonos.
-- **Criterios:** cumple RF-058.
+- **Claude / tú:** en modo automático Claude escribe la factura PPD, el servicio de pagos con su complemento, la cancelación, la sección del panel y las pruebas. Tú revisas el cálculo del IVA con el contador.
+- **Pruebas:** JUnit con PostgreSQL real (factura PPD con forma 99, pago total, varios abonos, pago mayor que el saldo, mismo pago reenviado, respuesta perdida, rechazo de Facturapi, cancelación de un complemento, factura con pagos que no se cancela, roles y aislamiento entre negocios); Vitest del formulario, la lista, el cliente y los mensajes.
+- **Criterios:** cumple RF-058 y el ADR 0095: el saldo se calcula dentro del candado de facturación y un pago reenviado no timbra dos complementos.
+- **Hecho (en revisión, ADR 0095):** sin F2-09/F2-10 todavía, el panel registra el pago contra la factura PPD; F2-10 llamará al mismo servicio.
 - **Depende de:** F2-10, E1-31 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es PPD? (2) ¿Cuándo se emite? (3) ¿Cómo manejas abonos parciales?
 - **Entrevista:** (1) ¿Cómo garantizas orden en procesos externos? (2) ¿Cómo manejas fallos parciales?
@@ -175,7 +176,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** E1-27 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es un conteo cíclico? (2) ¿Qué pasa con ventas durante el conteo? (3) ¿Quién aprueba?
 - **Entrevista:** (1) ¿Cómo tomas una foto consistente de datos? (2) ¿Cómo manejas conteos concurrentes?
-- **Hecho (en revisión, ADR 0095):** «Conteo cíclico» (F6 en «Pedido al proveedor») toma hasta 100 productos por búsqueda, clase A de ventas de 90 días, al azar o lo que está bajo; guarda la existencia al empezar y la hoja es ciega. La revisión muestra diferencia y valor, y marca lo que se movió durante el conteo; al aprobar (dueño o PIN) cada diferencia es un ajuste «Conteo cíclico CC-0001» que viaja como `stock.adjusted`. «Mínimos y máximos» (F7) guarda los niveles de varios productos con una sola aprobación. Sin categorías ni ubicaciones todavía.
+- **Hecho (en revisión, ADR 0096):** «Conteo cíclico» (F6 en «Pedido al proveedor») toma hasta 100 productos por búsqueda, clase A de ventas de 90 días, al azar o lo que está bajo; guarda la existencia al empezar y la hoja es ciega. La revisión muestra diferencia y valor, y marca lo que se movió durante el conteo; al aprobar (dueño o PIN) cada diferencia es un ajuste «Conteo cíclico CC-0001» que viaja como `stock.adjusted`. «Mínimos y máximos» (F7) guarda los niveles de varios productos con una sola aprobación. Sin categorías ni ubicaciones todavía.
 
 ## Hito F2-E: Taller
 
