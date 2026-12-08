@@ -442,3 +442,21 @@ export async function quitRegister(register: ElectronApplication): Promise<void>
   }
   await closed;
 }
+
+/**
+ * Opens an entry of the top bar (E1-67). An entry shares a menu with others, so the menu opens first; when the register
+ * offers only that entry of its menu, the entry is a plain button and one click is enough.
+ *
+ * @param page the register window
+ * @param menu the name of the menu, such as `Clientes`
+ * @param entry the name of the entry, such as `Por cobrar`
+ */
+export async function chooseFromMenu(page: Page, menu: string, entry: string): Promise<void> {
+  const trigger = page.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: menu, exact: true });
+  if ((await trigger.count()) === 1 && (await trigger.getAttribute('aria-haspopup')) === 'menu') {
+    await trigger.click();
+    await page.getByRole('menu', { name: menu }).getByRole('menuitem', { name: new RegExp(`^${entry}`, 'u') }).click();
+    return;
+  }
+  await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: new RegExp(`^${entry}`, 'u') }).click();
+}
