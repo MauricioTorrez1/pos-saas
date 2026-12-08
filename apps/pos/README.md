@@ -281,6 +281,12 @@ Signing in with the cash closed opens "Abrir la caja" for the opening float ([AD
 
 Closing the window with the cash open (the X, Alt+F4 or the menu) asks first: **Hacer corte de caja** (F2) opens the cut and closes the register after it, **No hacer corte y salir** (F4) leaves the session open and writes it to the audit log, and Esc goes back to work. The main process decides it in the `close` event, so a frozen or crashed screen, or Windows shutting down, never blocks the close; every sale is already committed to SQLite, and the audit log records why the session stayed open.
 
+### Cut ticket
+
+Each cut prints a ticket with everything in it (E1-69, [ADR 0098](../../docs/adr/0098-ticket-del-corte-de-caja.md)): the header (register, cut folio, who opened and closed, business day, «CORTE SUPLEMENTARIO», «REIMPRESIÓN»), every bill and coin as quantity × value, the cash by origin against what was counted, card and transfer, sales by payment method, gross and net sales with and without VAT, cancellations, dropped sales and price overrides. The full version adds indicators (average ticket, largest sale, first and last folio, pieces, credit), cost of goods sold, gross profit and margin, and the 5 best sellers. Sales come from the same queries as the F11 summary, scoped to the cash session, in integer cents.
+
+The owner picks in **Ajustes › Ticket del corte** whether it prints always, asks (default) or never; short or full; and whether a cashier sees cost and profit (off by default; the main process decides it with the role of whoever prints). After the cut, F2 prints, F4 shows the preview at the paper width and F8 saves a PDF. **Cortes anteriores** (F9 in the cash dialog) lists the last 30 cuts to reprint one; it never prints by itself. Every print goes to the audit log.
+
 ### Capture a past day
 Some days not every sale gets rung up. The next morning, the sign-in screen offers **Día de captura**: today first, then up to 7 days back, never a future day and never before the first cash session ([ADR 0076](../../docs/adr/0076-captura-de-ventas-de-un-dia-atrasado.md)).
 
