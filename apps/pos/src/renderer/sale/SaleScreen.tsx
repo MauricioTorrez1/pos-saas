@@ -104,6 +104,12 @@ interface SaleScreenProps {
   readonly onOpenMissingItems?: (text: string) => void;
   /** Opens the panel of the quotes (F2-07). Without it, its key does nothing. */
   readonly onOpenQuotes?: () => void;
+  /** Opens the list of customers (E1-67). Without it, its key does nothing. */
+  readonly onOpenCustomers?: () => void;
+  /** Opens the layaways (E1-67). Without it, its key does nothing. */
+  readonly onOpenLayaways?: () => void;
+  /** Opens what customers owe, only for the owner (E1-67). Without it, its key does nothing. */
+  readonly onOpenReceivables?: () => void;
   /** A quote the person chose to sell, to ring up in place of an empty sale. */
   readonly incomingQuote?: Extract<PrepareConversionResult, { status: 'ready' }> | null;
   /** Called once the incoming quote was rung up or refused, so it is not taken twice. */
@@ -154,11 +160,14 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.onOpenAdmin called when the owner asks for the administration
  * @param props.onOpenDashboard called when the person asks for the summary of the business
  * @param props.onOpenSupplierOrder called when the person asks for the orders to suppliers (Shift+F11)
+ * @param props.onOpenCustomers called when the person asks for the customers
+ * @param props.onOpenLayaways called when the person asks for the layaways
+ * @param props.onOpenReceivables called when the owner asks for what customers owe
  * @param props.onCashChanged called after a sale was collected
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -530,6 +539,15 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       case 'quotes':
         onOpenQuotes?.();
         return;
+      case 'customers':
+        onOpenCustomers?.();
+        return;
+      case 'layaways':
+        onOpenLayaways?.();
+        return;
+      case 'receivables':
+        onOpenReceivables?.();
+        return;
       case 'missingItems':
         onOpenMissingItems?.(missing?.text ?? '');
         setMissing(null);
@@ -617,7 +635,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   // A click anywhere takes the focus away, and the next scan must still land in the box.
   const handleBlur = (): void => {
     window.setTimeout(() => {
-      if (document.querySelector('dialog[open]') === null) {
+      // A dialog or a menu of the top bar (E1-67) keeps the keyboard; anything else gives it back to the lookup box.
+      if (document.querySelector("dialog[open], [role='menu']") === null) {
         inputRef.current?.focus();
       }
     });
