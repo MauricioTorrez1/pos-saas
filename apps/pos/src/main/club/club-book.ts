@@ -770,7 +770,7 @@ export class ClubBook {
       priceListName: clubSale?.price_list_name ?? null,
       savedCents: clubSale === undefined ? 0 : Math.max(clubSale.regular_total_cents - clubSale.total_cents, 0),
       pointsEarned: pointsOf('earn'),
-      pointsRedeemed: -pointsOf('redeem'),
+      pointsRedeemed: Math.abs(pointsOf('redeem')),
       balancePoints: this.#balanceOf(head.customer_id),
     };
   }

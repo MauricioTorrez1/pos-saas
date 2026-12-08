@@ -86,6 +86,20 @@ export interface AccountEntryState {
   readonly method: 'cash' | 'transfer' | 'card_manual' | null;
 }
 
+/** One movement of the points of a customer, written by any register (F2-06, ADR 0098). Its id is the `entityId`. */
+export interface LoyaltyEntryState {
+  readonly customerId: string;
+  readonly kind: 'earn' | 'reverse' | 'redeem' | 'restore' | 'expire';
+  readonly points: number;
+  readonly occurredAt: string;
+  readonly expiresAt: string | null;
+  readonly lotId: string | null;
+  readonly saleId: string | null;
+  readonly returnId: string | null;
+  readonly accountPaymentId: string | null;
+  readonly valueCents: number | null;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -99,7 +113,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: false; readonly payload: SupplierPullState }
   | { readonly seq: number; readonly entityType: 'supplier'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: false; readonly payload: AccountEntryState }
-  | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'loyalty_entry'; readonly entityId: string; readonly deleted: false; readonly payload: LoyaltyEntryState }
+  | { readonly seq: number; readonly entityType: 'loyalty_entry'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -298,13 +314,59 @@ function parseAccountEntry(value: unknown): AccountEntryState {
   };
 }
 
+function nullableUuid(value: unknown, where: string): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'string' || !UUID_V7.test(value)) {
+    throw new SyncProtocolError(`${where} is not a UUIDv7 nor null`);
+  }
+  return value;
+}
+
+function nullableMoment(value: unknown, where: string): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+    throw new SyncProtocolError(`${where} is not a timestamp nor null`);
+  }
+  return value;
+}
+
+function parseLoyaltyEntry(value: unknown): LoyaltyEntryState {
+  const body = record(value, 'loyalty entry');
+  const customerId = nullableUuid(body.customerId, 'loyalty entry customerId');
+  const occurredAt = nullableMoment(body.occurredAt, 'loyalty entry occurredAt');
+  if (customerId === null || occurredAt === null) {
+    throw new SyncProtocolError('a loyalty entry needs its customer and its moment');
+  }
+  const kind = oneOf<LoyaltyEntryState['kind']>(body.kind, ['earn', 'reverse', 'redeem', 'restore', 'expire'], 'loyalty entry kind');
+  const points = integer(body.points, 'loyalty entry points', -1_000_000_000, 1_000_000_000);
+  if (points === 0 || (points > 0) !== (kind === 'earn' || kind === 'restore')) {
+    throw new SyncProtocolError('loyalty entry points do not have the sign of their kind');
+  }
+  return {
+    customerId,
+    kind,
+    points,
+    occurredAt,
+    expiresAt: nullableMoment(body.expiresAt, 'loyalty entry expiresAt'),
+    lotId: nullableUuid(body.lotId, 'loyalty entry lotId'),
+    saleId: nullableUuid(body.saleId, 'loyalty entry saleId'),
+    returnId: nullableUuid(body.returnId, 'loyalty entry returnId'),
+    accountPaymentId: nullableUuid(body.accountPaymentId, 'loyalty entry accountPaymentId'),
+    valueCents: body.valueCents === null || body.valueCents === undefined ? null : integer(body.valueCents, 'loyalty entry valueCents', 1, 100_000),
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
   const entityType = oneOf<PullChange['entityType']>(
     body.entityType,
-    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier', 'account_entry'],
+    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier', 'account_entry', 'loyalty_entry'],
     `${where} entityType`,
   );
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
@@ -334,6 +396,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'account_entry') {
     return { seq, entityType, entityId, deleted: false, payload: parseAccountEntry(body.payload) };
+  }
+  if (entityType === 'loyalty_entry') {
+    return { seq, entityType, entityId, deleted: false, payload: parseLoyaltyEntry(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

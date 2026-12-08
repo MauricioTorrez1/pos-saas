@@ -12,7 +12,7 @@ if (container === null) {
 createRoot(container).render(
   <StrictMode>
     <ErrorBoundary>
-      <App posApi={window.pos} pricingApi={window.pos} productApi={window.pos} dashboardApi={window.pos} purchasingApi={window.purchasing} catalogApi={window.supplierCatalog} toolsApi={window.tools} missingApi={window.missing} exitApi={window.exit} catalogExportApi={window.catalogExport} expensesApi={window.expenses} quotesApi={window.quotes} customersApi={window.customers} accountsApi={window.accounts} layawaysApi={window.layaways} />
+      <App posApi={window.pos} pricingApi={window.pos} productApi={window.pos} dashboardApi={window.pos} purchasingApi={window.purchasing} catalogApi={window.supplierCatalog} toolsApi={window.tools} missingApi={window.missing} exitApi={window.exit} catalogExportApi={window.catalogExport} expensesApi={window.expenses} quotesApi={window.quotes} customersApi={window.customers} accountsApi={window.accounts} layawaysApi={window.layaways} clubApi={window.club} />
     </ErrorBoundary>
   </StrictMode>,
 );
