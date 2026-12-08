@@ -7,15 +7,15 @@ license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1,<2",
-    "fastapi>=0.162,<0.163",
+    "fastapi>=0.162,<0.166",
     "httpx2>=2.16,<3",
-    "uvicorn>=0.54,<0.55",
+    "uvicorn>=0.54,<0.56",
 ]
 
 [dependency-groups]
 dev = ["pytest>=9,<10"]
 # Only the dbt image installs this group, because dbt runs in Docker.
-dbt = ["dbt-oss==2.0.11"]
+dbt = ["dbt-oss==2.0.15"]
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14"]
