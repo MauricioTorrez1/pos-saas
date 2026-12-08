@@ -192,12 +192,14 @@ describe('the keys the owner chose', () => {
 
   it('offers the settings to the owner only', async () => {
     await renderApp(posApiWith(CASHIER), toolsWith());
-    expect(screen.queryByRole('button', { name: /Ajustes/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Ventas/ })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Dueño|Ajustes/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Venta' }));
+    expect(screen.getByRole('menuitem', { name: /Ventas/ })).toBeDefined();
     cleanup();
 
     await renderApp(posApiWith(OWNER), toolsWith());
-    fireEvent.click(screen.getByRole('button', { name: /Ajustes/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dueño' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Ajustes/ }));
     expect(await screen.findByRole('dialog', { name: 'Ajustes de la caja', hidden: true })).toBeDefined();
   });
 });
