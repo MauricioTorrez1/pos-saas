@@ -32,6 +32,22 @@ Electron 45 runs on Windows 10 and later, which covers the machines of [ADR 0002
 - **Compile time:** `tsconfig.web.json` has no Node types, so screen code that uses `process` or `node:fs` does not compile.
 - **Imports:** `src/main/screen-boundary.test.ts` fails if any file in `src/renderer` or `src/shared` imports Electron or a file from `src/main` or `src/preload`, such as a device or its fake.
 
+## Top bar and notices
+The top bar stays in one row from 1366 px wide ([ADR 0098](../../docs/adr/0098-avisos-compactos-y-menu-agrupado.md)). On the left: business, person, the cash chip and who opened the shift (the full date is in its tooltip). On the right, grouped menus, each entry with its key:
+
+| Menu | Entries |
+| --- | --- |
+| Venta | Ventas `Shift+F4`, Devolución `F4`, Cotizaciones `Shift+F12`, Apartados `Shift+F6` |
+| Clientes | Clientes `Shift+F5`, Por cobrar `Shift+F7` (owner) |
+| Inventario | Faltantes `Shift+F2`, Pedido a proveedor `Shift+F11` |
+| Caja | `F3` |
+| Dueño | Administración `F1`, Resumen `F11`, Ajustes `Shift+F9`, Apariencia `F9` |
+| Salir | `F6` |
+
+A menu with only one entry for that person is a plain button. Menus open with a click, Enter or ↓, move with the arrows, Home and End, jump with ← →, and close with Esc or a click outside, giving the keyboard back to the lookup box. The keys work without opening any menu.
+
+Notices (backdated capture, cash not open, suggested withdrawal, cut before closing) sit in their own row between the bar and the sale, one slim line each, so they never take the sale's room. «ver más» shows the rest, and non-critical ones close with ×. Critical ones (backdated capture, cash not open) show everything and cannot be closed.
+
 ## Sale screen
 The lookup box always holds the keyboard, so a scan lands there even after a click somewhere else. The decisions behind the screen are in [ADR 0024](../../docs/adr/0024-pantalla-de-venta.md).
 
@@ -194,7 +210,7 @@ The product panel lists every supplier of the product, links one more, and has a
 Boxes for amounts, quantities and PINs take digits and one decimal point only (`keepNumeric`). The settings live in `register_setting`, so there is no migration. The catalog import reads `.xlsx` as well as CSV with a reader of its own (`main/import/xlsx-reader.ts`), and shows how to title the columns before the file is chosen.
 
 ## Missing items
-**Faltantes** (`Shift+F2`, or the header button) is the log of what customers ask for and the store does not carry ([ADR 0063](../../docs/adr/0063-bitacora-de-faltantes-y-letra-del-ticket.md)). When a search by name finds nothing, the notice offers «Anotar como faltante» with the text already typed.
+**Faltantes** (`Shift+F2`, or «Inventario» in the top bar) is the log of what customers ask for and the store does not carry ([ADR 0063](../../docs/adr/0063-bitacora-de-faltantes-y-letra-del-ticket.md)). When a search by name finds nothing, the notice offers «Anotar como faltante» with the text already typed.
 
 - Each time is a row of `missing_item_request`; only its notes can change (migration 20). Times of the same item are counted together by a key without accents, capitals or extra spaces.
 - The dialog shows the most asked items, the totals, and charts by week and by day of the week, for 30 days, 3 months, a year, or everything.
@@ -202,11 +218,11 @@ Boxes for amounts, quantities and PINs take digits and one decimal point only (`
 - «Descargar PDF con gráficas» saves the log of the period with three SVG charts and every item.
 
 ## Quotes
-**Clientes** (header button) searches customers by name or phone and adds one at the counter, even without internet, once the customer accepted the privacy notice shown in the form ([ADR 0092](../../docs/adr/0092-clientes-y-aviso-de-privacidad.md)). The sale screen has «Asignar cliente»: the sale keeps its customer (`sale.customer_id`, never changed later) and sends it to the core in `sale.completed`. Quotes can pick a registered customer too. Reading the whole customer (e-mail, fiscal data), changing it or erasing it needs the owner or the owner PIN; the audit log records which fields changed, never their values. Each change raises the customer's revision and travels as `customer.upserted`; the highest revision wins. The customer view shows their purchases, returns and quotes at this register.
+**Clientes** (`Shift+F5`, or «Clientes» in the top bar) searches customers by name or phone and adds one at the counter, even without internet, once the customer accepted the privacy notice shown in the form ([ADR 0092](../../docs/adr/0092-clientes-y-aviso-de-privacidad.md)). The sale screen has «Asignar cliente»: the sale keeps its customer (`sale.customer_id`, never changed later) and sends it to the core in `sale.completed`. Quotes can pick a registered customer too. Reading the whole customer (e-mail, fiscal data), changing it or erasing it needs the owner or the owner PIN; the audit log records which fields changed, never their values. Each change raises the customer's revision and travels as `customer.upserted`; the highest revision wins. The customer view shows their purchases, returns and quotes at this register.
 
 **Credit, payments on account and layaways** ([ADR 0097](../../docs/adr/0097-apartados-credito-y-abonos.md)). Each customer has a credit limit only an owner sets («Clientes» → «Cuenta de …» → «Cambiar límite»). When the sale has a customer, the payment screen shows «A crédito» (`F8` puts the rest on credit); a trigger writes the charge in `account_entry` in the same transaction as the payment, and the check of the limit runs right before it without yielding. Passing the limit, or selling on credit while a configured core has not been reached for five minutes, needs the PIN of an owner and lands in the audit log. A payment on account (cash, transfer or typed card with its folio) never passes the balance and counts in the cash cut; the aging (0–30, 31–60, 61–90, 90+ days) applies payments to the oldest charges first, and the statement prints on the ticket printer. «Apartar» turns a sale with a customer into a layaway with a deposit of at least 10 % and 30 days; it reserves the goods without a stock movement (the kardex shows «Apartado» and «Disponible»), its payments count in the cut, and «Entregar mercancía» completes a sale paid with `layaway` once the balance is zero. Cancelling (with a refund in cash less what the owner keeps) and extending need an owner. «Por cobrar» (owners) lists the aging of every customer.
 
-**Cotizaciones** (`Shift+F12`, or the header button) is a panel of its own for quotes ([ADR 0077](../../docs/adr/0077-cotizaciones-en-la-caja.md)). Cashiers and owners create them with an optional customer name and phone, products by barcode or name, quantities in the unit of each product, notes, and a last valid day (15 days by default).
+**Cotizaciones** (`Shift+F12`, or «Venta» in the top bar) is a panel of its own for quotes ([ADR 0077](../../docs/adr/0077-cotizaciones-en-la-caja.md)). Cashiers and owners create them with an optional customer name and phone, products by barcode or name, quantities in the unit of each product, notes, and a last valid day (15 days by default).
 
 - A quote lives in `quote`, `quote_line`, `quote_status` and `quote_print` (migration 24) and never writes stock, sales, payments or cash: it does not show in cuts, the summary or the inventory. Each line copies the name, unit, price (e4) and VAT rate at the time it was quoted; the price always comes from the catalog in the main process.
 - The status is an append-only history (`draft`, `converted`, `cancelled`) guarded by triggers. «Vencida» is worked out when it is read. An open quote is edited keeping its quoted prices; an expired one that is edited is quoted again at today's prices. «Duplicar» makes a new quote at today's prices.
