@@ -308,7 +308,9 @@ class CustomersApiTest extends SecuredApiTest {
         UUID register = Uuid7.next();
         String device = DeviceFixtures.enroll(admin, business, register);
         JsonNode cases = read("/contracts/cases/sync-push.json");
+        UUID customerId = UUID.fromString("0193a5c0-0000-7000-8000-000000002001");
         int pushed = 0;
+        int salesOfTheCustomer = 0;
         for (JsonNode example : cases.get("requests")) {
             String name = example.get("name").asString();
             if (!name.contains("customer")) {
@@ -319,15 +321,34 @@ class CustomersApiTest extends SecuredApiTest {
             List<String> statuses = pushBatch(device, copy);
             assertThat(statuses).as(name).containsOnly("accepted");
             pushed++;
+            salesOfTheCustomer += countSalesOf(copy, customerId);
         }
 
         assertThat(pushed).as("customer cases in the contract").isGreaterThanOrEqualTo(4);
-        UUID customerId = UUID.fromString("0193a5c0-0000-7000-8000-000000002001");
+        assertThat(salesOfTheCustomer).as("sales of the customer in the contract").isPositive();
         assertThat(admin.queryForObject("SELECT count(*) FROM sale WHERE tenant_id = ? AND customer_id = ?", Integer.class, business,
-                customerId)).isOne();
+                customerId)).isEqualTo(salesOfTheCustomer);
         Answer history = send(boss, HttpMethod.GET, "/customers/" + customerId + "/history", null, null);
         assertThat(history.status()).isEqualTo(200);
         assertThat(history.body().get("items").get(0).get("kind").asString()).isEqualTo("SALE");
+    }
+
+    /**
+     * Counts the completed sales of a batch that name the customer, so the test follows the cases of the contract.
+     *
+     * @param batch the push request
+     * @param customerId the customer to look for
+     * @return how many sales of the batch carry that customer
+     */
+    private static int countSalesOf(JsonNode batch, UUID customerId) {
+        int count = 0;
+        for (JsonNode operation : batch.get("operations")) {
+            JsonNode customer = operation.get("payload").get("customerId");
+            if ("sale.completed".equals(operation.get("type").asString()) && customer != null && customerId.toString().equals(customer.asString())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     // history ---------------------------------------------------------------------------------------------------
