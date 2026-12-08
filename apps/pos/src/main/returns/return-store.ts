@@ -109,7 +109,7 @@ export class ReturnStore {
       FROM sale_line l WHERE l.tenant_id = ? AND l.sale_id = ? ORDER BY l.line_number
     `);
     // The part of a layaway pickup was collected in the drawer over time, so it goes back in cash; a part on credit goes
-    // back to the account through a trigger (ADR 0095).
+    // back to the account through a trigger (ADR 0096).
     this.#payments = store.prepare(`
       SELECT CASE p.method WHEN 'layaway' THEN 'cash' ELSE p.method END AS method, p.reference, p.amount_cents AS paid_cents,
         coalesce((

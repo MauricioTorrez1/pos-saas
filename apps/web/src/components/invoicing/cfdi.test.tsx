@@ -23,6 +23,8 @@ const ORIGINAL: InvoiceRow = {
   cancellationStatus: null,
   cancellationMotive: null,
   createdAt: '2026-11-20T12:00:00Z',
+  paymentMethod: 'PUE',
+  balanceCents: null,
 };
 
 const REPLACEMENT: InvoiceRow = {
@@ -91,13 +93,13 @@ describe('CancelForm', () => {
 describe('InvoiceList', () => {
   it('pre-fills the replacement UUID for motive 01 and hides the forms from a manager', () => {
     const { unmount } = render(
-      <InvoiceList invoices={[REPLACEMENT, ORIGINAL]} mayCancel cancelAction={vi.fn()} replaceAction={vi.fn()} />,
+      <InvoiceList invoices={[REPLACEMENT, ORIGINAL]} mayCancel cancelAction={vi.fn()} replaceAction={vi.fn()} paymentAction={vi.fn()} />,
     );
     expect(screen.getByText(/Ya tiene sustituta: cancélala con motivo 01/)).toBeTruthy();
     expect((screen.getByDisplayValue(REPLACEMENT.fiscalUuid!) as HTMLInputElement).name).toBe('substitute');
     unmount();
 
-    render(<InvoiceList invoices={[ORIGINAL]} mayCancel={false} cancelAction={vi.fn()} replaceAction={vi.fn()} />);
+    render(<InvoiceList invoices={[ORIGINAL]} mayCancel={false} cancelAction={vi.fn()} replaceAction={vi.fn()} paymentAction={vi.fn()} />);
     expect(screen.queryByText('Cancelar')).toBeNull();
     expect(screen.queryByText('Sustituir')).toBeNull();
   });

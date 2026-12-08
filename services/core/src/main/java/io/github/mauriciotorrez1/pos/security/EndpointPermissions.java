@@ -59,6 +59,10 @@ public final class EndpointPermissions {
             requires(GET, "/invoices/credit-notes", Permission.INVOICE_ISSUE),
             requires(GET, "/invoices/credit-notes/candidates", Permission.INVOICE_ISSUE),
             requires(POST, "/invoices/credit-notes", Permission.INVOICE_ISSUE),
+            requires(GET, "/invoices/payments", Permission.INVOICE_ISSUE),
+            requires(POST, "/invoices/{id}/payments", Permission.INVOICE_ISSUE),
+            requires(POST, "/invoices/payments/{id}/cancel", Permission.INVOICE_CANCEL),
+            requires(POST, "/invoices/payments/{id}/cancellation-refresh", Permission.INVOICE_CANCEL),
             requires(GET, "/invoices/settings", Permission.INVOICE_ISSUE),
             requires(PUT, "/invoices/settings", Permission.INVOICE_SETTINGS),
             // The self-invoicing portal (ADR 0091): no session; a solved bot challenge plus the code and total of a ticket.

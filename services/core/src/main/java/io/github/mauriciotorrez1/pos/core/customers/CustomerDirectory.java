@@ -284,7 +284,7 @@ public class CustomerDirectory {
     }
 
     /**
-     * Sets what a customer may owe on credit (F2-09, ADR 0095). Only the owner calls it; the permission table checks it.
+     * Sets what a customer may owe on credit (F2-09, ADR 0096). Only the owner calls it; the permission table checks it.
      * The audit log keeps the limit before and after, because it is a decision of the business, not personal data.
      *
      * @param actorId          who changed it

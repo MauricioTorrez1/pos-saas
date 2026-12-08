@@ -26,7 +26,7 @@ export interface ReprintDependencies {
 }
 
 /**
- * What a sale with a part on credit needs (F2-09, ADR 0095): the customer of the saved sale, and the check of the limit,
+ * What a sale with a part on credit needs (F2-09, ADR 0096): the customer of the saved sale, and the check of the limit,
  * which may ask for the PIN of an owner.
  */
 export interface CreditGate {
@@ -207,7 +207,7 @@ export class SalePayments {
 
   /**
    * Checks the part on credit right before the sale is completed. Nothing awaits between this check and the transaction
-   * that writes the payment and its charge, so no other operation of this register runs in between (ADR 0095).
+   * that writes the payment and its charge, so no other operation of this register runs in between (ADR 0096).
    */
   #checkCredit(saleId: string, payments: readonly PlannedPayment[], ownerPin: string | undefined): CreditRefusal | null {
     const amountCents = payments.find(({ method }) => method === 'account')?.amountCents ?? 0;

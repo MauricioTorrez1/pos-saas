@@ -191,7 +191,7 @@ export class CashSessionStore {
       INSERT INTO cash_session (id, tenant_id, opened_by, opened_at, opening_float_cents, business_day, session_day, amends_cut_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    // A payment on account and the money of a layaway come in like a sale, by their way of payment (ADR 0095). The parts
+    // A payment on account and the money of a layaway come in like a sale, by their way of payment (ADR 0096). The parts
     // paid with `account` or `layaway` move no money, so no CASE counts them.
     this.#salesTotals = store.prepare(`
       SELECT

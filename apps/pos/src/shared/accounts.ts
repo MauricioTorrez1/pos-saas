@@ -1,5 +1,5 @@
 /**
- * Customer accounts and layaways at the register (F2-08, F2-09, F2-10, ADR 0095): the types that cross the bridge and the
+ * Customer accounts and layaways at the register (F2-08, F2-09, F2-10, ADR 0096): the types that cross the bridge and the
  * rules that the screen and the main process share. Money is always in integer cents.
  */
 
@@ -22,7 +22,7 @@ export const LAYAWAY_MIN_DEPOSIT_PERCENT = 10;
 /** A layaway stops reserving its goods this many days after it was made, unless the owner extends it. */
 export const LAYAWAY_DAYS = 30;
 
-/** With a core, the balance counts as current only if the last download is this recent (ADR 0095). */
+/** With a core, the balance counts as current only if the last download is this recent (ADR 0096). */
 export const SYNC_FRESH_MS = 5 * 60 * 1000;
 
 /** The longest reference of a transfer or folio of a card terminal. */
@@ -308,7 +308,7 @@ export function agingBuckets(entries: readonly Pick<AccountEntry, 'kind' | 'amou
 }
 
 /**
- * Says whether a sale on credit can go through on its own, or needs the owner (ADR 0095).
+ * Says whether a sale on credit can go through on its own, or needs the owner (ADR 0096).
  *
  * @param input the balance now, the limit, what the sale leaves on credit, and whether the balance is current
  * @returns `allowed`, or why the owner's PIN is needed

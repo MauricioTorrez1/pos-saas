@@ -42,7 +42,13 @@ public class CancellationService {
                 CancellationMotive.OPERATION_NOT_CARRIED_OUT)),
         /** A global invoice to the general public. */
         GLOBAL("global_invoice", Set.of(CancellationMotive.WITHOUT_RELATED_DOCUMENT,
-                CancellationMotive.OPERATION_NOT_CARRIED_OUT, CancellationMotive.GLOBAL_INVOICE_RELATED));
+                CancellationMotive.OPERATION_NOT_CARRIED_OUT, CancellationMotive.GLOBAL_INVOICE_RELATED)),
+        /**
+         * A payment complement of a PPD invoice (ADR 0095). A wrong one is cancelled with motive 02 and the payment
+         * registered again; one for money that never arrived, with motive 03.
+         */
+        PAYMENT("invoice_payment", Set.of(CancellationMotive.WITHOUT_RELATED_DOCUMENT,
+                CancellationMotive.OPERATION_NOT_CARRIED_OUT));
 
         private final String table;
         private final Set<CancellationMotive> motives;
@@ -62,7 +68,7 @@ public class CancellationService {
      * Where a cancellation stands.
      *
      * @param id local id of the CFDI
-     * @param kind {@code invoice} or {@code global_invoice}
+     * @param kind {@code invoice}, {@code global_invoice} or {@code invoice_payment}
      * @param fiscalUuid UUID of the CFDI
      * @param cancellationStatus {@code requested}, {@code pending}, {@code accepted}, {@code rejected} or {@code failed}
      * @param motive the SAT motive
@@ -175,6 +181,10 @@ public class CancellationService {
         if (!"stamped".equals(row.get("status"))) {
             throw new CfdiConflictException("not_stamped");
         }
+        if (kind == CfdiKind.INVOICE && hasLivePayments(id)) {
+            // The SAT asks to cancel the payment complements of a PPD invoice before the invoice itself (ADR 0095).
+            throw new CfdiConflictException("has_payments");
+        }
         String state = (String) row.get("cancellation_status");
         if ("accepted".equals(state)) {
             throw new CfdiConflictException("already_cancelled");
@@ -195,6 +205,13 @@ public class CancellationService {
                 """.formatted(kind.table()), motive.satCode(), substitute, actorId, id);
         audit(kind, id, "requested", Map.of("motive", motive.satCode(), "fiscalUuid", String.valueOf(row.get("fiscal_uuid"))), actorId);
         return new Request((String) row.get("provider_invoice_id"), substituteProviderId, recover);
+    }
+
+    private boolean hasLivePayments(UUID invoiceId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM invoice_payment WHERE invoice_id = ? AND status IN ('pending', 'stamped')
+                               AND cancellation_status IS DISTINCT FROM 'accepted')
+                """, Boolean.class, invoiceId));
     }
 
     /**
@@ -284,11 +301,14 @@ public class CancellationService {
         return view(kind, id);
     }
 
-    /** A cancelled invoice no longer covers its sale; a cancelled global gives its sales back for the corrected one. */
+    /**
+     * A cancelled invoice no longer covers its sale; a cancelled global gives its sales back for the corrected one. A
+     * cancelled payment needs nothing: it simply stops counting, so what it paid is owed again.
+     */
     private void stopCovering(CfdiKind kind, UUID id) {
         if (kind == CfdiKind.INVOICE) {
             jdbc.update("UPDATE invoice SET superseded_at = COALESCE(superseded_at, now()) WHERE id = ?", id);
-        } else {
+        } else if (kind == CfdiKind.GLOBAL) {
             jdbc.update("UPDATE global_invoice_sale SET released_at = now() WHERE global_invoice_id = ? AND released_at IS NULL", id);
         }
     }

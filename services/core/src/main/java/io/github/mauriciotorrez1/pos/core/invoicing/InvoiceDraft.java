@@ -17,6 +17,7 @@ import java.util.Objects;
  *     had an unknown outcome can be found again with {@link FiscalInvoicing#findByExternalId}; may be {@code null}
  * @param relationship SAT relation type of {@code relatedInvoiceUuids}: {@code 01} for a credit note, {@code 04} for
  *     a replacement; {@code null} means {@code 01}
+ * @param paymentMethod SAT payment method, {@code PUE} or {@code PPD}; {@code null} lets the provider take {@code PUE}
  */
 public record InvoiceDraft(
         String customerId,
@@ -27,18 +28,27 @@ public record InvoiceDraft(
         GlobalPeriod globalPeriod,
         List<String> relatedInvoiceUuids,
         String externalId,
-        String relationship) {
+        String relationship,
+        String paymentMethod) {
+
+    /** Creates a draft without a SAT payment method, which the provider then takes as {@code PUE}. */
+    public InvoiceDraft(String customerId, List<InvoiceLineDraft> lines, String paymentForm, String cfdiUse,
+            InvoiceType type, GlobalPeriod globalPeriod, List<String> relatedInvoiceUuids, String externalId,
+            String relationship) {
+        this(customerId, lines, paymentForm, cfdiUse, type, globalPeriod, relatedInvoiceUuids, externalId, relationship,
+                null);
+    }
 
     /** Creates a draft whose related documents, if any, are credited (relation {@code 01}). */
     public InvoiceDraft(String customerId, List<InvoiceLineDraft> lines, String paymentForm, String cfdiUse,
             InvoiceType type, GlobalPeriod globalPeriod, List<String> relatedInvoiceUuids, String externalId) {
-        this(customerId, lines, paymentForm, cfdiUse, type, globalPeriod, relatedInvoiceUuids, externalId, null);
+        this(customerId, lines, paymentForm, cfdiUse, type, globalPeriod, relatedInvoiceUuids, externalId, null, null);
     }
 
     /** Creates a draft without an external reference. */
     public InvoiceDraft(String customerId, List<InvoiceLineDraft> lines, String paymentForm, String cfdiUse,
             InvoiceType type, GlobalPeriod globalPeriod, List<String> relatedInvoiceUuids) {
-        this(customerId, lines, paymentForm, cfdiUse, type, globalPeriod, relatedInvoiceUuids, null, null);
+        this(customerId, lines, paymentForm, cfdiUse, type, globalPeriod, relatedInvoiceUuids, null, null, null);
     }
 
     public InvoiceDraft {

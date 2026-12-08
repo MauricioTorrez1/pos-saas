@@ -8,7 +8,7 @@ import { getCustomersApi } from '@/lib/server';
 export const metadata: Metadata = { title: 'Por cobrar' };
 export const dynamic = 'force-dynamic';
 
-/** What every customer owes, by age: 0–30, 31–60, 61–90 and more than 90 days (F2-10, ADR 0095). */
+/** What every customer owes, by age: 0–30, 31–60, 61–90 and more than 90 days (F2-10, ADR 0096). */
 export default async function ReceivablesPage() {
   const api = await getCustomersApi();
   const result = await api.aging();

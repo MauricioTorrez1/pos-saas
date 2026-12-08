@@ -452,7 +452,7 @@ export class CustomerBook {
   }
 
   /**
-   * Sets what a customer may owe on credit (F2-09, ADR 0095). Only an owner does: the one signed in, or a cashier with the
+   * Sets what a customer may owe on credit (F2-09, ADR 0096). Only an owner does: the one signed in, or a cashier with the
    * PIN of an owner. The change raises the revision and travels to the core with the customer.
    *
    * @param request the customer, the new limit in cents (0 takes the credit away), the revision read, and the PIN

@@ -1,4 +1,4 @@
-# ADR 0095: Apartados, crédito con límite y abonos con antigüedad de saldos
+# ADR 0096: Apartados, crédito con límite y abonos con antigüedad de saldos
 
 Estado: Aceptada · Fecha: 2026-12-07 · Concreta F2-08, F2-09 y F2-10 (RF-047, RF-048). Se apoya en los ADR 0011 (dinero en enteros), 0023 (IVA por línea), 0026 (formas de pago en un disparador), 0032 (libro de inventario), 0077 (cotizaciones en la caja) y 0092 (clientes).
 
@@ -36,7 +36,7 @@ RF-048 dice «sin internet, no se ofrece crédito». La regla de la caja:
 
 ## Consecuencias
 - Contrato: nueva operación `account_payment.recorded`, formas de pago `account` y `layaway` en `sale.completed`, `account` en `return.registered`, y la entidad `account_entry` en la descarga, para que cada caja vea los cargos y abonos de las otras.
-- Núcleo: Flyway V26 (`account_entry` con RLS y sin UPDATE/DELETE para `pos_app`), módulo `receivables`, permisos `customer.credit` (dueño) y `receivables.read` (dueño y gerente), `PUT /customers/{id}/credit-limit`, `GET /customers/{id}/statement` y `GET /receivables/aging`.
+- Núcleo: Flyway V27 (`account_entry` con RLS y sin UPDATE/DELETE para `pos_app`), módulo `receivables`, permisos `customer.credit` (dueño) y `receivables.read` (dueño y gerente), `PUT /customers/{id}/credit-limit`, `GET /customers/{id}/statement` y `GET /receivables/aging`.
 - Caja: migración local 34, versión 0.2.23. Campo «A crédito» (F8) en el cobro cuando la venta tiene cliente; cuenta del cliente con abonos, límite e impresión del estado de cuenta; «Apartar» en la venta; diálogos «Apartados» y «Por cobrar».
 - Panel: «Por cobrar», estado de cuenta imprimible por periodo y el límite en la ficha del cliente (solo dueño).
 

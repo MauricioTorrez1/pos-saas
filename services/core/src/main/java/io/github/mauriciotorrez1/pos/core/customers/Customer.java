@@ -19,7 +19,7 @@ import java.util.UUID;
  * @param revision             raised by every change; the highest one wins between the panel and the registers
  * @param createdAt            when the customer was created in the core
  * @param updatedAt            when it last changed in the core
- * @param creditLimitCents     what the customer may owe on credit, in cents; 0 means no credit (ADR 0095)
+ * @param creditLimitCents     what the customer may owe on credit, in cents; 0 means no credit (ADR 0096)
  */
 public record Customer(UUID id, String name, String phone, String email, CustomerFiscal fiscal, String notes, boolean active,
                        Instant erasedAt, int privacyNoticeVersion, Instant privacyAcceptedAt, long revision, Instant createdAt,

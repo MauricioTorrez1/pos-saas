@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The reports of the accounts of customers (F2-10, ADR 0095): the aging of balances and the statement of one customer.
+ * The reports of the accounts of customers (F2-10, ADR 0096): the aging of balances and the statement of one customer.
  * The owner and the manager read them; the permission table checks it.
  */
 @RestController
