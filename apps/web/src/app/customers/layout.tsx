@@ -12,6 +12,7 @@ export default function CustomersLayout({ children }: { children: ReactNode }) {
         </Link>
         <nav className="shell__nav" aria-label="Clientes">
           <Link href="/customers">Clientes</Link>
+          <Link href="/receivables">Por cobrar</Link>
           <Link href="/catalog">Catálogo</Link>
           <Link href="/invoices">Facturas</Link>
         </nav>

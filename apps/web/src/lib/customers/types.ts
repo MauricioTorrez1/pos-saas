@@ -22,6 +22,8 @@ export interface Customer {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0093). */
+  creditLimitCents: number;
 }
 
 /** A customer as a search lists it: no e-mail nor fiscal data. */

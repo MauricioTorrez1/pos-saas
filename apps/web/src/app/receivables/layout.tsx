@@ -1,0 +1,26 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Brand } from '@/components/brand';
+
+/** Frame of the receivables. The proxy already let in only the owner and the manager (ADR 0093). */
+export default function ReceivablesLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <header className="shell__bar">
+        <Link href="/dashboard" className="brand-link">
+          <Brand />
+        </Link>
+        <nav className="shell__nav" aria-label="Por cobrar">
+          <Link href="/customers">Clientes</Link>
+          <Link href="/receivables">Por cobrar</Link>
+        </nav>
+        <form method="post" action="/auth/logout">
+          <button type="submit" className="button button--quiet">
+            Cerrar sesión
+          </button>
+        </form>
+      </header>
+      <main className="shell__main shell__main--wide">{children}</main>
+    </>
+  );
+}

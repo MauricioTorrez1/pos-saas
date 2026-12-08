@@ -705,3 +705,25 @@ textarea[aria-invalid='true'] {
   gap: 0.5rem;
   cursor: pointer;
 }
+
+/* Receivables (F2-10): a customer over their limit, and a statement that prints without the controls of the panel. */
+.badge--danger {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  background: #fde2e1;
+  color: #8a1c14;
+  font-size: 0.8rem;
+}
+
+@media print {
+  .no-print,
+  .shell__bar {
+    display: none !important;
+  }
+
+  .statement .panel {
+    box-shadow: none;
+    border: 0;
+  }
+}
