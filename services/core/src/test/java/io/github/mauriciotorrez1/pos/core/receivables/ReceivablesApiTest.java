@@ -267,7 +267,9 @@ class ReceivablesApiTest extends SecuredApiTest {
 
         assertThat(send(stranger, HttpMethod.GET, "/customers/" + id + "/statement", null).status()).isEqualTo(404);
         assertThat(send(stranger, HttpMethod.GET, "/receivables/aging", null).body().get("rows")).isEmpty();
-        assertThat(setLimit(stranger, id, 1).status()).isNotEqualTo(200);
+        // The stranger cannot even read the revision, so the change names the first one; it must still not land.
+        assertThat(send(stranger, HttpMethod.PUT, "/customers/" + id + "/credit-limit", Map.of("creditLimitCents", 1, "expectedRevision", 1))
+                .status()).isNotEqualTo(200);
     }
 
     @Test
