@@ -705,3 +705,14 @@ textarea[aria-invalid='true'] {
   gap: 0.5rem;
   cursor: pointer;
 }
+/* One option of a radio group with its explanation (invoicing settings, ADR 0093). */
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.choice input {
+  margin-top: 0.3rem;
+}

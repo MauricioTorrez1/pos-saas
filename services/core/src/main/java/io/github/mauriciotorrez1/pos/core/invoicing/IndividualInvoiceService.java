@@ -5,6 +5,7 @@ import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.InvoiceNotIs
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.InvoiceNotIssuedException.Reason;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.NotReplaceableException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleAlreadyInvoicedException;
+import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleInPendingGlobalException;
 import io.github.mauriciotorrez1.pos.core.invoicing.InvoiceFailures.SaleNotFoundException;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
@@ -51,11 +52,12 @@ public class IndividualInvoiceService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final AuditLog auditLog;
+    private final InvoicingSettings settings;
     private final String defaultProductKey;
     private final Duration attemptLease;
 
     IndividualInvoiceService(SaleLookup sales, FiscalInvoicing provider, JdbcTemplate jdbc,
-            TransactionTemplate transaction, AuditLog auditLog,
+            TransactionTemplate transaction, AuditLog auditLog, InvoicingSettings settings,
             @Value("${invoicing.default-sat-product-key:}") String defaultProductKey,
             @Value("${invoicing.attempt-lease:PT2M}") Duration attemptLease) {
         this.sales = sales;
@@ -63,6 +65,7 @@ public class IndividualInvoiceService {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.auditLog = auditLog;
+        this.settings = settings;
         this.defaultProductKey = defaultProductKey;
         this.attemptLease = attemptLease;
     }
@@ -77,10 +80,22 @@ public class IndividualInvoiceService {
      * @throws SaleAlreadyInvoicedException if the sale already has a stamped invoice
      * @throws InvoiceInProgressException if another request is stamping the sale right now
      * @throws SaleInPendingGlobalException if a global invoice that holds the sale is being stamped
+     * @throws SaleInGlobalException if the sale is in a stamped global and the business refuses it (ADR 0093)
      * @throws NotReplaceableException if the invoice to replace is not a live, stamped invoice of the sale
      * @throws InvoiceNotIssuedException if the provider refused, is not configured or did not answer
      */
     public InvoiceResult issue(IssueInvoiceCommand command) {
+        return issue(command, InvoiceChannel.PANEL);
+    }
+
+    /**
+     * Invoices a sale for a channel, whose access to sales already in a stamped global the settings decide.
+     *
+     * @param command the sale, the receiver and the user who asks
+     * @param channel who asks: the panel or the public portal
+     * @return the stamped invoice
+     */
+    InvoiceResult issue(IssueInvoiceCommand command, InvoiceChannel channel) {
         Receiver receiver = normalize(command.receiver());
         List<FieldError> errors = new ArrayList<>(FiscalDataValidator.validate(receiver));
         SaleView sale = sales.find(command.saleId()).orElseThrow(() -> new SaleNotFoundException(command.saleId()));
@@ -90,7 +105,8 @@ public class IndividualInvoiceService {
             throw new InvalidFiscalDataException(errors);
         }
 
-        Claim claim = transaction.execute(status -> claim(sale, receiver, command.replacesInvoiceId(), command.actorId()));
+        Claim claim = transaction.execute(status -> claim(sale, receiver, command.replacesInvoiceId(), command.actorId(),
+                channel));
         if (claim.recover()) {
             Optional<InvoiceResult> recovered = recover(claim.id(), sale, command.actorId());
             if (recovered.isPresent()) {
@@ -114,9 +130,10 @@ public class IndividualInvoiceService {
      * Claims the sale under the invoicing lock (ADR 0080). A sale has one live invoice: the newest one that no accepted
      * cancellation superseded. A replacement (ADR 0082) is the one exception, claimed by the invoice it replaces.
      */
-    private Claim claim(SaleView sale, Receiver receiver, UUID replacesInvoiceId, UUID actorId) {
+    private Claim claim(SaleView sale, Receiver receiver, UUID replacesInvoiceId, UUID actorId,
+            InvoiceChannel channel) {
         InvoicingLock.acquire(jdbc);
-        UUID overlappedGlobal = stampedGlobalHolding(sale.id());
+        UUID overlappedGlobal = stampedGlobalHolding(sale.id(), channel);
         String replacedFiscalUuid = replacesInvoiceId == null ? null : replaceable(replacesInvoiceId, sale.id());
         List<Map<String, Object>> live = replacesInvoiceId == null
                 ? jdbc.queryForList(ATTEMPT_SELECT + " WHERE sale_id = ? AND superseded_at IS NULL"
@@ -171,9 +188,10 @@ public class IndividualInvoiceService {
     /**
      * A customer may still ask for the invoice of a sale that went into a global (ADR 0080). If that global is stamped,
      * this invoice is issued and records it, so the global can be cancelled with SAT motive 04 and issued again
-     * without the sale. If the global is being stamped right now, the request must wait.
+     * without the sale. If the global is being stamped right now, the request must wait. The settings of the business
+     * may refuse it, or let only the panel do it (ADR 0093).
      */
-    private UUID stampedGlobalHolding(UUID saleId) {
+    private UUID stampedGlobalHolding(UUID saleId, InvoiceChannel channel) {
         List<Map<String, Object>> holding = jdbc.queryForList("""
                 SELECT g.id, g.status FROM global_invoice_sale l
                 JOIN global_invoice g ON g.tenant_id = l.tenant_id AND g.id = l.global_invoice_id
@@ -185,7 +203,11 @@ public class IndividualInvoiceService {
         if (!"stamped".equals(holding.get(0).get("status"))) {
             throw new SaleInPendingGlobalException(saleId);
         }
-        return (UUID) holding.get(0).get("id");
+        UUID globalId = (UUID) holding.get(0).get("id");
+        if (!settings.saleInGlobalPolicy().allows(channel)) {
+            throw new SaleInGlobalException(saleId, globalId);
+        }
+        return globalId;
     }
 
     // --- resolving an attempt of unknown outcome --------------------------------------------------------------

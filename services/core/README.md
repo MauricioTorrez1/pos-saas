@@ -234,6 +234,17 @@ A buyer invoices their own ticket without a session ([ADR 0091](../../docs/adr/0
 | `GET /public/self-invoice/files/{pdf\|xml}?link=` | The file of the invoice as an attachment |
 
 `SELF_INVOICE_SECRET` (32+ characters) signs the challenges and the links; `SELF_INVOICE_POW_BITS` sets the difficulty (16). Answers are `no-store` and never echo fiscal data except the provider's refusal to the caller who sent it.
+### Invoicing settings (`/invoices/settings`)
+What the business does when a customer asks for the invoice of a sale already in a stamped global ([ADR 0093](../../docs/adr/0093-venta-en-global-ajuste-por-negocio.md)). `GET` needs `invoice.issue`; `PUT {"saleInGlobalPolicy"}` needs `invoice.settings` (owner only) and is audited as `invoicing.settings.changed`.
+
+| `saleInGlobalPolicy` | Panel (`POST /invoices`) | Portal |
+| --- | --- | --- |
+| `refuse` | `422` `sale_in_global` | `IN_GLOBAL` |
+| `store_only` (default) | Invoices it and flags the global for motive 04 | `IN_GLOBAL` |
+| `allow` | Invoices it and flags the global | Invoices it and flags the global |
+
+A global still being stamped always refuses (`409` `in_pending_global` / `IN_GLOBAL`).
+
 ## Observability
 The core sends traces, metrics and logs over OTLP to the collector of the `observability` profile and errors to Sentry ([ADR 0037](../../docs/adr/0037-observabilidad-del-nucleo.md)). Every log line shows `[service,traceId,spanId,tenant_id]`; spans carry `tenant.id`, and no metric uses it as a label. Never log names, phones, emails, PINs, tokens or card data, only ids.
 
@@ -253,7 +264,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `payments` | Manually entered card payments (the integrated terminal was cancelled, ADR 0085) |
 | `cash` | Register sessions and cash closings |
 | `inventory` | The inventory movement ledger and the average cost |
-| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0093, V24) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
+| `purchasing` | Suppliers with their terms, the codes they give to products, the orders sent, the goods received against them (ADR 0090), what they leave owed and its payments (ADR 0094, V25) and the reorder levels ([ADR 0089](../../docs/adr/0089-proveedores-con-condiciones-y-pedidos-sugeridos.md)) |
 | `invoicing` | CFDI invoices through Facturapi |
 | `sync` | Register batches, cursors, and discrepancies |
 | `reporting` | Reports and the audit log |

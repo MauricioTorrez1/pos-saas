@@ -197,6 +197,33 @@ class SelfInvoiceTest {
     }
 
     @Test
+    void aSaleInAStampedGlobalIsInvoicedOnlyWhenTheBusinessAllowsThePortalToDoIt() throws Exception {
+        UUID stampedSale = seedSale(tenant, today());
+        UUID stampedGlobal = globalHolding(stampedSale, true);
+        UUID pendingSale = seedSale(tenant, today());
+        globalHolding(pendingSale, false);
+
+        // The default (store_only) sends the buyer to the store.
+        assertThat(JSON.readTree(lookup(SelfInvoiceCode.of(stampedSale), 11600).getResponse().getContentAsString())
+                .get("state").asString()).isEqualTo("IN_GLOBAL");
+        assertThat(issue(SelfInvoiceCode.of(stampedSale), 11600, receiver(RFC, null)).getResponse().getContentAsString())
+                .contains("in_global");
+        assertThat(provider.drafts).isEmpty();
+
+        admin.update("INSERT INTO invoicing_setting (tenant_id, sale_in_global_policy) VALUES (?, 'allow')", tenant);
+
+        assertThat(JSON.readTree(lookup(SelfInvoiceCode.of(stampedSale), 11600).getResponse().getContentAsString())
+                .get("state").asString()).isEqualTo("AVAILABLE");
+        assertThat(issue(SelfInvoiceCode.of(stampedSale), 11600, receiver(RFC, null)).getResponse().getStatus()).isEqualTo(201);
+        assertThat(admin.queryForObject("SELECT overlaps_global_invoice_id FROM invoice WHERE sale_id = ?", UUID.class,
+                stampedSale)).isEqualTo(stampedGlobal);
+        // A global still being stamped refuses whatever the setting.
+        assertThat(issue(SelfInvoiceCode.of(pendingSale), 11600, receiver(RFC, null)).getResponse().getContentAsString())
+                .contains("in_global");
+        assertThat(provider.drafts).hasSize(1);
+    }
+
+    @Test
     void invalidFiscalDataOrNoAcceptedPrivacyNoticeSendsNothing() throws Exception {
         UUID sale = seedSale(tenant, today());
         ObjectNode invalid = receiver("NOT-AN-RFC", null);
@@ -274,6 +301,21 @@ class SelfInvoiceTest {
     }
 
     /** A sale of 3 meters of cable worth $116.00 with VAT, paid in cash, whose product has its SAT key. */
+    /** Puts a sale into a new global invoice of the test business, stamped or still being stamped. */
+    private UUID globalHolding(UUID sale, boolean stamped) {
+        UUID global = Uuid7.next();
+        admin.update("""
+                INSERT INTO global_invoice (tenant_id, id, periodicity, period_start, period_end, sat_months, sat_year, status,
+                                            payment_form, sale_count, expected_total_cents, fiscal_uuid, provider_invoice_id)
+                VALUES (?, ?, ?, ?, ?, '10', 2026, ?, '01', 1, 11600, ?, ?)""", tenant, global,
+                // One global per periodicity and period: the stamped one is daily, the pending one weekly.
+                stamped ? "01" : "02", today(), today(), stamped ? "stamped" : "pending",
+                stamped ? UUID.randomUUID() : null, stamped ? "glob_" + global : null);
+        admin.update("INSERT INTO global_invoice_sale (tenant_id, global_invoice_id, sale_id, total_cents) VALUES (?, ?, ?, 11600)",
+                tenant, global, sale);
+        return global;
+    }
+
     private UUID seedSale(UUID business, LocalDate day) {
         UUID sale = Uuid7.next();
         UUID product = Uuid7.next();

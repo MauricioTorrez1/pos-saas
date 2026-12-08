@@ -9,7 +9,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Conceptos:** [Next.js], [Facturas en Facturapi]
 - **Claude / tú:** en modo automático Claude escribe la página pública `/factura` del panel, el código y el QR del ticket, los endpoints públicos del núcleo y las pruebas. Tú configuras la dirección del portal en el diseño del ticket y revisas el plazo y el aviso de privacidad con el contador.
 - **Pruebas:** JUnit con PostgreSQL real (código igual en Java y SQL, búsqueda sin negocio solo del código pedido, timbrado y descarga, total equivocado igual que código inexistente, bloqueo por código, reto gastado, mismo RFC idempotente, fuera de plazo y en global); Vitest del RFC y la pantalla; Playwright del QR al PDF y del RFC inválido.
-- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0092: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
+- **Criterios:** cumple RF-057 para ventas no incluidas en una global y el ADR 0091: sin sesión, sin fugas entre negocios, una factura por venta, reto anti-robots propio y límites por código e IP.
 - **Depende de:** E1-31 · **Estimación:** 6 h
 - **Autoevaluación:** (1) ¿Cómo evitas que alguien adivine folios? (2) ¿Qué datos fiscales pides? (3) ¿Hasta cuándo se puede facturar?
 - **Entrevista:** (1) ¿Cómo proteges una página pública sin login? (2) ¿Qué es el rate limiting?
@@ -17,9 +17,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 ### F2-02 · Autofactura de una venta en global
 - **Objetivo:** el sistema aplica el tratamiento validado con el contador.
 - **Conceptos:** [Referencia de Facturapi]
-- **Claude / tú:** Claude prepara casos. Tú escribes la regla que apruebe el contador.
-- **Pruebas:** venta en global, sin global y ya facturada.
-- **Criterios:** una venta no queda facturada dos veces.
+- **Claude / tú:** en modo automático Claude escribe el ajuste por negocio (`refuse`, `store_only` por omisión, `allow`), su sección en el panel y las pruebas. Tú eliges el valor con el contador.
+- **Pruebas:** JUnit con PostgreSQL real (venta en global timbrada con cada ajuste en el panel y en el portal, global que se timbra, venta sin global y ya facturada, solo el dueño cambia el ajuste, bitácora y aislamiento entre negocios); unitaria de la regla por canal; Vitest del formulario y del cliente.
+- **Criterios:** una venta no queda facturada dos veces y el ADR 0093: el ajuste se decide dentro del candado de facturación.
+- **Hecho (en revisión, ADR 0093):** por omisión el panel factura y marca la global para motivo 04, y el portal manda al cliente a la tienda.
 - **Depende de:** F2-01, E1-32 · **Estimación:** 3 h
 - **Autoevaluación:** (1) ¿Qué estados tiene `invoice_state`? (2) ¿Quién valida la regla? (3) ¿Qué pasa si cambia la norma?
 - **Entrevista:** (1) ¿Cómo codificas reglas fiscales cambiantes? (2) ¿Cómo pruebas reglas de negocio con fechas?
@@ -152,7 +153,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** F2-13 · **Estimación:** 4 h
 - **Autoevaluación:** (1) ¿Cómo se relaciona con caja? (2) ¿Qué es un vencimiento? (3) ¿Quién autoriza?
 - **Entrevista:** (1) ¿Cómo evitas pagos dobles? (2) ¿Cómo diseñas un flujo de aprobación?
-- **Hecho (en revisión, ADR 0093):** cada recepción abre una cuenta por pagar con IVA por renglón que vence según los días de crédito del proveedor de ese momento. «Por pagar» (F5 en «Pedido al proveedor») muestra la antigüedad por proveedor (por vencer, 1-30, 31-60, 61-90, más de 90) y el estado de cuenta con saldo acumulado. Un pago va contra una recepción y nunca pasa de su saldo; en efectivo sale de la caja abierta como salida que cuenta en el corte, por transferencia no toca la caja. El núcleo los guarda (V24) con `PayablesRecorder`.
+- **Hecho (en revisión, ADR 0094):** cada recepción abre una cuenta por pagar con IVA por renglón que vence según los días de crédito del proveedor de ese momento. «Por pagar» (F5 en «Pedido al proveedor») muestra la antigüedad por proveedor (por vencer, 1-30, 31-60, 61-90, más de 90) y el estado de cuenta con saldo acumulado. Un pago va contra una recepción y nunca pasa de su saldo; en efectivo sale de la caja abierta como salida que cuenta en el corte, por transferencia no toca la caja. El núcleo los guarda (V25) con `PayablesRecorder`.
 
 ### F2-15 · Comparativo de proveedores
 - **Objetivo:** se compara el último costo por proveedor.

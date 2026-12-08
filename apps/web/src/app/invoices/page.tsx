@@ -1,22 +1,26 @@
 import type { Metadata } from 'next';
 import { CreditNoteLists, InvoiceList } from '@/components/invoicing/invoice-list';
-import { cfdiFailureMessage } from '@/lib/invoicing/messages';
+import { InvoicingSettingsForm } from '@/components/invoicing/invoicing-settings-form';
+import { cfdiFailureMessage, settingsFailureMessage } from '@/lib/invoicing/messages';
 import { getInvoicingApi, getMe } from '@/lib/server';
 import { cancellationAction, creditNoteAction, replaceInvoiceAction } from './cfdi-actions';
+import { settingsAction } from './settings-actions';
 
 export const metadata: Metadata = { title: 'Facturas' };
 export const dynamic = 'force-dynamic';
 
 /**
- * Individual invoices, their cancellation and the credit notes of returns (RF-037, RF-038, ADR 0082). The proxy lets
+ * Individual invoices, their cancellation, the credit notes of returns (RF-037, RF-038, ADR 0082) and the invoicing
+ * settings (ADR 0093). The proxy lets
  * in the owner and the manager; only the owner sees the cancel and replace forms, and the core checks it again.
  */
 export default async function InvoicesPage() {
   const [api, me] = await Promise.all([getInvoicingApi(), getMe()]);
-  const [invoices, candidates, recent] = await Promise.all([
+  const [invoices, candidates, recent, settings] = await Promise.all([
     api.listInvoices(),
     api.creditNoteCandidates(),
     api.recentCreditNotes(),
+    api.getSettings(),
   ]);
   const isOwner = me.status === 'ok' && me.role === 'owner';
   const creditFailure = !candidates.ok ? candidates : !recent.ok ? recent : null;
@@ -52,6 +56,14 @@ export default async function InvoicesPage() {
             recent={recent.ok ? recent.data : []}
             issueAction={creditNoteAction}
           />
+        )}
+      </section>
+      <section className="panel stack" aria-labelledby="settings-title">
+        <h2 id="settings-title">Ajustes de facturación</h2>
+        {settings.ok ? (
+          <InvoicingSettingsForm policy={settings.data.saleInGlobalPolicy} mayChange={isOwner} action={settingsAction} />
+        ) : (
+          <p className="notice notice--danger">{settingsFailureMessage(settings)}</p>
         )}
       </section>
     </>

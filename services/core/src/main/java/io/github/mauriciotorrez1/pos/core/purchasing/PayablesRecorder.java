@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stores the accounts payable to suppliers (F2-14, ADR 0093): what each receipt leaves owed, and the payments against it.
+ * Stores the accounts payable to suppliers (F2-14, ADR 0094): what each receipt leaves owed, and the payments against it.
  * A payable needs its receipt, and a payment needs its payable and is never above its balance; anything else is out of
  * order or tampered with, so it goes to quarantine instead of guessing.
  */

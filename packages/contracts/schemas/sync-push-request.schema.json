@@ -547,7 +547,7 @@
       }
     },
     "supplier_payable_opened": {
-      "description": "What a receipt leaves owed to its supplier (F2-14, ADR 0093): the goods with VAT, worked out per line on its amount before VAT at the rate of its product, rounded half up. dueDay is receivedDay plus the days of credit the supplier had then; both are local days of the register. It is sent in the same batch as its receipt and the core stores each receiptId once.",
+      "description": "What a receipt leaves owed to its supplier (F2-14, ADR 0094): the goods with VAT, worked out per line on its amount before VAT at the rate of its product, rounded half up. dueDay is receivedDay plus the days of credit the supplier had then; both are local days of the register. It is sent in the same batch as its receipt and the core stores each receiptId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["receiptId", "supplierId", "amountCents", "receivedDay", "dueDay"],
@@ -560,7 +560,7 @@
       }
     },
     "supplier_payment_recorded": {
-      "description": "A payment to a supplier against one receipt (F2-14, ADR 0093), never above its balance. A cash payment left the drawer: cashMovementId is the cash_movement.recorded sent with it, so the cut counts it once. A transfer has no cash movement. The core stores each paymentId once.",
+      "description": "A payment to a supplier against one receipt (F2-14, ADR 0094), never above its balance. A cash payment left the drawer: cashMovementId is the cash_movement.recorded sent with it, so the cut counts it once. A transfer has no cash movement. The core stores each paymentId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["paymentId", "receiptId", "supplierId", "amountCents", "method", "reference", "cashMovementId", "paidBy", "authorizedBy", "paidAt"],
