@@ -57,6 +57,7 @@ import { ReportExporter } from './business-report/report-exporter';
 import { ReportReader } from './business-report/report-reader';
 import { printPagedPdf } from './reports/paged-pdf';
 import { OrderExporter } from './purchasing/order-exporter';
+import { CycleCountService } from './inventory/cycle-count-service';
 import { PayableBook } from './purchasing/payable-book';
 import { PurchaseReceiptService } from './purchasing/purchase-receipt-service';
 import { PurchaseOrderService } from './purchasing/purchase-order-service';
@@ -175,7 +176,7 @@ async function start(): Promise<void> {
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
-  // needs the owner (F2-09, ADR 0096). The payments on account and the layaway deposits land in today's drawer.
+  // needs the owner (F2-09, ADR 0097). The payments on account and the layaway deposits land in today's drawer.
   const accounts = new AccountBook(store, LOCAL_TENANT_ID, {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
@@ -221,6 +222,7 @@ async function start(): Promise<void> {
   const productReader = new ProductReader(store, LOCAL_TENANT_ID);
   const orders = new PurchaseOrderService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), suppliers, productReader, catalog);
   const payables = new PayableBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), cashStore);
+  const counts = new CycleCountService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new StockStore(store, LOCAL_TENANT_ID), catalog, productReader);
   const receipts = new PurchaseReceiptService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), orders, new StockStore(store, LOCAL_TENANT_ID), payables);
   const exporter = new OrderExporter(
     auth,
@@ -229,7 +231,7 @@ async function start(): Promise<void> {
     electronExportPorts(() => appearance.read().businessName || UNNAMED_BUSINESS),
   );
   registerIpcHandlers(rendererEntry, {
-    purchasing: { suppliers, orders, receipts, payables, exporter },
+    purchasing: { suppliers, orders, receipts, payables, counts, exporter },
     auth,
     dashboard,
     dashboardExporter: new DashboardExporter(dashboard, {

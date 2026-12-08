@@ -17,6 +17,7 @@ import {
   type UnlinkSupplierRequest,
 } from '../../shared/supplier-order';
 import type { ReceiptLineRequest, RecordReceiptRequest } from '../../shared/purchase-receipt';
+import type { ChooseProductsRequest, CloseCountRequest, SaveCountRequest, SetReorderLevelsRequest } from '../../shared/cycle-count';
 import type { PaySupplierRequest } from '../../shared/supplier-payable';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
@@ -384,6 +385,82 @@ export function parsePaySupplierRequest(value: unknown): PaySupplierRequest {
     amountCents: requireInteger(request.amountCents, 'the amount'),
     method: request.method,
     reference: nullableText(request.reference, 'the reference'),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
+}
+
+/**
+ * Checks how the owner asks to choose the products of a count or of the sheet of levels (F2-16).
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if it is not one
+ */
+export function parseChooseProductsRequest(value: unknown): ChooseProductsRequest {
+  const request = asRecord(value, 'a choice of products');
+  if (request.selection !== 'search' && request.selection !== 'abc' && request.selection !== 'random' && request.selection !== 'low_stock') {
+    throw new TypeError('Expected a selection of search, abc, random or low_stock');
+  }
+  return { selection: request.selection, text: nullableText(request.text, 'the text'), size: requireInteger(request.size, 'the size') };
+}
+
+/**
+ * Checks what was counted (F2-16).
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if it is not one
+ */
+export function parseSaveCountRequest(value: unknown): SaveCountRequest {
+  const request = asRecord(value, 'a count');
+  if (!Array.isArray(request.lines)) {
+    throw new TypeError('Expected the lines of the count');
+  }
+  return {
+    countId: parseUuid(request.countId, 'a count'),
+    lines: request.lines.map((line: unknown) => {
+      const typed = asRecord(line, 'a counted line');
+      return { lineNumber: requireInteger(typed.lineNumber, 'the line'), countedMilli: nullableInteger(typed.countedMilli, 'the counted quantity') };
+    }),
+  };
+}
+
+/**
+ * Checks the approval or the discard of a count (F2-16).
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if it is not one
+ */
+export function parseCloseCountRequest(value: unknown): CloseCountRequest {
+  const request = asRecord(value, 'a count');
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return { countId: parseUuid(request.countId, 'a count'), ...(ownerPin === undefined ? {} : { ownerPin }) };
+}
+
+/**
+ * Checks the levels of several products (F2-16).
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if it is not one
+ */
+export function parseSetReorderLevelsRequest(value: unknown): SetReorderLevelsRequest {
+  const request = asRecord(value, 'some levels');
+  if (!Array.isArray(request.levels)) {
+    throw new TypeError('Expected the levels of the products');
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    levels: request.levels.map((entry: unknown) => {
+      const levels = asRecord(entry, 'the levels of a product');
+      return {
+        productId: parseProductId(levels.productId),
+        minimumMilli: requireInteger(levels.minimumMilli, 'the minimum'),
+        reorderPointMilli: nullableInteger(levels.reorderPointMilli, 'the reorder point'),
+        maximumMilli: nullableInteger(levels.maximumMilli, 'the maximum'),
+      };
+    }),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
 }

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The reports of the accounts of customers (F2-10, ADR 0096): the aging of balances and the statement of one customer.
+ * The reports of the accounts of customers (F2-10, ADR 0097): the aging of balances and the statement of one customer.
  * Payments and refunds pay the oldest charges first (FIFO); what is left of each charge falls in a bucket by the days
  * since it was made. Nothing is stored: both reports add up the ledger, so they always agree with it.
  */

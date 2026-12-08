@@ -174,7 +174,7 @@ export interface PaymentRequest {
   }[];
   /** What the customer leaves on credit, in cents (F2-09). */
   readonly accountCents?: number;
-  /** The PIN of an owner, to sell over the limit or while the balance may be old (ADR 0096). */
+  /** The PIN of an owner, to sell over the limit or while the balance may be old (ADR 0097). */
   readonly ownerPin?: string;
 }
 

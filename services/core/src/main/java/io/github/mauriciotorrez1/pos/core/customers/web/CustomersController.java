@@ -124,7 +124,7 @@ class CustomersController {
     }
 
     /**
-     * Sets what a customer may owe on credit (F2-09, ADR 0096). Only the owner may; 0 takes the credit away.
+     * Sets what a customer may owe on credit (F2-09, ADR 0097). Only the owner may; 0 takes the credit away.
      *
      * @param id      the customer
      * @param request the new limit in cents and the revision that was read

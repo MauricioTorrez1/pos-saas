@@ -50,7 +50,7 @@ public enum Permission {
     CUSTOMER_PRIVATE_READ("customer.private.read", Role.OWNER, Role.MANAGER),
     /** Erase the personal data of a customer who asked for it (LFPDPPP). It cannot be undone. */
     CUSTOMER_ERASE("customer.erase", Role.OWNER),
-    /** Set what a customer may owe on credit (F2-09, ADR 0096). */
+    /** Set what a customer may owe on credit (F2-09, ADR 0097). */
     CUSTOMER_CREDIT("customer.credit", Role.OWNER),
     /** Read the aging of balances and the statement of a customer (F2-10). */
     RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER);

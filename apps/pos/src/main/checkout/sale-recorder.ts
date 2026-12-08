@@ -5,7 +5,7 @@ import type { LineTotals, Quantity } from '@pos-saas/money';
  * `card_manual` is a card charged on the standalone terminal, with the folio typed by the cashier (RF-016).
  */
 // `account` is the part left on the customer's credit and `layaway` what a layaway already collected; neither counts in
-// the cut, because no money came in when the sale was completed (ADR 0096).
+// the cut, because no money came in when the sale was completed (ADR 0097).
 export const PAYMENT_METHODS = ['cash', 'transfer', 'card', 'card_manual', 'account', 'layaway'] as const;
 
 /** One of the ways to pay. */

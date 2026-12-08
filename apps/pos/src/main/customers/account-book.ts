@@ -67,7 +67,7 @@ export interface CreditCheck {
 }
 
 /**
- * The accounts of customers at this register (F2-09, F2-10, ADR 0096). The balance is never stored: it is the sum of the
+ * The accounts of customers at this register (F2-09, F2-10, ADR 0097). The balance is never stored: it is the sum of the
  * append-only ledger `account_entry`, where sales on credit and refunds write themselves through triggers and payments on
  * account are written here with their operation for the core, in one transaction.
  */
@@ -236,7 +236,7 @@ export class AccountBook {
   }
 
   /**
-   * Decides whether a sale can leave part of its total on credit (F2-09, ADR 0096). It is called inside the transaction
+   * Decides whether a sale can leave part of its total on credit (F2-09, ADR 0097). It is called inside the transaction
    * that completes the sale, right before the payment and its charge are written, so two sales of this register cannot
    * pass the limit together. A sale over the limit, or one while the balance may miss other registers, needs the owner.
    *
@@ -291,7 +291,7 @@ export class AccountBook {
   }
 
   /**
-   * Says whether the local ledger can be trusted as the whole balance (ADR 0096): always without a core, and with one only
+   * Says whether the local ledger can be trusted as the whole balance (ADR 0097): always without a core, and with one only
    * while the last download is recent.
    *
    * @returns true when no other register may have sold on credit unseen

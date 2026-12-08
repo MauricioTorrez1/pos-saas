@@ -93,6 +93,15 @@ const purchasingApi: PurchasingApi = {
   payablesReport: () => ipcRenderer.invoke(PURCHASING_CHANNELS.payablesReport),
   supplierStatement: (supplierId) => ipcRenderer.invoke(PURCHASING_CHANNELS.supplierStatement, supplierId),
   paySupplier: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.paySupplier, request),
+  startCount: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.startCount, request),
+  openCounts: () => ipcRenderer.invoke(PURCHASING_CHANNELS.openCounts),
+  countSheet: (countId) => ipcRenderer.invoke(PURCHASING_CHANNELS.countSheet, countId),
+  saveCount: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.saveCount, request),
+  countReview: (countId) => ipcRenderer.invoke(PURCHASING_CHANNELS.countReview, countId),
+  approveCount: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.approveCount, request),
+  discardCount: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.discardCount, request),
+  levelSheet: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.levelSheet, request),
+  setReorderLevels: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.setReorderLevels, request),
 };
 
 /** The log of what customers ask for and the store does not carry (E1-49). */

@@ -22,7 +22,7 @@ export interface Customer {
   revision: number;
   createdAt: string;
   updatedAt: string;
-  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0096). */
+  /** What the customer may owe on credit, in cents; 0 means no credit (F2-09, ADR 0097). */
   creditLimitCents: number;
 }
 

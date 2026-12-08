@@ -81,7 +81,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Copiar o referenciar datos? (2) ¿Cómo modelas documentos con vigencia?
 
 ### F2-08 · Apartados
-- **Objetivo:** un anticipo reserva mercancía y registra el saldo. Hecho en modo automático (ADR 0096): el apartado vive en la caja, reserva aparte del libro de inventario («Apartado» y «Disponible» en el kardex) y se vuelve venta al entregarse.
+- **Objetivo:** un anticipo reserva mercancía y registra el saldo. Hecho en modo automático (ADR 0097): el apartado vive en la caja, reserva aparte del libro de inventario («Apartado» y «Disponible» en el kardex) y se vuelve venta al entregarse.
 - **Conceptos:** [Transacciones en Spring], [Reserva contra movimiento], [Reconocer el ingreso al entregar]
 - **Claude / tú:** en modo automático Claude escribe la migración, el libro de apartados, las pantallas y las pruebas. Tú pruebas en la tienda apartar, abonar, entregar, cancelar y extender.
 - **Pruebas:** Vitest de anticipo mínimo, reserva sin movimiento, vencimiento, extensión con PIN, cancelación con retención y entrega como venta; Playwright de apartado y entrega.
@@ -91,7 +91,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Cómo evitas sobrevender con reservas? (2) ¿Bloqueo optimista o pesimista?
 
 ### F2-09 · Crédito y límite
-- **Objetivo:** se vende a crédito sin rebasar el límite. Hecho en modo automático (ADR 0096): límite por cliente puesto por el dueño, cargo escrito por un disparador junto con el pago, y PIN del dueño para pasar el límite o vender con un saldo que puede estar viejo.
+- **Objetivo:** se vende a crédito sin rebasar el límite. Hecho en modo automático (ADR 0097): límite por cliente puesto por el dueño, cargo escrito por un disparador junto con el pago, y PIN del dueño para pasar el límite o vender con un saldo que puede estar viejo.
 - **Conceptos:** [Niveles de aislamiento], [Libro de solo agregar], [Riesgo aceptado sin internet]
 - **Claude / tú:** en modo automático Claude escribe la regla, la migración V27, el módulo `receivables` y las pantallas. Tú pruebas en la tienda una venta a crédito y una que pasa el límite.
 - **Pruebas:** JUnit con Testcontainers (límite exacto, dos cajas a la vez, RLS, cuarentena sin cliente, idempotencia); Vitest de la regla y del cobro; Playwright de venta a crédito.
@@ -101,7 +101,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Entrevista:** (1) ¿Qué nivel de aislamiento usarías? (2) ¿Qué es una lectura fantasma?
 
 ### F2-10 · Abonos y cuentas por cobrar
-- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos. Hecho en modo automático (ADR 0096): abonos en efectivo, transferencia o tarjeta tecleada que cuentan en el corte, antigüedad 0–30, 31–60, 61–90 y más de 90 días con el abono aplicado a lo más viejo, y estado de cuenta impreso en la caja y para PDF en el panel.
+- **Objetivo:** se aplican abonos y se ve la antigüedad de saldos. Hecho en modo automático (ADR 0097): abonos en efectivo, transferencia o tarjeta tecleada que cuentan en el corte, antigüedad 0–30, 31–60, 61–90 y más de 90 días con el abono aplicado a lo más viejo, y estado de cuenta impreso en la caja y para PDF en el panel.
 - **Conceptos:** [Agregaciones SQL], [FIFO], [Sumas acumuladas]
 - **Claude / tú:** en modo automático Claude escribe la aplicación, el reporte y las pantallas. Tú pruebas en la tienda un abono y el estado de cuenta impreso.
 - **Pruebas:** abono parcial, abono que pasaría el saldo (se rechaza), antigüedad con bordes de 30, 60 y 90 días, estado de cuenta por periodo; Playwright de abono.
@@ -176,6 +176,7 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Depende de:** E1-27 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Qué es un conteo cíclico? (2) ¿Qué pasa con ventas durante el conteo? (3) ¿Quién aprueba?
 - **Entrevista:** (1) ¿Cómo tomas una foto consistente de datos? (2) ¿Cómo manejas conteos concurrentes?
+- **Hecho (en revisión, ADR 0096):** «Conteo cíclico» (F6 en «Pedido al proveedor») toma hasta 100 productos por búsqueda, clase A de ventas de 90 días, al azar o lo que está bajo; guarda la existencia al empezar y la hoja es ciega. La revisión muestra diferencia y valor, y marca lo que se movió durante el conteo; al aprobar (dueño o PIN) cada diferencia es un ajuste «Conteo cíclico CC-0001» que viaja como `stock.adjusted`. «Mínimos y máximos» (F7) guarda los niveles de varios productos con una sola aprobación. Sin categorías ni ubicaciones todavía.
 
 ## Hito F2-E: Taller
 
