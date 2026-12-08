@@ -1,7 +1,7 @@
 import { lineTotals, quantityOf, saleTotals, taxRateOf } from '@pos-saas/money';
 
 import { MISC_PRODUCT_ID, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
-import type { PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
+import type { CatalogProduct, PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
 import type { ProductCatalog } from '../local-store/product-catalog';
@@ -26,6 +26,7 @@ export class PendingSales {
   readonly #context: () => SaleContext | null;
   readonly #misc: MiscSupport | null;
   readonly #priceHistory: PriceHistoryReader | null;
+  readonly #listPricer: ListPricer | null;
 
   /**
    * @param catalog where the prices come from
@@ -34,6 +35,7 @@ export class PendingSales {
    * @param misc who may sell a miscellaneous item and where it is written down. Without it, such a line is refused.
    * @param priceHistory the price a product had before its latest change, so a sale that was being rung up when the owner
    * changed a price keeps the price its lines show (ADR 0047). Without it, the catalog price is the only one honored.
+   * @param listPricer the price a club member pays with his list (F2-06, ADR 0098). Without it, everyone pays the catalog price.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,
@@ -41,12 +43,14 @@ export class PendingSales {
     context: () => SaleContext | null,
     misc: MiscSupport | null = null,
     priceHistory: PriceHistoryReader | null = null,
+    listPricer: ListPricer | null = null,
   ) {
     this.#catalog = catalog;
     this.#sales = sales;
     this.#context = context;
     this.#misc = misc;
     this.#priceHistory = priceHistory;
+    this.#listPricer = listPricer;
   }
 
   /**
@@ -171,13 +175,16 @@ export class PendingSales {
       if (product === null) {
         return null;
       }
-      const honored = requested.saleUnitPriceE4 ?? this.#honoredPrice(productId, product.unitPriceE4, requested.unitPriceE4);
+      // A member pays the price of his list; the main process works it out again, so the screen cannot choose it.
+      const listPriceE4 = request.customerId === undefined ? null : (this.#listPricer?.listPrice(request.customerId, product) ?? null);
+      const basePriceE4 = listPriceE4 ?? product.unitPriceE4;
+      const honored = requested.saleUnitPriceE4 ?? this.#honoredPrice(productId, basePriceE4, requested.unitPriceE4);
       if (honored === null) {
         return null;
       }
       const unitPriceE4 = honored;
-      if (requested.saleUnitPriceE4 !== undefined && requested.saleUnitPriceE4 !== product.unitPriceE4) {
-        overrides.push({ productId, productName: product.name, catalogPriceE4: product.unitPriceE4, salePriceE4: requested.saleUnitPriceE4 });
+      if (requested.saleUnitPriceE4 !== undefined && requested.saleUnitPriceE4 !== basePriceE4) {
+        overrides.push({ productId, productName: product.name, catalogPriceE4: basePriceE4, salePriceE4: requested.saleUnitPriceE4 });
       }
       const quantity = quantityOf(quantityMilli, product.unit);
       lines.push({
@@ -227,6 +234,12 @@ interface PriceOverride {
   readonly productName: string;
   readonly catalogPriceE4: number;
   readonly salePriceE4: number;
+}
+
+/** Prices a product for a customer of the club (F2-06). */
+export interface ListPricer {
+  /** @returns the price of the list of the customer, or null when the customer pays the catalog price */
+  listPrice(customerId: string, product: { readonly id: string; readonly unitPriceE4: number; readonly taxRate: CatalogProduct['taxRate'] }): number | null;
 }
 
 export interface MiscSupport {

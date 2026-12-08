@@ -15,6 +15,8 @@ export interface PaymentTender {
   readonly cards?: readonly TransferTender[];
   /** What the customer leaves on credit, in cents (F2-09). The sale needs a customer, which the main process checks. */
   readonly accountCents?: number;
+  /** What the customer pays with points, in cents (F2-06, ADR 0098). The main process checks the balance and the cost. */
+  readonly pointsCents?: number;
 }
 
 /** One payment to record. A cash payment records what it paid, and keeps what was handed over to show the change. */
@@ -22,7 +24,8 @@ export type PlannedPayment =
   | { readonly method: 'cash'; readonly amountCents: number; readonly tenderedCents: number }
   | { readonly method: 'transfer'; readonly amountCents: number; readonly reference: string }
   | { readonly method: 'card_manual'; readonly amountCents: number; readonly reference: string }
-  | { readonly method: 'account'; readonly amountCents: number };
+  | { readonly method: 'account'; readonly amountCents: number }
+  | { readonly method: 'points'; readonly amountCents: number };
 
 /** Whether a tender can complete a sale, and if not, why. */
 export type PaymentPlan =
@@ -34,7 +37,7 @@ export type PaymentPlan =
       readonly changeCents: number;
     }
   | { readonly status: 'short'; readonly missingCents: number }
-  /** Transfers, cards and credit give no change, so together they cannot pass the total. */
+  /** Transfers, cards, credit and points give no change, so together they cannot pass the total. */
   | { readonly status: 'transfers_exceed_total'; readonly excessCents: number }
   | { readonly status: 'cash_not_needed'; readonly excessCents: number }
   | { readonly status: 'reference_missing' }
@@ -63,7 +66,8 @@ export function planPayments(totalCents: number, tender: PaymentTender): Payment
     throw new RangeError('A transfer or a card payment must be for more than $0');
   }
   const accountCents = tender.accountCents ?? 0;
-  const exactCents = sumCents([...[...transfers, ...cards].map(({ amountCents }) => amountCents), accountCents]);
+  const pointsCents = tender.pointsCents ?? 0;
+  const exactCents = sumCents([...[...transfers, ...cards].map(({ amountCents }) => amountCents), accountCents, pointsCents]);
   const receivedCents = sumCents([tender.cashReceivedCents, exactCents]);
 
   if (exactCents > totalCents) {
@@ -95,6 +99,7 @@ export function planPayments(totalCents: number, tender: PaymentTender): Payment
       ...transfers.map((transfer) => ({ method: 'transfer' as const, ...transfer })),
       ...cards.map((card) => ({ method: 'card_manual' as const, ...card })),
       ...(accountCents > 0 ? [{ method: 'account' as const, amountCents: accountCents }] : []),
+      ...(pointsCents > 0 ? [{ method: 'points' as const, amountCents: pointsCents }] : []),
     ],
     changeCents: tender.cashReceivedCents - cashDueCents,
   };

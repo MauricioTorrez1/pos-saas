@@ -1632,4 +1632,136 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a layaway event is never deleted'); END;
     `,
   },
+  {
+    version: 36,
+    name: 'create_tradesmen_club',
+    // F2-06 (ADR 0098). Price lists and members are settings of this register; the points are an append-only ledger whose
+    // balance is the sum of its points, never stored. A sale writes its earn and its redeem in the transaction that
+    // completes it, a return writes its reverse and restore in its own, and an expiry is written once per lot when it is
+    // found, so every register and the core add up the same movements. `points` is a payment part that moves no money:
+    // it is paid with points (SAT forma de pago 05, monedero electrónico) and never counts in the cut.
+    sql: `
+      DROP TRIGGER payment_has_known_method;
+      CREATE TRIGGER payment_has_known_method BEFORE INSERT ON payment
+      WHEN NEW.method NOT IN ('cash', 'transfer', 'card', 'card_manual', 'account', 'layaway', 'points')
+      BEGIN SELECT RAISE(ABORT, 'unknown payment method'); END;
+
+      DROP TRIGGER refund_payment_has_known_method;
+      CREATE TRIGGER refund_payment_has_known_method BEFORE INSERT ON refund_payment
+      WHEN NEW.method NOT IN ('cash', 'transfer', 'card', 'card_manual', 'account', 'points')
+      BEGIN SELECT RAISE(ABORT, 'unknown payment method'); END;
+
+      CREATE TRIGGER points_sale_needs_customer BEFORE INSERT ON payment
+      WHEN NEW.method = 'points' AND (SELECT customer_id FROM sale WHERE id = NEW.sale_id) IS NULL
+      BEGIN SELECT RAISE(ABORT, 'a sale paid with points needs its customer'); END;
+
+      CREATE TABLE club_settings (
+        tenant_id TEXT PRIMARY KEY,
+        points_enabled INTEGER NOT NULL CHECK (points_enabled IN (0, 1)),
+        cents_per_point INTEGER NOT NULL CHECK (cents_per_point BETWEEN 100 AND 10000000),
+        point_value_cents INTEGER NOT NULL CHECK (point_value_cents BETWEEN 1 AND 100000),
+        expiry_months INTEGER NOT NULL CHECK (expiry_months BETWEEN 0 AND 60),
+        margin_floor_bp INTEGER NOT NULL CHECK (margin_floor_bp BETWEEN 0 AND 9000),
+        updated_by TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (point_value_cents <= cents_per_point)
+      ) STRICT;
+
+      CREATE TABLE price_list (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        name TEXT NOT NULL CHECK (name = trim(name) AND length(name) BETWEEN 1 AND 40),
+        discount_bp INTEGER NOT NULL CHECK (discount_bp BETWEEN 0 AND 9000),
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE UNIQUE INDEX price_list_name_is_unique ON price_list (tenant_id, lower(name));
+
+      CREATE TABLE price_list_item (
+        price_list_id TEXT NOT NULL REFERENCES price_list (id),
+        product_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        unit_price_e4 INTEGER NOT NULL CHECK (unit_price_e4 > 0),
+        PRIMARY KEY (price_list_id, product_id)
+      ) STRICT;
+
+      CREATE TABLE club_member (
+        customer_id TEXT PRIMARY KEY REFERENCES customer (id),
+        tenant_id TEXT NOT NULL,
+        trade TEXT CHECK (trade IS NULL OR (trade = trim(trade) AND length(trade) BETWEEN 1 AND 40)),
+        price_list_id TEXT REFERENCES price_list (id),
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        joined_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE loyalty_entry (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        customer_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('earn', 'reverse', 'redeem', 'restore', 'expire')),
+        points INTEGER NOT NULL CHECK (points <> 0),
+        occurred_at TEXT NOT NULL,
+        expires_at TEXT,
+        lot_id TEXT,
+        sale_id TEXT,
+        return_id TEXT,
+        account_payment_id TEXT,
+        value_cents INTEGER CHECK (value_cents IS NULL OR value_cents > 0),
+        CHECK ((kind IN ('earn', 'restore')) = (points > 0)),
+        CHECK (expires_at IS NULL OR kind IN ('earn', 'restore')),
+        CHECK ((kind = 'expire') = (lot_id IS NOT NULL)),
+        CHECK ((kind IN ('redeem', 'restore')) = (value_cents IS NOT NULL)),
+        CHECK (kind <> 'earn' OR (sale_id IS NULL) <> (account_payment_id IS NULL)),
+        CHECK (kind NOT IN ('reverse', 'redeem', 'restore') OR sale_id IS NOT NULL),
+        CHECK (kind NOT IN ('reverse', 'restore') OR return_id IS NOT NULL)
+      ) STRICT;
+
+      CREATE INDEX loyalty_entry_by_customer ON loyalty_entry (tenant_id, customer_id, occurred_at, id);
+      CREATE INDEX loyalty_entry_by_sale ON loyalty_entry (tenant_id, sale_id) WHERE sale_id IS NOT NULL;
+      -- A lot expires once, a sale earns and redeems once, and a payment on account earns once, whichever register wrote it.
+      CREATE UNIQUE INDEX loyalty_entry_expires_once ON loyalty_entry (tenant_id, lot_id) WHERE kind = 'expire';
+      CREATE UNIQUE INDEX loyalty_entry_sale_earns_once ON loyalty_entry (tenant_id, sale_id) WHERE kind = 'earn' AND sale_id IS NOT NULL;
+      CREATE UNIQUE INDEX loyalty_entry_sale_redeems_once ON loyalty_entry (tenant_id, sale_id) WHERE kind = 'redeem';
+      CREATE UNIQUE INDEX loyalty_entry_payment_earns_once ON loyalty_entry (tenant_id, account_payment_id) WHERE account_payment_id IS NOT NULL;
+
+      CREATE TRIGGER loyalty_entry_never_changes BEFORE UPDATE ON loyalty_entry
+      BEGIN SELECT RAISE(ABORT, 'a loyalty entry never changes'); END;
+      CREATE TRIGGER loyalty_entry_is_never_deleted BEFORE DELETE ON loyalty_entry
+      BEGIN SELECT RAISE(ABORT, 'a loyalty entry is never deleted'); END;
+
+      -- What a sale of a member was, so its ticket shows what the member saved and a return takes back the right points.
+      CREATE TABLE club_sale (
+        sale_id TEXT PRIMARY KEY REFERENCES sale (id),
+        tenant_id TEXT NOT NULL,
+        customer_id TEXT NOT NULL,
+        price_list_name TEXT,
+        regular_total_cents INTEGER NOT NULL CHECK (regular_total_cents >= 0),
+        total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+        eligible_cents INTEGER NOT NULL CHECK (eligible_cents >= 0),
+        paid_now_cents INTEGER NOT NULL CHECK (paid_now_cents >= 0),
+        cents_per_point INTEGER NOT NULL CHECK (cents_per_point > 0)
+      ) STRICT;
+
+      CREATE TABLE club_sale_line (
+        sale_line_id TEXT PRIMARY KEY REFERENCES sale_line (id),
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        earns INTEGER NOT NULL CHECK (earns IN (0, 1))
+      ) STRICT;
+
+      CREATE INDEX club_sale_line_by_sale ON club_sale_line (sale_id);
+
+      CREATE TRIGGER club_sale_never_changes BEFORE UPDATE ON club_sale
+      BEGIN SELECT RAISE(ABORT, 'a club sale never changes'); END;
+      CREATE TRIGGER club_sale_is_never_deleted BEFORE DELETE ON club_sale
+      BEGIN SELECT RAISE(ABORT, 'a club sale is never deleted'); END;
+      CREATE TRIGGER club_sale_line_never_changes BEFORE UPDATE ON club_sale_line
+      BEGIN SELECT RAISE(ABORT, 'a club sale line never changes'); END;
+      CREATE TRIGGER club_sale_line_is_never_deleted BEFORE DELETE ON club_sale_line
+      BEGIN SELECT RAISE(ABORT, 'a club sale line is never deleted'); END;
+    `,
+  },
 ];

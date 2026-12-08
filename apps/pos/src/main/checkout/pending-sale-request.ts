@@ -148,6 +148,9 @@ export function parsePaymentRequest(value: unknown): PaymentRequest {
     ...(request.accountCents === undefined || request.accountCents === 0
       ? {}
       : { accountCents: requireNonNegativeInteger(request.accountCents, 'the part on credit in cents') }),
+    ...(request.pointsCents === undefined || request.pointsCents === 0
+      ? {}
+      : { pointsCents: requireNonNegativeInteger(request.pointsCents, 'the part paid with points in cents') }),
     ...(typeof request.ownerPin === 'string' && request.ownerPin !== '' && request.ownerPin.length <= 8 ? { ownerPin: request.ownerPin } : {}),
   };
 }

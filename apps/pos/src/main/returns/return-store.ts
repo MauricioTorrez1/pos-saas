@@ -30,7 +30,7 @@ export interface ReturnLineRow {
 
 /** What the customer paid with, and what was already given back by that means. */
 export interface PaymentRefundRow {
-  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual' | 'account';
+  readonly method: 'cash' | 'transfer' | 'card' | 'card_manual' | 'account' | 'points';
   readonly reference: string | null;
   readonly paidCents: number;
   readonly refundedCents: number;
@@ -87,11 +87,22 @@ export class ReturnStore {
   readonly #insertStock: StatementSync;
   readonly #productOfLine: StatementSync;
   readonly #outbox: SyncOutbox;
+  #returnListener: ((returnId: string, saleId: string, occurredAt: string) => void) | null = null;
 
   /**
    * @param store the open local database
    * @param tenantId the business whose returns this store sees
    */
+  /**
+   * Names who writes what a return does outside the return itself, such as the points of the club (F2-06). It runs inside
+   * the transaction that saves the return, after its lines and refunds are written.
+   *
+   * @param listener what to run, or null to stop
+   */
+  onRegistered(listener: ((returnId: string, saleId: string, occurredAt: string) => void) | null): void {
+    this.#returnListener = listener;
+  }
+
   constructor(store: LocalStore, tenantId: string) {
     this.#store = store;
     this.#tenantId = tenantId;
@@ -197,6 +208,7 @@ export class ReturnStore {
    */
   insert(record: ReturnRecord): string {
     const id = uuidV7();
+    const occurredAt = new Date().toISOString();
     this.#store.transaction(() => {
       this.#insertReturn.run(
         id,
@@ -207,7 +219,7 @@ export class ReturnStore {
         record.authorizedBy,
         record.reason,
         record.totalCents,
-        new Date().toISOString(),
+        occurredAt,
       );
       const queuedLines: { id: string; saleLineId: string; quantityMilli: number; refundCents: number }[] = [];
       for (const line of record.lines) {
@@ -236,6 +248,7 @@ export class ReturnStore {
         lines: queuedLines,
         refunds: queuedRefunds,
       });
+      this.#returnListener?.(id, record.saleId, occurredAt);
     });
     return id;
   }

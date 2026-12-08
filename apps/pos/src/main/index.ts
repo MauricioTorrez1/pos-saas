@@ -23,6 +23,7 @@ import { DashboardService } from './reports/dashboard-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
 import { AccountBook } from './customers/account-book';
+import { ClubBook } from './club/club-book';
 import { CustomerBook } from './customers/customer-book';
 import { LayawayBook } from './layaways/layaway-book';
 import { ExpenseBook } from './expenses/expense-book';
@@ -177,11 +178,21 @@ async function start(): Promise<void> {
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
   // needs the owner (F2-09, ADR 0097). The payments on account and the layaway deposits land in today's drawer.
+  // The club writes its points inside the transactions of the sale, the return and the payment on account, so a points
+  // movement never exists without what caused it (F2-06, ADR 0098).
+  const club = new ClubBook(store, LOCAL_TENANT_ID, {
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+  });
+  sales.onCompleted((saleId, payments, completedAt) => club.onSaleCompleted(saleId, payments, completedAt));
+  const returnStore = new ReturnStore(store, LOCAL_TENANT_ID);
+  returnStore.onRegistered((returnId, saleId, occurredAt) => club.onReturnRegistered(returnId, saleId, occurredAt));
   const accounts = new AccountBook(store, LOCAL_TENANT_ID, {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
     openSessionId: () => cash.openSessionId(),
     coreConfigured: Boolean(process.env.POS_SYNC_URL?.trim()),
+    onPayment: (customerId, paymentId, amountCents, occurredAt) => club.onAccountPayment(customerId, paymentId, amountCents, occurredAt),
   });
   const layaways = new LayawayBook(store, LOCAL_TENANT_ID, {
     catalog,
@@ -210,7 +221,10 @@ async function start(): Promise<void> {
     hardware: { ...createFakeHardware(), printer, cashDrawer: new PrinterCashDrawer(printer) },
     sales,
     renderTicket: (sale, receipt) =>
-      renderTicket(toTicketData(appearance.read().businessName || UNNAMED_BUSINESS, sale, { ...receipt, isReprint: false }), tools.ticketDesign()),
+      renderTicket(
+        toTicketData(appearance.read().businessName || UNNAMED_BUSINESS, sale, { ...receipt, isReprint: false, club: club.ticketInfo(sale.saleId) }),
+        tools.ticketDesign(),
+      ),
   });
   const prices = new PriceChangeService(store, LOCAL_TENANT_ID, auth, catalog, new AuditLog(store, LOCAL_TENANT_ID));
   const inventory = new InventoryService(store, LOCAL_TENANT_ID, auth, new StockStore(store, LOCAL_TENANT_ID), new AuditLog(store, LOCAL_TENANT_ID), catalog, (productId) => layaways.reservedMilli(productId));
@@ -243,7 +257,7 @@ async function start(): Promise<void> {
     prices,
     products,
     // A return happens today, so its refund always leaves today's drawer, even during a backdated capture (E1-60).
-    returns: new ReturnService(new ReturnStore(store, LOCAL_TENANT_ID), auth, {
+    returns: new ReturnService(returnStore, auth, {
       openSessionId: () => cashStore.findOpen(auth.captureDay() === null ? auth.workDay() : null)?.id ?? null,
     }),
     admin,
@@ -255,7 +269,7 @@ async function start(): Promise<void> {
       const cashierId = auth.currentUser()?.id;
       const cashSessionId = cash.openSessionId();
       return cashierId === undefined || cashSessionId === null ? null : { cashierId, cashSessionId };
-    }, { auth, audit: new AuditLog(store, LOCAL_TENANT_ID) }, prices),
+    }, { auth, audit: new AuditLog(store, LOCAL_TENANT_ID) }, prices, club),
     salePayments: new SalePayments(sales, checkout, {
       printer,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
@@ -264,6 +278,7 @@ async function start(): Promise<void> {
         audit: new AuditLog(store, LOCAL_TENANT_ID),
         currentUserId: () => auth.currentUser()?.id ?? null,
       }),
+      clubTicket: (saleId) => club.ticketInfo(saleId),
     }, {
       customerOf: (saleId) => sales.customerOf(saleId),
       check: (check) => {
@@ -273,7 +288,7 @@ async function start(): Promise<void> {
         }
         return accounts.checkCredit(check, user);
       },
-    }),
+    }, club),
     tools: {
       store: tools,
       history: new SalesHistory(store, LOCAL_TENANT_ID, catalog),
@@ -302,6 +317,7 @@ async function start(): Promise<void> {
       exporter: { pickSavePath, renderPdf: printHtmlToPdf, businessName: () => appearance.read().businessName || UNNAMED_BUSINESS },
     },
     customers,
+    club,
     accounts: {
       accounts,
       layaways,
