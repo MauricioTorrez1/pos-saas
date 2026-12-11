@@ -27,7 +27,7 @@ import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
 import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import type { LocalStore } from '../local-store/local-store';
 import { averageCostE6, costInCents, costWithVatInCents, divideHalfUp, unitCostWithVatE6, type CostedEntry } from './average-cost';
-import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
+import { cancelledSaleSql, RETURN_IN_RANGE, returnMomentSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
 import { buildIncomeStatement, type ExpenseInput, type RateInput } from './income-statement';
 import {
   dayCountBetween,
@@ -401,7 +401,7 @@ export class DashboardService {
     const row = this.#store
       .prepare(
         `SELECT (SELECT min(coalesce(business_at, resolved_at)) FROM sale WHERE tenant_id = ? AND status = 'completed') AS sale,
-                (SELECT min(occurred_at) FROM sale_return WHERE tenant_id = ?) AS refund,
+                (SELECT min(${returnMomentSql('r')}) FROM sale_return r WHERE r.tenant_id = ?) AS refund,
                 (SELECT min(expense_day) FROM expense WHERE tenant_id = ? AND voided_at IS NULL) AS expense`,
       )
       .get(this.#tenantId, this.#tenantId, this.#tenantId) as unknown as { sale: string | null; refund: string | null; expense: string | null };
@@ -429,7 +429,7 @@ export class DashboardService {
                   CASE WHEN l.line_total_cents = 0 THEN 0
                        ELSE (rl.refund_cents * l.subtotal_cents * 2 + l.line_total_cents) / (l.line_total_cents * 2) END AS subtotal
            FROM sale_return r JOIN sale_return_line rl ON rl.return_id = r.id JOIN sale_line l ON l.id = rl.sale_line_id
-           WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(WHOLE_BUSINESS, from, to).sql}
+           WHERE r.tenant_id = ? AND ${RETURN_IN_RANGE} ${keptReturns(WHOLE_BUSINESS, from, to).sql}
          ) GROUP BY factor, rateBp`,
       )
       .all(this.#tenantId, from, to, ...keptReturns(WHOLE_BUSINESS, from, to).params) as unknown as RateRow[];
@@ -497,7 +497,7 @@ export class DashboardService {
     const returns = this.#store
       .prepare(
         `SELECT count(*) AS count, coalesce(sum(total_cents), 0) AS total
-         FROM sale_return r WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(scope, from, to).sql}`,
+         FROM sale_return r WHERE r.tenant_id = ? AND ${RETURN_IN_RANGE} ${keptReturns(scope, from, to).sql}`,
       )
       .get(this.#tenantId, from, to, ...keptReturns(scope, from, to).params) as unknown as { count: number; total: number };
     const aggregates = this.#aggregates(from, to, scope);
@@ -574,7 +574,7 @@ export class DashboardService {
                          ELSE (rl.refund_cents * l.subtotal_cents * 2 + l.line_total_cents) / (l.line_total_cents * 2) END) AS subtotal
          FROM sale_return r JOIN sale_return_line rl ON rl.return_id = r.id JOIN sale_line l ON l.id = rl.sale_line_id
               LEFT JOIN product p ON p.id = l.product_id
-         WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(scope, from, to).sql}
+         WHERE r.tenant_id = ? AND ${RETURN_IN_RANGE} ${keptReturns(scope, from, to).sql}
          GROUP BY l.product_id`,
       )
       .all(this.#tenantId, from, to, ...keptReturns(scope, from, to).params) as unknown as {

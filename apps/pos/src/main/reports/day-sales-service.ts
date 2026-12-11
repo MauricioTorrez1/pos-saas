@@ -15,7 +15,7 @@ import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import { ticketPrintedSql } from '../checkout/ticket-print-log';
 import { formatFolio } from '../checkout/ticket/ticket';
 import type { LocalStore } from '../local-store/local-store';
-import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
+import { cancelledSaleSql, RETURN_IN_RANGE, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
 import { resolvePeriod } from './period';
 
 /**
@@ -129,7 +129,7 @@ export class DaySalesService {
         sessionOpenedAt: null,
         sales: SALE_IN_RANGE,
         salesParams: [from, to],
-        returns: 'r.occurred_at >= ? AND r.occurred_at < ?',
+        returns: RETURN_IN_RANGE,
         returnsParams: [from, to],
         end: to,
       };

@@ -144,6 +144,21 @@ export class DashboardFixture {
   }
 
   /**
+   * Writes the open cash session of a backdated capture (E1-60, ADR 0076): its sales and returns belong to a past day.
+   *
+   * @param day the past day it captures, `YYYY-MM-DD`
+   * @param openedAt when it was opened, today
+   * @returns its id
+   */
+  backdatedSession(day: string, openedAt: string): string {
+    const id = uuidV7();
+    this.#store
+      .prepare('INSERT INTO cash_session (id, tenant_id, opened_by, opened_at, opening_float_cents, business_day, session_day) VALUES (?, ?, ?, ?, 0, ?, ?)')
+      .run(id, this.#tenantId, 'fixture', openedAt, day, day);
+    return id;
+  }
+
+  /**
    * Closes a cash session.
    *
    * @param sessionId the session

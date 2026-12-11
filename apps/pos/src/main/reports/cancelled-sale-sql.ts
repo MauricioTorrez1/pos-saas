@@ -19,8 +19,28 @@
  * @returns a boolean SQL expression
  */
 export function cancelledSaleSql(sale: string): string {
-  return `((SELECT coalesce(sum(cancel_r.total_cents), 0) FROM sale_return cancel_r WHERE cancel_r.sale_id = ${sale}.id AND cancel_r.occurred_at < ?) >= ${sale}.total_cents)`;
+  return `((SELECT coalesce(sum(cancel_r.total_cents), 0) FROM sale_return cancel_r WHERE cancel_r.sale_id = ${sale}.id AND ${returnMomentSql('cancel_r')} < ?) >= ${sale}.total_cents)`;
 }
+
+/**
+ * The moment a return counts on (E1-74, ADR 0104). A return made in a live drawer counts when it was made. A return made
+ * while capturing a past day (E1-60) belongs to that day, like the sales of the capture: its time of day moved to the
+ * business day of its cash session. Without this, a sale rung up and cancelled in yesterday's capture stayed in yesterday
+ * and its refund landed today, so today showed a negative net.
+ *
+ * Mexico City has kept UTC−6 all year since 2022 and a capture only reaches a few days back, so moving the local time with
+ * a fixed six hours is exact for every business day the register can capture.
+ *
+ * @param saleReturn the alias of the `sale_return` table in the query
+ * @returns an SQL expression giving an ISO 8601 UTC moment
+ */
+export function returnMomentSql(saleReturn: string): string {
+  return `coalesce((SELECT strftime('%Y-%m-%dT%H:%M:%fZ', rc.business_day || 'T' || strftime('%H:%M:%f', ${saleReturn}.occurred_at, '-6 hours'), '+6 hours')
+                    FROM cash_session rc WHERE rc.id = ${saleReturn}.cash_session_id AND rc.business_day IS NOT NULL), ${saleReturn}.occurred_at)`;
+}
+
+/** The condition that puts a return of alias `r` inside a stretch of time. Parameters: from, then to, in ISO 8601 UTC. */
+export const RETURN_IN_RANGE = `${returnMomentSql('r')} >= ? AND ${returnMomentSql('r')} < ?`;
 
 /**
  * SQL that is true when a return belongs to a sale that was cancelled in the same window: the sale falls inside it and was

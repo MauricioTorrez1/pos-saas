@@ -1,7 +1,7 @@
 import type { CashierSales, DailyReport, HourSales, StockAlert } from '../../shared/report-api';
 import type { AuthService } from '../auth/auth-service';
 import type { LocalStore } from '../local-store/local-store';
-import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
+import { cancelledSaleSql, RETURN_IN_RANGE, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
 
 const DAY_TEXT = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NOT_SELLING_DAYS = 30;
@@ -116,7 +116,7 @@ export class ReportService {
     const row = this.#store
       .prepare(
         `SELECT count(*) AS count, coalesce(sum(r.total_cents), 0) AS total FROM sale_return r
-         WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? AND NOT ${returnOfCancelledSaleSql('r', SALE_IN_RANGE)}`,
+         WHERE r.tenant_id = ? AND ${RETURN_IN_RANGE} AND NOT ${returnOfCancelledSaleSql('r', SALE_IN_RANGE)}`,
       )
       .get(this.#tenantId, start, end, start, end, end) as unknown as ReturnsRow;
     return { count: row.count, total: row.total };
