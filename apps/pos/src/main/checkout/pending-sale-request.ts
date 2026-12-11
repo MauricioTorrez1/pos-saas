@@ -61,6 +61,7 @@ function parseLine(value: unknown): PendingSaleRequest['lines'][number] {
     quantityMilli: requirePositiveInteger(line.quantityMilli, 'a quantity in thousandths'),
     ...(line.unitPriceE4 === undefined ? {} : { unitPriceE4: requirePositiveInteger(line.unitPriceE4, 'a unit price in ten-thousandths') }),
     ...(line.saleUnitPriceE4 === undefined ? {} : { saleUnitPriceE4: requireSalePrice(line.saleUnitPriceE4) }),
+    ...(line.packagingId === undefined ? {} : { packagingId: requireMatch(line.packagingId, UUID_V7_TEXT, 'the UUIDv7 of a packaging') }),
   };
 }
 
