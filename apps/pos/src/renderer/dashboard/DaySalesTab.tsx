@@ -117,6 +117,7 @@ function stateBadges(sale: DaySale): ReactElement {
         </span>
       )}
       {sale.backdatedTo !== null && <span className="count">Día atrasado</span>}
+      {sale.movedFrom !== null && <span className="count">Movida de otro día</span>}
     </span>
   );
 }
@@ -158,6 +159,7 @@ function SaleDetail({ sale }: { readonly sale: DaySale }): ReactElement {
         Pagó: {sale.payments.map((payment) => `${DAY_SALE_METHOD_LABELS[payment.method]} ${pesosLabel(payment.amountCents)}`).join(' + ') || '—'}
         {sale.refundedCents > 0 && ` · Devuelto: ${pesosLabel(sale.refundedCents)}`}
         {sale.backdatedTo !== null && ` · Capturada después para el ${DAY.format(new Date(`${sale.backdatedTo}T00:00:00Z`))}`}
+        {sale.movedFrom !== null && ` · Movida desde el ${DAY.format(new Date(`${sale.movedFrom}T00:00:00Z`))}; su dinero sigue en el corte donde se cobró`}
         {!sale.ticketPrinted && ' · El ticket no se imprimió al cobrar'}
       </p>
       {!sale.counts && <p className="notice notice-info">Esta venta se canceló completa: no cuenta en las ventas, en las devoluciones ni en el corte.</p>}

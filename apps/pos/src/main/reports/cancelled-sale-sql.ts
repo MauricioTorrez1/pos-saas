@@ -54,8 +54,19 @@ export function returnOfCancelledSaleSql(saleReturn: string, saleWindow: string)
   return `EXISTS (SELECT 1 FROM sale s WHERE s.id = ${saleReturn}.sale_id AND ${saleWindow} AND ${cancelledSaleSql('s')})`;
 }
 
-/** The moment that counts for a sale: the business day it was captured for (E1-60), or else when it was charged. */
-export const SALE_MOMENT = 'coalesce(s.business_at, s.resolved_at)';
+/**
+ * The moment a sale counts on, for a sale of any alias: the day of its latest move (E1-74, ADR 0104), or else the business
+ * day it was captured for (E1-60), or else when it was charged. The sale row is never edited; a move is its own record.
+ *
+ * @param sale the alias of the `sale` table in the query
+ * @returns an SQL expression giving an ISO 8601 UTC moment
+ */
+export function saleMomentSql(sale: string): string {
+  return `coalesce((SELECT mv.business_at FROM sale_day_move mv WHERE mv.sale_id = ${sale}.id ORDER BY mv.rowid DESC LIMIT 1), ${sale}.business_at, ${sale}.resolved_at)`;
+}
+
+/** The moment that counts for a sale of alias `s`. */
+export const SALE_MOMENT = saleMomentSql('s');
 
 /** The condition that puts a sale of alias `s` inside a stretch of time. Parameters: from, then to, in ISO 8601 UTC. */
 export const SALE_IN_RANGE = `${SALE_MOMENT} >= ? AND ${SALE_MOMENT} < ?`;

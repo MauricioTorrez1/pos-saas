@@ -129,6 +129,7 @@ function daySale(overrides: Partial<DaySale>): DaySale {
     countedAt: '2026-11-10T16:00:00.000Z',
     chargedAt: '2026-11-10T16:00:00.000Z',
     backdatedTo: null,
+    movedFrom: null,
     cashierName: 'Mauricio',
     customerName: null,
     payments: [{ method: 'cash', amountCents: 11_600 }],

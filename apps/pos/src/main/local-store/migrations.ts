@@ -1764,4 +1764,37 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a club sale line is never deleted'); END;
     `,
   },
+  {
+    version: 37,
+    name: 'create_sale_day_moves',
+    // Moving a sale to another day (E1-74, ADR 0104). The sale row and every cut stay as they were: a move is a new row that
+    // says which business day the sale counts on from now on, and the latest move of a sale wins. business_at is the moment
+    // the reports read, its time of day kept on the new day, like a backdated capture. The money stays in the cash session
+    // that charged it, so no cut changes.
+    sql: `
+      CREATE TABLE sale_day_move (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        from_day TEXT NOT NULL CHECK (from_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        to_day TEXT NOT NULL CHECK (to_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        business_at TEXT NOT NULL,
+        moved_by TEXT NOT NULL,
+        authorized_by TEXT NOT NULL,
+        reason TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 1 AND 200),
+        occurred_at TEXT NOT NULL,
+        CHECK (from_day <> to_day)
+      ) STRICT;
+
+      CREATE INDEX sale_day_move_by_sale ON sale_day_move (sale_id);
+
+      CREATE TRIGGER sale_day_move_needs_a_completed_sale BEFORE INSERT ON sale_day_move
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'completed'
+      BEGIN SELECT RAISE(ABORT, 'only a completed sale moves to another day'); END;
+      CREATE TRIGGER sale_day_move_never_changes BEFORE UPDATE ON sale_day_move
+      BEGIN SELECT RAISE(ABORT, 'a move of a sale never changes'); END;
+      CREATE TRIGGER sale_day_move_is_never_deleted BEFORE DELETE ON sale_day_move
+      BEGIN SELECT RAISE(ABORT, 'a move of a sale is never deleted'); END;
+    `,
+  },
 ];
