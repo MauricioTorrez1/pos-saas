@@ -40,6 +40,20 @@ final class SyncFixtures {
         return operation;
     }
 
+    /** A sale moved to another business day by the owner (E1-74, ADR 0104). */
+    static ObjectNode saleDayMoved(UUID opId, UUID moveId, UUID saleId, String fromDate, String toDate) {
+        ObjectNode payload = JSON.createObjectNode();
+        UUID owner = Uuid7.next();
+        payload.put("moveId", moveId.toString());
+        payload.put("saleId", saleId.toString());
+        payload.put("fromDate", fromDate);
+        payload.put("toDate", toDate);
+        payload.put("movedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        payload.put("reason", "Era de otro día");
+        return operation(opId, "sale.day_moved", payload);
+    }
+
     /** A sale of one line worth $116.00 with VAT, paid in cash. */
     static ObjectNode sale(UUID opId, UUID saleId, UUID lineId) {
         ObjectNode payload = JSON.createObjectNode();

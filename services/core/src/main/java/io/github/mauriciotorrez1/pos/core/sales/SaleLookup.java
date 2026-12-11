@@ -12,8 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SaleLookup {
 
-    /** The day a sale counts on. Rows from before E1-60 have no business date and fall back to their local day. */
-    private static final String BUSINESS_DATE = "COALESCE(business_date, (completed_at AT TIME ZONE 'America/Mexico_City')::date)";
+    /**
+     * The day a sale counts on: the day of its latest move (E1-74, ADR 0104), else its business date. Rows from before
+     * E1-60 have no business date and fall back to their local day.
+     */
+    private static final String BUSINESS_DATE = """
+            COALESCE((SELECT m.to_date FROM sale_day_move m WHERE m.sale_id = sale.id ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1),
+                     business_date, (completed_at AT TIME ZONE 'America/Mexico_City')::date)""";
 
     private final JdbcTemplate jdbc;
 
