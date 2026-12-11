@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 70 de 70 tareas hechas
+✅ 71 de 71 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -110,6 +110,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-68 · «Resumen» resta las ventas canceladas y lista las ventas del día** (5 h) _(En revisión)_: una venta cancelada ya no infla ventas, tickets, más vendidos ni formas de pago en F11, y «Ventas del día» muestra cada ticket del día con su estado, sus acciones y totales por forma de pago que cuadran con el corte.
 - ✅ **E1-70 · Revisión del día de pedido y mínimo en F10** (5 h) _(En revisión)_: los días que elige el dueño, la caja ofrece revisar uno por uno lo que está en su mínimo o agotado, «Sí, pedir» lo agrega al borrador del proveedor, y en F10 se pone el mínimo de piezas.
 - ✅ **E1-72 · Varias piezas al agregar un producto** (2 h) _(En revisión)_: `12*` antes de escanear o buscar agrega 12 del siguiente producto, y `*` con la caja vacía o `Mayús F3` cambian la cantidad de la línea.
+- ✅ **E1-73 · Costos con IVA en «Resumen»** (3 h) _(En revisión)_: en F11 el costo de lo vendido, la utilidad, el costo de «Más vendidos» y el inventario salen con el IVA de cada producto y sin IVA debajo; el margen compara con IVA contra con IVA.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -228,4 +229,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 112 de 177 tareas hechas (482 h de 790 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 113 de 178 tareas hechas (485 h de 793 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

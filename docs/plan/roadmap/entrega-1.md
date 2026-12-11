@@ -761,7 +761,17 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Conceptos:** [Un solo concepto de dominio], [Estado de trabajo reanudable], [Día local del negocio contra UTC], [Notificación que no interrumpe], [Idempotencia al volver a contestar], [Reloj inyectable en pruebas]
 - **Claude / tú:** Claude escribe el horario, la lista de candidatos, las respuestas por día, el aviso, la pantalla de revisión, el campo de F10, el ADR y las pruebas. Tú eliges el lunes, pones mínimos a lo que más se acaba y el lunes contestas la revisión y envías los borradores.
 - **Pruebas:** Vitest del horario (días, zona horaria del negocio, una vez por día, días de un proveedor, permisos), de los candidatos (bajo mínimo, agotado que se vende, sugerido hasta el máximo o el último pedido, costo con IVA, faltantes recientes), de las respuestas (Sí al borrador, cambiar cantidad o proveedor, No lo quita, PIN de la cajera, cambio de día, resumen) y de las pantallas; Playwright que pone el mínimo en F10, elige el lunes, finge un lunes, contesta Sí y No y encuentra el borrador.
-- **Criterios:** ADR 0103; reutiliza el mínimo y el máximo de F2-12/F2-16; cantidades en milésimas en la unidad del producto; migración local 37; sin contrato ni núcleo nuevos.
+- **Criterios:** ADR 0104; reutiliza el mínimo y el máximo de F2-12/F2-16; cantidades en milésimas en la unidad del producto; migración local 37; sin contrato ni núcleo nuevos.
 - **Depende de:** E1-44, E1-49, E1-50, F2-12, F2-16 · **Estimación:** 5 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el día de la revisión lo decide el proceso principal con la zona del negocio y no la pantalla con la hora de la computadora? (2) ¿Cómo haces que contestar dos veces el mismo producto no lo duplique en el pedido?
+
+### E1-73 · Costos con IVA en «Resumen» (F11)
+- **Objetivo:** cada costo de «Resumen» (costo de lo vendido, utilidad, costo unitario de «Más vendidos», valor del inventario, exportaciones, reporte ilustrado y ticket del corte) aparece con el IVA de cada producto como cifra principal y sin IVA debajo, y el margen compara con IVA contra con IVA.
+- **Conceptos:** [Cálculo en enteros con escala], [Redondear una sola vez], [Comparar lo mismo con lo mismo], [Cifra principal y secundaria], [Contabilidad sin IVA]
+- **Claude / tú:** Claude escribe el cálculo, los campos con IVA del tablero, el estado de resultados, las exportaciones, el reporte ilustrado y el ticket del corte, el ADR y las pruebas. Tú abres F11 en la tienda y comparas el costo con IVA de un producto contra su factura.
+- **Pruebas:** Vitest del cálculo (16 %, 8 %, exento, redondeo, números grandes), del servicio con SQLite (costo, utilidad y margen con IVA, tasas mezcladas, inventario, estado de resultados, cajera sin costo), de las pantallas y exportaciones, e instantáneas del ticket del corte.
+- **Criterios:** ADR 0103; dinero en enteros; el costo guardado sigue sin IVA; sin migración ni contrato nuevo.
+- **Depende de:** E1-56, E1-68, E1-69 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué el margen debe comparar precio con IVA contra costo con IVA, o los dos sin IVA, y nunca mezclados? (2) ¿Por qué el estado de resultados se queda sin IVA aunque el resto de la pantalla lo muestre?

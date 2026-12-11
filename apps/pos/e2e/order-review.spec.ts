@@ -80,7 +80,7 @@ test('sets a minimum in F10, chooses Monday, and on a Monday answers Sí and No 
   await expect(orders).toContainText('todo lo que falta los lunes');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await orders.getByRole('button', { name: /^Cerrar/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The hammer has no stock; a minimum of 5 pieces makes it low. A second product gets one too, to answer «No».
@@ -96,7 +96,7 @@ test('sets a minimum in F10, chooses Monday, and on a Monday answers Sí and No 
     await page.getByRole('textbox', { name: 'Máximo (hasta dónde pedir, opcional)' }).fill('12');
     await page.getByRole('button', { name: 'Guardar mínimo' }).click();
     await expect(page.getByText(/o menos, el producto sale en la revisión del día de pedido/)).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.locator('dialog[aria-labelledby="product-panel-title"]').getByRole('button', { name: /^Cerrar/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
 
@@ -139,8 +139,9 @@ test('sets a minimum in F10, chooses Monday, and on a Monday answers Sí and No 
   ]);
 
   // Finished: the register does not ask again today.
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  await orders.getByRole('button', { name: /^Volver/ }).click();
+  await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+  await orders.getByRole('button', { name: /^Cerrar/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(notice).toHaveCount(0);
 });

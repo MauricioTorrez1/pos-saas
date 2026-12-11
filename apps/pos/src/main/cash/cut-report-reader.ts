@@ -290,7 +290,9 @@ export class CutReportReader {
       },
       profit: {
         costOfGoodsCents: totals.costOfGoodsCents ?? 0,
+        costOfGoodsWithVatCents: totals.costOfGoodsWithVatCents ?? 0,
         grossProfitCents: totals.grossProfitCents ?? 0,
+        grossProfitWithVatCents: totals.grossProfitWithVatCents ?? 0,
         marginBp: totals.marginBp,
         productsWithoutCost: totals.productsWithoutCostSold,
       },

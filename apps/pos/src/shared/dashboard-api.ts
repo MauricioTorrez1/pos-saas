@@ -69,11 +69,18 @@ export interface PeriodTotals {
   readonly netCents: number;
   /** Sales minus returns, before VAT. */
   readonly netSubtotalCents: number;
-  /** What the net units cost, only for the products whose cost is known. */
+  /** What the net units cost without VAT, only for the products whose cost is known. */
   readonly costOfGoodsCents: number | null;
-  /** The net sale before VAT of the products with a known cost, minus their cost. */
+  /** The same cost with the VAT of each product (E1-73, ADR 0103): the main figure of «Resumen». */
+  readonly costOfGoodsWithVatCents: number | null;
+  /** The net sale before VAT of the products with a known cost, minus their cost without VAT. */
   readonly grossProfitCents: number | null;
-  /** The profit over the net sale of the products with a known cost, in basis points, or null if there is none. */
+  /** The net sale with VAT of the products with a known cost, minus their cost with VAT (ADR 0103). */
+  readonly grossProfitWithVatCents: number | null;
+  /**
+   * The profit with VAT over the net sale with VAT of the products with a known cost, in basis points, or null if there is
+   * none. Both sides carry VAT, so it compares like with like (ADR 0103).
+   */
   readonly marginBp: number | null;
   /** Products that sold in the period without a known cost, so they are not in the profit. */
   readonly productsWithoutCostSold: number;
@@ -134,10 +141,14 @@ export interface TopSeller {
   readonly quantityMilli: number;
   /** Charged with VAT. */
   readonly amountCents: number;
-  /** Before VAT minus cost; null without a cost or for a cashier. */
+  /** Before VAT minus cost without VAT; null without a cost or for a cashier. */
   readonly profitCents: number | null;
-  /** Cost per unit in millionths of a peso; null without a cost or for a cashier. */
+  /** Charged with VAT minus cost with VAT (ADR 0103); null without a cost or for a cashier. */
+  readonly profitWithVatCents: number | null;
+  /** Cost per unit without VAT in millionths of a peso; null without a cost or for a cashier. */
   readonly costE6: number | null;
+  /** Cost per unit with the VAT of the product in millionths of a peso (ADR 0103); null without a cost or for a cashier. */
+  readonly costWithVatE6: number | null;
   readonly costSource: CostSource | null;
 }
 
@@ -147,8 +158,10 @@ export interface StockLine {
   readonly name: string;
   readonly unit: Unit;
   readonly stockMilli: number;
-  /** What the stock cost, or null when the cost is unknown. */
+  /** What the stock cost without VAT, or null when the cost is unknown. */
   readonly valueCents: number | null;
+  /** What the stock cost with the VAT of the product (ADR 0103), or null when the cost is unknown. */
+  readonly valueWithVatCents: number | null;
 }
 
 /** A list that is cut at a limit, with how many there really are. */
@@ -159,8 +172,10 @@ export interface LimitedList<Item> {
 
 /** What only the owner sees about the stock. */
 export interface InventorySection {
-  /** Stock that is above zero at its cost, product by product rounded. */
+  /** Stock that is above zero at its cost without VAT, product by product rounded. */
   readonly valueCents: number;
+  /** The same stock at its cost with the VAT of each product (ADR 0103). */
+  readonly valueWithVatCents: number;
   /** Products with stock whose cost is unknown, so their stock is not in the value. */
   readonly stockedWithoutCost: number;
   /** Active products with stock that did not sell in the period. */

@@ -1,4 +1,4 @@
-# ADR 0103: Revisión del día de pedido y mínimo en el panel del producto
+# ADR 0104: Revisión del día de pedido y mínimo en el panel del producto
 
 Estado: Aceptada · Fecha: 2026-12-10 · Concreta E1-70. Se apoya en los ADR 0059 (pedido al proveedor como borrador), 0063 (bitácora de faltantes), 0064 («Pedir más» desde el panel), 0089 (proveedores con plazos y punto de reorden), 0096 (mínimos y máximos en bloque) y 0098 (avisos compactos).
 
@@ -39,7 +39,7 @@ El dueño pidió: «configurar un día o días de la semana para preguntarle al 
 - Las respuestas son estado de trabajo de esta caja y no viajan al núcleo; lo que importa, el pedido, ya es un documento que se sincroniza al enviarse.
 
 ## Consecuencias
-- Caja 0.2.30 con la migración local 37; `OrderMoreRequest` acepta `quantityMilli`; nuevo puente `orderReview`. Sin cambios en el núcleo ni en el contrato.
+- Caja 0.2.31 con la migración local 37; `OrderMoreRequest` acepta `quantityMilli`; nuevo puente `orderReview`. Sin cambios en el núcleo ni en el contrato.
 - Si la caja queda abierta pasada la medianoche, la revisión responde `day_changed` y pide abrirla de nuevo.
 - Con varias cajas, cada una recuerda sus propias respuestas.
 

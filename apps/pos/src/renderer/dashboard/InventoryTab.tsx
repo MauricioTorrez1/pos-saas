@@ -24,7 +24,8 @@ function StockList({ title, hint, list }: StockListProps): ReactElement {
             <tr>
               <th scope="col">Producto</th>
               <th scope="col">Existencia</th>
-              <th scope="col">Valor a costo</th>
+              <th scope="col">Valor a costo (con IVA)</th>
+              <th scope="col">Sin IVA</th>
             </tr>
           </thead>
           <tbody>
@@ -32,7 +33,8 @@ function StockList({ title, hint, list }: StockListProps): ReactElement {
               <tr key={line.productId}>
                 <th scope="row">{line.name}</th>
                 <td>{quantityText(line.stockMilli, line.unit)}</td>
-                <td>{line.valueCents === null ? <span className="badge-warning">sin costo</span> : pesosLabel(line.valueCents)}</td>
+                <td>{line.valueWithVatCents === null ? <span className="badge-warning">sin costo</span> : pesosLabel(line.valueWithVatCents)}</td>
+                <td>{line.valueCents === null ? '—' : pesosLabel(line.valueCents)}</td>
               </tr>
             ))}
           </tbody>
@@ -49,9 +51,10 @@ export function InventoryTab({ inventory }: { readonly inventory: InventorySecti
     <>
       <dl className="kpi-grid" aria-label="Inventario">
         <div className="kpi">
-          <dt>Valor del inventario a costo</dt>
+          <dt>Valor del inventario a costo (con IVA)</dt>
           <dd>
-            <span className="kpi-value">{pesosLabel(inventory.valueCents)}</span>
+            <span className="kpi-value">{pesosLabel(inventory.valueWithVatCents)}</span>
+            <span className="kpi-detail">Sin IVA {pesosLabel(inventory.valueCents)}</span>
             {inventory.stockedWithoutCost > 0 && <span className="kpi-detail">{inventory.stockedWithoutCost} producto(s) con existencia y sin costo no están incluidos</span>}
           </dd>
         </div>

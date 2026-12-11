@@ -4,7 +4,7 @@ import type { UserRole } from './auth';
 import type { OwnerRefusalResult } from './supplier-order';
 
 /**
- * The order-day review (E1-70, ADR 0103): on the weekdays the owner chooses, the register asks to go through the products
+ * The order-day review (E1-70, ADR 0104): on the weekdays the owner chooses, the register asks to go through the products
  * that are at or below their minimum, one at a time, and «Sí, pedir» puts each one on the draft order of its supplier.
  */
 

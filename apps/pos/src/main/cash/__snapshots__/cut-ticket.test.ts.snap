@@ -178,8 +178,10 @@ Abonos a apartados        $70.00
 Apartados devueltos       $10.00
 --------------------------------
 UTILIDAD
-Costo de lo vendido      $300.00
-Utilidad bruta           $343.45
+Costo vendido c/IVA      $348.00
+  sin IVA                $300.00
+Utilidad bruta c/IVA     $398.40
+  sin IVA                $343.45
 Margen                   53.38 %
 1 producto(s) sin costo no
 cuentan en la utilidad.
@@ -286,8 +288,10 @@ Abonos a apartados                        $70.00
 Apartados devueltos                       $10.00
 ------------------------------------------------
 UTILIDAD
-Costo de lo vendido                      $300.00
-Utilidad bruta                           $343.45
+Costo vendido c/IVA                      $348.00
+  sin IVA                                $300.00
+Utilidad bruta c/IVA                     $398.40
+  sin IVA                                $343.45
 Margen                                   53.38 %
 1 producto(s) sin costo no cuentan en la
 utilidad.

@@ -79,7 +79,7 @@ interface OrderReviewDialogProps {
 }
 
 /**
- * The order-day review (E1-70, ADR 0103): one low product at a time, with its stock, its minimum, what to order and from
+ * The order-day review (E1-70, ADR 0104): one low product at a time, with its stock, its minimum, what to order and from
  * whom, and two big buttons. «Sí, pedir» (Enter) puts it on the draft of that supplier; «No pedir» (Esc) goes on. The answers
  * are kept for the day, so closing it and coming back resumes where it was. «Terminar» shows the drafts to send.
  *

@@ -1767,7 +1767,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 37,
     name: 'create_order_review_answers',
-    // E1-70 (ADR 0103). The order-day review remembers what was answered for each product on each day, so a review left
+    // E1-70 (ADR 0104). The order-day review remembers what was answered for each product on each day, so a review left
     // halfway resumes where it was, and which days were finished, so the register asks once per review day. It is working
     // state of this register: what it orders lives in the drafts of the purchase order, which are the documents.
     sql: `
