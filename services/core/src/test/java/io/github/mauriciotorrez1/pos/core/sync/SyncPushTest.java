@@ -166,6 +166,36 @@ class SyncPushTest {
     }
 
     @Test
+    void aSaleMovedToAnotherDayCountsOnTheDayOfItsLatestMoveAndTheSaleNeverChanges() throws Exception {
+        UUID saleId = Uuid7.next();
+        ObjectNode backdated = SyncFixtures.sale(Uuid7.next(), saleId, Uuid7.next());
+        ((ObjectNode) backdated.get("payload")).put("businessDate", "2026-12-09");
+        ObjectNode move = SyncFixtures.saleDayMoved(Uuid7.next(), Uuid7.next(), saleId, "2026-12-09", "2026-12-10");
+
+        assertThat(statuses(push(tenant, batch(register, backdated, move, move)))).containsExactly("accepted", "accepted", "duplicate");
+
+        assertThat(admin.queryForObject("SELECT business_date::text FROM sale WHERE id = ?", String.class, saleId))
+                .as("the sale row keeps its day").isEqualTo("2026-12-09");
+        assertThat(count("sale_day_move", tenant)).isOne();
+        List<DailySales> days = TenantContext.callAs(tenant, () -> sales.dailySales(LocalDate.parse("2026-12-08"), LocalDate.parse("2026-12-10")));
+        assertThat(days).containsExactly(new DailySales(LocalDate.parse("2026-12-10"), 1, 11600));
+        assertThat(TenantContext.callAs(tenant, () -> sales.find(saleId)).orElseThrow().businessDate()).isEqualTo(LocalDate.parse("2026-12-10"));
+    }
+
+    @Test
+    void aMoveOfAnUnknownSaleOrToALaterDayOrToTheSameDayIsQuarantined() throws Exception {
+        UUID saleId = Uuid7.next();
+        assertThat(statuses(push(tenant, batch(register, SyncFixtures.sale(Uuid7.next(), saleId, Uuid7.next()))))).containsExactly("accepted");
+
+        assertThat(statuses(push(tenant, batch(register,
+                SyncFixtures.saleDayMoved(Uuid7.next(), Uuid7.next(), Uuid7.next(), "2026-12-10", "2026-12-09"),
+                SyncFixtures.saleDayMoved(Uuid7.next(), Uuid7.next(), saleId, "2026-12-10", "2026-12-11"),
+                SyncFixtures.saleDayMoved(Uuid7.next(), Uuid7.next(), saleId, "2026-12-10", "2026-12-10")))))
+                .containsExactly("quarantined", "quarantined", "quarantined");
+        assertThat(count("sale_day_move", tenant)).isZero();
+    }
+
+    @Test
     void aBackdatedSaleSentTwiceIsStoredOnce() throws Exception {
         ObjectNode backdated = SyncFixtures.sale(Uuid7.next());
         ((ObjectNode) backdated.get("payload")).put("businessDate", "2026-12-09");

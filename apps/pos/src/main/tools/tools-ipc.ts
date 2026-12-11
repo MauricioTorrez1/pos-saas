@@ -1,6 +1,7 @@
 import { quantityOf, taxRateOf } from '@pos-saas/money';
 
 import type { UserSummary } from '../../shared/auth';
+import { MOVE_REASON_MAX_LENGTH, type MoveOptionsResult, type MoveSaleDayRequest, type MoveSaleDayResult } from '../../shared/sale-day-move';
 import {
   isKeymap,
   isTicketDesign,
@@ -16,6 +17,7 @@ import {
 import type { AuditLog } from '../audit/audit-log';
 import { composeTicket, renderTicket, type TicketData } from '../checkout/ticket/ticket';
 import { DeviceError } from '../hardware/device-error';
+import type { SaleDayMoves } from './sale-day-move';
 import type { SalesHistory } from './sales-history';
 import type { SwitchablePrinter } from './switchable-printer';
 import type { ToolsStore } from './tools-store';
@@ -26,10 +28,14 @@ const MAX_SALE_LINES = 500;
 const MAX_TOTAL_CENTS = 10_000_000_000;
 /** A sale that was dropped was never saved, so it has no id of its own, and its entries hang from this fixed one. */
 const UNSAVED_SALE_ID = '00000000-0000-7000-8000-000000000000';
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const MAX_PIN_LENGTH = 32;
 
 export interface ToolsServices {
   readonly store: ToolsStore;
   readonly history: SalesHistory;
+  readonly moves: Pick<SaleDayMoves, 'options' | 'move'>;
   readonly printer: SwitchablePrinter;
   readonly audit: Pick<AuditLog, 'record'>;
   readonly businessName: () => string;
@@ -73,7 +79,7 @@ export function sampleTicket(businessName: string): TicketData {
 export function registerToolsHandlers(
   answerSignedIn: AnswerSignedInWithUser,
   refuse: (message: string) => Error,
-  { store, history, printer, audit, businessName }: ToolsServices,
+  { store, history, moves, printer, audit, businessName }: ToolsServices,
 ): void {
   const requireOwner = (user: UserSummary): void => {
     if (user.role !== 'owner') {
@@ -137,6 +143,8 @@ export function registerToolsHandlers(
     }
     return history.list(text);
   });
+  answerSignedIn(TOOLS_CHANNELS.saleDayMoveOptions, (saleId): MoveOptionsResult => moves.options(requireSaleId(saleId)));
+  answerSignedIn(TOOLS_CHANNELS.moveSaleDay, (value, user): MoveSaleDayResult => moves.move(moveRequestOf(value), user));
   answerSignedIn(TOOLS_CHANNELS.recordSaleCancelled, (value, user): void => {
     const { lineCount, totalCents } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
     const isCount = typeof lineCount === 'number' && Number.isInteger(lineCount) && lineCount >= 1 && lineCount <= MAX_SALE_LINES;
@@ -157,4 +165,39 @@ export function registerToolsHandlers(
 function center(text: string, width: number): string {
   const length = [...text].length;
   return length >= width ? text : `${' '.repeat(Math.floor((width - length) / 2))}${text}`;
+}
+
+/**
+ * Checks the id of a sale that came from the screen.
+ *
+ * @param value what the screen sent
+ * @returns the id
+ * @throws TypeError if it is not a UUIDv7
+ */
+function requireSaleId(value: unknown): string {
+  if (typeof value !== 'string' || !UUID_V7.test(value)) {
+    throw new TypeError('Expected the UUIDv7 of a sale');
+  }
+  return value;
+}
+
+/**
+ * Checks a move of a sale to another day that came from the screen (E1-74).
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if a field is missing or out of bounds
+ */
+function moveRequestOf(value: unknown): MoveSaleDayRequest {
+  const { saleId, toDay, reason, ownerPin } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  if (typeof toDay !== 'string' || !DAY.test(toDay)) {
+    throw new TypeError('Expected the day as YYYY-MM-DD');
+  }
+  if (typeof reason !== 'string' || reason.length > MOVE_REASON_MAX_LENGTH) {
+    throw new TypeError(`Expected a reason of at most ${MOVE_REASON_MAX_LENGTH} characters`);
+  }
+  if (ownerPin !== undefined && (typeof ownerPin !== 'string' || ownerPin.length > MAX_PIN_LENGTH)) {
+    throw new TypeError(`Expected a PIN of at most ${MAX_PIN_LENGTH} characters`);
+  }
+  return { saleId: requireSaleId(saleId), toDay, reason, ...(ownerPin === undefined ? {} : { ownerPin }) };
 }

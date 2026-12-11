@@ -3,6 +3,8 @@
  * printer it goes to. It also carries the list of recent sales, which is where a past sale is cancelled from.
  */
 
+import type { MoveOptionsResult, MoveSaleDayRequest, MoveSaleDayResult } from './sale-day-move';
+
 /** Every action of the sale screen that answers to a key. The order is the order of the settings screen. */
 export const KEY_ACTIONS = [
   'checkout',
@@ -457,6 +459,8 @@ export const TOOLS_CHANNELS = {
   testPrint: 'tools:test-print',
   listRecentSales: 'tools:list-recent-sales',
   recordSaleCancelled: 'tools:record-sale-cancelled',
+  saleDayMoveOptions: 'tools:sale-day-move-options',
+  moveSaleDay: 'tools:move-sale-day',
 } as const;
 
 /** The bridge of the register tools. It is its own bridge, so the register bridge stays as it was. */
@@ -499,4 +503,20 @@ export interface ToolsApi {
 
   /** Leaves in the audit log that a sale being rung up was dropped, with what it held. */
   recordSaleCancelled(request: { readonly lineCount: number; readonly totalCents: number }): Promise<void>;
+
+  /**
+   * Says the days a sale may move to (E1-74, ADR 0107).
+   *
+   * @param saleId the sale
+   * @returns its day, the days it may go to and which of them are cut, or why it cannot move
+   */
+  saleDayMoveOptions(saleId: string): Promise<MoveOptionsResult>;
+
+  /**
+   * Moves a sale to another business day. Its money stays in the cut that charged it.
+   *
+   * @param request the sale, the day, the reason, and for a cashier the PIN of an owner
+   * @returns `moved`, or why nothing changed
+   */
+  moveSaleDay(request: MoveSaleDayRequest): Promise<MoveSaleDayResult>;
 }

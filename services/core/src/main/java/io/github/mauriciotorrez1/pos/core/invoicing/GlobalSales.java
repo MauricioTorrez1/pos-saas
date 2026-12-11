@@ -16,8 +16,10 @@ import org.springframework.stereotype.Component;
 @Component
 class GlobalSales {
 
-    /** The day a sale counts on, as in {@code SaleLookup} (E1-60). */
-    private static final String BUSINESS_DATE = "COALESCE(s.business_date, (s.completed_at AT TIME ZONE 'America/Mexico_City')::date)";
+    /** The day a sale counts on, as in {@code SaleLookup}: its latest move (E1-74), else its business date (E1-60). */
+    private static final String BUSINESS_DATE = """
+            COALESCE((SELECT m.to_date FROM sale_day_move m WHERE m.sale_id = s.id ORDER BY m.occurred_at DESC, m.id DESC LIMIT 1),
+                     s.business_date, (s.completed_at AT TIME ZONE 'America/Mexico_City')::date)""";
 
     /** A sale may go into a global when nobody is invoicing it on its own and no live global holds it. */
     private static final String NOT_INVOICED = """

@@ -52,7 +52,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -77,7 +77,8 @@
         { "if": { "properties": { "type": { "const": "supplier_payable.opened" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payable_opened" } } } },
         { "if": { "properties": { "type": { "const": "supplier_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payment_recorded" } } } },
         { "if": { "properties": { "type": { "const": "account_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/account_payment_recorded" } } } },
-        { "if": { "properties": { "type": { "const": "loyalty_entry.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry_recorded" } } } }
+        { "if": { "properties": { "type": { "const": "loyalty_entry.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry_recorded" } } } },
+        { "if": { "properties": { "type": { "const": "sale.day_moved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sale_day_moved" } } } }
       ]
     },
 
@@ -629,6 +630,21 @@
         { "if": { "properties": { "kind": { "enum": ["reverse", "redeem", "restore"] } } }, "then": { "properties": { "saleId": { "$ref": "#/$defs/uuid_v7" } } } },
         { "if": { "properties": { "kind": { "enum": ["reverse", "restore"] } } }, "then": { "properties": { "returnId": { "$ref": "#/$defs/uuid_v7" } } } }
       ]
+    },
+    "sale_day_moved": {
+      "description": "A charged sale moved to another business day (E1-74, ADR 0107), for a sale rung up on the wrong day. The sale never changes: the move is its own record, the latest move of a sale wins, and its money stays in the cash session that charged it. The core stores it once, by moveId.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["moveId", "saleId", "fromDate", "toDate", "movedBy", "authorizedBy", "reason"],
+      "properties": {
+        "moveId": { "$ref": "#/$defs/uuid_v7" },
+        "saleId": { "$ref": "#/$defs/uuid_v7" },
+        "fromDate": { "$ref": "#/$defs/business_date" },
+        "toDate": { "$ref": "#/$defs/business_date" },
+        "movedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
     }
   }
 }

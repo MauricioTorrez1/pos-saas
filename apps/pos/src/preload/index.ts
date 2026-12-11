@@ -218,6 +218,8 @@ const toolsApi: ToolsApi = {
   testPrint: () => ipcRenderer.invoke(TOOLS_CHANNELS.testPrint),
   listRecentSales: (text) => ipcRenderer.invoke(TOOLS_CHANNELS.listRecentSales, text),
   recordSaleCancelled: (request) => ipcRenderer.invoke(TOOLS_CHANNELS.recordSaleCancelled, request),
+  saleDayMoveOptions: (saleId) => ipcRenderer.invoke(TOOLS_CHANNELS.saleDayMoveOptions, saleId),
+  moveSaleDay: (request) => ipcRenderer.invoke(TOOLS_CHANNELS.moveSaleDay, request),
 };
 
 /** Saves the whole catalog as a file (E1-55). A bridge of its own, like the log of missing items. */

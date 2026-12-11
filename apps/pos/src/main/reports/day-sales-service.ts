@@ -15,7 +15,7 @@ import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import { ticketPrintedSql } from '../checkout/ticket-print-log';
 import { formatFolio } from '../checkout/ticket/ticket';
 import type { LocalStore } from '../local-store/local-store';
-import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
+import { cancelledSaleSql, RETURN_IN_RANGE, returnOfCancelledSaleSql, SALE_IN_RANGE, SALE_MOMENT } from './cancelled-sale-sql';
 import { resolvePeriod } from './period';
 
 /**
@@ -38,6 +38,7 @@ interface SaleRow {
   readonly countedAt: string;
   readonly chargedAt: string;
   readonly businessDay: string | null;
+  readonly movedFrom: string | null;
   readonly cashierName: string | null;
   readonly customerName: string | null;
   readonly totalCents: number;
@@ -129,7 +130,7 @@ export class DaySalesService {
         sessionOpenedAt: null,
         sales: SALE_IN_RANGE,
         salesParams: [from, to],
-        returns: 'r.occurred_at >= ? AND r.occurred_at < ?',
+        returns: RETURN_IN_RANGE,
         returnsParams: [from, to],
         end: to,
       };
@@ -179,7 +180,8 @@ export class DaySalesService {
   #read(window: Window, scope: DaySalesList['scope']): DaySalesList {
     const rows = this.#store
       .prepare(
-        `SELECT s.id, s.folio, coalesce(s.business_at, s.resolved_at) AS countedAt, s.resolved_at AS chargedAt, s.business_day AS businessDay,
+        `SELECT s.id, s.folio, ${SALE_MOMENT} AS countedAt, s.resolved_at AS chargedAt, s.business_day AS businessDay,
+                (SELECT mv.from_day FROM sale_day_move mv WHERE mv.sale_id = s.id ORDER BY mv.rowid DESC LIMIT 1) AS movedFrom,
                 (SELECT u.name FROM app_user u WHERE u.id = s.cashier_id) AS cashierName,
                 (SELECT c.name FROM customer c WHERE c.id = s.customer_id) AS customerName,
                 s.total_cents AS totalCents,
@@ -188,7 +190,7 @@ export class DaySalesService {
                 ${ticketPrintedSql('s')} AS ticketPrinted
          FROM sale s
          WHERE s.tenant_id = ? AND s.status = 'completed' AND ${window.sales}
-         ORDER BY coalesce(s.business_at, s.resolved_at) DESC, s.folio DESC`,
+         ORDER BY ${SALE_MOMENT} DESC, s.folio DESC`,
       )
       .all(window.end, this.#tenantId, ...window.salesParams) as unknown as SaleRow[];
     const lines = this.#linesOf(window);
@@ -201,6 +203,7 @@ export class DaySalesService {
         countedAt: row.countedAt,
         chargedAt: row.chargedAt,
         backdatedTo: row.businessDay,
+        movedFrom: row.movedFrom,
         cashierName: row.cashierName,
         customerName: row.customerName,
         payments: own,

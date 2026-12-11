@@ -7,6 +7,7 @@ import type { CashStatus } from '../../shared/cash-api';
 import type { CatalogProduct, PosApi } from '../../shared/pos-api';
 import { DEFAULT_KEYMAP, DEFAULT_TICKET_DESIGN, type Keymap, type SaleSummary, type ToolsApi } from '../../shared/register-tools';
 import type { ReturnableSale } from '../../shared/returns-api';
+import type { MoveOptionsResult } from '../../shared/sale-day-move';
 import { App } from '../App';
 import { costWithoutTaxText, costWithTaxText, markupText, priceForMarkup } from '../products/product-form';
 import { keepNumeric } from '../ui/numeric';
@@ -85,6 +86,8 @@ function toolsWith(overrides: Partial<ToolsApi> = {}): ToolsApi {
     testPrint: () => Promise.resolve({ status: 'printed' }),
     listRecentSales: () => Promise.resolve([SALE]),
     recordSaleCancelled: () => Promise.resolve(),
+    saleDayMoveOptions: () => Promise.resolve({ status: 'has_returns' }),
+    moveSaleDay: () => Promise.resolve({ status: 'not_found' }),
     ...overrides,
   };
 }
@@ -386,5 +389,66 @@ describe('cancelling a past sale', () => {
 
     expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('Quedan 3 intentos');
     expect(onCancelled).not.toHaveBeenCalled();
+  });
+});
+
+describe('moving a sale to another day (E1-74)', () => {
+  const OPTIONS: MoveOptionsResult = {
+    status: 'ok',
+    saleId: 'sale-1',
+    folio: 'T1-000012',
+    totalCents: 23_200,
+    currentDay: '2026-11-10',
+    currentDayIsCut: false,
+    days: [
+      { day: '2026-11-11', isCut: false },
+      { day: '2026-11-09', isCut: true },
+    ],
+  };
+
+  it('shows the days, what changes, and moves the sale with the reason and the PIN of the owner for a cashier', async () => {
+    const moveSaleDay = vi.fn<ToolsApi['moveSaleDay']>(() => Promise.resolve({ status: 'moved', folio: 'T1-000012', fromDay: '2026-11-10', toDay: '2026-11-11', totalCents: 23_200 }));
+    const toolsApi = toolsWith({ saleDayMoveOptions: () => Promise.resolve(OPTIONS), moveSaleDay });
+    render(<SalesHistoryDialog posApi={posApiWith(CASHIER)} toolsApi={toolsApi} isOwner={false} onCancelled={() => undefined} onClose={() => undefined} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mover la venta T1-000012 a otro día', hidden: true }));
+    const day = await screen.findByLabelText<HTMLSelectElement>('Mover al día');
+    expect([...day.options].map((option) => option.textContent)).toEqual(['miércoles 11 de noviembre', 'lunes 9 de noviembre · ya tiene corte']);
+    expect(screen.getByText(/martes 10 de noviembre baja \$232\.00/u)).toBeDefined();
+    expect(screen.getByText(/El dinero se queda en el corte donde se cobró/u)).toBeDefined();
+    expect(screen.queryByText(/ya tiene su corte/u)).toBeNull();
+
+    fireEvent.change(day, { target: { value: '2026-11-09' } });
+    expect(screen.getByText(/ya tiene su corte. El corte no se modifica/u)).toBeDefined();
+    fireEvent.change(day, { target: { value: '2026-11-11' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mover la venta T1-000012', hidden: true }));
+    expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('Escribe por qué se mueve');
+
+    fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Era de hoy' } });
+    fireEvent.change(screen.getByLabelText('PIN del dueño'), { target: { value: '4321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mover la venta T1-000012', hidden: true }));
+
+    await waitFor(() => expect(moveSaleDay).toHaveBeenCalledExactlyOnceWith({ saleId: 'sale-1', toDay: '2026-11-11', reason: 'Era de hoy', ownerPin: '4321' }));
+    expect((await screen.findByRole('status', { hidden: true })).textContent).toContain('movida del martes 10 de noviembre al miércoles 11 de noviembre');
+  });
+
+  it('keeps a sale with a return on its day and offers no move for it', async () => {
+    const partial: SaleSummary = { ...SALE, saleId: 'sale-3', folio: 'T1-000014', refundedCents: 100 };
+    render(<SalesHistoryDialog posApi={posApiWith(OWNER)} toolsApi={toolsWith({ listRecentSales: () => Promise.resolve([partial]) })} isOwner onCancelled={() => undefined} onClose={() => undefined} />);
+
+    expect((await screen.findByText('Devolución parcial')).textContent).toBe('Devolución parcial');
+    expect(screen.queryByRole('button', { name: 'Mover la venta T1-000014 a otro día', hidden: true })).toBeNull();
+  });
+
+  it('says why the owner PIN was refused', async () => {
+    const toolsApi = toolsWith({ saleDayMoveOptions: () => Promise.resolve(OPTIONS), moveSaleDay: () => Promise.resolve({ status: 'wrong_pin', attemptsLeft: 2 }) });
+    render(<SalesHistoryDialog posApi={posApiWith(CASHIER)} toolsApi={toolsApi} isOwner={false} onCancelled={() => undefined} onClose={() => undefined} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mover la venta T1-000012 a otro día', hidden: true }));
+    fireEvent.change(await screen.findByLabelText('Motivo'), { target: { value: 'Error' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mover la venta T1-000012', hidden: true }));
+
+    expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('Quedan 2 intentos');
   });
 });

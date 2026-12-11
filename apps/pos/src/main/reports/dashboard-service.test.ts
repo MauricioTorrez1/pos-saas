@@ -319,6 +319,65 @@ describe('a charged sale that was cancelled (E1-68, ADR 0100)', () => {
   });
 });
 
+describe('a sale cancelled while capturing a past day (E1-74, the real case of the store)', () => {
+  // On 2026-11-11 a cashier capturing 2026-11-10 rang up a sale of the 11th by mistake, cancelled it in that same capture
+  // and rang it up again in today's drawer. F11 showed 130 sold and a net of −130, then 0, on the 11th.
+  function wrongSaleInTheCapture(): void {
+    const backdated = fixture.backdatedSession('2026-11-10', at('2026-11-11T09:00:00.000'));
+    const wrong = fixture.sale({
+      at: at('2026-11-11T09:30:00.000'),
+      lines: [{ productId: hammer, milli: 1_000, priceE4: 1_300_000 }],
+      sessionId: backdated,
+      businessDay: '2026-11-10',
+      businessAt: at('2026-11-10T09:30:00.000'),
+    });
+    fixture.cancelCharged(wrong, at('2026-11-11T09:45:00.000'), 'cash', backdated);
+  }
+
+  function seedTheMistake(): void {
+    now = new Date(at('2026-11-11T19:00:00.000'));
+    wrongSaleInTheCapture();
+    fixture.sale({ at: at('2026-11-11T10:00:00.000'), lines: [{ productId: hammer, milli: 1_000, priceE4: 1_300_000 }] });
+  }
+
+  it('counts the cancellation on the business day of the capture, so the past day loses the sale and today is clean', () => {
+    seedTheMistake();
+
+    const today = ownerSummary({ date: '2026-11-11' });
+    const yesterday = ownerSummary({ date: '2026-11-10' });
+
+    expect(today.totals).toMatchObject({ salesCount: 1, totalCents: 13_000, returnsCount: 0, returnsCents: 0, netCents: 13_000 });
+    expect(yesterday.totals).toMatchObject({ salesCount: 0, totalCents: 0, returnsCents: 0, netCents: 0 });
+    expect(yesterday.cancelledSales).toEqual({ count: 1, totalCents: 13_000 });
+  });
+
+  it('never leaves today with a negative net before the sale is rung up again', () => {
+    now = new Date(at('2026-11-11T09:50:00.000'));
+    wrongSaleInTheCapture();
+
+    expect(ownerSummary({ date: '2026-11-11' }).totals).toMatchObject({ totalCents: 0, returnsCents: 0, netCents: 0 });
+  });
+
+  it('agrees with the income statement of both days', () => {
+    seedTheMistake();
+
+    const today = service.statement({ period: 'day', date: '2026-11-11' }, owner);
+    const yesterday = service.statement({ period: 'day', date: '2026-11-10' }, owner);
+
+    expect(today.status === 'ok' && today.statement.netSales.amountCents).toBe(11_207);
+    expect(today.status === 'ok' && today.statement.returns.amountCents).toBe(0);
+    expect(yesterday.status === 'ok' && yesterday.statement.grossSales.amountCents).toBe(0);
+  });
+
+  it('still counts a sale cancelled on a later live day as a return of that later day (ADR 0100)', () => {
+    const sale = fixture.sale({ at: at('2026-11-10T10:00:00.000'), lines: [{ productId: hammer, milli: 1_000 }] });
+    fixture.cancelCharged(sale, at('2026-11-11T10:00:00.000'));
+
+    expect(ownerSummary({ date: '2026-11-10' }).totals).toMatchObject({ salesCount: 1, netCents: 11_600 });
+    expect(ownerSummary({ date: '2026-11-11' }).totals).toMatchObject({ returnsCents: 11_600, netCents: -11_600 });
+  });
+});
+
 describe('the limits of a day, a week, a month and a year', () => {
   function salesIn(period: DashboardRequest['period'], date: string): number {
     return ownerSummary({ period, date }).totals.salesCount;

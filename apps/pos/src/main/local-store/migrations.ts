@@ -1821,4 +1821,50 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE sale_line ADD COLUMN packaging_units_milli INTEGER CHECK (packaging_units_milli IS NULL OR packaging_units_milli > 0);
     `,
   },
+  {
+    version: 39,
+    name: 'create_sale_day_moves',
+    // Moving a sale to another day (E1-74, ADR 0107). The sale row and every cut stay as they were: a move is a new row that
+    // says which business day the sale counts on from now on, and the latest move of a sale wins. business_at is the moment
+    // the reports read, its time of day kept on the new day, like a backdated capture. The money stays in the cash session
+    // that charged it, so no cut changes.
+    sql: `
+      CREATE TABLE sale_day_move (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        from_day TEXT NOT NULL CHECK (from_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        to_day TEXT NOT NULL CHECK (to_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        business_at TEXT NOT NULL,
+        moved_by TEXT NOT NULL,
+        authorized_by TEXT NOT NULL,
+        reason TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 1 AND 200),
+        occurred_at TEXT NOT NULL,
+        CHECK (from_day <> to_day)
+      ) STRICT;
+
+      CREATE INDEX sale_day_move_by_sale ON sale_day_move (sale_id);
+
+      CREATE TRIGGER sale_day_move_needs_a_completed_sale BEFORE INSERT ON sale_day_move
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'completed'
+      BEGIN SELECT RAISE(ABORT, 'only a completed sale moves to another day'); END;
+      CREATE TRIGGER sale_day_move_never_changes BEFORE UPDATE ON sale_day_move
+      BEGIN SELECT RAISE(ABORT, 'a move of a sale never changes'); END;
+      CREATE TRIGGER sale_day_move_is_never_deleted BEFORE DELETE ON sale_day_move
+      BEGIN SELECT RAISE(ABORT, 'a move of a sale is never deleted'); END;
+
+      -- The day each moved sale counts on now, kept by the trigger below so the reports read it with one key lookup. It is
+      -- derived from the moves, never written by the code: the moves stay the record.
+      CREATE TABLE sale_day_current (
+        sale_id TEXT PRIMARY KEY,
+        to_day TEXT NOT NULL,
+        business_at TEXT NOT NULL
+      ) STRICT, WITHOUT ROWID;
+      CREATE TRIGGER sale_day_move_sets_the_current_day AFTER INSERT ON sale_day_move
+      BEGIN
+        INSERT INTO sale_day_current (sale_id, to_day, business_at) VALUES (NEW.sale_id, NEW.to_day, NEW.business_at)
+        ON CONFLICT (sale_id) DO UPDATE SET to_day = excluded.to_day, business_at = excluded.business_at;
+      END;
+    `,
+  },
 ];
