@@ -2,6 +2,7 @@ import type { Quantity, TaxRate, Unit } from '@pos-saas/money';
 
 import type { CreditRefusal } from './accounts';
 import type { PointsRefusal } from './club';
+import type { ProductPackaging } from './packaging';
 import type { Appearance } from './appearance';
 import type { CaptureDayRequest, PastCaptureDay } from './capture-day';
 import type { BackupOutcome, BackupStatus, ImportOutcome, RestoreOutcome } from './admin-api';
@@ -54,6 +55,9 @@ export const IPC_CHANNELS = {
   listGivenUpProducts: 'catalog:list-given-up-products',
   previewReactivation: 'catalog:preview-reactivation',
   reactivateProduct: 'catalog:reactivate-product',
+  listPackagings: 'catalog:list-packagings',
+  savePackaging: 'catalog:save-packaging',
+  removePackaging: 'catalog:remove-packaging',
   getAppearance: 'appearance:get',
   saveAppearance: 'appearance:save',
   savePendingSale: 'sales:save-pending',
@@ -82,6 +86,10 @@ export interface CatalogProduct {
   /** Price per unit with VAT, in ten-thousandths of a peso: $12.50 is 125000. */
   readonly unitPriceE4: number;
   readonly taxRate: TaxRate;
+  /** The other ways it is sold, such as a package of 100 (E1-71). Absent when it has none. */
+  readonly packagings?: readonly ProductPackaging[];
+  /** The packaging whose own barcode was scanned, so the sale adds it without asking which one (E1-71). */
+  readonly scannedPackagingId?: string;
 }
 
 /** A sale the screen wants saved before anything is charged. The prices come from the catalog, not from the screen. */
@@ -114,6 +122,11 @@ export type PendingSaleRequestLine =
        * price is made from the panel of the product. It is written in the audit log with who did it.
        */
       readonly saleUnitPriceE4?: number;
+      /**
+       * The packaging the line was sold in (E1-71). The quantity is still in the base unit and must be whole packages; the
+       * main process prices it with the packaging, so the screen cannot choose the price.
+       */
+      readonly packagingId?: string;
     }
   | {
       /** What it is, as it will appear on the ticket. */
@@ -130,6 +143,8 @@ export interface PendingSaleLine {
   readonly unitPriceE4: number;
   /** What the customer pays for the line, in cents. */
   readonly totalCents: number;
+  /** The package it was sold in, to show «1 paquete de 100» (E1-71). Absent for the base unit. */
+  readonly packaging?: { readonly name: string; readonly unitsMilli: number };
 }
 
 /** A sale saved before being charged, which nobody has confirmed or cancelled yet (ADR 0010). */

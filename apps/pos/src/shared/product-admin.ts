@@ -1,6 +1,7 @@
 import type { TaxRate, Unit } from '@pos-saas/money';
 
 import type { KardexRow } from './inventory-api';
+import type { ProductPackaging, RemovePackagingResult, SavePackagingRequest, SavePackagingResult } from './packaging';
 
 /** The longest name of a product. It is the limit of the contract with the core. */
 export const MAX_PRODUCT_NAME_LENGTH = 200;
@@ -273,6 +274,32 @@ export interface ProductAdminApi {
    * @returns the product as it is now, or why nothing was written
    */
   reactivateProduct(request: ReactivateProductRequest): Promise<ReactivateProductResult>;
+
+  /**
+   * Lists the packagings of a product: a package of 100, a box of 500 (E1-71). Absent on a bridge without them.
+   *
+   * @param productId the UUIDv7 of the product
+   * @returns its packagings, smallest first
+   */
+  listPackagings?(productId: string): Promise<readonly ProductPackaging[]>;
+
+  /**
+   * Adds or changes a packaging of a product (E1-71). Only the owner, or a cashier with the PIN of an owner; it goes to the
+   * audit log. Its barcode must not belong to any product or packaging.
+   *
+   * @param request the packaging as it should be
+   * @returns the packagings of the product afterwards, or why nothing was written
+   */
+  savePackaging?(request: SavePackagingRequest): Promise<SavePackagingResult>;
+
+  /**
+   * Removes a packaging (E1-71). The sales that sold it keep its name and size. Only the owner, or a cashier with the PIN of
+   * an owner.
+   *
+   * @param request the packaging and the PIN, when a cashier asks
+   * @returns the packagings of the product afterwards, or why nothing was removed
+   */
+  removePackaging?(request: { readonly packagingId: string; readonly ownerPin?: string }): Promise<RemovePackagingResult>;
 }
 
 /**

@@ -188,6 +188,18 @@ In the suppliers, the owner picks a supplier and presses **F5** "Lista de precio
 | AI help | **F4** "Pedir ayuda a la IA" appears only when `POS_ANALYTICS_URL` and `POS_ANALYTICS_TOKEN` are set. It sends up to 120 ungrouped items with descriptions, units and pieces only, and suppliers as letters: no costs, no supplier names. The rules veto any group they see as a conflict, and the owner still approves each one. |
 | Comparator | "Comparar precios" also searches with the synonyms and shows a group's items side by side per base unit. An unlinked item with no pieces but "c/100" in its description is priced per piece, and the table says so. Only items linked to the group's product go to the cart. |
 
+## Packages, boxes and bags
+The panel of a product (**F10**) has "Presentaciones": up to 10 ways to sell it whole, each with a name, how many units it holds, and an optional barcode and price with VAT ([ADR 0106](../../docs/adr/0106-venta-por-paquete.md)). Saving one is for the owner, or a cashier with the owner's PIN, and goes to the audit log.
+
+| Rule | How it works |
+| --- | --- |
+| Choosing | A product with packagings asks "¿Cómo se vende …?" when it is added: **1**–**9**, arrows and Enter, or a click. Keys that arrive as a scanner burst are ignored |
+| Package code | Scanning the barcode of a package adds that package at once. It is checked against every product code, like any other |
+| The line | Stays in the base unit: one package of 100 is 100 pieces at a price per piece, shown as "1 paquete de 100 (100 pza)". Stock, returns, the cut, F11 and sync see 100 pieces |
+| Price | Without its own price, its units at the product price. With one, `packageUnitPriceE4` spreads it per piece, rounded half up in e4, and the main process prices the line from `packagingId` |
+| Not for packages | The club price lists and the one-sale price (F7) do not apply to a package with its own price, and a sale with packages cannot be put on layaway |
+| Ticket | The line keeps the package name and size, so the ticket says "Pija 1x1 (1 paquete de 100)" even if the packaging changes later |
+
 ## Settings, sales list and price for one sale
 Since [ADR 0061](../../docs/adr/0061-rediseno-de-la-caja-y-herramientas-del-dueno.md) the register has three more things on the sale screen. The keys below are the defaults; the owner changes them in the settings.
 

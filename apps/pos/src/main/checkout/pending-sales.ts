@@ -1,6 +1,7 @@
 import { lineTotals, quantityOf, saleTotals, taxRateOf } from '@pos-saas/money';
 
 import { MISC_PRODUCT_ID, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
+import { packagingUnitPriceE4 } from '../../shared/packaging';
 import type { CatalogProduct, PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
@@ -175,6 +176,14 @@ export class PendingSales {
       if (product === null) {
         return null;
       }
+      if (requested.packagingId !== undefined) {
+        const line = this.#packagingLine(request, product, requested.packagingId, quantityMilli, requested);
+        if (line === null) {
+          return null;
+        }
+        lines.push(line);
+        continue;
+      }
       // A member pays the price of his list; the main process works it out again, so the screen cannot choose it.
       const listPriceE4 = request.customerId === undefined ? null : (this.#listPricer?.listPrice(request.customerId, product) ?? null);
       const basePriceE4 = listPriceE4 ?? product.unitPriceE4;
@@ -201,6 +210,47 @@ export class PendingSales {
       return null;
     }
     return { saleId: uuidV7(), idempotencyKey: request.idempotencyKey, lines, subtotalCents, taxCents, totalCents };
+  }
+
+  /**
+   * Prices a line sold in a package (E1-71, ADR 0106). A package with its own price is charged that price spread over its
+   * units, never a club list or a one-time price; without one, its units are priced as any line of the product. The
+   * quantity stays in the base unit and must be whole packages.
+   *
+   * @returns the line, or null when the packaging is gone, the quantity is not whole packages, or the price is not one the
+   * register would charge
+   */
+  #packagingLine(
+    request: PendingSaleRequest,
+    product: CatalogProduct,
+    packagingId: string,
+    quantityMilli: number,
+    requested: { readonly unitPriceE4?: number; readonly saleUnitPriceE4?: number },
+  ): SaleLineToSave | null {
+    const packaging = product.packagings?.find((candidate) => candidate.id === packagingId);
+    if (packaging === undefined || quantityMilli % packaging.unitsMilli !== 0 || requested.saleUnitPriceE4 !== undefined) {
+      return null;
+    }
+    let unitPriceE4: number | null;
+    if (packaging.packagePriceCents === null) {
+      const listPriceE4 = request.customerId === undefined ? null : (this.#listPricer?.listPrice(request.customerId, product) ?? null);
+      unitPriceE4 = this.#honoredPrice(product.id, listPriceE4 ?? product.unitPriceE4, requested.unitPriceE4);
+    } else {
+      unitPriceE4 = packagingUnitPriceE4(packaging, product.unit, product.unitPriceE4);
+    }
+    if (unitPriceE4 === null) {
+      return null;
+    }
+    const quantity = quantityOf(quantityMilli, product.unit);
+    return {
+      id: uuidV7(),
+      productId: product.id,
+      productName: product.name,
+      quantity,
+      unitPriceE4,
+      totals: lineTotals(unitPriceE4, quantity, product.taxRate),
+      packaging: { name: packaging.name, unitsMilli: packaging.unitsMilli },
+    };
   }
 
   /**

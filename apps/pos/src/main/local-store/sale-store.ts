@@ -71,6 +71,8 @@ interface SavedLineRow {
   readonly subtotal_cents: number;
   readonly tax_cents: number;
   readonly line_total_cents: number;
+  readonly packaging_name: string | null;
+  readonly packaging_units_milli: number | null;
 }
 
 interface PendingLineRow {
@@ -79,6 +81,8 @@ interface PendingLineRow {
   readonly quantity_milli: number;
   readonly unit_price_e4: number;
   readonly line_total_cents: number;
+  readonly packaging_name: string | null;
+  readonly packaging_units_milli: number | null;
 }
 
 /** Runs inside the transaction that completes a sale. */
@@ -134,7 +138,7 @@ export class SaleStore implements SaleRecorder {
       WHERE tenant_id = ? AND idempotency_key = ? AND status = 'pending_payment'
     `);
     this.#linesOf = store.prepare(`
-      SELECT product_name, unit, quantity_milli, unit_price_e4, line_total_cents
+      SELECT product_name, unit, quantity_milli, unit_price_e4, line_total_cents, packaging_name, packaging_units_milli
       FROM sale_line WHERE tenant_id = ? AND sale_id = ? ORDER BY line_number
     `);
     this.#findPendingSale = store.prepare(`
@@ -143,7 +147,7 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#fullLinesOf = store.prepare(`
       SELECT id, product_id, product_name, unit, quantity_milli, unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents,
-        tax_cents, line_total_cents
+        tax_cents, line_total_cents, packaging_name, packaging_units_milli
       FROM sale_line WHERE tenant_id = ? AND sale_id = ? ORDER BY line_number
     `);
     this.#insertSale = store.prepare(`
@@ -153,8 +157,8 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#insertLine = store.prepare(`
       INSERT INTO sale_line (id, tenant_id, sale_id, line_number, product_id, product_name, unit, quantity_milli,
-        unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents, packaging_name, packaging_units_milli)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertPayment = store.prepare(`
       INSERT INTO payment (id, tenant_id, sale_id, method, amount_cents, reference, recorded_at)
@@ -435,6 +439,8 @@ export class SaleStore implements SaleRecorder {
       subtotalCents,
       taxCents,
       totalCents,
+      line.packaging?.name ?? null,
+      line.packaging?.unitsMilli ?? null,
     );
   }
 
@@ -475,7 +481,13 @@ function toSaleLine(row: SavedLineRow): SaleLineToSave {
       totalCents: row.line_total_cents,
       taxRate: taxRateOf(row.tax_factor, row.tax_rate_bp),
     },
+    ...packagingOf(row),
   };
+}
+
+/** The package a line was sold in, as an optional field, so a line of the base unit reads as it always did (E1-71). */
+function packagingOf(row: { readonly packaging_name: string | null; readonly packaging_units_milli: number | null }): { packaging?: { name: string; unitsMilli: number } } {
+  return row.packaging_name === null || row.packaging_units_milli === null ? {} : { packaging: { name: row.packaging_name, unitsMilli: row.packaging_units_milli } };
 }
 function toPendingSaleLine(row: PendingLineRow): PendingSaleLine {
   return {
@@ -483,6 +495,7 @@ function toPendingSaleLine(row: PendingLineRow): PendingSaleLine {
     quantity: { milli: row.quantity_milli, unit: row.unit },
     unitPriceE4: row.unit_price_e4,
     totalCents: row.line_total_cents,
+    ...packagingOf(row),
   };
 }
 

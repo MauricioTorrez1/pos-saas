@@ -106,10 +106,16 @@ export class ProductReader {
       WHERE tenant_id = ? AND is_active = 1 AND id <> ? AND length(trim(name)) = length(?)
       ORDER BY name
     `);
+    // The code of a package also belongs to its product, so no other product can take it (E1-71).
     this.#codeOwner = store.prepare(`
       SELECT product.id AS productId, product.name AS productName
       FROM product_barcode JOIN product ON product.id = product_barcode.product_id
-      WHERE product_barcode.tenant_id = ? AND product_barcode.code = ?
+      WHERE product_barcode.tenant_id = ?1 AND product_barcode.code = ?2
+      UNION ALL
+      SELECT product.id AS productId, product.name AS productName
+      FROM product_packaging JOIN product ON product.id = product_packaging.product_id
+      WHERE product_packaging.tenant_id = ?1 AND product_packaging.barcode = ?2
+      LIMIT 1
     `);
   }
 

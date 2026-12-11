@@ -12,7 +12,8 @@ export type MoneyErrorCode =
   | "too_many_decimals"
   | "invalid_tax_rate"
   | "zero_price"
-  | "amount_too_small";
+  | "amount_too_small"
+  | "empty_package";
 
 /** Tells why a money or quantity value could not be used. */
 export class MoneyError extends RangeError {

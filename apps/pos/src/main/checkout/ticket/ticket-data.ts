@@ -2,6 +2,7 @@ import { saleTotals } from '@pos-saas/money';
 
 import type { SalePayment, SaleToSave } from '../sale-recorder';
 import { selfInvoiceCode } from '../../../shared/self-invoice-code';
+import { packagingCountLabel } from '../../../shared/packaging';
 import { formatFolio, type TicketClub, type TicketData } from './ticket';
 
 /** What turns a saved sale into a ticket. */
@@ -36,7 +37,7 @@ export function toTicketData(businessName: string, sale: SaleToSave, source: Tic
     folio: formatFolio(source.folio),
     completedAt: source.completedAt,
     lines: sale.lines.map((line) => ({
-      name: line.productName,
+      name: line.packaging === undefined ? line.productName : `${line.productName} (${packagingCountLabel(line.packaging, line.quantity.milli)})`,
       quantity: line.quantity,
       unitPriceE4: line.unitPriceE4,
       totalCents: line.totals.totalCents,

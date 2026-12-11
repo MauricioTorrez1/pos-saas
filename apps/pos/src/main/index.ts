@@ -48,6 +48,7 @@ import { createFakeHardware } from './hardware/fakes/fake-hardware';
 import { RecordingPrinter } from './hardware/fakes/recording-printer';
 import { PrinterCashDrawer } from './hardware/printer-cash-drawer';
 import { registerIpcHandlers } from './ipc-handlers';
+import { PackagingService } from './products/packaging-service';
 import { AppearanceStore } from './local-store/appearance-store';
 import { LocalStore } from './local-store/local-store';
 import { LOCAL_TENANT_ID } from './local-store/local-tenant';
@@ -239,6 +240,7 @@ async function start(): Promise<void> {
   const products = new ProductService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new ProductReader(store, LOCAL_TENANT_ID), catalog, inventory, supplierCatalog);
   const dashboard = new DashboardService(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)));
   const productReader = new ProductReader(store, LOCAL_TENANT_ID);
+  const packagings = new PackagingService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), catalog, productReader);
   const orders = new PurchaseOrderService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), suppliers, productReader, catalog);
   const payables = new PayableBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), cashStore);
   const counts = new CycleCountService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new StockStore(store, LOCAL_TENANT_ID), catalog, productReader);
@@ -266,6 +268,7 @@ async function start(): Promise<void> {
     cash,
     prices,
     products,
+    packagings,
     // A return happens today, so its refund always leaves today's drawer, even during a backdated capture (E1-60).
     returns: new ReturnService(returnStore, auth, {
       openSessionId: () => cashStore.findOpen(auth.captureDay() === null ? auth.workDay() : null)?.id ?? null,

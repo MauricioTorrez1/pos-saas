@@ -39,7 +39,9 @@ import type { CashService } from './cash/cash-service';
 import { parseAdjustStockRequest, parseProductId } from './inventory/inventory-request';
 import type { InventoryService } from './inventory/inventory-service';
 import { parseChangePriceRequest } from './pricing/price-request';
-import { parseNewProductRequest, parseOwnerPin, parseReactivateProductRequest, parseUpdateProductRequest } from './products/product-request';
+import { parseNewProductRequest, parseOwnerPin, parseReactivateProductRequest, parseRemovePackagingRequest, parseSavePackagingRequest, parseUpdateProductRequest } from './products/product-request';
+import type { PackagingService } from './products/packaging-service';
+import type { ProductPackaging, RemovePackagingResult, SavePackagingResult } from '../shared/packaging';
 import type { ProductService } from './products/product-service';
 import type { PriceChangeService } from './pricing/price-change-service';
 import type { StatementResult } from '../shared/income-statement';
@@ -92,6 +94,8 @@ export interface IpcServices {
   readonly catalog: ProductCatalog;
   readonly prices: PriceChangeService;
   readonly products: ProductService;
+  /** The packagings of the products (E1-71). Without it, the register offers none. */
+  readonly packagings?: PackagingService;
   readonly appearance: AppearanceStore;
   readonly pendingSales: PendingSales;
   readonly salePayments: SalePayments;
@@ -147,7 +151,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -253,6 +257,11 @@ export function registerIpcHandlers(
   answerSignedIn(IPC_CHANNELS.listGivenUpProducts, (ownerPin): GivenUpListResult => products.listGivenUp(parseOwnerPin(ownerPin)));
   answerSignedIn(IPC_CHANNELS.previewReactivation, (productId): ReactivationPreview | null => products.previewReactivation(parseProductId(productId)));
   answerSignedIn(IPC_CHANNELS.reactivateProduct, (request): ReactivateProductResult => products.reactivate(parseReactivateProductRequest(request)));
+  if (packagings !== undefined) {
+    answerSignedIn(IPC_CHANNELS.listPackagings, (productId): ProductPackaging[] => packagings.list(parseProductId(productId)));
+    answerSignedIn(IPC_CHANNELS.savePackaging, (request): SavePackagingResult => packagings.save(parseSavePackagingRequest(request)));
+    answerSignedIn(IPC_CHANNELS.removePackaging, (request): RemovePackagingResult => packagings.remove(parseRemovePackagingRequest(request)));
+  }
   answerSignedIn(IPC_CHANNELS.savePendingSale, (request): SavePendingSaleResult => pendingSales.save(parsePendingSaleRequest(request)));
   answerSignedIn(IPC_CHANNELS.listPendingSales, (): PendingSale[] => pendingSales.list());
   answerSignedIn(IPC_CHANNELS.checkoutSale, (request): Promise<CheckoutSaleResult> => salePayments.checkout(parsePaymentRequest(request)));

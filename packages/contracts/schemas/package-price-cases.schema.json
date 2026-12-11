@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Package price cases",
+  "description": "Cases for selling a product by its package (E1-71, ADR 0106): the price per base unit of a package is round_half_up(package_price_cents * 100000 / units_milli) in ten-thousandths of a peso, and one package is charged the line amount of that price times its units, round_half_up(unit_price_e4 * units_milli / 100000).",
+  "type": "object",
+  "required": ["prices", "rejections"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "prices": {
+      "description": "Packages that must give a price per unit, and what one package is charged at that price.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/price_case" }
+    },
+    "rejections": {
+      "description": "Inputs that must fail instead of giving a price.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rejection_case" }
+    }
+  },
+  "$defs": {
+    "price_case": {
+      "type": "object",
+      "required": ["name", "package_price_cents", "units_milli", "unit", "expected_unit_price_e4", "expected_package_amount_cents"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "package_price_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
+        "units_milli": { "$ref": "values.schema.json#/$defs/quantity_milli", "minimum": 1 },
+        "unit": { "$ref": "values.schema.json#/$defs/unit" },
+        "expected_unit_price_e4": { "$ref": "values.schema.json#/$defs/unit_price_e4", "minimum": 0 },
+        "expected_package_amount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 }
+      }
+    },
+    "rejection_case": {
+      "type": "object",
+      "required": ["name", "package_price_cents", "units_milli", "unit", "expected_error"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "package_price_cents": { "type": "integer" },
+        "units_milli": { "type": "integer" },
+        "unit": { "type": "string" },
+        "expected_error": { "enum": ["negative_input", "unknown_unit", "fractional_piece", "empty_package", "overflow"] }
+      }
+    },
+    "case_name": {
+      "description": "Shown when the case fails, so it says what the case protects.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

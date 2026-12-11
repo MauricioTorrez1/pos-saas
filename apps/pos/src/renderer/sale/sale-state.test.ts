@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CatalogProduct } from '../../shared/pos-api';
-import { AMOUNT_TOO_LARGE, EMPTY_SALE, saleReducer, type SaleAction, type SaleState } from './sale-state';
+import { AMOUNT_TOO_LARGE, EMPTY_SALE, lineKeyOf, saleReducer, type SaleAction, type SaleState } from './sale-state';
 
 const HAMMER: CatalogProduct = {
   id: 'hammer',
@@ -40,7 +40,7 @@ describe('saleReducer', () => {
 
     expect(sale.lines).toHaveLength(1);
     expect(sale.lines[0]!.quantity).toEqual({ milli: 1000, unit: 'piece' });
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
     expect(sale.totals.totalCents).toBe(11600);
   });
 
@@ -49,7 +49,7 @@ describe('saleReducer', () => {
 
     expect(sale.lines.map((line) => line.product.id)).toEqual(['hammer', 'cable']);
     expect(sale.lines[0]!.quantity.milli).toBe(2000);
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
     expect(sale.totals.totalCents).toBe(23200 + 1250);
   });
 
@@ -87,24 +87,24 @@ describe('saleReducer', () => {
   });
 
   it('removes the selected line and selects the one that takes its place', () => {
-    const sale = apply(add(HAMMER), add(CABLE), add(SEEDS), { type: 'select', productId: 'cable' }, { type: 'remove-selected' });
+    const sale = apply(add(HAMMER), add(CABLE), add(SEEDS), { type: 'select', lineKey: 'cable' }, { type: 'remove-selected' });
 
     expect(sale.lines.map((line) => line.product.id)).toEqual(['hammer', 'seeds']);
-    expect(sale.selectedProductId).toBe('seeds');
+    expect(sale.selectedLineKey).toBe('seeds');
     expect(sale.totals.totalCents).toBe(11600 + 8500);
   });
 
   it('selects the previous line after removing the last one', () => {
     const sale = apply(add(HAMMER), add(CABLE), { type: 'remove-selected' });
 
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
   });
 
   it('is back at zero after removing the only line', () => {
     const sale = apply(add(HAMMER), { type: 'remove-selected' });
 
     expect(sale.lines).toEqual([]);
-    expect(sale.selectedProductId).toBeNull();
+    expect(sale.selectedLineKey).toBeNull();
     expect(sale.totals.totalCents).toBe(0);
   });
 
@@ -117,9 +117,9 @@ describe('saleReducer', () => {
 
     const atFirst = saleReducer(atLast, { type: 'move-selection', offset: -1 });
 
-    expect(atFirst.selectedProductId).toBe('hammer');
-    expect(saleReducer(atFirst, { type: 'move-selection', offset: -1 }).selectedProductId).toBe('hammer');
-    expect(saleReducer(atLast, { type: 'move-selection', offset: 1 }).selectedProductId).toBe('cable');
+    expect(atFirst.selectedLineKey).toBe('hammer');
+    expect(saleReducer(atFirst, { type: 'move-selection', offset: -1 }).selectedLineKey).toBe('hammer');
+    expect(saleReducer(atLast, { type: 'move-selection', offset: 1 }).selectedLineKey).toBe('cable');
   });
 
   it('leaves an empty sale alone when asked to move the selection', () => {
@@ -157,11 +157,11 @@ describe('loading a quote (F2-07)', () => {
       ['cable', 3500, CABLE.unitPriceE4, undefined],
     ]);
     expect(sale.totals.totalCents).toBe(20_000 + 4_375);
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
   });
 
   it('sets the quantity of the selected line to what was typed (E1-72)', () => {
-    const sale = apply(add(HAMMER), add(CABLE), { type: 'select', productId: 'hammer' }, { type: 'set-quantity', quantityMilli: 12_000 });
+    const sale = apply(add(HAMMER), add(CABLE), { type: 'select', lineKey: 'hammer' }, { type: 'set-quantity', quantityMilli: 12_000 });
 
     expect(sale.lines[0]!.quantity).toEqual({ milli: 12_000, unit: 'piece' });
     expect(sale.lines[0]!.totals.totalCents).toBe(139_200);
@@ -172,5 +172,42 @@ describe('loading a quote (F2-07)', () => {
     const before = apply(add(HAMMER));
 
     expect(saleReducer(before, { type: 'set-quantity', quantityMilli: 0 })).toBe(before);
+  });
+
+  describe('lines of a package (E1-71)', () => {
+    const SCREWS: CatalogProduct = { id: 'screws', name: 'Pija 1x1', unit: 'piece', unitPriceE4: 5_000, taxRate: { factor: 'rate', rateBp: 1600 } };
+    const PACKAGE = { id: 'pkg-100', name: 'Paquete de 100', unitsMilli: 100_000, hasOwnPrice: true };
+    const addPackage = (): SaleAction => ({ type: 'add-product', product: { ...SCREWS, unitPriceE4: 4_500 }, packaging: PACKAGE });
+
+    it('adds one package as 100 pieces at the price per piece of the package, apart from the loose pieces', () => {
+      const sale = apply(add(SCREWS), addPackage());
+
+      expect(sale.lines.map((line) => [lineKeyOf(line), line.quantity.milli, line.totals.totalCents])).toEqual([
+        ['screws', 1_000, 50],
+        ['screws#pkg-100', 100_000, 4_500],
+      ]);
+      expect(sale.selectedLineKey).toBe('screws#pkg-100');
+    });
+
+    it('adds another package to its own line, and + and − move one package at a time', () => {
+      const sale = apply(addPackage(), addPackage(), { type: 'change-quantity', units: 1 });
+
+      expect(sale.lines[0]!.quantity.milli).toBe(300_000);
+      expect(saleReducer(sale, { type: 'change-quantity', units: -1 }).lines[0]!.quantity.milli).toBe(200_000);
+      expect(apply(addPackage(), { type: 'change-quantity', units: -1 }).lines[0]!.quantity.milli).toBe(100_000);
+    });
+
+    it('never leaves part of a package', () => {
+      const before = apply(addPackage());
+
+      expect(saleReducer(before, { type: 'set-quantity', quantityMilli: 150_000 })).toBe(before);
+    });
+
+    it('keeps the own price of a package when a club list prices the sale', () => {
+      const sale = apply(addPackage(), { type: 'set-list-prices', listPrices: { name: 'Maestros', prices: { screws: 4_000 } } });
+
+      expect(sale.lines[0]!.product.unitPriceE4).toBe(4_500);
+      expect(sale.lines[0]!.packaging).toEqual(PACKAGE);
+    });
   });
 });
