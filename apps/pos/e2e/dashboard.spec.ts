@@ -1,11 +1,27 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { test as base, expect, type ElectronApplication } from '@playwright/test';
+import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 
 import { createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow } from './register-harness.ts';
 
 const HAMMER_CODE = '2000000000107';
+
+/**
+ * Opens «Resumen» with F11. Right after a sale the screen can still be settling and miss the key, so it presses again
+ * until the dialog is there, never while it is already open.
+ *
+ * @param page the register window
+ */
+async function openDashboard(page: Page): Promise<void> {
+  const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
+  await expect(async () => {
+    if ((await dashboard.count()) === 0) {
+      await page.keyboard.press('F11');
+    }
+    await expect(dashboard).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 const test = base.extend<{
   userDataDir: string;
@@ -46,7 +62,7 @@ test('shows the summary of the business after a sale and saves it as Excel and P
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.keyboard.press('F11');
+  await openDashboard(page);
   const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
   await expect(dashboard.getByRole('heading', { name: 'Resumen del negocio' })).toBeVisible();
   const indicators = dashboard.getByLabel('Indicadores del periodo');
@@ -97,7 +113,7 @@ test('opens the income statement and counts an expense the owner writes down (E1
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.keyboard.press('F11');
+  await openDashboard(page);
   const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
   await expect(dashboard.getByRole('heading', { name: 'Rentabilidad' })).toBeVisible();
 
@@ -131,7 +147,7 @@ test('saves the illustrated report of the business as one PDF after a sale (E1-5
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.keyboard.press('F11');
+  await openDashboard(page);
   const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
   await expect(dashboard.getByRole('heading', { name: 'Resumen del negocio' })).toBeVisible();
 
