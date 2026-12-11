@@ -1,6 +1,7 @@
 import { formatCents } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import type { OrderReviewApi } from '../../shared/order-review';
 import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
 import { formatFolio, type PurchaseOrderSummary, type PurchasingApi, type Supplier } from '../../shared/supplier-order';
 import { formatSaleMoment } from '../sale/format';
@@ -10,6 +11,7 @@ import { useWindowKeys } from '../ui/use-window-keys';
 import { CycleCountScreen } from './CycleCountScreen';
 import { LevelsScreen } from './LevelsScreen';
 import { OrderEditor } from './OrderEditor';
+import { OrderReviewSettings } from './OrderReviewSettings';
 import { PayablesScreen } from './PayablesScreen';
 import { ReceiveOrderScreen } from './ReceiveOrderScreen';
 import { ReorderReportScreen } from './ReorderReportScreen';
@@ -31,6 +33,7 @@ type View =
   | { readonly kind: 'payables' }
   | { readonly kind: 'count' }
   | { readonly kind: 'levels' }
+  | { readonly kind: 'review_days' }
   | { readonly kind: 'receive'; readonly orderId: string };
 
 interface SupplierOrderDialogProps {
@@ -39,6 +42,12 @@ interface SupplierOrderDialogProps {
   readonly catalogApi?: SupplierCatalogApi;
   /** The owner needs no PIN, and a cashier has to type the one of an owner to save, send or export. */
   readonly isOwner: boolean;
+  /** The order-day review (E1-70). Without it, the orders offer no «Día de pedido». */
+  readonly reviewApi?: OrderReviewApi;
+  /** Opens the order-day review now. */
+  readonly onStartReview?: () => void;
+  /** A draft to open at once, such as one the review filled. */
+  readonly initialOrderId?: string;
   readonly onClose: () => void;
 }
 
@@ -50,11 +59,14 @@ interface SupplierOrderDialogProps {
  * @param props.api bridge of the purchase order
  * @param props.catalogApi bridge of the supplier price lists, when the register offers it
  * @param props.isOwner whether the person at the register is the owner
+ * @param props.reviewApi bridge of the order-day review, when the register offers it
+ * @param props.onStartReview opens the order-day review
+ * @param props.initialOrderId a draft to open at once
  * @param props.onClose called when the person closes the dialog
  * @returns the dialog
  */
-export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: SupplierOrderDialogProps): ReactElement {
-  const [view, setView] = useState<View>({ kind: 'list' });
+export function SupplierOrderDialog({ api, catalogApi, isOwner, reviewApi, onStartReview, initialOrderId, onClose }: SupplierOrderDialogProps): ReactElement {
+  const [view, setView] = useState<View>(initialOrderId === undefined ? { kind: 'list' } : { kind: 'order', orderId: initialOrderId });
   const [orders, setOrders] = useState<readonly PurchaseOrderSummary[] | null>(null);
   const [suppliers, setSuppliers] = useState<readonly Supplier[] | null>(null);
   const { isBusy, message, run } = useAction();
@@ -82,6 +94,7 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
           F5: () => setView({ kind: 'payables' }),
           F6: () => setView({ kind: 'count' }),
           F7: () => setView({ kind: 'levels' }),
+          F8: reviewApi === undefined ? undefined : () => setView({ kind: 'review_days' }),
           Escape: onClose,
         }
       : {},
@@ -104,6 +117,8 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
         <ReceiveOrderScreen api={api} isOwner={isOwner} orderId={view.orderId} onBack={() => setView({ kind: 'order', orderId: view.orderId })} />
       ) : view.kind === 'count' ? (
         <CycleCountScreen api={api} isOwner={isOwner} onBack={backToList} />
+      ) : view.kind === 'review_days' && reviewApi !== undefined && suppliers !== null ? (
+        <OrderReviewSettings api={reviewApi} suppliers={suppliers} isOwner={isOwner} {...(onStartReview === undefined ? {} : { onStartReview })} onBack={backToList} />
       ) : view.kind === 'levels' ? (
         <LevelsScreen api={api} isOwner={isOwner} onBack={backToList} />
       ) : view.kind === 'payables' ? (
@@ -167,6 +182,11 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, onClose }: Suppl
             <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'levels' })}>
               Mínimos y máximos <kbd>F7</kbd>
             </button>
+            {reviewApi !== undefined && (
+              <button type="button" className="button" tabIndex={-1} onClick={() => setView({ kind: 'review_days' })}>
+                Día de pedido <kbd>F8</kbd>
+              </button>
+            )}
             <button type="button" className="button button-primary" tabIndex={-1} disabled={suppliers === null} onClick={() => setView({ kind: 'order', orderId: null })}>
               Pedido nuevo <kbd>F2</kbd>
             </button>
