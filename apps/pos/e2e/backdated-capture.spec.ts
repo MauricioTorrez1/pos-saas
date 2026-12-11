@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 
-import { test as base, expect, type ElectronApplication } from '@playwright/test';
+import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 
-import { createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, TEST_OWNER } from './register-harness.ts';
+import { chooseFromMenu, createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, TEST_OWNER } from './register-harness.ts';
 
 const HAMMER_CODE = '2000000000107';
 const MS_PER_DAY = 86_400_000;
@@ -67,8 +67,8 @@ async function readBackdatedSale(register: ElectronApplication, databasePath: st
   }, databasePath);
 }
 
-test('signs in to yesterday with the owner PIN, and a sale rung up lands on the summary of yesterday (E1-60)', async ({ userDataDir, launch }) => {
-  const register = await launch();
+/** Signs in to yesterday with the owner PIN and rings up one hammer there, as the cashier of the real case did. */
+async function sellOnYesterday(register: ElectronApplication, userDataDir: string): Promise<{ page: Page; yesterday: string }> {
   let page = await signInWindow(register);
   const databasePath = join(userDataDir, 'pos.db');
   await startedDaysAgo(register, databasePath, 3);
@@ -103,6 +103,12 @@ test('signs in to yesterday with the owner PIN, and a sale rung up lands on the 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await readBackdatedSale(register, databasePath)).toEqual([{ saleDay: yesterday, sessionDay: yesterday }]);
+  return { page, yesterday };
+}
+
+test('signs in to yesterday with the owner PIN, and a sale rung up lands on the summary of yesterday (E1-60)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const { page } = await sellOnYesterday(register, userDataDir);
 
   await page.keyboard.press('F11');
   const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
@@ -111,4 +117,30 @@ test('signs in to yesterday with the owner PIN, and a sale rung up lands on the 
   await dashboard.getByRole('button', { name: 'Periodo anterior' }).click();
   await expect(indicators).toContainText('Ventas totales (con IVA)$116.00');
   await expect(indicators).toContainText('Tickets1');
+});
+
+test('moves a sale of today rung up while capturing yesterday to today, and F11 of both days agrees (E1-74)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const { page } = await sellOnYesterday(register, userDataDir);
+
+  await chooseFromMenu(page, 'Venta', 'Ventas');
+  const history = page.getByRole('dialog');
+  await history.getByRole('button', { name: /^Mover la venta .+ a otro día$/u }).click();
+  const day = history.getByRole('combobox', { name: 'Mover al día' });
+  await expect(day.locator('option').first()).toBeAttached();
+  await expect(history).toContainText('El dinero se queda en el corte donde se cobró');
+  await history.getByLabel('Motivo').fill('Era una venta de hoy');
+  await history.getByRole('button', { name: /^Mover la venta [^ ]+$/u }).click();
+  await expect(history.getByRole('status')).toContainText('movida del');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.keyboard.press('F11');
+  const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
+  const indicators = dashboard.getByLabel('Indicadores del periodo');
+  await expect(indicators).toContainText('Ventas totales (con IVA)$116.00');
+  await expect(indicators).toContainText('Tickets1');
+  await dashboard.getByRole('button', { name: 'Periodo anterior' }).click();
+  await expect(indicators).toContainText('Tickets0');
+  await expect(indicators).toContainText('Venta neta (con IVA)$0.00');
 });
