@@ -1,5 +1,5 @@
 /**
- * Moving a charged sale to another business day (E1-74, ADR 0104): for a sale rung up on the wrong day, such as a sale of
+ * Moving a charged sale to another business day (E1-74, ADR 0105): for a sale rung up on the wrong day, such as a sale of
  * today captured while recording yesterday. The sale is never edited; the move is its own record, and the reports read the
  * day of the latest move. The money stays in the cash session that charged it.
  */

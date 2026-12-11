@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SaleLookup {
 
     /**
-     * The day a sale counts on: the day of its latest move (E1-74, ADR 0104), else its business date. Rows from before
+     * The day a sale counts on: the day of its latest move (E1-74, ADR 0105), else its business date. Rows from before
      * E1-60 have no business date and fall back to their local day.
      */
     private static final String BUSINESS_DATE = """

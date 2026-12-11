@@ -1766,8 +1766,38 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 37,
+    name: 'create_order_review_answers',
+    // E1-70 (ADR 0104). The order-day review remembers what was answered for each product on each day, so a review left
+    // halfway resumes where it was, and which days were finished, so the register asks once per review day. It is working
+    // state of this register: what it orders lives in the drafts of the purchase order, which are the documents.
+    sql: `
+      CREATE TABLE order_review_answer (
+        tenant_id TEXT NOT NULL,
+        review_day TEXT NOT NULL CHECK (review_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        product_id TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('order', 'skip')),
+        supplier_id TEXT,
+        quantity_milli INTEGER CHECK (quantity_milli IS NULL OR quantity_milli > 0),
+        order_id TEXT,
+        answered_by TEXT NOT NULL,
+        answered_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, review_day, product_id),
+        CHECK ((decision = 'order') = (supplier_id IS NOT NULL AND quantity_milli IS NOT NULL AND order_id IS NOT NULL))
+      ) STRICT, WITHOUT ROWID;
+
+      CREATE TABLE order_review_day (
+        tenant_id TEXT NOT NULL,
+        review_day TEXT NOT NULL CHECK (review_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        finished_by TEXT NOT NULL,
+        finished_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, review_day)
+      ) STRICT, WITHOUT ROWID;
+    `,
+  },
+  {
+    version: 38,
     name: 'create_sale_day_moves',
-    // Moving a sale to another day (E1-74, ADR 0104). The sale row and every cut stay as they were: a move is a new row that
+    // Moving a sale to another day (E1-74, ADR 0105). The sale row and every cut stay as they were: a move is a new row that
     // says which business day the sale counts on from now on, and the latest move of a sale wins. business_at is the moment
     // the reports read, its time of day kept on the new day, like a backdated capture. The money stays in the cash session
     // that charged it, so no cut changes.
@@ -1795,6 +1825,19 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a move of a sale never changes'); END;
       CREATE TRIGGER sale_day_move_is_never_deleted BEFORE DELETE ON sale_day_move
       BEGIN SELECT RAISE(ABORT, 'a move of a sale is never deleted'); END;
+
+      -- The day each moved sale counts on now, kept by the trigger below so the reports read it with one key lookup. It is
+      -- derived from the moves, never written by the code: the moves stay the record.
+      CREATE TABLE sale_day_current (
+        sale_id TEXT PRIMARY KEY,
+        to_day TEXT NOT NULL,
+        business_at TEXT NOT NULL
+      ) STRICT, WITHOUT ROWID;
+      CREATE TRIGGER sale_day_move_sets_the_current_day AFTER INSERT ON sale_day_move
+      BEGIN
+        INSERT INTO sale_day_current (sale_id, to_day, business_at) VALUES (NEW.sale_id, NEW.to_day, NEW.business_at)
+        ON CONFLICT (sale_id) DO UPDATE SET to_day = excluded.to_day, business_at = excluded.business_at;
+      END;
     `,
   },
 ];

@@ -40,7 +40,7 @@ final class SyncFixtures {
         return operation;
     }
 
-    /** A sale moved to another business day by the owner (E1-74, ADR 0104). */
+    /** A sale moved to another business day by the owner (E1-74, ADR 0105). */
     static ObjectNode saleDayMoved(UUID opId, UUID moveId, UUID saleId, String fromDate, String toDate) {
         ObjectNode payload = JSON.createObjectNode();
         UUID owner = Uuid7.next();

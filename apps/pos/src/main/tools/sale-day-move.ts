@@ -29,7 +29,7 @@ interface MovableSale {
 }
 
 /**
- * Moves a charged sale to another business day (E1-74, ADR 0104), for a sale rung up on the wrong day. The sale row and
+ * Moves a charged sale to another business day (E1-74, ADR 0105), for a sale rung up on the wrong day. The sale row and
  * every cut stay untouched: the move is a new row of `sale_day_move`, and every report reads the day of the latest move.
  *
  * - Only the owner, or a cashier with the PIN of an owner (ADR 0047); every move and every refusal goes to the audit log.

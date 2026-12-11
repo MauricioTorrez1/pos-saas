@@ -67,6 +67,7 @@ import { CycleCountService } from './inventory/cycle-count-service';
 import { PayableBook } from './purchasing/payable-book';
 import { PurchaseReceiptService } from './purchasing/purchase-receipt-service';
 import { PurchaseOrderService } from './purchasing/purchase-order-service';
+import { OrderReviewService } from './purchasing/order-review-service';
 import { equivalenceAssistantFromEnvironment } from './purchasing/analytics-equivalence-assistant';
 import { CatalogEquivalenceService } from './purchasing/catalog-equivalence-service';
 import { SupplierCatalogService } from './purchasing/supplier-catalog-service';
@@ -250,7 +251,7 @@ async function start(): Promise<void> {
     electronExportPorts(() => appearance.read().businessName || UNNAMED_BUSINESS),
   );
   registerIpcHandlers(rendererEntry, {
-    purchasing: { suppliers, orders, receipts, payables, counts, exporter },
+    purchasing: { suppliers, orders, receipts, payables, counts, exporter, reviews: new OrderReviewService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), orders, suppliers, productReader) },
     auth,
     dashboard,
     dashboardExporter: new DashboardExporter(dashboard, {

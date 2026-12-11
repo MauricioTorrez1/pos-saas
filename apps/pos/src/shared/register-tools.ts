@@ -465,7 +465,7 @@ export interface ToolsApi {
   recordSaleCancelled(request: { readonly lineCount: number; readonly totalCents: number }): Promise<void>;
 
   /**
-   * Says the days a sale may move to (E1-74, ADR 0104).
+   * Says the days a sale may move to (E1-74, ADR 0105).
    *
    * @param saleId the sale
    * @returns its day, the days it may go to and which of them are cut, or why it cannot move

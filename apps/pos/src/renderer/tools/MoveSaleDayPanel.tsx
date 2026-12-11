@@ -39,7 +39,7 @@ function dayOption(day: string, isCut: boolean): string {
 }
 
 /**
- * Explains what a move changes, before it is confirmed (ADR 0104): the day the sale leaves loses its total, the day it goes
+ * Explains what a move changes, before it is confirmed (ADR 0105): the day the sale leaves loses its total, the day it goes
  * to gains it, and the money stays in the cut where it was charged.
  *
  * @param options the day the sale counts on now and its total

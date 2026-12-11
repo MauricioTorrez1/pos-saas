@@ -55,7 +55,7 @@ export interface DaySale {
   readonly chargedAt: string;
   /** The past day it was captured for, as `YYYY-MM-DD`, or null for a sale of its own day. */
   readonly backdatedTo: string | null;
-  /** The business day it counted on before it was moved to this one (E1-74, ADR 0104), or null when it was never moved. */
+  /** The business day it counted on before it was moved to this one (E1-74, ADR 0105), or null when it was never moved. */
   readonly movedFrom: string | null;
   readonly cashierName: string | null;
   readonly customerName: string | null;

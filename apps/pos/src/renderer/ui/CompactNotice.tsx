@@ -22,6 +22,8 @@ interface CompactNoticeProps {
   /** The rest of the explanation, shown after «ver más». */
   readonly details?: ReactNode;
   readonly action?: NoticeAction;
+  /** A second, quieter button, such as «Recordarme más tarde» (E1-70). */
+  readonly secondaryAction?: NoticeAction;
   /** Called when the cashier closes the notice. A critical notice ignores it: it stays until its state ends. */
   readonly onDismiss?: () => void;
 }
@@ -39,10 +41,11 @@ const TONE_ICON: Readonly<Record<NoticeTone, string>> = { critical: '!', warning
  * @param props.text the short sentence
  * @param props.details the rest of the explanation, behind «ver más» unless the notice is critical
  * @param props.action the button the notice offers
+ * @param props.secondaryAction a second, quieter button
  * @param props.onDismiss called when the notice is closed
  * @returns the notice
  */
-export function CompactNotice({ tone, label, text, details, action, onDismiss }: CompactNoticeProps): ReactElement {
+export function CompactNotice({ tone, label, text, details, action, secondaryAction, onDismiss }: CompactNoticeProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
   const detailsId = useId();
   const isCritical = tone === 'critical';
@@ -72,6 +75,11 @@ export function CompactNotice({ tone, label, text, details, action, onDismiss }:
         <button type="button" className="compact-notice-action" tabIndex={-1} onClick={action.onClick}>
           {action.label}
           {action.keyLabel !== undefined && <> <kbd>{action.keyLabel}</kbd></>}
+        </button>
+      )}
+      {secondaryAction !== undefined && (
+        <button type="button" className="compact-notice-link" tabIndex={-1} onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
         </button>
       )}
       {canDismiss && (
