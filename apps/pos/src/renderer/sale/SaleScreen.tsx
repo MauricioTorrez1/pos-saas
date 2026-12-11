@@ -10,6 +10,7 @@ import { actionOf, comboLabel, DEFAULT_KEYMAP, type KeyAction, type Keymap, type
 import type { ProductAdminApi, ProductDetail } from '../../shared/product-admin';
 import type { PrepareConversionResult } from '../../shared/quotes';
 import type { UserSummary } from '../../shared/auth';
+import type { ClubApi } from '../../shared/club';
 import type { CustomerSummary, CustomersApi } from '../../shared/customers';
 import { CustomersDialog } from '../customers/CustomersDialog';
 import type { AccountsApi, Layaway, LayawaysApi } from '../../shared/accounts';
@@ -110,6 +111,8 @@ interface SaleScreenProps {
   readonly onOpenLayaways?: () => void;
   /** Opens what customers owe, only for the owner (E1-67). Without it, its key does nothing. */
   readonly onOpenReceivables?: () => void;
+  /** Opens the tradesmen club (F2-06). */
+  readonly onOpenClub?: () => void;
   /** A quote the person chose to sell, to ring up in place of an empty sale. */
   readonly incomingQuote?: Extract<PrepareConversionResult, { status: 'ready' }> | null;
   /** Called once the incoming quote was rung up or refused, so it is not taken twice. */
@@ -124,6 +127,8 @@ interface SaleScreenProps {
   readonly accountsApi?: AccountsApi;
   /** The layaways, so a sale with a customer can be set aside instead of collected (F2-08). */
   readonly layawaysApi?: LayawaysApi;
+  /** The club, so a member buys at the price of his list and pays with points (F2-06). */
+  readonly clubApi?: ClubApi;
 }
 
 const SALE_NOT_EMPTY_FOR_QUOTE = 'La venta en curso ya tiene productos. Cóbrala o cancélala y vuelve a convertir la cotización.';
@@ -163,11 +168,12 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.onOpenCustomers called when the person asks for the customers
  * @param props.onOpenLayaways called when the person asks for the layaways
  * @param props.onOpenReceivables called when the owner asks for what customers owe
+ * @param props.onOpenClub called when the person asks for the tradesmen club
  * @param props.onCashChanged called after a sale was collected
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -197,6 +203,37 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const inputRef = useRef<HTMLInputElement>(null);
 
   const showCatalogFailure = useCallback(() => setNotice(CATALOG_FAILURE), []);
+  /** The products already priced for the customer of the sale, so each one is asked once (F2-06). */
+  const pricedForCustomer = useRef(new Set<string>());
+
+  // A member buys at the price of his list: attaching him prices every line again, and taking him off puts them back at
+  // the public price. The main process prices the sale again when it is saved, so this only shows it (ADR 0101).
+  useEffect(() => {
+    pricedForCustomer.current = new Set();
+    if (customer === null || clubApi === undefined) {
+      dispatch({ type: 'set-list-prices', listPrices: null });
+      return;
+    }
+    let isCurrent = true;
+    const productIds = sale.lines.map((line) => line.product.id).filter((id) => !isMiscLineId(id));
+    clubApi
+      .pricesFor(customer.id, productIds)
+      .then((result) => {
+        if (!isCurrent) {
+          return;
+        }
+        productIds.forEach((id) => pricedForCustomer.current.add(id));
+        dispatch({ type: 'set-list-prices', listPrices: result === null ? null : { name: result.priceListName, prices: result.prices } });
+        if (result !== null) {
+          setInfo(`${customer.name} compra con la lista «${result.priceListName}».`);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+    // Only a new customer prices the sale again; new lines are priced as they are added.
+  }, [customer, clubApi]);
 
   useEffect(() => {
     if (incomingQuote === null) {
@@ -424,6 +461,24 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   };
 
   const addProduct = (product: CatalogProduct, submittedText: string): void => {
+    // A product of a member is priced with his list before it goes onto the sale, so the total never jumps afterwards.
+    if (customer !== null && clubApi !== undefined && sale.listPrices != null && !pricedForCustomer.current.has(product.id)) {
+      pricedForCustomer.current.add(product.id);
+      clubApi
+        .pricesFor(customer.id, [product.id])
+        .then((result) => {
+          if (result !== null) {
+            dispatch({ type: 'set-list-prices', listPrices: { name: result.priceListName, prices: result.prices } });
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => addPricedProduct(product, submittedText));
+      return;
+    }
+    addPricedProduct(product, submittedText);
+  };
+
+  const addPricedProduct = (product: CatalogProduct, submittedText: string): void => {
     // What is measured is not added until the cashier says how much, and sees what it costs (RF-012).
     if (needsMeasuring(product)) {
       setMeasuring(product);
@@ -547,6 +602,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         return;
       case 'receivables':
         onOpenReceivables?.();
+        return;
+      case 'club':
+        onOpenClub?.();
         return;
       case 'missingItems':
         onOpenMissingItems?.(missing?.text ?? '');
@@ -711,7 +769,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         )}
         {customersApi !== undefined && user !== undefined && (
           <p className="sale-customer" aria-label="Cliente de la venta">
-            {customer === null ? 'Sin cliente' : `Cliente: ${customer.name}`}{' '}
+            {customer === null ? 'Sin cliente' : `Cliente: ${customer.name}`}
+            {customer !== null && sale.listPrices != null && <span className="sale-customer-list"> · precio {sale.listPrices.name}</span>}{' '}
             <button type="button" className="button" tabIndex={-1} onClick={() => setIsPickingCustomer(true)}>
               {customer === null ? 'Asignar cliente' : 'Cambiar cliente'}
             </button>
@@ -740,6 +799,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           }}
           onClose={() => setIsPickingCustomer(false)}
           {...(accountsApi === undefined ? {} : { accountsApi })}
+          {...(clubApi === undefined ? {} : { clubApi })}
         />
       )}
       {isSettingAside && customer !== null && layawaysApi !== undefined && (
@@ -807,7 +867,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       {measuring !== null && (
         <QuantityDialog product={atChargedPrice(measuring, sale)} onConfirm={confirmQuantity} onCancel={() => setMeasuring(null)} />
       )}
-      {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} customerName={customer?.name ?? null} />}
+      {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} customerName={customer?.name ?? null} {...(clubApi === undefined ? {} : { clubApi })} />}
     </main>
   );
 }
@@ -822,5 +882,6 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
  */
 function atChargedPrice(product: CatalogProduct, sale: SaleState): CatalogProduct {
   const line = sale.lines.find((current) => current.product.id === product.id);
-  return line === undefined || line.product.unitPriceE4 === product.unitPriceE4 ? product : { ...product, unitPriceE4: line.product.unitPriceE4 };
+  const chargedPriceE4 = line?.product.unitPriceE4 ?? sale.listPrices?.prices[product.id] ?? product.unitPriceE4;
+  return chargedPriceE4 === product.unitPriceE4 ? product : { ...product, unitPriceE4: chargedPriceE4 };
 }

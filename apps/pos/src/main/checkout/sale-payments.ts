@@ -1,4 +1,5 @@
 import type { CreditRefusal } from '../../shared/accounts';
+import type { PointsRefusal } from '../../shared/club';
 import { planPayments, type PlannedPayment } from '../../shared/payment-plan';
 import type { CheckoutSaleResult, PaymentRequest, PrintTicketResult, ReprintResult, SaleTicketState } from '../../shared/pos-api';
 import { DeviceError } from '../hardware/device-error';
@@ -9,7 +10,7 @@ import type { SaleCheckout } from './sale-checkout';
 import type { CompletedSaleRecord, SalePayment, SaleToSave } from './sale-recorder';
 import type { TicketPrintLog } from './ticket-print-log';
 import { DEFAULT_TICKET_DESIGN, type TicketDesign } from '../../shared/register-tools';
-import { renderTicket, formatFolio } from './ticket/ticket';
+import { renderTicket, formatFolio, type TicketClub } from './ticket/ticket';
 import { toTicketData } from './ticket/ticket-data';
 
 type SaleReader = Pick<SaleStore, 'findPendingSale' | 'findLastCompletedSale' | 'findCompletedSale' | 'markCompleted'>;
@@ -23,6 +24,8 @@ export interface ReprintDependencies {
   readonly ticketDesign?: () => TicketDesign;
   /** Remembers whether each sale had its ticket printed. Without it, nothing is remembered and every sale counts as printed. */
   readonly printLog?: Pick<TicketPrintLog, 'recordNotPrinted' | 'recordPrinted' | 'wasPrinted'>;
+  /** What the ticket of a sale says about the club (F2-06); without it, tickets have no club section. */
+  readonly clubTicket?: (saleId: string) => TicketClub | null;
 }
 
 /**
@@ -32,6 +35,14 @@ export interface ReprintDependencies {
 export interface CreditGate {
   customerOf(saleId: string): string | null;
   check(check: { customerId: string | null; amountCents: number; saleId: string; ownerPin?: string }): CreditRefusal | null;
+}
+
+/**
+ * What a sale paid in part with points needs (F2-06, ADR 0101): the check of the balance and the cost, right before the
+ * sale is completed, and what the ticket says about the club.
+ */
+export interface PointsGate {
+  checkRedeem(saleId: string, amountCents: number): PointsRefusal | null;
 }
 
 /** The sale whose ticket waits for the cashier to answer, with the change it gave, which is not kept anywhere else. */
@@ -51,6 +62,7 @@ export class SalePayments {
   readonly #checkout: Pick<SaleCheckout, 'checkout'>;
   readonly #reprint: ReprintDependencies;
   readonly #credit: CreditGate | null;
+  readonly #points: PointsGate | null;
   #awaiting: AwaitingTicket | null = null;
 
   /**
@@ -58,12 +70,20 @@ export class SalePayments {
    * @param checkout drives the drawer and the printer once the sale is completed
    * @param reprint the printer and the business name, for printing a ticket again
    * @param credit the customer accounts; without them a part on credit is refused
+   * @param points the points of the club; without them a part in points is refused
    */
-  constructor(sales: SaleReader, checkout: Pick<SaleCheckout, 'checkout'>, reprint: ReprintDependencies, credit: CreditGate | null = null) {
+  constructor(
+    sales: SaleReader,
+    checkout: Pick<SaleCheckout, 'checkout'>,
+    reprint: ReprintDependencies,
+    credit: CreditGate | null = null,
+    points: PointsGate | null = null,
+  ) {
     this.#sales = sales;
     this.#checkout = checkout;
     this.#reprint = reprint;
     this.#credit = credit;
+    this.#points = points;
   }
 
   /**
@@ -80,7 +100,7 @@ export class SalePayments {
     if (plan.status !== 'ready') {
       return { status: 'payment_refused', plan };
     }
-    const refusal = this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
+    const refusal = this.#checkPoints(sale.saleId, plan.payments) ?? this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
     if (refusal !== null) {
       return refusal;
     }
@@ -132,7 +152,7 @@ export class SalePayments {
     if (plan.status !== 'ready') {
       return { status: 'payment_refused', plan };
     }
-    const refusal = this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
+    const refusal = this.#checkPoints(sale.saleId, plan.payments) ?? this.#checkCredit(sale.saleId, plan.payments, request.ownerPin);
     if (refusal !== null) {
       return refusal;
     }
@@ -187,6 +207,7 @@ export class SalePayments {
       payments: record.payments,
       changeCents: awaiting?.changeCents ?? null,
       isReprint,
+      club: this.#reprint.clubTicket?.(saleId) ?? null,
     });
     try {
       // A reprint is one ticket, however many copies a sale prints; the first ticket of a sale prints all its copies.
@@ -220,6 +241,18 @@ export class SalePayments {
     return this.#credit.check({ customerId: this.#credit.customerOf(saleId), amountCents, saleId, ...(ownerPin === undefined ? {} : { ownerPin }) });
   }
 
+  /** Checks the part in points right before the sale is completed, with nothing awaited in between (ADR 0101). */
+  #checkPoints(saleId: string, payments: readonly PlannedPayment[]): PointsRefusal | null {
+    const amountCents = payments.find(({ method }) => method === 'points')?.amountCents ?? 0;
+    if (amountCents === 0) {
+      return null;
+    }
+    if (this.#points === null) {
+      return { status: 'points_refused', reason: 'disabled', balancePoints: 0, maxCents: 0 };
+    }
+    return this.#points.checkRedeem(saleId, amountCents);
+  }
+
   #requirePending(saleId: string): SaleToSave {
     const sale = this.#sales.findPendingSale(saleId);
     if (sale === null) {
@@ -233,6 +266,6 @@ function toSalePayment(payment: PlannedPayment): SalePayment {
   return {
     method: payment.method,
     amountCents: payment.amountCents,
-    reference: payment.method === 'cash' || payment.method === 'account' ? null : payment.reference,
+    reference: payment.method === 'cash' || payment.method === 'account' || payment.method === 'points' ? null : payment.reference,
   };
 }

@@ -33,7 +33,7 @@
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
     },
     "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "payment_method": { "description": "account is a sale on the customer's credit and layaway the money a layaway already collected (F2-08, F2-09, ADR 0097). Neither counts in the cut: no money came in at that moment.", "enum": ["cash", "transfer", "card", "card_manual", "account", "layaway"] },
+    "payment_method": { "description": "account is a sale on the customer's credit and layaway the money a layaway already collected (F2-08, F2-09, ADR 0097); points is the part a member paid with club points (F2-06, ADR 0101). None of them counts in the cut: no money came in at that moment.", "enum": ["cash", "transfer", "card", "card_manual", "account", "layaway", "points"] },
     "collected_method": { "description": "How money was received at the counter: what counts in the cut.", "enum": ["cash", "transfer", "card_manual"] },
     "cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
     "positive_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 1 },
@@ -52,7 +52,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -76,12 +76,13 @@
         { "if": { "properties": { "type": { "const": "purchase_receipt.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/purchase_receipt_recorded" } } } },
         { "if": { "properties": { "type": { "const": "supplier_payable.opened" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payable_opened" } } } },
         { "if": { "properties": { "type": { "const": "supplier_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payment_recorded" } } } },
-        { "if": { "properties": { "type": { "const": "account_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/account_payment_recorded" } } } }
+        { "if": { "properties": { "type": { "const": "account_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/account_payment_recorded" } } } },
+        { "if": { "properties": { "type": { "const": "loyalty_entry.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry_recorded" } } } }
       ]
     },
 
     "sale_completed": {
-      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0092). A sale with a part on credit (method account) always names its customer (ADR 0097).",
+      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0092). A sale with a part on credit (method account) or paid with club points (method points) always names its customer (ADR 0097, ADR 0101).",
       "type": "object",
       "additionalProperties": false,
       "required": ["saleId", "folio", "cashSessionId", "cashierId", "completedAt", "subtotalCents", "taxCents", "totalCents", "lines", "payments"],
@@ -99,7 +100,7 @@
         "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sale_line" } },
         "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/money_flow" } }
       },
-      "if": { "properties": { "payments": { "contains": { "properties": { "method": { "const": "account" } }, "required": ["method"] } } }, "required": ["payments"] },
+      "if": { "properties": { "payments": { "contains": { "properties": { "method": { "enum": ["account", "points"] } }, "required": ["method"] } } }, "required": ["payments"] },
       "then": { "required": ["customerId"] }
     },
     "sale_line": {
@@ -601,6 +602,33 @@
         "recordedAt": { "$ref": "#/$defs/timestamp" }
       },
       "allOf": [{ "if": { "properties": { "method": { "enum": ["transfer", "card_manual"] } }, "required": ["method"] }, "then": { "properties": { "reference": { "type": "string", "minLength": 1 } } } }]
+    },
+
+    "loyalty_entry_recorded": {
+      "description": "A movement of the points ledger of the tradesmen club (F2-06, ADR 0101). It only appends: earn and restore add points, reverse, redeem and expire take them. The register computes the points; the core stores and relays the movement once, by its id, and a second earn or redeem of a sale or a second expire of a lot is skipped.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entryId", "customerId", "kind", "points", "occurredAt", "expiresAt", "lotId", "saleId", "returnId", "accountPaymentId", "valueCents"],
+      "properties": {
+        "entryId": { "$ref": "#/$defs/uuid_v7" },
+        "customerId": { "$ref": "#/$defs/uuid_v7" },
+        "kind": { "enum": ["earn", "reverse", "redeem", "restore", "expire"] },
+        "points": { "$ref": "values.schema.json#/$defs/safe_integer", "not": { "const": 0 } },
+        "occurredAt": { "$ref": "#/$defs/timestamp" },
+        "expiresAt": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "lotId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "saleId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "returnId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "accountPaymentId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "valueCents": { "oneOf": [{ "$ref": "#/$defs/positive_cents" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "enum": ["earn", "restore"] } } }, "then": { "properties": { "points": { "minimum": 1 } } }, "else": { "properties": { "points": { "maximum": -1 }, "expiresAt": { "type": "null" } } } },
+        { "if": { "properties": { "kind": { "const": "expire" } } }, "then": { "properties": { "lotId": { "$ref": "#/$defs/uuid_v7" } } }, "else": { "properties": { "lotId": { "type": "null" } } } },
+        { "if": { "properties": { "kind": { "enum": ["redeem", "restore"] } } }, "then": { "properties": { "valueCents": { "$ref": "#/$defs/positive_cents" } } }, "else": { "properties": { "valueCents": { "type": "null" } } } },
+        { "if": { "properties": { "kind": { "enum": ["reverse", "redeem", "restore"] } } }, "then": { "properties": { "saleId": { "$ref": "#/$defs/uuid_v7" } } } },
+        { "if": { "properties": { "kind": { "enum": ["reverse", "restore"] } } }, "then": { "properties": { "returnId": { "$ref": "#/$defs/uuid_v7" } } } }
+      ]
     }
   }
 }

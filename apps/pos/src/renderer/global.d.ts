@@ -9,6 +9,7 @@ import type { ProductAdminApi } from '../shared/product-admin';
 import type { QuotesApi } from '../shared/quotes';
 import type { CutTicketApi } from '../shared/cut-ticket';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
+import type { ClubApi } from '../shared/club';
 import type { CustomersApi } from '../shared/customers';
 import type { ToolsApi } from '../shared/register-tools';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
@@ -42,5 +43,7 @@ declare global {
     readonly accounts: AccountsApi;
     /** Bridge for the layaways (F2-08). */
     readonly layaways: LayawaysApi;
+    /** Bridge for the tradesmen club (F2-06). */
+    readonly club: ClubApi;
   }
 }

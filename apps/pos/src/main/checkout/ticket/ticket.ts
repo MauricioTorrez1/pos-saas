@@ -50,6 +50,17 @@ export interface TicketData {
   readonly backdatedDay?: string | null;
   /** The code the buyer types in the self-invoicing portal (F2-01), or null when the ticket has none. */
   readonly selfInvoiceCode?: string | null;
+  /** What a sale of a club member shows: the list, what was saved and the points (F2-06, ADR 0101). */
+  readonly club?: TicketClub | null;
+}
+
+/** The club section of a ticket. */
+export interface TicketClub {
+  readonly priceListName: string | null;
+  readonly savedCents: number;
+  readonly pointsEarned: number;
+  readonly pointsRedeemed: number;
+  readonly balancePoints: number;
 }
 
 /**
@@ -131,6 +142,7 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
   if (ticket.changeCents !== null && ticket.changeCents > 0) {
     parts.push(left(twoColumns('Cambio', money(ticket.changeCents), width)));
   }
+  parts.push(...clubParts(ticket.club ?? null, width, money));
   parts.push(...selfInvoiceParts(ticket, design, width));
   design.footerLines.filter((line) => line.trim() !== '').forEach((line) => parts.push(centered(line)));
   return parts;
@@ -282,5 +294,26 @@ function paymentLabel({ method, reference }: SalePayment): string {
       return 'A crédito';
     case 'layaway':
       return 'Pagado en apartado';
+    case 'points':
+      return 'Puntos del club';
   }
+}
+
+/** The club section: the list and what the member saved, and the points of this sale with the balance. */
+function clubParts(club: TicketClub | null, width: number, money: (amountCents: number) => string): TicketPart[] {
+  if (club === null) {
+    return [];
+  }
+  const centered = (text: string): TicketPart => ({ text: fit(text, width), align: 'center', bold: true, big: false });
+  const left = (text: string): TicketPart => ({ text, align: 'left', bold: false, big: false });
+  const parts: TicketPart[] = [left(rule(width)), centered('CLUB DE MAESTROS')];
+  if (club.priceListName !== null && club.savedCents > 0) {
+    parts.push(left(twoColumns(`Precio ${club.priceListName}, ahorro`, money(club.savedCents), width)));
+  }
+  if (club.pointsRedeemed > 0) {
+    parts.push(left(twoColumns('Puntos canjeados', String(club.pointsRedeemed), width)));
+  }
+  parts.push(left(twoColumns('Puntos ganados', String(club.pointsEarned), width)));
+  parts.push(left(twoColumns('Saldo de puntos', String(club.balancePoints), width)));
+  return parts;
 }

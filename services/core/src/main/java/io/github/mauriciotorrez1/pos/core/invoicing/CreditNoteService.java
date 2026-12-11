@@ -241,6 +241,8 @@ public class CreditNoteService {
         return switch (chosen) {
             case "transfer" -> "03";
             case "card", "card_manual" -> "04";
+            // Club points are an electronic purse in the SAT catalog (F2-06, ADR 0101).
+            case "points" -> "05";
             default -> "01";
         };
     }

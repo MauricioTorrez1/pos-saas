@@ -56,6 +56,8 @@ export interface AccountBookDependencies {
   /** Whether this register talks to a core; without one the local ledger is the whole ledger. */
   readonly coreConfigured: boolean;
   readonly now?: () => Date;
+  /** What a payment on account does outside the account, such as the points it earns (F2-06); runs in its transaction. */
+  readonly onPayment?: (customerId: string, paymentId: string, amountCents: number, occurredAt: string) => void;
 }
 
 /** A sale about to be completed with a part on credit. */
@@ -230,6 +232,7 @@ export class AccountBook {
         entityId: customer.id,
         detail: `${request.amountCents} cents by ${request.method}; balance ${balanceCents - request.amountCents} cents`,
       });
+      this.#deps.onPayment?.(customer.id, paymentId, request.amountCents, now);
       return { status: 'recorded', paymentId, balanceCents: balanceCents - request.amountCents };
     });
     return result;

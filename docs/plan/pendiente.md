@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-08 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-10 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -125,14 +125,14 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 15 de 24 tareas hechas · ⚠️ 9 faltan (38 h)
+✅ 16 de 24 tareas hechas · ⚠️ 8 faltan (33 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
 - ✅ **F2-03 · Complementos de pago** (5 h) _(En revisión)_: una factura a crédito emite complemento al pagarse.
 - ✅ **F2-04 · Clientes y aviso de privacidad** (5 h) _(En revisión)_: se guardan datos fiscales con aviso de privacidad y acceso restringido.
 - ✅ **F2-05 · Historial del cliente** (2 h) _(En revisión)_: se consultan compras y facturas de un cliente.
-- ⚠️ **F2-06 · Club de maestros** (5 h): un maestro compra con su lista y acumula puntos.
+- ✅ **F2-06 · Club de maestros** (5 h) _(En revisión)_: un maestro compra con su lista y acumula puntos.
 - ✅ **F2-07 · Cotizaciones** (5 h) _(En revisión)_: una cotización vigente se convierte en venta, desde un panel propio que también la imprime, la duplica y la cancela.
 - ✅ **F2-08 · Apartados** (5 h) _(En revisión)_: un anticipo reserva mercancía sin moverla del inventario, y el apartado se vuelve venta al entregarse.
 - ✅ **F2-09 · Crédito y límite** (6 h) _(En revisión)_: se vende a crédito hasta el límite; pasarlo, o vender con un saldo que puede estar viejo, pide el PIN del dueño.
@@ -226,4 +226,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 109 de 175 tareas hechas (470 h de 783 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 110 de 175 tareas hechas (475 h de 783 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

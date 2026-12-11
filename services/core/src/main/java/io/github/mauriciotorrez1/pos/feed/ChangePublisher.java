@@ -25,6 +25,8 @@ public interface ChangePublisher {
     String CUSTOMER = "customer";
     /** One movement of the account of a customer; it never changes (ADR 0097). */
     String ACCOUNT_ENTRY = "account_entry";
+    /** One movement of the points of a member of the tradesmen club; it never changes (F2-06, ADR 0101). */
+    String LOYALTY_ENTRY = "loyalty_entry";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

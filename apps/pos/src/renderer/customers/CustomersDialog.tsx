@@ -18,6 +18,8 @@ import {
 import { CheckField, Field, Message, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
 import { AccountPanel } from './AccountPanel';
+import type { ClubApi } from '../../shared/club';
+import { ClubPanel } from '../club/ClubPanel';
 
 interface CustomersDialogProps {
   readonly api: CustomersApi;
@@ -27,13 +29,16 @@ interface CustomersDialogProps {
   readonly onClose: () => void;
   /** The customer accounts (F2-09); when given, each customer offers its credit and payments. */
   readonly accountsApi?: AccountsApi;
+  /** The tradesmen club (F2-06); when given, each customer offers his membership and points. */
+  readonly clubApi?: ClubApi;
 }
 
 type View =
   | { readonly kind: 'list' }
   | { readonly kind: 'form'; readonly customer: Customer | null }
   | { readonly kind: 'detail'; readonly customer: Customer; readonly history: readonly CustomerHistoryEntry[] }
-  | { readonly kind: 'account'; readonly customerId: string };
+  | { readonly kind: 'account'; readonly customerId: string }
+  | { readonly kind: 'club'; readonly customerId: string; readonly name: string };
 
 interface FormValues {
   name: string;
@@ -87,9 +92,10 @@ function describeRefusal(status: string, attemptsLeft?: number): string {
  * @param props.onPick when given, choosing a customer attaches it to the sale
  * @param props.onClose closes the dialog
  * @param props.accountsApi the customer accounts, to see the credit and take payments
+ * @param props.clubApi the club, to enroll a customer and see his points
  * @returns the dialog
  */
-export function CustomersDialog({ api, user, onPick, onClose, accountsApi }: CustomersDialogProps): ReactElement {
+export function CustomersDialog({ api, user, onPick, onClose, accountsApi, clubApi }: CustomersDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<readonly CustomerSummary[]>([]);
@@ -158,6 +164,11 @@ export function CustomersDialog({ api, user, onPick, onClose, accountsApi }: Cus
                         Cuenta de {customer.name}
                       </button>
                     )}
+                    {clubApi !== undefined && (
+                      <button type="button" className="button" onClick={() => setView({ kind: 'club', customerId: customer.id, name: customer.name })}>
+                        Club de {customer.name}
+                      </button>
+                    )}
                   </span>
                 </li>
               ))}
@@ -203,6 +214,9 @@ export function CustomersDialog({ api, user, onPick, onClose, accountsApi }: Cus
           }}
           onCancel={() => setView({ kind: 'list' })}
         />
+      )}
+      {view.kind === 'club' && clubApi !== undefined && (
+        <ClubPanel api={clubApi} customerId={view.customerId} customerName={view.name} isOwner={isOwner} onBack={() => setView({ kind: 'list' })} />
       )}
       {view.kind === 'account' && accountsApi !== undefined && (
         <AccountPanel api={accountsApi} customerId={view.customerId} isOwner={isOwner} onBack={() => setView({ kind: 'list' })} />

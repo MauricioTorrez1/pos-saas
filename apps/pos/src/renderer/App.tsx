@@ -34,6 +34,8 @@ import type { CustomersApi } from '../shared/customers';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
 import { LayawaysDialog } from './layaways/LayawaysDialog';
 import { ReceivablesDialog } from './layaways/ReceivablesDialog';
+import { ClubDialog } from './club/ClubDialog';
+import type { ClubApi } from '../shared/club';
 import { SupplierOrderDialog } from './purchasing/SupplierOrderDialog';
 import { SaleScreen } from './sale/SaleScreen';
 import { SalesHistoryDialog } from './tools/SalesHistoryDialog';
@@ -129,6 +131,8 @@ interface AppProps {
   readonly accountsApi?: AccountsApi;
   /** The layaways (F2-08). Without it, the register offers none. */
   readonly layawaysApi?: LayawaysApi;
+  /** Bridge for the tradesmen club (F2-06). */
+  readonly clubApi?: ClubApi;
 }
 
 /**
@@ -148,9 +152,10 @@ interface AppProps {
  * @param props.customersApi bridge for the customers, when the register offers them
  * @param props.accountsApi bridge for the customer accounts
  * @param props.layawaysApi bridge for the layaways
+ * @param props.clubApi bridge for the tradesmen club
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -249,6 +254,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(customersApi === undefined ? {} : { customersApi })}
       {...(accountsApi === undefined ? {} : { accountsApi })}
       {...(layawaysApi === undefined ? {} : { layawaysApi })}
+      {...(clubApi === undefined ? {} : { clubApi })}
       user={authState.current}
       captureDay={authState.captureDay ?? null}
       appearance={appearance}
@@ -279,6 +285,8 @@ interface RegisterScreenProps {
   readonly customersApi?: CustomersApi;
   readonly accountsApi?: AccountsApi;
   readonly layawaysApi?: LayawaysApi;
+  /** Bridge for the tradesmen club (F2-06). */
+  readonly clubApi?: ClubApi;
   readonly user: UserSummary;
   /** The past day this session captures, or null when it sells today (E1-60). */
   readonly captureDay: string | null;
@@ -291,7 +299,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -385,6 +393,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [isViewingCustomers, setIsViewingCustomers] = useState(false);
   const [isViewingLayaways, setIsViewingLayaways] = useState(false);
   const [isViewingReceivables, setIsViewingReceivables] = useState(false);
+  const [isViewingClub, setIsViewingClub] = useState(false);
   const closeQuotes = useCallback(() => setIsViewingQuotes(false), []);
   const convertQuote = useCallback((quote: ReadyQuote) => {
     setIsViewingQuotes(false);
@@ -420,6 +429,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const openCustomers = useCallback(() => setIsViewingCustomers(customersApi !== undefined), [customersApi]);
   const openLayaways = useCallback(() => setIsViewingLayaways(layawaysApi !== undefined), [layawaysApi]);
   const openReceivables = useCallback(() => setIsViewingReceivables(accountsApi !== undefined && isOwner), [accountsApi, isOwner]);
+  const openClub = useCallback(() => setIsViewingClub(clubApi !== undefined), [clubApi]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The suggestion to withdraw cash can be closed, and comes back the next time the drawer is too full.
   const [isWithdrawDismissed, setIsWithdrawDismissed] = useState(false);
@@ -439,6 +449,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       layaways: layawaysApi !== undefined,
       customers: customersApi !== undefined,
       receivables: accountsApi !== undefined && isOwner,
+      club: clubApi !== undefined,
       missingItems: missingApi !== undefined,
       supplierOrder: purchasingApi !== undefined,
       cash: true,
@@ -449,7 +460,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       signOut: true,
     };
     return buildMenuSlots((action) => offered[action] === true);
-  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, missingApi, purchasingApi, dashboardApi, isOwner]);
+  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, purchasingApi, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
@@ -462,6 +473,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     layaways: openLayaways,
     customers: openCustomers,
     receivables: openReceivables,
+    club: openClub,
     missingItems: () => openMissing(''),
     supplierOrder: openOrders,
     cash: openCash,
@@ -531,7 +543,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isMenuOpen}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || isMenuOpen}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -546,6 +558,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(customersApi === undefined ? {} : { customersApi, user, onOpenCustomers: openCustomers })}
         {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
         {...(layawaysApi === undefined ? {} : { layawaysApi, onOpenLayaways: openLayaways })}
+        {...(clubApi === undefined ? {} : { clubApi, onOpenClub: openClub })}
         onCashChanged={refreshCash}
         isCashOpen={cash === null || cash.session !== null}
         keymap={keymap}
@@ -591,12 +604,21 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         <MissingItemsDialog api={missingApi} isOwner={isOwner} initialDescription={missingFor} onClose={closeMissing} />
       )}
       {isViewingCustomers && !hasPendingSales && customersApi !== undefined && (
-        <CustomersDialog api={customersApi} user={user} onClose={() => setIsViewingCustomers(false)} {...(accountsApi === undefined ? {} : { accountsApi })} />
+        <CustomersDialog
+          api={customersApi}
+          user={user}
+          onClose={() => setIsViewingCustomers(false)}
+          {...(accountsApi === undefined ? {} : { accountsApi })}
+          {...(clubApi === undefined ? {} : { clubApi })}
+        />
       )}
       {isViewingLayaways && !hasPendingSales && layawaysApi !== undefined && (
         <LayawaysDialog api={layawaysApi} isOwner={isOwner} onClose={() => setIsViewingLayaways(false)} onChanged={refreshCash} />
       )}
       {isViewingReceivables && !hasPendingSales && accountsApi !== undefined && <ReceivablesDialog api={accountsApi} onClose={() => setIsViewingReceivables(false)} />}
+      {isViewingClub && !hasPendingSales && clubApi !== undefined && (
+        <ClubDialog api={clubApi} searchProducts={(text) => posApi.searchProducts(text)} isOwner={isOwner} onClose={() => setIsViewingClub(false)} />
+      )}
       {isViewingQuotes && !hasPendingSales && quotesApi !== undefined && (
         <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
       )}

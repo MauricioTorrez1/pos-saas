@@ -81,6 +81,9 @@ interface PendingLineRow {
   readonly line_total_cents: number;
 }
 
+/** Runs inside the transaction that completes a sale. */
+export type SaleCompletionListener = (saleId: string, payments: readonly SalePayment[], completedAt: string) => void;
+
 /**
  * Keeps the sales of one business in the local database. Every change of state is one transaction: if the register
  * dies halfway, the sale is left exactly as it was (ADR 0010, ADR 0025).
@@ -109,6 +112,7 @@ export class SaleStore implements SaleRecorder {
   readonly #findTotals: StatementSync;
   readonly #sessionDay: StatementSync;
   readonly #outbox: SyncOutbox;
+  #completionListener: SaleCompletionListener | null = null;
 
   /**
    * @param store the open local database
@@ -192,6 +196,16 @@ export class SaleStore implements SaleRecorder {
   }
 
   /**
+   * Names who writes what a completed sale does outside the sale itself, such as the points of the club (F2-06). It runs
+   * inside the transaction that completes the sale, after the payments are written, so if it fails nothing is completed.
+   *
+   * @param listener what to run, or null to stop
+   */
+  onCompleted(listener: SaleCompletionListener | null): void {
+    this.#completionListener = listener;
+  }
+
+  /**
    * Reads the customer a sale was made for (F2-09).
    *
    * @param saleId the sale
@@ -240,6 +254,7 @@ export class SaleStore implements SaleRecorder {
       );
       // The core hears about the sale in the same transaction, so a completed sale is never left out of the outbox.
       this.#queueCompletedSale(saleId, folio, completedAt, payments, paymentIds);
+      this.#completionListener?.(saleId, payments, completedAt);
       return { folio, completedAt, businessDay };
     });
   }

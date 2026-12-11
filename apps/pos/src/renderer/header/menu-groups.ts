@@ -28,6 +28,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { action: 'layaways', group: 'sale', label: 'Apartados' },
   { action: 'customers', group: 'customers', label: 'Clientes' },
   { action: 'receivables', group: 'customers', label: 'Por cobrar' },
+  { action: 'club', group: 'customers', label: 'Club de maestros' },
   { action: 'missingItems', group: 'inventory', label: 'Faltantes' },
   { action: 'supplierOrder', group: 'inventory', label: 'Pedido a proveedor' },
   { action: 'cash', group: 'cash', label: 'Caja' },

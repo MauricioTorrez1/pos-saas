@@ -67,6 +67,8 @@ import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
 import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
 import type { CustomerBook } from './customers/customer-book';
 import { registerCustomerHandlers } from './customers/customers-ipc';
+import type { ClubBook } from './club/club-book';
+import { registerClubHandlers } from './club/club-ipc';
 import { registerAccountHandlers, type AccountServices } from './layaways/accounts-ipc';
 import { registerPurchasingHandlers, type PurchasingServices } from './purchasing/purchasing-ipc';
 import { registerSupplierCatalogHandlers, type SupplierCatalogServices } from './purchasing/supplier-catalog-ipc';
@@ -105,6 +107,8 @@ export interface IpcServices {
   readonly customers?: CustomerBook;
   /** The customer accounts and the layaways (F2-08, F2-09, F2-10); absent in tests that do not use them. */
   readonly accounts?: AccountServices;
+  /** The tradesmen club (F2-06); absent in tests that do not use it. */
+  readonly club?: ClubBook;
   readonly supplierCatalog: SupplierCatalogServices;
   /** Saves the whole catalog as a PDF, an Excel workbook or a CSV (E1-55). */
   readonly catalogExporter: Pick<CatalogExporter, 'export'>;
@@ -143,7 +147,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -262,6 +266,9 @@ export function registerIpcHandlers(
   registerQuoteHandlers(answerSignedIn, quotes);
   if (customers !== undefined) {
     registerCustomerHandlers(answerSignedIn, customers);
+  }
+  if (club !== undefined) {
+    registerClubHandlers(answerSignedIn, club);
   }
   if (accounts !== undefined) {
     registerAccountHandlers(answerSignedIn, accounts);

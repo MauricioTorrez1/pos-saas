@@ -25,7 +25,8 @@ class ModularStructureTest {
                         "reporting",
                         "purchasing",
                         "customers",
-                        "receivables");
+                        "receivables",
+                        "loyalty");
     }
 
     @Test

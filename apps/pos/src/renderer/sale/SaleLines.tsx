@@ -31,6 +31,11 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
             solo esta venta
           </small>
         )}
+        {line.catalogPriceE4 === undefined && line.publicPriceE4 !== undefined && (
+          <small className="line-list-price" aria-label={`Precio público ${formatUnitPriceE4(line.publicPriceE4)}`}>
+            público {formatUnitPriceE4(line.publicPriceE4)}
+          </small>
+        )}
       </td>
       <td className="line-number line-amount">{formatCents(line.totals.totalCents)}</td>
     </tr>

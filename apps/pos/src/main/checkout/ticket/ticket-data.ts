@@ -2,7 +2,7 @@ import { saleTotals } from '@pos-saas/money';
 
 import type { SalePayment, SaleToSave } from '../sale-recorder';
 import { selfInvoiceCode } from '../../../shared/self-invoice-code';
-import { formatFolio, type TicketData } from './ticket';
+import { formatFolio, type TicketClub, type TicketData } from './ticket';
 
 /** What turns a saved sale into a ticket. */
 export interface TicketSource {
@@ -14,6 +14,8 @@ export interface TicketSource {
   readonly isReprint: boolean;
   /** The past day of a backdated capture, which the ticket prints (E1-60). */
   readonly businessDay?: string | null;
+  /** The club section, for a sale of a member (F2-06). */
+  readonly club?: TicketClub | null;
 }
 
 /**
@@ -47,5 +49,6 @@ export function toTicketData(businessName: string, sale: SaleToSave, source: Tic
     isReprint: source.isReprint,
     backdatedDay: source.businessDay ?? null,
     selfInvoiceCode: selfInvoiceCode(sale.saleId),
+    club: source.club ?? null,
   };
 }

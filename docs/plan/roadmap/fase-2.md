@@ -60,10 +60,10 @@ Duración estimada: 104 horas, sin calendario todavía. Reparto: modo mentor; t�
 
 ### F2-06 · Club de maestros
 - **Objetivo:** un maestro compra con su lista y acumula puntos.
-- **Conceptos:** [Libro inmutable]
-- **Claude / tú:** Claude revisa el modelo. Tú escribes el libro de puntos y el canje.
-- **Pruebas:** acumular, canjear y devolver.
-- **Criterios:** cumple RF-056.
+- **Conceptos:** [Libro inmutable], [Idempotencia], [PEPS de lotes], [Precio con piso de costo]
+- **Claude / tú:** en modo automático Claude escribe las listas, el libro de puntos, el canje, la sincronización y las pruebas. Tú pruebas en la tienda inscribir a un maestro, venderle, devolver y canjear.
+- **Pruebas:** Vitest del precio de lista y de ganar, revertir, canjear, restituir y vencer; Vitest de `ClubBook` con SQLite, los ganchos de venta, devolución y abono, la descarga y el contrato; JUnit con Testcontainers del libro, la idempotencia, la cuarentena y RLS; Playwright de inscribir, vender a su precio, ganar y canjear.
+- **Criterios:** cumple RF-056 y el [ADR 0101](../../adr/0101-club-de-maestros.md); el precio de lista nunca baja del costo con IVA; el crédito gana al abonarse; el canje nunca deja la venta bajo su costo ni cuenta en el corte; la caja da y canjea puntos sin internet.
 - **Depende de:** F2-04 · **Estimación:** 5 h
 - **Autoevaluación:** (1) ¿Por qué un libro de puntos? (2) ¿Qué pasa al devolver? (3) ¿Funciona sin internet?
 - **Entrevista:** (1) ¿Cómo diseñas un sistema de puntos? (2) ¿Cómo evitas gastar puntos dos veces?

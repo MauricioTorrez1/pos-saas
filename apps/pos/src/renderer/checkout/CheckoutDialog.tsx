@@ -2,6 +2,7 @@ import { formatCents } from '@pos-saas/money';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 
 import type { CreditRefusal } from '../../shared/accounts';
+import { describePoints, type ClubApi, type PointsRefusal, type RedeemOptions } from '../../shared/club';
 import type { CheckoutProblem, PendingSale, PosApi } from '../../shared/pos-api';
 import { describePlan } from './amount-input';
 import { describeReprint, REPRINT_FAILED } from './reprint-message';
@@ -37,6 +38,27 @@ export function describeCreditRefusal(refusal: CreditRefusal): string {
   return `${why} Pide al dueño su PIN para autorizarlo.${pinProblem}`;
 }
 
+/**
+ * Says why the part in points was not let through (F2-06, ADR 0101).
+ *
+ * @param refusal the answer of the register
+ * @returns the message for the cashier
+ */
+export function describePointsRefusal(refusal: PointsRefusal): string {
+  switch (refusal.reason) {
+    case 'no_customer':
+      return 'Para pagar con puntos, asigna el cliente a la venta.';
+    case 'disabled':
+      return 'Los puntos del club están apagados.';
+    case 'not_whole_points':
+      return 'Los puntos se canjean completos.';
+    case 'over_balance':
+      return `Solo tiene ${describePoints(refusal.balancePoints)}.`;
+    case 'below_cost':
+      return `En esta venta se pueden canjear hasta ${formatCents(refusal.maxCents)}: los puntos no bajan la venta del costo.`;
+  }
+}
+
 interface Collected {
   readonly folio: string;
   readonly changeCents: number;
@@ -53,6 +75,8 @@ interface CheckoutDialogProps {
   readonly onFinished: (wasCollected: boolean) => void;
   /** The customer of the sale, who can take part of it on credit (F2-09). */
   readonly customerName?: string | null;
+  /** The club, so a member can pay with points (F2-06). */
+  readonly clubApi?: ClubApi;
 }
 
 /**
@@ -63,10 +87,12 @@ interface CheckoutDialogProps {
  * @param props.sale the saved sale
  * @param props.onFinished called once the sale was collected or cancelled
  * @param props.customerName the customer of the sale, if any
+ * @param props.clubApi the club, so the customer can pay with points
  * @returns the dialog
  */
-export function CheckoutDialog({ posApi, sale, onFinished, customerName = null }: CheckoutDialogProps): ReactElement {
+export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, clubApi }: CheckoutDialogProps): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'paying' });
+  const [points, setPoints] = useState<RedeemOptions | null>(null);
   const [ownerQuestion, setOwnerQuestion] = useState<OwnerQuestion | null>(null);
   const [ownerPin, setOwnerPin] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -85,6 +111,25 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null }
     }
     setIsOpen(true);
   }, []);
+
+  // Without a customer there are no points; a failure only leaves the field out, the sale can still be collected.
+  useEffect(() => {
+    if (clubApi === undefined || customerName === null) {
+      return;
+    }
+    let isCurrent = true;
+    clubApi
+      .redeemOptions(sale.id)
+      .then((options) => {
+        if (isCurrent) {
+          setPoints(options);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [clubApi, customerName, sale.id]);
 
   const run = async (work: () => Promise<void>, failure: string): Promise<void> => {
     if (isWorking.current) {
@@ -112,6 +157,8 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null }
         setPhase(result.ticket === 'ask' ? { kind: 'asking', ...collected } : { kind: 'done', ...collected });
       } else if (result.status === 'payment_refused') {
         setMessage(describePlan(result.plan).text);
+      } else if (result.status === 'points_refused') {
+        setMessage(describePointsRefusal(result));
       } else if (result.status === 'credit_needs_owner') {
         setOwnerPin('');
         setOwnerQuestion({ payment, refusal: result });
@@ -191,6 +238,7 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null }
       {!isOpen ? null : phase.kind === 'paying' ? (
         <PaymentForm
           creditCustomerName={customerName}
+          points={points}
           totalCents={sale.totalCents}
           isBusy={isBusy}
           onSubmit={(payment) => void collect(payment)}

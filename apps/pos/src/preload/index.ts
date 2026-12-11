@@ -10,6 +10,7 @@ import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
 import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
+import { CLUB_CHANNELS, type ClubApi } from '../shared/club';
 import { CUSTOMER_CHANNELS, type CustomersApi } from '../shared/customers';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
@@ -137,6 +138,20 @@ const accountsApi: AccountsApi = {
   printStatement: (customerId) => ipcRenderer.invoke(ACCOUNT_CHANNELS.printStatement, customerId),
 };
 
+/** The tradesmen club: lists, members and points (F2-06). */
+const clubApi: ClubApi = {
+  settings: () => ipcRenderer.invoke(CLUB_CHANNELS.settings),
+  saveSettings: (request) => ipcRenderer.invoke(CLUB_CHANNELS.saveSettings, request),
+  priceLists: () => ipcRenderer.invoke(CLUB_CHANNELS.priceLists),
+  savePriceList: (request) => ipcRenderer.invoke(CLUB_CHANNELS.savePriceList, request),
+  members: () => ipcRenderer.invoke(CLUB_CHANNELS.members),
+  saveMember: (request) => ipcRenderer.invoke(CLUB_CHANNELS.saveMember, request),
+  summary: (customerId) => ipcRenderer.invoke(CLUB_CHANNELS.summary, customerId),
+  pricesFor: (customerId, productIds) => ipcRenderer.invoke(CLUB_CHANNELS.pricesFor, { customerId, productIds }),
+  redeemOptions: (saleId) => ipcRenderer.invoke(CLUB_CHANNELS.redeemOptions, saleId),
+  report: () => ipcRenderer.invoke(CLUB_CHANNELS.report),
+};
+
 /** The layaways (F2-08). */
 const layawaysApi: LayawaysApi = {
   list: (includeClosed) => ipcRenderer.invoke(ACCOUNT_CHANNELS.listLayaways, includeClosed),
@@ -248,3 +263,4 @@ contextBridge.exposeInMainWorld('cutTicket', cutTicketApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);
 contextBridge.exposeInMainWorld('layaways', layawaysApi);
+contextBridge.exposeInMainWorld('club', clubApi);

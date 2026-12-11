@@ -10,7 +10,8 @@ final class CutReportTemplate {
 
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("es-MX"));
     private static final Map<String, String> METHODS = Map.of(
-            "cash", "Efectivo", "transfer", "Transferencia", "card", "Tarjeta", "card_manual", "Tarjeta tecleada");
+            "cash", "Efectivo", "transfer", "Transferencia", "card", "Tarjeta", "card_manual", "Tarjeta tecleada",
+            "points", "Puntos del club");
 
     private CutReportTemplate() {
     }

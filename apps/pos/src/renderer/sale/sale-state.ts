@@ -17,6 +17,14 @@ export interface SaleLine {
    * the one of `product`, and the catalog itself does not change.
    */
   readonly catalogPriceE4?: number;
+  /** The public price, kept only when the line is charged at the price list of a club member (F2-06). */
+  readonly publicPriceE4?: number;
+}
+
+/** The price list of the customer of the sale: the products whose price differs from the public one (F2-06). */
+export interface SaleListPrices {
+  readonly name: string;
+  readonly prices: Readonly<Record<string, number>>;
 }
 
 /** The sale being rung up. */
@@ -28,6 +36,8 @@ export interface SaleState {
   readonly totals: SaleTotals;
   /** Why the last change could not be made, if it could not. */
   readonly problem: string | null;
+  /** The price list of the customer, or null when everything is at the public price. */
+  readonly listPrices?: SaleListPrices | null;
 }
 
 /** What can happen to the sale. */
@@ -39,6 +49,8 @@ export type SaleAction =
   | { readonly type: 'set-line-price'; readonly unitPriceE4: number }
   /** Replaces the sale with the products of a quote (F2-07), each at the price it is charged at. */
   | { readonly type: 'load-quote'; readonly lines: readonly QuoteSaleLine[] }
+  /** Adds prices of the list of the customer and charges every line at them; null puts every line back at its public price. */
+  | { readonly type: 'set-list-prices'; readonly listPrices: SaleListPrices | null }
   | { readonly type: 'clear' }
   | { readonly type: 'move-selection'; readonly offset: 1 | -1 }
   | { readonly type: 'select'; readonly productId: string };
@@ -85,6 +97,8 @@ export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
           buildLine({ ...product, unitPriceE4: chargedPriceE4 }, quantityMilli, chargedPriceE4 === product.unitPriceE4 ? undefined : product.unitPriceE4),
         ),
       );
+    case 'set-list-prices':
+      return setListPrices(sale, action.listPrices);
     case 'clear':
       return EMPTY_SALE;
     case 'move-selection':
@@ -98,9 +112,35 @@ function addProduct(sale: SaleState, product: CatalogProduct, milli: number): Sa
   const existing = sale.lines.find((line) => line.product.id === product.id);
   return withLines(sale, product.id, () =>
     existing === undefined
-      ? [...sale.lines, buildLine(product, milli)]
+      ? [...sale.lines, atListPrice(buildLine(product, milli), sale.listPrices ?? null)]
       : replaceLine(sale.lines, existing, existing.quantity.milli + milli),
   );
+}
+
+function setListPrices(sale: SaleState, listPrices: SaleListPrices | null): SaleState {
+  const merged =
+    listPrices === null ? null : { name: listPrices.name, prices: { ...(sale.listPrices?.prices ?? {}), ...listPrices.prices } };
+  const next = withLines(sale, sale.selectedProductId, () => sale.lines.map((line) => atListPrice(line, merged)));
+  return { ...next, listPrices: merged };
+}
+
+/**
+ * Charges a line at the price of the list, or puts it back at its public price. A line whose price the cashier typed keeps
+ * it: that price is for this sale only and wins.
+ */
+function atListPrice(line: SaleLine, listPrices: SaleListPrices | null): SaleLine {
+  if (line.catalogPriceE4 !== undefined) {
+    return line;
+  }
+  const publicPriceE4 = line.publicPriceE4 ?? line.product.unitPriceE4;
+  const listPriceE4 = listPrices?.prices[line.product.id];
+  if (listPriceE4 === undefined || listPriceE4 === publicPriceE4) {
+    return line.publicPriceE4 === undefined ? line : buildLine({ ...line.product, unitPriceE4: publicPriceE4 }, line.quantity.milli);
+  }
+  if (listPriceE4 === line.product.unitPriceE4) {
+    return line;
+  }
+  return { ...buildLine({ ...line.product, unitPriceE4: listPriceE4 }, line.quantity.milli), publicPriceE4 };
 }
 
 function changeSelectedQuantity(sale: SaleState, units: 1 | -1): SaleState {
@@ -124,7 +164,12 @@ function setSelectedPrice(sale: SaleState, unitPriceE4: number): SaleState {
   const catalogPriceE4 = selected.catalogPriceE4 ?? selected.product.unitPriceE4;
   return withLines(sale, selected.product.id, () =>
     sale.lines.map((line) =>
-      line === selected ? buildLine({ ...selected.product, unitPriceE4 }, selected.quantity.milli, unitPriceE4 === catalogPriceE4 ? undefined : catalogPriceE4) : line,
+      line === selected
+        ? {
+            ...buildLine({ ...selected.product, unitPriceE4 }, selected.quantity.milli, unitPriceE4 === catalogPriceE4 ? undefined : catalogPriceE4),
+            ...(selected.publicPriceE4 === undefined ? {} : { publicPriceE4: selected.publicPriceE4 }),
+          }
+        : line,
     ),
   );
 }
@@ -165,14 +210,18 @@ function buildLine(product: CatalogProduct, milli: number, catalogPriceE4?: numb
 }
 
 function replaceLine(lines: readonly SaleLine[], line: SaleLine, milli: number): SaleLine[] {
-  return lines.map((current) => (current === line ? buildLine(line.product, milli, line.catalogPriceE4) : current));
+  return lines.map((current) =>
+    current === line
+      ? { ...buildLine(line.product, milli, line.catalogPriceE4), ...(line.publicPriceE4 === undefined ? {} : { publicPriceE4: line.publicPriceE4 }) }
+      : current,
+  );
 }
 
 /** The line and the sale are recalculated together, so a change that overflows either one leaves both untouched. */
 function withLines(sale: SaleState, selectedProductId: string | null, buildLines: () => readonly SaleLine[]): SaleState {
   try {
     const lines = buildLines();
-    return { lines, selectedProductId, totals: saleTotals(lines.map((line) => line.totals)), problem: null };
+    return { ...sale, lines, selectedProductId, totals: saleTotals(lines.map((line) => line.totals)), problem: null };
   } catch (error) {
     if (error instanceof MoneyError) {
       return { ...sale, problem: AMOUNT_TOO_LARGE };

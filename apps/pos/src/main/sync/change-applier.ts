@@ -45,6 +45,7 @@ export class ChangeApplier {
   readonly #saveSupplier: StatementSync;
   readonly #supplierWithName: StatementSync;
   readonly #saveAccountEntry: StatementSync;
+  readonly #saveLoyaltyEntry: StatementSync;
   readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
 
   /**
@@ -106,6 +107,15 @@ export class ChangeApplier {
       INSERT INTO account_entry (id, tenant_id, customer_id, kind, amount_cents, occurred_at, sale_id, method, reference)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO NOTHING
+    `);
+    // A points movement never changes either; a second expire of a lot or earn of a sale, written by another register,
+    // breaks a unique index of the ledger and is skipped, so the balance counts it once (ADR 0101). Only uniqueness is
+    // skipped: a movement that breaks a rule of the ledger fails the page instead of vanishing.
+    this.#saveLoyaltyEntry = store.prepare(`
+      INSERT INTO loyalty_entry (id, tenant_id, customer_id, kind, points, occurred_at, expires_at, lot_id, sale_id, return_id,
+                                 account_payment_id, value_cents)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT DO NOTHING
     `);
     this.#supplierWithName = store.prepare('SELECT id FROM supplier WHERE tenant_id = ? AND name = ? COLLATE NOCASE');
   }
@@ -177,6 +187,27 @@ export class ChangeApplier {
       // The core does not send the reference of a payment; another register's transfer is kept with a placeholder.
       const reference = method === null || method === 'cash' ? null : 'core';
       this.#saveAccountEntry.run(change.entityId, this.#tenantId, customerId, kind, amountCents, occurredAt, saleId, method, reference);
+      return;
+    }
+    if (change.entityType === 'loyalty_entry') {
+      if (change.deleted) {
+        throw new SyncProtocolError('a loyalty entry is never deleted');
+      }
+      const entry = change.payload;
+      this.#saveLoyaltyEntry.run(
+        change.entityId,
+        this.#tenantId,
+        entry.customerId,
+        entry.kind,
+        entry.points,
+        entry.occurredAt,
+        entry.expiresAt,
+        entry.lotId,
+        entry.saleId,
+        entry.returnId,
+        entry.accountPaymentId,
+        entry.valueCents,
+      );
       return;
     }
     if (change.entityType === 'supplier') {
