@@ -607,6 +607,89 @@ describe('several pieces at once (E1-72)', () => {
   });
 });
 
+describe('selling by the package (E1-71)', () => {
+  const SCREWS: CatalogProduct = {
+    id: '019a5f2e-7c40-7b1a-9d2e-000000000001',
+    name: 'Pija 1x1',
+    unit: 'piece',
+    unitPriceE4: 5_000,
+    taxRate: { factor: 'rate', rateBp: 1600 },
+    packagings: [
+      { id: '019a5f2e-7c40-7b1a-9d2e-0000000000a1', productId: '019a5f2e-7c40-7b1a-9d2e-000000000001', name: 'Paquete de 100', unitsMilli: 100_000, barcode: 'PAQ-100', packagePriceCents: 4_500 },
+    ],
+  };
+
+  function screwsApi(overrides: Partial<PosApi> = {}): PosApi {
+    return fakePosApi({
+      findProductByCode: (code) =>
+        Promise.resolve(code === '7500000000011' ? SCREWS : code === 'PAQ-100' ? { ...SCREWS, scannedPackagingId: SCREWS.packagings![0]!.id } : null),
+      ...overrides,
+    });
+  }
+
+  function pressKey(key: string): void {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  }
+
+  it('asks how it is sold, and 2 adds one package of 100 pieces at its own price', async () => {
+    await renderApp(screwsApi());
+    scan('7500000000011');
+
+    expect(await screen.findByRole('dialog', { name: '¿Cómo se vende Pija 1x1?', hidden: true })).toBeDefined();
+    expect(screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent)).toEqual([
+      '1 Pieza · $0.50 por pza',
+      '2 Paquete de 100 (100 pza) · $45.00',
+    ]);
+    pressKey('2');
+
+    await waitFor(() => expect(linesShown()).toEqual(['Pija 1x11 paquete de 100 (100 pza)$0.45$45.00']));
+  });
+
+  it('adds the piece with 1, as before', async () => {
+    await renderApp(screwsApi());
+    scan('7500000000011');
+    await screen.findByRole('dialog', { name: '¿Cómo se vende Pija 1x1?', hidden: true });
+
+    pressKey('1');
+
+    await waitFor(() => expect(linesShown()).toEqual(['Pija 1x11 pza$0.50$0.50']));
+  });
+
+  it('adds the package at once when its own code is scanned, and 3* adds three packages', async () => {
+    await renderApp(screwsApi());
+    scan('PAQ-100');
+    await waitFor(() => expect(linesShown()).toEqual(['Pija 1x11 paquete de 100 (100 pza)$0.45$45.00']));
+
+    typeText('2');
+    press('*');
+    scan('PAQ-100');
+
+    await waitFor(() => expect(linesShown()).toEqual(['Pija 1x13 × Paquete de 100 (300 pza)$0.45$135.00']));
+  });
+
+  it('sends the packaging with the line, so the main process prices it', async () => {
+    const savePendingSale = vi.fn<PosApi['savePendingSale']>(() => Promise.resolve({ status: 'catalog_changed' }));
+    await renderApp(screwsApi({ savePendingSale }));
+    scan('PAQ-100');
+    await waitFor(() => expect(totalShown()).toBe('$45.00'));
+
+    press('F12');
+
+    await waitFor(() => expect(savePendingSale).toHaveBeenCalled());
+    expect(savePendingSale.mock.calls[0]![0].lines).toEqual([{ productId: SCREWS.id, quantityMilli: 100_000, packagingId: SCREWS.packagings![0]!.id }]);
+  });
+
+  it('does not change the price of a package line for one sale', async () => {
+    await renderApp(screwsApi());
+    scan('PAQ-100');
+    await waitFor(() => expect(totalShown()).toBe('$45.00'));
+
+    press('F7');
+
+    expect((await screen.findByRole('alert')).textContent).toContain('panel del producto');
+  });
+});
+
 describe('pending sales', () => {
   const OLDER: PendingSale = {
     id: 'older-sale',

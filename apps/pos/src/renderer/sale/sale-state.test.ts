@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CatalogProduct } from '../../shared/pos-api';
-import { AMOUNT_TOO_LARGE, EMPTY_SALE, saleReducer, type SaleAction, type SaleState } from './sale-state';
+import { AMOUNT_TOO_LARGE, EMPTY_SALE, lineKeyOf, saleReducer, type SaleAction, type SaleState } from './sale-state';
 
 const HAMMER: CatalogProduct = {
   id: 'hammer',
@@ -172,5 +172,42 @@ describe('loading a quote (F2-07)', () => {
     const before = apply(add(HAMMER));
 
     expect(saleReducer(before, { type: 'set-quantity', quantityMilli: 0 })).toBe(before);
+  });
+
+  describe('lines of a package (E1-71)', () => {
+    const SCREWS: CatalogProduct = { id: 'screws', name: 'Pija 1x1', unit: 'piece', unitPriceE4: 5_000, taxRate: { factor: 'rate', rateBp: 1600 } };
+    const PACKAGE = { id: 'pkg-100', name: 'Paquete de 100', unitsMilli: 100_000, hasOwnPrice: true };
+    const addPackage = (): SaleAction => ({ type: 'add-product', product: { ...SCREWS, unitPriceE4: 4_500 }, packaging: PACKAGE });
+
+    it('adds one package as 100 pieces at the price per piece of the package, apart from the loose pieces', () => {
+      const sale = apply(add(SCREWS), addPackage());
+
+      expect(sale.lines.map((line) => [lineKeyOf(line), line.quantity.milli, line.totals.totalCents])).toEqual([
+        ['screws', 1_000, 50],
+        ['screws#pkg-100', 100_000, 4_500],
+      ]);
+      expect(sale.selectedLineKey).toBe('screws#pkg-100');
+    });
+
+    it('adds another package to its own line, and + and − move one package at a time', () => {
+      const sale = apply(addPackage(), addPackage(), { type: 'change-quantity', units: 1 });
+
+      expect(sale.lines[0]!.quantity.milli).toBe(300_000);
+      expect(saleReducer(sale, { type: 'change-quantity', units: -1 }).lines[0]!.quantity.milli).toBe(200_000);
+      expect(apply(addPackage(), { type: 'change-quantity', units: -1 }).lines[0]!.quantity.milli).toBe(100_000);
+    });
+
+    it('never leaves part of a package', () => {
+      const before = apply(addPackage());
+
+      expect(saleReducer(before, { type: 'set-quantity', quantityMilli: 150_000 })).toBe(before);
+    });
+
+    it('keeps the own price of a package when a club list prices the sale', () => {
+      const sale = apply(addPackage(), { type: 'set-list-prices', listPrices: { name: 'Maestros', prices: { screws: 4_000 } } });
+
+      expect(sale.lines[0]!.product.unitPriceE4).toBe(4_500);
+      expect(sale.lines[0]!.packaging).toEqual(PACKAGE);
+    });
   });
 });
