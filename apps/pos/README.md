@@ -189,7 +189,7 @@ In the suppliers, the owner picks a supplier and presses **F5** "Lista de precio
 | Comparator | "Comparar precios" also searches with the synonyms and shows a group's items side by side per base unit. An unlinked item with no pieces but "c/100" in its description is priced per piece, and the table says so. Only items linked to the group's product go to the cart. |
 
 ## Packages, boxes and bags
-The panel of a product (**F10**) has "Presentaciones": up to 10 ways to sell it whole, each with a name, how many units it holds, and an optional barcode and price with VAT ([ADR 0105](../../docs/adr/0105-venta-por-paquete.md)). Saving one is for the owner, or a cashier with the owner's PIN, and goes to the audit log.
+The panel of a product (**F10**) has "Presentaciones": up to 10 ways to sell it whole, each with a name, how many units it holds, and an optional barcode and price with VAT ([ADR 0106](../../docs/adr/0106-venta-por-paquete.md)). Saving one is for the owner, or a cashier with the owner's PIN, and goes to the audit log.
 
 | Rule | How it works |
 | --- | --- |

@@ -1797,7 +1797,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 38,
     name: 'create_product_packaging',
-    // E1-71 (ADR 0105). A packaging is a way to sell a product: a package of 100 screws, a box of 500. It holds a quantity
+    // E1-71 (ADR 0106). A packaging is a way to sell a product: a package of 100 screws, a box of 500. It holds a quantity
     // of the base unit and may have its own barcode and its own price for the whole package; without one, the package is
     // its units at the price of the product. A sale line of a package is still in the base unit, so the stock, the returns,
     // the cut and the sync see 100 pieces; the line only keeps the name and the size of the package to show it. Packagings

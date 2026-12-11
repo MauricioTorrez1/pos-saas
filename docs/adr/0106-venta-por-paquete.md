@@ -1,4 +1,4 @@
-# ADR 0105: Venta por paquete, caja o bolsa de un mismo producto
+# ADR 0106: Venta por paquete, caja o bolsa de un mismo producto
 
 Estado: Aceptada · Fecha: 2026-12-10 · Concreta E1-71. Se apoya en los ADR 0011 (dinero y cantidades en enteros), 0058 (panel del producto), 0101 (listas de precios del club) y 0102 (`12*`).
 

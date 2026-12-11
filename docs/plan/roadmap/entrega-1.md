@@ -781,7 +781,7 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Conceptos:** [Unidad base y presentación], [Repartir un precio con redondeo], [Casos de contrato compartidos entre lenguajes], [Datos copiados al momento de la venta], [Ignorar una ráfaga del lector]
 - **Claude / tú:** Claude escribe la regla de precio en TypeScript y Java con sus casos, la migración local 38, el servicio y el panel de presentaciones, el selector en la venta, el ticket, el ADR y las pruebas. Tú creas en la tienda un «Paquete de 100» de pijas, lo vendes por su código y revisas la existencia y el ticket.
 - **Pruebas:** casos de contrato de `package-price.json` en Vitest y JUnit; Vitest del servicio con SQLite (guardar, código repetido, PIN, bitácora, vender un paquete baja 100 piezas, venta pasada intacta), del reductor (paquetes enteros, `+` por paquete) y de la pantalla (selector, código del paquete, `3*`, F7); Playwright de crear el paquete en F10, venderlo y revisar `sale_line` y el inventario.
-- **Criterios:** ADR 0105; dinero en enteros; inventario en la unidad base; sin cambio en el contrato de sincronización; kits de productos distintos fuera de alcance.
+- **Criterios:** ADR 0106; dinero en enteros; inventario en la unidad base; sin cambio en el contrato de sincronización; kits de productos distintos fuera de alcance.
 - **Depende de:** E1-43, E1-72, F2-06 · **Estimación:** 8 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar la línea en piezas y no en paquetes? (2) ¿Qué pasa con el redondeo cuando un paquete de 3 cuesta $49.99, y cómo lo pruebas igual en dos lenguajes?

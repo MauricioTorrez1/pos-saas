@@ -3,7 +3,7 @@ package io.github.mauriciotorrez1.pos.money;
 import java.util.Objects;
 
 /**
- * Turns the price of a whole package into the price per base unit that its line is charged at (E1-71, ADR 0105): a
+ * Turns the price of a whole package into the price per base unit that its line is charged at (E1-71, ADR 0106): a
  * package of 100 screws at $45.00 sells each screw at $0.45.
  *
  * <p>The register does the same calculation in TypeScript, and the cases in packages/contracts keep both equal. The
