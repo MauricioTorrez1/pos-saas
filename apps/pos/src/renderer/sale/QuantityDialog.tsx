@@ -13,6 +13,12 @@ interface QuantityDialogProps {
   /** Called with the quantity in thousandths of the unit, once the cashier says it is right. */
   readonly onConfirm: (quantityMilli: number) => void;
   readonly onCancel: () => void;
+  /** The question at the top. Without it, the dialog asks how much of the product to add. */
+  readonly title?: string;
+  /** What the box starts with, such as the quantity a line already has or the one typed before `*` (E1-72). */
+  readonly initialText?: string;
+  /** The name of the button that confirms. Without it, «Agregar». */
+  readonly confirmLabel?: string;
 }
 
 /**
@@ -27,11 +33,15 @@ interface QuantityDialogProps {
  * @param props.product the product being measured
  * @param props.onConfirm receives the quantity in thousandths
  * @param props.onCancel called with Esc
+ * @param props.title the question at the top, when it is not how much to add
+ * @param props.initialText what the box starts with
+ * @param props.confirmLabel the name of the confirming button
  * @returns the dialog
  */
-export function QuantityDialog({ product, onConfirm, onCancel }: QuantityDialogProps): ReactElement {
-  const [text, setText] = useState('');
-  const [mode, setMode] = useState<EntryMode>(() => rememberedEntryMode(product.id));
+export function QuantityDialog({ product, onConfirm, onCancel, title, initialText = '', confirmLabel = 'Agregar' }: QuantityDialogProps): ReactElement {
+  const [text, setText] = useState(initialText);
+  // A quantity already typed is a quantity, whatever the product was sold by last time.
+  const [mode, setMode] = useState<EntryMode>(() => (initialText === '' ? rememberedEntryMode(product.id) : 'quantity'));
   const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -89,7 +99,7 @@ export function QuantityDialog({ product, onConfirm, onCancel }: QuantityDialogP
 
   return (
     <dialog ref={dialogRef} className="payment quantity" aria-labelledby="quantity-title" closedby="none">
-      <h2 id="quantity-title">¿Cuánto {product.name}?</h2>
+      <h2 id="quantity-title">{title ?? `¿Cuánto ${product.name}?`}</h2>
       <p className="quantity-price">
         {formatUnitPriceE4(product.unitPriceE4)} por {unitLabel(product.unit)}
       </p>
@@ -155,7 +165,7 @@ export function QuantityDialog({ product, onConfirm, onCancel }: QuantityDialogP
           disabled={reading.status !== 'ok' || reading.needsConfirmation}
           onClick={() => reading.status === 'ok' && confirm(reading.quantity.milli)}
         >
-          Agregar <kbd>Enter</kbd>
+          {confirmLabel} <kbd>Enter</kbd>
         </button>
       </div>
     </dialog>

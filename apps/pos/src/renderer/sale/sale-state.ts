@@ -44,6 +44,8 @@ export interface SaleState {
 export type SaleAction =
   | { readonly type: 'add-product'; readonly product: CatalogProduct; readonly quantityMilli?: number }
   | { readonly type: 'change-quantity'; readonly units: 1 | -1 }
+  /** Sets the quantity of the selected line to what the cashier typed (E1-72). */
+  | { readonly type: 'set-quantity'; readonly quantityMilli: number }
   | { readonly type: 'remove-selected' }
   /** Charges the selected line at another price, for this sale only. The price of the catalog puts it back. */
   | { readonly type: 'set-line-price'; readonly unitPriceE4: number }
@@ -87,6 +89,8 @@ export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
       return addProduct(sale, action.product, action.quantityMilli ?? MILLI_PER_UNIT);
     case 'change-quantity':
       return changeSelectedQuantity(sale, action.units);
+    case 'set-quantity':
+      return setSelectedQuantity(sale, action.quantityMilli);
     case 'remove-selected':
       return removeSelected(sale);
     case 'set-line-price':
@@ -151,6 +155,15 @@ function changeSelectedQuantity(sale: SaleState, units: 1 | -1): SaleState {
   const milli = selected.quantity.milli + units * MILLI_PER_UNIT;
   // Going below one unit would be a removal, and that takes its own key so it cannot happen by accident.
   if (milli < MILLI_PER_UNIT) {
+    return sale;
+  }
+  return withLines(sale, selected.product.id, () => replaceLine(sale.lines, selected, milli));
+}
+
+function setSelectedQuantity(sale: SaleState, milli: number): SaleState {
+  const selected = selectedLine(sale);
+  // Zero would be a removal, and that takes its own key so it cannot happen by accident.
+  if (selected === undefined || milli <= 0) {
     return sale;
   }
   return withLines(sale, selected.product.id, () => replaceLine(sale.lines, selected, milli));

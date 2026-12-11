@@ -192,6 +192,8 @@ Since [ADR 0061](../../docs/adr/0061-rediseno-de-la-caja-y-herramientas-del-duen
 | Key | What it does |
 | --- | --- |
 | `F7` | Charges the selected line at another price **for this sale only**. The catalog keeps its price, the line is marked, and the audit log gets `sale.price_override`. The base price changes from the product panel (`F10`, then `F8`) |
+| `12*` | Typed before a scan or a search, adds 12 of the next product instead of one ([ADR 0102](../../docs/adr/0102-varias-piezas-al-agregar-un-producto.md)). A badge «× 12» shows it is waiting; it is used once, and `Esc` drops it. Pieces must be whole; `2.5*` adds 2.5 m of a measured product without asking again |
+| `*` (empty box) or `Shift+F3` | Changes the quantity of the selected line in the quantity dialog, starting from the one it has |
 | `Shift+Delete` | Drops the sale being rung up, after asking. Nothing was charged, so only an audit entry is left |
 | `Shift+F4` | Opens **Ventas**, the completed sales. A past sale is cancelled there as a return of everything that is left, with a reason and the approval of the owner |
 | `Shift+F9` | Opens **Ajustes** (owner only): shortcuts, ticket design with a live sample, and the ticket printer with a test print |

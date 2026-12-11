@@ -86,6 +86,7 @@ const FIXED_SHORTCUTS: readonly { readonly keys: string; readonly action: string
   { keys: 'Enter', action: 'Agregar' },
   { keys: '↑ ↓', action: 'Moverse' },
   { keys: '+ −', action: 'Cantidad' },
+  { keys: '12 *', action: 'Varias piezas' },
   { keys: 'Supr', action: 'Quitar' },
   { keys: 'Esc', action: 'Limpiar' },
 ];
