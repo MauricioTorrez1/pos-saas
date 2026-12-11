@@ -24,11 +24,13 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LinePriceDialog } from './LinePriceDialog';
 import { MiscItemDialog, type MiscItem } from './MiscItemDialog';
 import { QuantityDialog } from './QuantityDialog';
+import { PackagingPicker } from './PackagingPicker';
+import { packagingUnitPriceE4, type ProductPackaging } from '../../shared/packaging';
 import { needsMeasuring } from './quantity-entry';
 import { formatMultiplier, multipliedQuantity, MULTIPLIER_KEY, readMultiplier } from './quantity-multiplier';
 import { formatQuantity } from './format';
 import { SaleLines } from './SaleLines';
-import { EMPTY_SALE, saleReducer, type SaleState } from './sale-state';
+import { EMPTY_SALE, lineKeyOf, saleReducer, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
 import { ScanDetector } from './scan-detector';
 import { SearchResults, resultOptionId, SEARCH_RESULTS_ID } from './SearchResults';
@@ -42,6 +44,8 @@ const CATALOG_CHANGED =
 const CASH_CLOSED = 'La caja está cerrada. Ábrela con su fondo para poder cobrar.';
 const CASH_NOT_OPENED = 'No se puede cobrar: la caja no está abierta (solo administrar). Ábrela con su fondo de caja (F3) para cobrar.';
 const NO_LINE_FOR_QUANTITY = 'Elige primero un producto de la venta: agrégalo o muévete a él con las flechas, y cambia su cantidad.';
+const PACKAGE_PRICE = 'El precio de un paquete se cambia en el panel del producto (F10), en «Presentaciones».';
+const WHOLE_PACKAGES = 'Los paquetes van enteros: escribe cuántos paquetes, por ejemplo 2*.';
 const NO_LINE_FOR_PRICE = 'Elige primero un producto de la venta: agrégalo o muévete a él con las flechas, y cambia su precio para esta venta.';
 const MISC_PRICE = 'El artículo varios ya lleva el precio que escribiste. Quítalo y agrégalo otra vez para cambiarlo.';
 const SAVE_FAILURE = 'No se pudo guardar la venta. No se cobró nada. Intenta de nuevo y, si sigue fallando, reinicia la caja.';
@@ -189,6 +193,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const [multiplierMilli, setMultiplierMilli] = useState<number | null>(null);
   /** The same multiplier, read when a product arrives after an await, so it is never the one of an older render. */
   const multiplier = useRef<number | null>(null);
+  /** A product with packagings waiting for the cashier to say how it is sold (E1-71), with its multiplier. */
+  const [choosingPackaging, setChoosingPackaging] = useState<{ readonly product: CatalogProduct & { readonly packagings: readonly ProductPackaging[] }; readonly multiplierMilli: number | null } | null>(null);
   /** Whether the quantity of the selected line is being changed (E1-72). */
   const [isChangingQuantity, setIsChangingQuantity] = useState(false);
   const [isAddingMisc, setIsAddingMisc] = useState(false);
@@ -271,10 +277,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const search = useProductSearch(posApi, showCatalogFailure);
 
   useEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
 
   const setMultiplier = (milli: number | null): void => {
     multiplier.current = milli;
@@ -310,7 +316,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     if (isSaving.current) {
       return;
     }
-    if (sale.lines.some((line) => line.product.id === sale.selectedProductId)) {
+    if (sale.lines.some((line) => lineKeyOf(line) === sale.selectedLineKey)) {
       setIsChangingQuantity(true);
     } else {
       setNotice(NO_LINE_FOR_QUANTITY);
@@ -329,7 +335,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setNotice(EMPTY_SALE_MESSAGE);
       return;
     }
-    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
+    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || choosingPackaging !== null || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
       return;
     }
     if (!isCashOpen) {
@@ -344,12 +350,17 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       const saveSale = (withSeenPrices: boolean): Promise<SavePendingSaleResult> =>
         posApi.savePendingSale({
           idempotencyKey,
-          lines: sale.lines.map(({ product, quantity, catalogPriceE4 }) =>
+          lines: sale.lines.map(({ product, quantity, catalogPriceE4, packaging }) =>
             isMiscLineId(product.id)
               ? { miscellaneous: { name: product.name, unitPriceE4: product.unitPriceE4 }, quantityMilli: quantity.milli }
               : catalogPriceE4 !== undefined
                 ? { productId: product.id, quantityMilli: quantity.milli, saleUnitPriceE4: product.unitPriceE4 }
-                : { productId: product.id, quantityMilli: quantity.milli, ...(withSeenPrices ? { unitPriceE4: product.unitPriceE4 } : {}) },
+                : {
+                    productId: product.id,
+                    quantityMilli: quantity.milli,
+                    ...(withSeenPrices ? { unitPriceE4: product.unitPriceE4 } : {}),
+                    ...(packaging === undefined ? {} : { packagingId: packaging.id }),
+                  },
           ),
           expectedTotalCents: sale.totals.totalCents,
           ...(hasMisc && ownerPin.current !== undefined ? { ownerPin: ownerPin.current } : {}),
@@ -385,18 +396,20 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     if (isSaving.current) {
       return;
     }
-    const selectedLine = sale.lines.find((line) => line.product.id === sale.selectedProductId);
+    const selectedLine = sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey);
     if (selectedLine === undefined) {
       setNotice(NO_LINE_FOR_PRICE);
     } else if (isMiscLineId(selectedLine.product.id)) {
       setNotice(MISC_PRICE);
+    } else if (selectedLine.packaging !== undefined) {
+      setNotice(PACKAGE_PRICE);
     } else {
       setIsPricingLine(true);
     }
   };
 
   const finishLinePrice = (unitPriceE4: number): void => {
-    const line = sale.lines.find((candidate) => candidate.product.id === sale.selectedProductId);
+    const line = sale.lines.find((candidate) => lineKeyOf(candidate) === sale.selectedLineKey);
     setIsPricingLine(false);
     if (line === undefined) {
       return;
@@ -438,7 +451,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       return;
     }
     const highlighted = search.results[search.highlightedIndex];
-    const selectedLine = sale.lines.find((line) => line.product.id === sale.selectedProductId);
+    const selectedLine = sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey);
     setProductPanel({ product: highlighted ?? (selectedLine !== undefined && !isMiscLineId(selectedLine.product.id) ? selectedLine.product : null) });
   };
 
@@ -536,6 +549,24 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
 
   const addPricedProduct = (product: CatalogProduct, submittedText: string, multiplierForProduct: number | null): void => {
     setNotice(null);
+    const scanned = product.packagings?.find((packaging) => packaging.id === product.scannedPackagingId);
+    if (scanned !== undefined) {
+      // The code of a package adds the package, without asking (E1-71).
+      addPackaging(product, scanned, multiplierForProduct);
+    } else if (product.packagings !== undefined && product.packagings.length > 0) {
+      setChoosingPackaging({ product: { ...product, packagings: product.packagings }, multiplierMilli: multiplierForProduct });
+    } else {
+      addInBaseUnit(product, multiplierForProduct);
+    }
+    // The cashier may already be typing the next product, and that text must stay.
+    if (inputRef.current?.value.trim() === submittedText) {
+      inputRef.current.value = '';
+      detector.reset();
+    }
+    search.clear();
+  };
+
+  const addInBaseUnit = (product: CatalogProduct, multiplierForProduct: number | null): void => {
     if (multiplierForProduct !== null) {
       addMultiplied(product, multiplierForProduct);
     } else if (needsMeasuring(product)) {
@@ -544,12 +575,40 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     } else {
       dispatch({ type: 'add-product', product });
     }
-    // The cashier may already be typing the next product, and that text must stay.
-    if (inputRef.current?.value.trim() === submittedText) {
-      inputRef.current.value = '';
-      detector.reset();
+  };
+
+  /**
+   * Adds whole packages of a product: the line stays in the base unit, at the price per unit of the package (E1-71).
+   *
+   * @param product the product, at the price its line is charged at
+   * @param packaging the package chosen or scanned
+   * @param multiplierForProduct how many packages, typed before `*`, or null for one
+   */
+  const addPackaging = (product: CatalogProduct, packaging: ProductPackaging, multiplierForProduct: number | null): void => {
+    const countMilli = multiplierForProduct ?? 1000;
+    if (countMilli % 1000 !== 0) {
+      setNotice(WHOLE_PACKAGES);
+      return;
     }
-    search.clear();
+    dispatch({
+      type: 'add-product',
+      product: { ...product, unitPriceE4: packagingUnitPriceE4(packaging, product.unit, product.unitPriceE4) },
+      quantityMilli: (countMilli / 1000) * packaging.unitsMilli,
+      packaging: { id: packaging.id, name: packaging.name, unitsMilli: packaging.unitsMilli, hasOwnPrice: packaging.packagePriceCents !== null },
+    });
+  };
+
+  const choosePackaging = (packaging: ProductPackaging | null): void => {
+    if (choosingPackaging === null) {
+      return;
+    }
+    const { product, multiplierMilli: chosenMultiplier } = choosingPackaging;
+    setChoosingPackaging(null);
+    if (packaging === null) {
+      addInBaseUnit(product, chosenMultiplier);
+    } else {
+      addPackaging(product, packaging, chosenMultiplier);
+    }
   };
 
   const submitLookup = async (text: string, fromScanner: boolean): Promise<void> => {
@@ -799,7 +858,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     addProduct(product, inputRef.current?.value.trim() ?? '');
   };
 
-  const handleSelectLine = useCallback((productId: string) => dispatch({ type: 'select', productId }), []);
+  const handleSelectLine = useCallback((lineKey: string) => dispatch({ type: 'select', lineKey }), []);
 
   const isListOpen = search.results.length > 0;
   const message = notice ?? sale.problem;
@@ -879,14 +938,14 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
                 Quitar cliente
               </button>
             )}
-            {customer !== null && layawaysApi !== undefined && sale.lines.length > 0 && !sale.lines.some((line) => isMiscLineId(line.product.id)) && (
+            {customer !== null && layawaysApi !== undefined && sale.lines.length > 0 && !sale.lines.some((line) => isMiscLineId(line.product.id) || line.packaging !== undefined) && (
               <button type="button" className="button" tabIndex={-1} onClick={() => setIsSettingAside(true)}>
                 Apartar
               </button>
             )}
           </p>
         )}
-        <SaleLines lines={sale.lines} selectedProductId={sale.selectedProductId} onSelect={handleSelectLine} />
+        <SaleLines lines={sale.lines} selectedLineKey={sale.selectedLineKey} onSelect={handleSelectLine} />
       </section>
       <SaleSummary lineCount={sale.lines.length} totals={sale.totals} />
       {isPickingCustomer && customersApi !== undefined && user !== undefined && (
@@ -924,9 +983,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         />
       )}
       {isAddingMisc && <MiscItemDialog isOwner={isOwner} onAdd={addMiscItem} onCancel={() => setIsAddingMisc(false)} />}
-      {isPricingLine && sale.lines.some((line) => line.product.id === sale.selectedProductId) && (
+      {isPricingLine && sale.lines.some((line) => lineKeyOf(line) === sale.selectedLineKey) && (
         <LinePriceDialog
-          line={sale.lines.find((line) => line.product.id === sale.selectedProductId)!}
+          line={sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey)!}
           onConfirm={finishLinePrice}
           onCancel={() => setIsPricingLine(false)}
         />
@@ -975,8 +1034,16 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           }}
         />
       )}
-      {isChangingQuantity && sale.lines.some((line) => line.product.id === sale.selectedProductId) && (
-        <LineQuantityDialog line={sale.lines.find((line) => line.product.id === sale.selectedProductId)!} onConfirm={finishLineQuantity} onCancel={() => setIsChangingQuantity(false)} />
+      {choosingPackaging !== null && (
+        <PackagingPicker
+          product={choosingPackaging.product}
+          multiplierText={choosingPackaging.multiplierMilli === null ? null : formatMultiplier(choosingPackaging.multiplierMilli)}
+          onChoose={choosePackaging}
+          onCancel={() => setChoosingPackaging(null)}
+        />
+      )}
+      {isChangingQuantity && sale.lines.some((line) => lineKeyOf(line) === sale.selectedLineKey) && (
+        <LineQuantityDialog line={sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey)!} onConfirm={finishLineQuantity} onCancel={() => setIsChangingQuantity(false)} />
       )}
       {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} customerName={customer?.name ?? null} {...(clubApi === undefined ? {} : { clubApi })} />}
     </main>
@@ -992,6 +1059,21 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
  * @returns the dialog
  */
 function LineQuantityDialog({ line, onConfirm, onCancel }: { readonly line: SaleState['lines'][number]; readonly onConfirm: (quantityMilli: number) => void; readonly onCancel: () => void }): ReactElement {
+  const { packaging } = line;
+  if (packaging !== undefined) {
+    // A line of a package is counted in packages, each priced at what one package is charged (E1-71).
+    const packages = line.quantity.milli / packaging.unitsMilli;
+    return (
+      <QuantityDialog
+        product={{ ...line.product, unit: 'piece', unitPriceE4: Math.round(line.totals.totalCents / packages) * 100 }}
+        title={`Paquetes de ${line.product.name}: ${packaging.name}`}
+        initialText={String(packages)}
+        confirmLabel="Cambiar"
+        onConfirm={(packagesMilli) => onConfirm((packagesMilli / 1000) * packaging.unitsMilli)}
+        onCancel={onCancel}
+      />
+    );
+  }
   return (
     <QuantityDialog
       product={line.product}

@@ -40,7 +40,7 @@ describe('saleReducer', () => {
 
     expect(sale.lines).toHaveLength(1);
     expect(sale.lines[0]!.quantity).toEqual({ milli: 1000, unit: 'piece' });
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
     expect(sale.totals.totalCents).toBe(11600);
   });
 
@@ -49,7 +49,7 @@ describe('saleReducer', () => {
 
     expect(sale.lines.map((line) => line.product.id)).toEqual(['hammer', 'cable']);
     expect(sale.lines[0]!.quantity.milli).toBe(2000);
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
     expect(sale.totals.totalCents).toBe(23200 + 1250);
   });
 
@@ -87,24 +87,24 @@ describe('saleReducer', () => {
   });
 
   it('removes the selected line and selects the one that takes its place', () => {
-    const sale = apply(add(HAMMER), add(CABLE), add(SEEDS), { type: 'select', productId: 'cable' }, { type: 'remove-selected' });
+    const sale = apply(add(HAMMER), add(CABLE), add(SEEDS), { type: 'select', lineKey: 'cable' }, { type: 'remove-selected' });
 
     expect(sale.lines.map((line) => line.product.id)).toEqual(['hammer', 'seeds']);
-    expect(sale.selectedProductId).toBe('seeds');
+    expect(sale.selectedLineKey).toBe('seeds');
     expect(sale.totals.totalCents).toBe(11600 + 8500);
   });
 
   it('selects the previous line after removing the last one', () => {
     const sale = apply(add(HAMMER), add(CABLE), { type: 'remove-selected' });
 
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
   });
 
   it('is back at zero after removing the only line', () => {
     const sale = apply(add(HAMMER), { type: 'remove-selected' });
 
     expect(sale.lines).toEqual([]);
-    expect(sale.selectedProductId).toBeNull();
+    expect(sale.selectedLineKey).toBeNull();
     expect(sale.totals.totalCents).toBe(0);
   });
 
@@ -117,9 +117,9 @@ describe('saleReducer', () => {
 
     const atFirst = saleReducer(atLast, { type: 'move-selection', offset: -1 });
 
-    expect(atFirst.selectedProductId).toBe('hammer');
-    expect(saleReducer(atFirst, { type: 'move-selection', offset: -1 }).selectedProductId).toBe('hammer');
-    expect(saleReducer(atLast, { type: 'move-selection', offset: 1 }).selectedProductId).toBe('cable');
+    expect(atFirst.selectedLineKey).toBe('hammer');
+    expect(saleReducer(atFirst, { type: 'move-selection', offset: -1 }).selectedLineKey).toBe('hammer');
+    expect(saleReducer(atLast, { type: 'move-selection', offset: 1 }).selectedLineKey).toBe('cable');
   });
 
   it('leaves an empty sale alone when asked to move the selection', () => {
@@ -157,11 +157,11 @@ describe('loading a quote (F2-07)', () => {
       ['cable', 3500, CABLE.unitPriceE4, undefined],
     ]);
     expect(sale.totals.totalCents).toBe(20_000 + 4_375);
-    expect(sale.selectedProductId).toBe('hammer');
+    expect(sale.selectedLineKey).toBe('hammer');
   });
 
   it('sets the quantity of the selected line to what was typed (E1-72)', () => {
-    const sale = apply(add(HAMMER), add(CABLE), { type: 'select', productId: 'hammer' }, { type: 'set-quantity', quantityMilli: 12_000 });
+    const sale = apply(add(HAMMER), add(CABLE), { type: 'select', lineKey: 'hammer' }, { type: 'set-quantity', quantityMilli: 12_000 });
 
     expect(sale.lines[0]!.quantity).toEqual({ milli: 12_000, unit: 'piece' });
     expect(sale.lines[0]!.totals.totalCents).toBe(139_200);

@@ -2,12 +2,13 @@ import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { memo, useEffect, useRef, type ReactElement } from 'react';
 
 import { formatQuantity } from './format';
-import type { SaleLine } from './sale-state';
+import { packagingCountLabel } from '../../shared/packaging';
+import { lineKeyOf, type SaleLine } from './sale-state';
 
 interface SaleLineRowProps {
   readonly line: SaleLine;
   readonly isSelected: boolean;
-  readonly onSelect: (productId: string) => void;
+  readonly onSelect: (lineKey: string) => void;
 }
 
 /** Memoized because the lines that did not change keep their identity: adding a product redraws one row, not all. */
@@ -21,9 +22,17 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
   }, [isSelected]);
 
   return (
-    <tr ref={rowRef} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(line.product.id)}>
+    <tr ref={rowRef} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(lineKeyOf(line))}>
       <td className="line-name">{line.product.name}</td>
-      <td className="line-number">{formatQuantity(line.quantity)}</td>
+      <td className="line-number">
+        {line.packaging === undefined ? (
+          formatQuantity(line.quantity)
+        ) : (
+          <>
+            {packagingCountLabel(line.packaging, line.quantity.milli)} <small className="line-packaging-units">({formatQuantity(line.quantity)})</small>
+          </>
+        )}
+      </td>
       <td className="line-number">
         {formatUnitPriceE4(line.product.unitPriceE4)}
         {line.catalogPriceE4 !== undefined && (
@@ -44,19 +53,19 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
 
 interface SaleLinesProps {
   readonly lines: readonly SaleLine[];
-  readonly selectedProductId: string | null;
-  readonly onSelect: (productId: string) => void;
+  readonly selectedLineKey: string | null;
+  readonly onSelect: (lineKey: string) => void;
 }
 
 /**
  * The products of the sale.
  *
  * @param props.lines the lines, in the order they were added
- * @param props.selectedProductId the line that the keys act on
+ * @param props.selectedLineKey the line that the keys act on
  * @param props.onSelect called when a line is clicked
  * @returns the table, or an invitation to start when the sale is empty
  */
-export function SaleLines({ lines, selectedProductId, onSelect }: SaleLinesProps): ReactElement {
+export function SaleLines({ lines, selectedLineKey, onSelect }: SaleLinesProps): ReactElement {
   if (lines.length === 0) {
     return (
       <div className="sale-empty">
@@ -84,7 +93,7 @@ export function SaleLines({ lines, selectedProductId, onSelect }: SaleLinesProps
         </thead>
         <tbody>
           {lines.map((line) => (
-            <SaleLineRow key={line.product.id} line={line} isSelected={line.product.id === selectedProductId} onSelect={onSelect} />
+            <SaleLineRow key={lineKeyOf(line)} line={line} isSelected={lineKeyOf(line) === selectedLineKey} onSelect={onSelect} />
           ))}
         </tbody>
       </table>
