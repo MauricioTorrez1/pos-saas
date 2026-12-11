@@ -132,6 +132,18 @@ test('adds a scanned product and shows its totals', async ({ page }) => {
   await expect(lookupBox(page)).toHaveValue('');
 });
 
+test('adds 12 pieces when the cashier types 12* before the scan (E1-72)', async ({ page }) => {
+  await page.keyboard.type('12*');
+  await expect(page.getByRole('status', { name: 'Cantidad del siguiente producto' })).toHaveText('× 12');
+  await expect(lookupBox(page)).toHaveValue('');
+
+  await scan(page, HAMMER_CODE);
+
+  await expect(saleRows(page)).toHaveText(['Martillo uña curva 16 oz12 pza$116.00$1,392.00']);
+  await expect(total(page)).toHaveText('$1,392.00');
+  await expect(page.getByRole('status', { name: 'Cantidad del siguiente producto' })).toHaveCount(0);
+});
+
 test('adds one more unit when the same product is scanned again', async ({ page }) => {
   await scan(page, HAMMER_CODE);
   await expect(total(page)).toHaveText('$116.00');
