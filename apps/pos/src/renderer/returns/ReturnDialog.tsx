@@ -24,6 +24,8 @@ interface ReturnDialogProps {
   /** Called after a return was recorded, so the cash of the register is read again. */
   readonly onReturned: () => void;
   readonly onClose: () => void;
+  /** The folio to look up as the dialog opens, such as the one chosen in «Ventas del día» (E1-68). */
+  readonly initialFolio?: string;
 }
 
 /**
@@ -35,9 +37,10 @@ interface ReturnDialogProps {
  * @param props.user who is signed in
  * @param props.onReturned called after a return was recorded
  * @param props.onClose called when the dialog is done
+ * @param props.initialFolio the folio to look up as the dialog opens
  * @returns the dialog
  */
-export function ReturnDialog({ posApi, user, onReturned, onClose }: ReturnDialogProps): ReactElement {
+export function ReturnDialog({ posApi, user, onReturned, onClose, initialFolio = '' }: ReturnDialogProps): ReactElement {
   const [sale, setSale] = useState<ReturnableSale | null>(null);
   const [done, setDone] = useState<Extract<ReturnResult, { status: 'returned' }> | null>(null);
 
@@ -46,7 +49,7 @@ export function ReturnDialog({ posApi, user, onReturned, onClose }: ReturnDialog
       {done !== null ? (
         <DoneView result={done} onDone={onClose} />
       ) : sale === null ? (
-        <FindView posApi={posApi} onFound={setSale} onClose={onClose} />
+        <FindView posApi={posApi} onFound={setSale} onClose={onClose} initialFolio={initialFolio} />
       ) : (
         <SelectView
           posApi={posApi}
@@ -63,8 +66,18 @@ export function ReturnDialog({ posApi, user, onReturned, onClose }: ReturnDialog
   );
 }
 
-function FindView({ posApi, onFound, onClose }: { readonly posApi: PosApi; readonly onFound: (sale: ReturnableSale) => void; readonly onClose: () => void }): ReactElement {
-  const [folio, setFolio] = useState('');
+function FindView({
+  posApi,
+  onFound,
+  onClose,
+  initialFolio,
+}: {
+  readonly posApi: PosApi;
+  readonly onFound: (sale: ReturnableSale) => void;
+  readonly onClose: () => void;
+  readonly initialFolio: string;
+}): ReactElement {
+  const [folio, setFolio] = useState(initialFolio);
   const { isBusy, message, setMessage, run } = useAction();
 
   const find = (): void => {

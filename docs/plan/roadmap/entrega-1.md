@@ -726,6 +726,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar si una lista venía con IVA en lugar de solo el costo ya convertido? (2) ¿Cómo comparas precios con IVA de productos con tasas distintas sin usar números de punto flotante?
 
+### E1-68 · «Resumen» resta las ventas canceladas y lista las ventas del día con su ticket
+- **Objetivo:** al cancelar una venta cobrada, su monto deja de contar en todo «Resumen» (F11): ventas, tickets, promedio, más vendidos, formas de pago, cajeros, horas, margen, estado de resultados y exportaciones; y la pestaña «Ventas del día» muestra cada venta del día (o de la caja abierta) con su ticket, cajero, cliente, forma de pago, artículos, total y estado, con totales por forma de pago que cuadran con el corte.
+- **Conceptos:** [Una regla en un solo lugar], [Subconsulta correlacionada], [Periodo cerrado contra periodo abierto], [Conciliación con el corte], [Filtros del lado del cliente]
+- **Claude / tú:** Claude escribe la regla compartida en SQL, la arregla en el resumen, el estado de resultados y el reporte diario, el servicio y la pestaña «Ventas del día» con acciones y exportación, y las pruebas. Tú cancelas una venta en la tienda y revisas que F11 la reste y que «Ventas del día» cuadre con tu corte.
+- **Pruebas:** Vitest que reproduce el error (resumen, turno, estado de resultados, reporte diario, cancelación en otro día, devolución parcial), de la lista (canceladas marcadas, totales por forma de pago, crédito, día atrasado, permisos) y de que el neto de la caja abierta es igual a lo esperado del corte; de la pantalla (lista, filtros, detalle, reimprimir, cancelar y devolver, F3); Playwright de vender dos, cancelar una y ver en F11 el monto de una y las dos ventas con la cancelada marcada.
+- **Criterios:** ADR 0100; sin migración local ni cambios de contrato; dinero en enteros; la venta cancelada nunca se borra y sigue a la vista.
+- **Depende de:** E1-48, E1-50, E1-56 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué una venta cancelada al día siguiente sigue contando en el día en que se cobró? (2) ¿Cómo garantizas que el resumen, el estado de resultados y la lista del día cuenten lo mismo?
+
 ### E1-69 · Ticket del corte de caja con todos sus datos
 - **Objetivo:** al hacer el corte la caja imprime en la impresora de tickets, con el diseño del dueño, un ticket con el conteo billete por billete, el efectivo por origen (fondo, ventas, abonos, apartados, entradas, retiros, proveedores, gastos y devoluciones), esperado, contado y sobrante o faltante, tarjeta y transferencias, ventas por forma de pago, ventas brutas y netas con y sin IVA, devoluciones y cancelaciones, cambios de precio, indicadores, más vendidos, costo, utilidad y margen, y renglones para firmar; también se reimprime desde «Cortes anteriores» y se ve o se guarda en PDF sin impresora.
 - **Conceptos:** [Una sola fuente de cifras], [Alcance de una consulta reutilizable], [Vista según el rol en el servidor], [Reimpresión desde la bitácora], [Diseño de texto a ancho fijo], [Pruebas de instantánea]

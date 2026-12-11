@@ -22,8 +22,10 @@ export interface SeededSale {
   readonly pay?: readonly ('cash' | 'card' | 'transfer' | 'card_manual' | 'account')[];
   /** The customer of the sale, which a sale on credit needs (F2-09). */
   readonly customerId?: string;
-  /** The past day a backdated capture puts the sale on (E1-60); its moment is then `at`. */
+  /** The past day a backdated capture puts the sale on (E1-60); its moment is `businessAt`, or else `at`. */
   readonly businessDay?: string;
+  /** The moment a backdated sale counts on, when it was captured later than its past day (at `at`). */
+  readonly businessAt?: string;
 }
 
 export interface SeededSaleResult {
@@ -81,6 +83,25 @@ export class DashboardFixture {
     this.#store
       .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, unit_cost_e6, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(uuidV7(), this.#tenantId, productId, type, milli, unitCostE6 ?? null, 'fixture', uuidV7(), new Date().toISOString());
+  }
+
+  /**
+   * Adds a customer, who can buy on credit up to the limit.
+   *
+   * @param name the name
+   * @param creditLimitCents how much they may owe
+   * @returns its id
+   */
+  customer(name: string, creditLimitCents = 1_000_000): string {
+    const id = uuidV7();
+    const moment = new Date().toISOString();
+    this.#store
+      .prepare(
+        `INSERT INTO customer (id, tenant_id, name, search_text, privacy_notice_version, privacy_accepted_at, privacy_recorded_by, revision, created_at, updated_at, credit_limit_cents)
+         VALUES (?, ?, ?, ?, 1, ?, 'fixture', 1, ?, ?, ?)`,
+      )
+      .run(id, this.#tenantId, name, name.toLowerCase(), moment, moment, moment, creditLimitCents);
+    return id;
   }
 
   /**
@@ -196,6 +217,46 @@ export class DashboardFixture {
       connection
         .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(uuidV7(), this.#tenantId, line.productId, 'return', milli, 'return_line', returnId, at);
+      connection
+        .prepare('INSERT INTO refund_payment (id, tenant_id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(uuidV7(), this.#tenantId, returnId, 'cash', refundCents, null);
+    });
+  }
+
+  /**
+   * Cancels a charged sale the way «Ventas» does (ADR 0061): one return of every line, whole, with the money given back
+   * by the way it came in. The sale stays completed and is never erased.
+   *
+   * @param sale the sale that came from `sale`
+   * @param at when it was cancelled
+   * @param method how the money went back
+   * @param sessionId the cash session of the cancellation; the open one by default
+   */
+  cancelCharged(sale: SeededSaleResult, at: string, method: 'cash' | 'card' | 'transfer' = 'cash', sessionId?: string): void {
+    const returnId = uuidV7();
+    const lines = this.#store.prepare('SELECT id, product_id AS productId, quantity_milli AS milli, line_total_cents AS total FROM sale_line WHERE sale_id = ?').all(sale.saleId) as unknown as {
+      id: string;
+      productId: string;
+      milli: number;
+      total: number;
+    }[];
+    this.#store.transaction((connection) => {
+      connection
+        .prepare('INSERT INTO sale_return (id, tenant_id, sale_id, cash_session_id, requested_by, authorized_by, reason, total_cents, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(returnId, this.#tenantId, sale.saleId, sessionId ?? this.openSession(), 'fixture', 'fixture', 'Cancelación de venta: prueba', sale.totalCents, at);
+      for (const line of lines) {
+        connection
+          .prepare('INSERT INTO sale_return_line (id, tenant_id, return_id, sale_line_id, quantity_milli, refund_cents) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(uuidV7(), this.#tenantId, returnId, line.id, line.milli, line.total);
+        if (line.productId !== MISC_PRODUCT_ID) {
+          connection
+            .prepare('INSERT INTO stock_movement (id, tenant_id, product_id, type, quantity_milli, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(uuidV7(), this.#tenantId, line.productId, 'return', line.milli, 'return_line', returnId, at);
+        }
+      }
+      connection
+        .prepare('INSERT INTO refund_payment (id, tenant_id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(uuidV7(), this.#tenantId, returnId, method, sale.totalCents, method === 'cash' ? null : 'REF-1');
     });
   }
 
@@ -233,7 +294,7 @@ export class DashboardFixture {
         .prepare(
           'INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at, cash_session_id, cashier_id, customer_id, business_day, business_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier', sale.customerId ?? null, sale.businessDay ?? null, sale.businessDay === undefined ? null : sale.at);
+        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier', sale.customerId ?? null, sale.businessDay ?? null, sale.businessDay === undefined ? null : (sale.businessAt ?? sale.at));
       for (const [index, line] of sale.lines.entries()) {
         const product = this.#productOf(line.productId);
         const price = line.priceE4 ?? product.price;

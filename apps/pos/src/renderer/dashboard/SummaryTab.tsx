@@ -231,7 +231,7 @@ export function SummaryTab({ summary }: { readonly summary: DashboardSummary }):
             )}
           </Group>
         )}
-        <Group id="group-returns" title="Devoluciones y cancelaciones" lead="Lo que regresó a la tienda y las ventas que no se cobraron.">
+        <Group id="group-returns" title="Devoluciones y cancelaciones" lead="Lo que regresó a la tienda, las ventas canceladas (ya no cuentan arriba) y los cobros que no se terminaron.">
           <dl className="kpi-grid">
             <Kpi
               label="Devoluciones"
@@ -239,7 +239,12 @@ export function SummaryTab({ summary }: { readonly summary: DashboardSummary }):
               detail={`${totals.returnsCount} devolución(es)`}
               compare={compareOf(before, totals.returnsCents, before?.returnsCents ?? null, money)}
             />
-            <Kpi label="Cancelaciones" value={String(summary.cancellations.count)} detail={money(summary.cancellations.totalCents)} />
+            <Kpi
+              label="Ventas canceladas"
+              value={String(summary.cancelledSales.count)}
+              detail={`${money(summary.cancelledSales.totalCents)} · ya restadas de las ventas`}
+            />
+            <Kpi label="Cobros no terminados" value={String(summary.cancellations.count)} detail={money(summary.cancellations.totalCents)} />
             <Kpi label="Descuentos" value="No aplica" detail="La caja todavía no maneja descuentos" />
           </dl>
         </Group>

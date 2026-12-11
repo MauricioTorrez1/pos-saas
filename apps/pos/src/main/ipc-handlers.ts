@@ -47,6 +47,8 @@ import type { ExpenseBook } from './expenses/expense-book';
 import { registerExpenseHandlers } from './expenses/expenses-ipc';
 import { parseBusinessReportRequest, parseDashboardRequest, parseExportFormat, parseStatementRequest } from './reports/dashboard-request';
 import type { DashboardExporter } from './reports/dashboard-exporter';
+import { registerDaySalesHandlers, type DaySalesExporter } from './reports/day-sales-ipc';
+import type { DaySalesService } from './reports/day-sales-service';
 import type { ReportExporter } from './business-report/report-exporter';
 import type { DashboardService } from './reports/dashboard-service';
 import { requireDayText } from './reports/report-request';
@@ -85,6 +87,8 @@ export interface IpcServices {
   readonly reports: ReportService;
   readonly dashboard: DashboardService;
   readonly dashboardExporter: DashboardExporter;
+  /** «Ventas del día» of «Resumen» and its files (E1-68). */
+  readonly daySales: { readonly service: DaySalesService; readonly exporter: DaySalesExporter };
   readonly catalog: ProductCatalog;
   readonly prices: PriceChangeService;
   readonly products: ProductService;
@@ -143,7 +147,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -230,6 +234,7 @@ export function registerIpcHandlers(
   // A cashier may ask with the PIN of an owner; the exporter writes down every refusal and every file.
   answerSignedIn(DASHBOARD_CHANNELS.exportBusinessReport, (request, user): Promise<ExportResult> => reportExporter.export(parseBusinessReportRequest(request), user));
   registerExpenseHandlers(answerSignedIn, expenses);
+  registerDaySalesHandlers(answerSignedIn, daySales.service, daySales.exporter);
 
   answerOwner(IPC_CHANNELS.importCatalog, (): Promise<ImportOutcome> => admin.importCatalog());
   answerOwner(IPC_CHANNELS.getBackupStatus, (): BackupStatus => admin.backupStatus());
