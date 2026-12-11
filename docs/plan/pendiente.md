@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 66 de 66 tareas hechas
+✅ 67 de 67 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -106,6 +106,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-65 · Comparador de proveedores con IVA y más gráfico** (5 h) _(En revisión)_: «Comparar precios» muestra cada costo con IVA y, debajo, sin IVA a la tasa de cada producto; arriba dice cuánto se ahorra y qué proveedor es el más barato, cada producto es una gráfica de barras con el más barato en verde, y se filtra por ahorro, proveedor o «solo donde conviene cambiar».
 - ✅ **E1-66 · Vincular un producto nuevo con la lista del proveedor** (3 h) _(En revisión)_: al dar de alta un producto cuyo código está en una lista ya importada, la caja pregunta «¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo con IVA y deja el producto ligado a ese proveedor con su código.
 - ✅ **E1-67 · Avisos compactos y menú principal ordenado** (3 h) _(En revisión)_: los avisos son una línea delgada con «ver más» (los críticos no se cierran) y ya no empujan la venta; la barra superior va en una fila con menús Venta, Clientes, Inventario, Caja, Dueño y Salir, cada opción con su tecla, y Clientes, Apartados y Por cobrar ganan `Mayús F5`, `F6` y `F7`.
+- ✅ **E1-69 · Ticket del corte de caja con todos sus datos** (4 h) _(En revisión)_: al hacer el corte imprime (o pregunta) un ticket con el conteo billete por billete, el efectivo por origen contra lo contado, ventas brutas y netas con y sin IVA, cancelaciones y cambios de precio, indicadores, costo, utilidad y margen (solo el dueño, salvo permiso) y los más vendidos; vista previa, PDF y reimpresión desde «Cortes anteriores».
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -224,4 +225,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 107 de 173 tareas hechas (461 h de 774 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 108 de 174 tareas hechas (465 h de 778 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
