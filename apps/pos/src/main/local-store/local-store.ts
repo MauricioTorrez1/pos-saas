@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
 import { MIGRATIONS, type Migration } from './migrations';
+import { backUpBeforeMigrating } from './pre-migration-backup';
 import { retryWhileSharedMemoryBusy } from './shared-memory-retry';
 
 /** How long a write waits for another connection, such as a backup, before it fails. */
@@ -49,6 +50,8 @@ export interface LocalStoreOptions {
   readonly appVersion: string;
   /** Schema changes to apply. Only tests pass another list. */
   readonly migrations?: readonly Migration[];
+  /** The clock that names the copy kept before migrating, so a test can fix it. */
+  readonly now?: () => Date;
 }
 
 /**
@@ -67,17 +70,20 @@ export class LocalStore {
    *
    * @param options where the file lives and which version of the app is opening it
    * @returns the open store, which the caller must close
-   * @throws MigrationFailedError if a migration fails. Earlier migrations stay applied.
+   * @throws MigrationFailedError if a migration fails. Earlier migrations stay applied, and the copy made before the first
+   * one is still beside the file.
+   * @throws PreMigrationBackupError if the copy of an existing database cannot be written, so nothing is migrated
    * @throws SchemaNewerThanAppError if a newer version of the app already updated the file
    * @throws WalUnavailableError if SQLite cannot use WAL on this file
    */
-  static open({ path, appVersion, migrations = MIGRATIONS }: LocalStoreOptions): LocalStore {
+  static open({ path, appVersion, migrations = MIGRATIONS, now = () => new Date() }: LocalStoreOptions): LocalStore {
     assertConsecutiveVersions(migrations);
     mkdirSync(dirname(path), { recursive: true });
     return retryWhileSharedMemoryBusy(() => {
       const connection = new DatabaseSync(path, { enableForeignKeyConstraints: true, timeout: BUSY_TIMEOUT_MS });
       try {
         configureForDurability(connection);
+        backUpBeforeMigrating(connection, { databasePath: path, latestVersion: migrations.length, appVersion, now: now() });
         applyPendingMigrations(connection, migrations, appVersion);
         return new LocalStore(connection);
       } catch (error) {

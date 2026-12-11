@@ -1,10 +1,9 @@
 import type { StatementSync } from 'node:sqlite';
 
 import {
-  DEFAULT_KEYMAP,
   DEFAULT_TICKET_DESIGN,
-  isKeymap,
   isTicketDesign,
+  keymapFromSaved,
   normalizePrinterShare,
   type Keymap,
   type TicketDesign,
@@ -43,19 +42,13 @@ export class ToolsStore {
   }
 
   /**
-   * Reads the keys. A saved keymap from an older version lacks the actions added since, and those take their default
-   * key; if that makes two actions share a key, the whole keymap goes back to the defaults.
+   * Reads the keys. A saved keymap from an older version lacks the actions added since: those take their default key, or a
+   * spare one when the owner already uses it, so an update never resets the keys the owner chose.
    *
    * @returns the keys of the register
    */
   keymap(): Keymap {
-    const saved = this.#readJson(KEYMAP_SETTING);
-    if (typeof saved !== 'object' || saved === null) {
-      return DEFAULT_KEYMAP;
-    }
-    const known = Object.fromEntries(Object.entries(saved).filter(([action]) => action in DEFAULT_KEYMAP));
-    const merged = { ...DEFAULT_KEYMAP, ...known };
-    return isKeymap(merged) ? merged : DEFAULT_KEYMAP;
+    return keymapFromSaved(this.#readJson(KEYMAP_SETTING));
   }
 
   /** @param keymap the keys to keep, already checked */
