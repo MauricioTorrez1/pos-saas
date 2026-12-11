@@ -15,6 +15,7 @@ import { StockStore } from './inventory/stock-store';
 import { AuthService } from './auth/auth-service';
 import { CashService } from './cash/cash-service';
 import { CaptureDays } from './cash/capture-days';
+import { SaleDayMoves } from './tools/sale-day-move';
 import { CashSessionStore } from './cash/cash-session-store';
 import { CutReportReader } from './cash/cut-report-reader';
 import { CutTicketPrintLog } from './cash/cut-ticket-ipc';
@@ -301,6 +302,13 @@ async function start(): Promise<void> {
     tools: {
       store: tools,
       history: new SalesHistory(store, LOCAL_TENANT_ID, catalog),
+      moves: new SaleDayMoves(
+        store,
+        LOCAL_TENANT_ID,
+        new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+        new AuditLog(store, LOCAL_TENANT_ID),
+        new CaptureDays(store, LOCAL_TENANT_ID),
+      ),
       printer,
       audit: new AuditLog(store, LOCAL_TENANT_ID),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,

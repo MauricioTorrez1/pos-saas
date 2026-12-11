@@ -308,11 +308,21 @@ describe('the printer set from the settings', () => {
 describe('the handlers of the settings', () => {
   type Handler = (argument: unknown, user: UserSummary) => unknown;
 
+  const moveRequests: unknown[] = [];
+  const moves = {
+    options: (saleId: string) => ({ status: 'not_found' as const, saleId }),
+    move: (request: unknown) => {
+      moveRequests.push(request);
+      return { status: 'not_found' as const };
+    },
+  };
+
   function handlers(): Map<string, Handler> {
     const registered = new Map<string, Handler>();
     registerToolsHandlers((channel, respond) => registered.set(channel, respond as Handler), (message) => new Error(message), {
       store: tools,
       history: new SalesHistory(store, TENANT),
+      moves,
       printer: new SwitchablePrinter(() => tools.printerShare(), new RecordingPrinter()),
       audit: new AuditLog(store, TENANT),
       businessName: () => 'Tlapalería Torres',
@@ -355,5 +365,24 @@ describe('the handlers of the settings', () => {
       { user_id: cashier.id, action: 'sale.dropped_before_payment', detail: '3 lines, 45000 cents, dropped before it was charged' },
     ]);
     expect(() => registered.get(TOOLS_CHANNELS.recordSaleCancelled)!({ lineCount: 0, totalCents: 1 }, cashier)).toThrow(TypeError);
+  });
+
+  it('checks a move of a sale to another day before it reaches the register (E1-74)', () => {
+    const registered = handlers();
+    const saleId = '01936b2e-7c4a-7000-8000-000000000001';
+    const move = registered.get(TOOLS_CHANNELS.moveSaleDay)!;
+
+    move({ saleId, toDay: '2026-11-11', reason: 'Era de hoy', ownerPin: '4321' }, cashier);
+
+    expect(moveRequests.at(-1)).toEqual({ saleId, toDay: '2026-11-11', reason: 'Era de hoy', ownerPin: '4321' });
+    expect(() => registered.get(TOOLS_CHANNELS.saleDayMoveOptions)!('not-an-id', owner)).toThrow(TypeError);
+    for (const bad of [
+      { saleId: 'x', toDay: '2026-11-11', reason: 'a' },
+      { saleId, toDay: '11/11/2026', reason: 'a' },
+      { saleId, toDay: '2026-11-11', reason: 'a'.repeat(201) },
+      { saleId, toDay: '2026-11-11', reason: 'a', ownerPin: 7 },
+    ]) {
+      expect(() => move(bad, owner)).toThrow(TypeError);
+    }
   });
 });

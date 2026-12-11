@@ -7,6 +7,7 @@ import type { SaleSummary, ToolsApi } from '../../shared/register-tools';
 import type { ReturnResult } from '../../shared/returns-api';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
+import { MoveSaleDayPanel } from './MoveSaleDayPanel';
 
 const MOMENT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 const MAX_REASON_LENGTH = 200;
@@ -64,7 +65,7 @@ function describeRefusal(result: Exclude<ReturnResult, { status: 'returned' }>):
  * The completed sales, the newest first. From here a past sale is cancelled whole: everything that was sold goes back
  * to the shelf and the money goes back the way it came, as a return of every line (ADR 0025), with the reason and the
  * approval of the owner in the audit log. A cancelled sale is never erased. Its ticket is printed from here too, and a
- * sale recorded without one says so (ADR 0075).
+ * sale recorded without one says so (ADR 0075). A sale rung up on the wrong day moves to another day from here too (E1-74).
  *
  * @param props.posApi bridge to the main process
  * @param props.toolsApi bridge for the list of sales
@@ -78,6 +79,7 @@ export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onC
   const [search, setSearch] = useState(initialSearch);
   const [sales, setSales] = useState<readonly SaleSummary[] | null>(null);
   const [chosen, setChosen] = useState<SaleSummary | null>(null);
+  const [moving, setMoving] = useState<SaleSummary | null>(null);
   const [reason, setReason] = useState('');
   const [pin, setPin] = useState('');
   const [done, setDone] = useState<string | null>(null);
@@ -157,9 +159,28 @@ export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onC
     });
   };
 
+  const startMove = (sale: SaleSummary): void => {
+    setMoving(sale);
+    setMessage(null);
+    setDone(null);
+  };
+
+  const finishMove = (text: string): void => {
+    setMoving(null);
+    setDone(text);
+    load(search);
+  };
+
+  const back = (): void => {
+    setChosen(null);
+    setMoving(null);
+  };
+
   return (
-    <Modal title="Ventas" className="history" onClose={chosen === null ? onClose : () => setChosen(null)}>
-      {chosen === null ? (
+    <Modal title="Ventas" className="history" onClose={chosen === null && moving === null ? onClose : back}>
+      {moving !== null ? (
+        <MoveSaleDayPanel toolsApi={toolsApi} sale={moving} isOwner={isOwner} onMoved={finishMove} onBack={back} />
+      ) : chosen === null ? (
         <>
           <Field
             label="Buscar por folio"
@@ -231,6 +252,13 @@ export function SalesHistoryDialog({ posApi, toolsApi, isOwner, onCancelled, onC
                           >
                             {sale.ticketPrinted ? 'Reimprimir' : 'Imprimir ticket'}
                           </button>{' '}
+                          {state.tone === 'ok' && (
+                            <>
+                              <button type="button" className="button button-small" aria-label={`Mover la venta ${sale.folio} a otro día`} onClick={() => startMove(sale)}>
+                                Mover a otro día
+                              </button>{' '}
+                            </>
+                          )}
                           {state.tone !== 'cancelled' && (
                             <button type="button" className="button button-danger button-small" aria-label={`Cancelar la venta ${sale.folio}`} onClick={() => choose(sale)}>
                               Cancelar venta
