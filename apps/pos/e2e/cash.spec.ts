@@ -154,3 +154,43 @@ test('puts cash in and takes it out with a reason, and the expected cash follows
   await expect(page.getByRole('dialog', { name: 'Caja abierta' })).toContainText('$65.00');
   await expect(page.getByLabel('Resumen de la caja')).toContainText('+$100.00 / −$35.00');
 });
+test('prints the cut ticket with the bills and coins, shows it without a printer, and lists it among the past cuts (E1-69)', async ({ launch }) => {
+  const page = await signInWindow(await launch());
+  await sellHammerInCash(page);
+  await page.keyboard.press('F3');
+  await expect(page.getByRole('heading', { name: 'Caja abierta' })).toBeVisible();
+  await page.keyboard.press('F7');
+  await page.getByRole('textbox', { name: 'Billetes de $100', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $10', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $5', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $1', exact: true }).fill('1');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
+
+  // Out of the box the register asks before printing the cut ticket.
+  await expect(page.getByText('¿Imprimir el ticket del corte? Oprime F2.')).toBeVisible();
+  await page.keyboard.press('F4');
+  const preview = page.getByLabel('Vista previa del ticket del corte');
+  await expect(preview).toContainText('CORTE DE CAJA');
+  await expect(preview).toContainText('C-000001');
+  await expect(preview).toContainText(/1 x \$100\s+\$100\.00/u);
+  await expect(preview).toContainText(/Total contado\s+\$116\.00/u);
+  await expect(preview).toContainText(/Netas con IVA\s+\$116\.00/u);
+  await expect(preview).toContainText('UTILIDAD');
+  await expect(preview).toContainText('Cajero:');
+
+  // The tests have no ticket printer, so printing says so instead of failing.
+  await page.keyboard.press('F2');
+  await expect(page.getByText(/No hay impresora de tickets configurada/u)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Estado de la caja')).toHaveText('Caja cerrada');
+
+  await expect(page.getByRole('combobox', { name: 'Buscar producto' })).toBeFocused();
+  await page.keyboard.press('F3');
+  await expect(page.getByRole('dialog', { name: 'Abrir la caja' })).toBeVisible();
+  await page.keyboard.press('F9');
+  await expect(page.getByRole('table', { name: 'Cortes anteriores' })).toContainText('C-000001');
+  await expect(page.getByRole('table', { name: 'Cortes anteriores' })).toContainText('Cuadra');
+  await page.keyboard.press('F4');
+  await expect(page.getByLabel('Vista previa del ticket del corte')).toContainText('CORTE DE CAJA');
+});

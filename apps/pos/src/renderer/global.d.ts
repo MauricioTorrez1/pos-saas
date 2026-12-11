@@ -7,6 +7,7 @@ import type { PosApi } from '../shared/pos-api';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
 import type { QuotesApi } from '../shared/quotes';
+import type { CutTicketApi } from '../shared/cut-ticket';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
 import type { ClubApi } from '../shared/club';
 import type { CustomersApi } from '../shared/customers';
@@ -34,6 +35,8 @@ declare global {
     readonly expenses: ExpensesApi;
     /** Bridge for the quotes (F2-07). */
     readonly quotes: QuotesApi;
+    /** Bridge for the ticket of each cash cut (E1-69). */
+    readonly cutTicket: CutTicketApi;
     /** Bridge for the customers (F2-04, F2-05). */
     readonly customers: CustomersApi;
     /** Bridge for the customer accounts (F2-09, F2-10). */

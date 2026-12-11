@@ -16,6 +16,8 @@ import { AuthService } from './auth/auth-service';
 import { CashService } from './cash/cash-service';
 import { CaptureDays } from './cash/capture-days';
 import { CashSessionStore } from './cash/cash-session-store';
+import { CutReportReader } from './cash/cut-report-reader';
+import { CutTicketPrintLog } from './cash/cut-ticket-ipc';
 import { UserStore } from './auth/user-store';
 import { PendingSales } from './checkout/pending-sales';
 import { DashboardExporter } from './reports/dashboard-exporter';
@@ -345,6 +347,16 @@ async function start(): Promise<void> {
       renderPdf: printLandscapePdf,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     }),
+    // The ticket of each cash cut reads its sales through «Resumen», so both always agree (E1-69, ADR 0099).
+    cutTicket: {
+      reader: new CutReportReader(store, LOCAL_TENANT_ID, dashboard),
+      settings: tools,
+      printer,
+      printLog: new CutTicketPrintLog(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID)),
+      businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
+      pickSavePath,
+      renderPdf: printHtmlToPdf,
+    },
     reportExporter: new ReportExporter({
       view: dashboard,
       reader: new ReportReader(store, LOCAL_TENANT_ID),

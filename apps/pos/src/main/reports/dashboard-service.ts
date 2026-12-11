@@ -55,6 +55,26 @@ interface Scope {
 
 const WHOLE_BUSINESS: Scope = { sales: '', returns: '', params: [] };
 
+/** Every moment the register can hold, for reads narrowed by their scope rather than by dates. */
+const WHOLE_HISTORY: ResolvedPeriod = {
+  kind: 'shift',
+  fromDay: '1970-01-01',
+  toDay: '9999-12-31',
+  dayCount: 1,
+  fromMs: 0,
+  toMs: Date.parse('9999-12-31T00:00:00Z'),
+};
+
+/** The sales of one cash session, as «Resumen» counts them (E1-69). */
+export interface SessionFigures {
+  readonly totals: PeriodTotals;
+  /** Sales started in the session and cancelled before being charged. */
+  readonly cancellations: { readonly count: number; readonly totalCents: number };
+  readonly topSellers: readonly TopSeller[];
+  /** Net pieces sold, in thousandths, of the products sold by the piece. */
+  readonly piecesMilli: number;
+}
+
 interface ProductAggregate {
   readonly productId: string;
   readonly name: string;
@@ -285,6 +305,27 @@ export class DashboardService {
     return {
       summary: this.#business(request),
       statement: this.#statementOf({ period: request.period, date: request.date, ...(request.endDate === undefined ? {} : { endDate: request.endDate }) }),
+    };
+  }
+
+  /**
+   * The sales of one cash session for its cut ticket (E1-69, ADR 0099): the totals, the cancellations and «Más vendidos» of
+   * «Resumen», read by the same queries narrowed to the sales and returns of the session, with the cost of the owner's view.
+   * It has no gate of its own: the cut ticket decides who sees the cost.
+   *
+   * @param sessionId the cash session
+   * @param topLimit how many products of «Más vendidos», by amount
+   * @returns the totals with cost and profit, the sales cancelled before being charged, and the top products
+   */
+  sessionFigures(sessionId: string, topLimit: number): SessionFigures {
+    const scope: Scope = { sales: 'AND s.cash_session_id = ?', returns: 'AND r.cash_session_id = ?', params: [sessionId] };
+    const { costs } = this.#catalog();
+    const current = this.#totals(WHOLE_HISTORY, scope, costs);
+    return {
+      totals: current.totals,
+      cancellations: this.#cancellations(WHOLE_HISTORY, scope),
+      topSellers: topSellers(current.aggregates, costs, 'amount', topLimit),
+      piecesMilli: [...current.aggregates.values()].filter((aggregate) => aggregate.unit === 'piece').reduce((sum, aggregate) => sum + aggregate.soldMilli - aggregate.returnedMilli, 0),
     };
   }
 

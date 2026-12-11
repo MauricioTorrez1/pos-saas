@@ -725,3 +725,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-52, E1-63 · **Estimación:** 5 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar si una lista venía con IVA en lugar de solo el costo ya convertido? (2) ¿Cómo comparas precios con IVA de productos con tasas distintas sin usar números de punto flotante?
+
+### E1-69 · Ticket del corte de caja con todos sus datos
+- **Objetivo:** al hacer el corte la caja imprime en la impresora de tickets, con el diseño del dueño, un ticket con el conteo billete por billete, el efectivo por origen (fondo, ventas, abonos, apartados, entradas, retiros, proveedores, gastos y devoluciones), esperado, contado y sobrante o faltante, tarjeta y transferencias, ventas por forma de pago, ventas brutas y netas con y sin IVA, devoluciones y cancelaciones, cambios de precio, indicadores, más vendidos, costo, utilidad y margen, y renglones para firmar; también se reimprime desde «Cortes anteriores» y se ve o se guarda en PDF sin impresora.
+- **Conceptos:** [Una sola fuente de cifras], [Alcance de una consulta reutilizable], [Vista según el rol en el servidor], [Reimpresión desde la bitácora], [Diseño de texto a ancho fijo], [Pruebas de instantánea]
+- **Claude / tú:** Claude escribe el lector de cifras, el diseño del ticket, el ajuste, los canales, la pantalla, el ADR y las pruebas. Tú haces un corte real en la tienda, revisas el papel contra el conteo y el F11 y firmas.
+- **Pruebas:** Vitest de las cifras (efectivo por origen que suma el esperado, igual que el F11, devoluciones, venta cancelada completa, sin cobrar, abandonada, cambio de precio, «Varios», crédito, apartados, proveedores, gastos, costo y utilidad, corte suplementario con el día completo), del diseño a 58 y 80 mm (instantáneas) y de que ningún renglón pase el ancho con cualquier papel, fuente y tamaño, de los bytes ESC/POS, del ajuste, de los canales (reimpresión, sin impresora, falla, PDF, cajera sin costo) y de la pantalla (imprimir siempre, preguntar, nunca, F4, F8, F9 y Ajustes); Playwright de un corte con billetes y monedas, la vista previa y la lista de cortes.
+- **Criterios:** ADR 0099; dinero en enteros; las cifras salen de las mismas consultas que el corte y el F11; la cajera no ve costo ni utilidad salvo permiso del dueño; sin migración.
+- **Depende de:** E1-23, E1-56, E1-59 · **Estimación:** 4 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Cómo garantizas que el ticket del corte y el reporte del día nunca den cifras distintas? (2) ¿Por qué decidir en el proceso principal, y no en la pantalla, si una cajera ve la utilidad?

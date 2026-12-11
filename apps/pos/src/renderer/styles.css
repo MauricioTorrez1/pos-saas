@@ -2810,3 +2810,26 @@ kbd {
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: 0.75rem;
 }
+
+/* The ticket of a cash cut (E1-69): the past cuts, and the strip of paper as it prints. */
+.cut-history {
+  max-height: 14rem;
+}
+
+.cut-history tbody tr {
+  cursor: pointer;
+}
+
+.cut-history tbody tr[data-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.cut-ticket-preview {
+  position: static;
+}
+
+.cut-ticket-preview pre {
+  max-height: 22rem;
+  overflow-y: auto;
+  white-space: pre;
+}
