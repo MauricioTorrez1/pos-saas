@@ -123,7 +123,7 @@ interface LowRow {
   readonly maximum_milli: number | null;
 }
 
-interface OfferRow {
+export interface OfferRow {
   readonly product_id: string;
   readonly supplier_id: string;
   readonly supplier_code: string;
@@ -962,8 +962,9 @@ export class PurchaseOrderService {
 
   /**
    * Adds a product to the newest draft order of a supplier, or starts a draft when it has none («Pedir más», ADR 0064).
-   * The quantity fills the product up to its maximum, or is one unit without a reorder level; the code and the cost are
-   * those of that supplier. The same rules as saving an order apply, the owner PIN included.
+   * The quantity fills the product up to its maximum, or is one unit without a reorder level, unless the request names one
+   * (the order-day review of E1-70), which also replaces the quantity of a product already on the draft. The code and the
+   * cost are those of that supplier. The same rules as saving an order apply, the owner PIN included.
    *
    * @param request the product, the supplier and the PIN of an owner when a cashier asks
    * @returns `added` with the order and the quantity, `already_in_order` when the draft already has it, or why not
@@ -976,18 +977,23 @@ export class PurchaseOrderService {
     }
     const draftRow = this.#latestDraftOf.get(this.#tenantId, request.supplierId) as unknown as { id: string } | undefined;
     const draft = draftRow === undefined ? null : this.get(draftRow.id);
-    if (draft !== null && draft.lines.some((line) => line.productId === request.productId)) {
+    const isOnDraft = draft !== null && draft.lines.some((line) => line.productId === request.productId);
+    if (isOnDraft && request.quantityMilli === undefined) {
       return { status: 'already_in_order', order: draft };
     }
-    if (draft !== null && draft.lines.length >= MAX_ORDER_LINES) {
+    if (draft !== null && !isOnDraft && draft.lines.length >= MAX_ORDER_LINES) {
       return { status: 'full' };
     }
     const code = candidate.supplierCodes[0] ?? null;
-    const quantityMilli = candidate.suggestedMilli ?? MILLI_PER_UNIT;
-    const lines: OrderLineRequest[] = [
-      ...(draft?.lines ?? []).map((line) => ({ productId: line.productId, supplierCode: line.supplierCode, quantityMilli: line.quantityMilli, unitCostE6: line.unitCostE6 })),
-      { productId: request.productId, supplierCode: code?.supplierCode ?? null, quantityMilli, unitCostE6: code?.listCostE6 ?? candidate.estimatedCostE6 },
-    ];
+    const quantityMilli = request.quantityMilli ?? candidate.suggestedMilli ?? MILLI_PER_UNIT;
+    const kept = (draft?.lines ?? []).map((line) =>
+      line.productId === request.productId
+        ? { productId: line.productId, supplierCode: line.supplierCode, quantityMilli, unitCostE6: line.unitCostE6 }
+        : { productId: line.productId, supplierCode: line.supplierCode, quantityMilli: line.quantityMilli, unitCostE6: line.unitCostE6 },
+    );
+    const lines: OrderLineRequest[] = isOnDraft
+      ? kept
+      : [...kept, { productId: request.productId, supplierCode: code?.supplierCode ?? null, quantityMilli, unitCostE6: code?.listCostE6 ?? candidate.estimatedCostE6 }];
     const result = this.save({
       ...(draft === null ? {} : { orderId: draft.id, expectedRevision: draft.revision }),
       supplierId: request.supplierId,
@@ -996,6 +1002,16 @@ export class PurchaseOrderService {
       ...(request.ownerPin === undefined ? {} : { ownerPin: request.ownerPin }),
     });
     return result.status === 'saved' ? { status: 'added', order: result.order, quantityMilli } : result;
+  }
+
+  /**
+   * The stock and the reorder levels of one product, as the order screen shows it (E1-70).
+   *
+   * @param productId the product
+   * @returns the product with its levels and suggestion, or null if it does not exist
+   */
+  reorderLevelOf(productId: string): OrderCandidate | null {
+    return this.#candidate(productId, null, 'name', null);
   }
 
   #prepareLine(line: OrderLineRequest): PreparedLine | null {
@@ -1058,7 +1074,7 @@ export class PurchaseOrderService {
 }
 
 /** Orders two offers of a product: with a cost before without, cheaper first, then by supplier name and code. */
-function compareOffers(left: OfferRow, right: OfferRow): number {
+export function compareOffers(left: OfferRow, right: OfferRow): number {
   if ((left.list_cost_e6 === null) !== (right.list_cost_e6 === null)) {
     return left.list_cost_e6 === null ? 1 : -1;
   }

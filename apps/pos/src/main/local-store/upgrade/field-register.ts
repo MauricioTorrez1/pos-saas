@@ -10,7 +10,7 @@ import { MIGRATIONS } from '../migrations';
 
 /**
  * The schema version each release that reached a store PC stopped at. A register in the field updates from one of these,
- * so the upgrade test starts from each of them (ADR 0104).
+ * so the upgrade test starts from each of them (ADR 0105).
  */
 export const FIELD_RELEASES = { '0.2.11': 23, '0.2.15': 27, '0.2.24': 35 } as const;
 

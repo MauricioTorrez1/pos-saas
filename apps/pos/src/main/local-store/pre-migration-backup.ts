@@ -46,7 +46,7 @@ export function preMigrationBackupName(now: Date, schemaVersion: number, appVers
 }
 
 /**
- * Keeps a consistent copy of an existing database beside it before an update changes its schema (ADR 0104). Each migration
+ * Keeps a consistent copy of an existing database beside it before an update changes its schema (ADR 0105). Each migration
  * already runs in its own transaction, so a failed one leaves no half state; the copy covers what a transaction cannot: a
  * migration that succeeds but changes data the wrong way, which is only found after the register is used again. A new
  * database, or one already up to date, is not copied. Only the newest copies are kept.

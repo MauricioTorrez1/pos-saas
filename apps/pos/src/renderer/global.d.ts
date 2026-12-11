@@ -14,6 +14,7 @@ import type { CustomersApi } from '../shared/customers';
 import type { ToolsApi } from '../shared/register-tools';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
+import type { OrderReviewApi } from '../shared/order-review';
 
 declare global {
   interface Window {
@@ -21,6 +22,8 @@ declare global {
     readonly pos: PosApi & PricingApi & ProductAdminApi & DashboardApi;
     /** Bridge for the suppliers and the purchase orders (E1-44). */
     readonly purchasing: PurchasingApi;
+    /** Bridge for the order-day review (E1-70). */
+    readonly orderReview: OrderReviewApi;
     /** Bridge for the price lists of the suppliers (E1-51), only for the owner. */
     readonly supplierCatalog: SupplierCatalogApi;
     /** Bridge for the keys, the ticket, the printer and the list of sales. */

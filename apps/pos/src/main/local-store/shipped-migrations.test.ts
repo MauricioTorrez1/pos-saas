@@ -7,7 +7,7 @@ import { MIGRATIONS } from './migrations';
 /**
  * A fingerprint of every migration that reached a register in the field. The registers update by running only the
  * migrations they lack, so editing one of these would leave the stores that already ran it with another schema than a
- * new register; and the upgrade test rebuilds each old release from this same list (ADR 0104). A correction is a new
+ * new register; and the upgrade test rebuilds each old release from this same list (ADR 0105). A correction is a new
  * migration at the end. Add the fingerprint of each new migration once the installer that carries it is released.
  */
 const SHIPPED_FINGERPRINTS: Readonly<Record<number, string>> = {
@@ -47,6 +47,7 @@ const SHIPPED_FINGERPRINTS: Readonly<Record<number, string>> = {
   34: '82876d5b855ddcbc',
   35: 'd59f3fec73f375e0',
   36: 'ba706e131b0edf92',
+  37: 'aecca45f714b96ba',
 };
 
 function fingerprintOf(sql: string): string {

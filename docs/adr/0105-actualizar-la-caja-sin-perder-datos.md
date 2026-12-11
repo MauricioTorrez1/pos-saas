@@ -1,4 +1,4 @@
-# ADR 0104: Actualizar la caja de la tienda sin perder ni descuadrar datos
+# ADR 0105: Actualizar la caja de la tienda sin perder ni descuadrar datos
 
 Estado: Aceptada · Fecha: 2026-12-10 · Se apoya en los ADR 0025 (reglas en triggers), 0031 (instalador NSIS por usuario) y 0076 a 0078 (días capturados y retomados).
 

@@ -41,5 +41,5 @@ Reinstalar la versión anterior **no basta**: la caja vieja no abre una base que
 Si la caja no abre después de actualizar (aparece «La caja no pudo abrir su base de datos»), no reintentes muchas veces: toma foto del mensaje y avisa a soporte. La base no se cambia cuando falla: cada paso de la actualización se guarda completo o no se guarda.
 
 ## Para quien hace el instalador
-- Antes de publicar una versión: `corepack pnpm --filter @pos-saas/pos test` debe pasar, incluida `upgrade-from-field.test.ts`, que actualiza bases como las de 0.2.11, 0.2.15 y 0.2.24 y compara cada fila y cifra ([ADR 0104](adr/0104-actualizar-la-caja-sin-perder-datos.md)).
+- Antes de publicar una versión: `corepack pnpm --filter @pos-saas/pos test` debe pasar, incluida `upgrade-from-field.test.ts`, que actualiza bases como las de 0.2.11, 0.2.15 y 0.2.24 y compara cada fila y cifra ([ADR 0105](adr/0105-actualizar-la-caja-sin-perder-datos.md)).
 - Al publicar, agrega la huella de las migraciones nuevas a `apps/pos/src/main/local-store/shipped-migrations.test.ts`.
