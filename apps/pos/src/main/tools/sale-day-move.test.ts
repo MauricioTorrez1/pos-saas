@@ -76,7 +76,7 @@ function todaysSaleInYesterdaysCapture(): { saleId: string; sessionId: string; s
   return { saleId: sale.saleId, sessionId, sale };
 }
 
-describe('the days a sale may go to (E1-74, ADR 0105)', () => {
+describe('the days a sale may go to (E1-74, ADR 0107)', () => {
   it('offers today and the capture window without the day the sale counts on, and says which days are cut', () => {
     const { saleId } = todaysSaleInYesterdaysCapture();
     fixture.session(at('2026-11-09T08:00:00.000'), at('2026-11-09T20:00:00.000'));
@@ -103,7 +103,7 @@ describe('the days a sale may go to (E1-74, ADR 0105)', () => {
   });
 });
 
-describe('moving a sale from yesterday to today (E1-74, ADR 0105)', () => {
+describe('moving a sale from yesterday to today (E1-74, ADR 0107)', () => {
   it('takes the sale out of yesterday and puts it on today in «Resumen», at the same time of day', () => {
     const { saleId } = todaysSaleInYesterdaysCapture();
     expect(summaryOf(YESTERDAY).totals).toMatchObject({ salesCount: 1, totalCents: 13_000 });

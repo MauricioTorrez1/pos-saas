@@ -157,6 +157,46 @@ export function isKeymap(value: unknown): value is Keymap {
   return combos.every((combo) => typeof combo === 'string' && problemWithCombo(combo) === null) && new Set(combos).size === combos.length;
 }
 
+/** Keys offered to an action added by a newer release when its own key is already taken, in the order they are tried. */
+const SPARE_KEYS: readonly string[] = ['Ctrl', 'Alt', 'Ctrl+Shift', 'Alt+Shift'].flatMap((modifier) =>
+  Array.from({ length: 12 }, (_, index) => `${modifier}+F${index + 1}`),
+);
+
+/**
+ * Reads a keymap saved by this or an older release. The keys the owner chose always win: an action added since takes its
+ * default key, or the first spare key when the owner already gave that one to another action, so updating never takes a
+ * key away from the owner nor sends the keymap back to the defaults. Only a keymap that is broken by itself (not an object,
+ * or two actions on one key) goes back to the defaults.
+ *
+ * @param saved what the database holds, already parsed from JSON, or null when there is nothing
+ * @returns a complete keymap with every action on its own key
+ */
+export function keymapFromSaved(saved: unknown): Keymap {
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) {
+    return DEFAULT_KEYMAP;
+  }
+  const record = saved as Record<string, unknown>;
+  const chosen = new Map<KeyAction, string>();
+  for (const action of KEY_ACTIONS) {
+    const combo = record[action];
+    if (typeof combo === 'string' && problemWithCombo(combo) === null) {
+      chosen.set(action, combo);
+    }
+  }
+  const taken = new Set(chosen.values());
+  if (taken.size !== chosen.size) {
+    return DEFAULT_KEYMAP;
+  }
+  const merged = Object.fromEntries(
+    KEY_ACTIONS.map((action) => {
+      const combo = chosen.get(action) ?? [DEFAULT_KEYMAP[action], ...SPARE_KEYS].find((candidate) => !taken.has(candidate))!;
+      taken.add(combo);
+      return [action, combo];
+    }),
+  );
+  return isKeymap(merged) ? merged : DEFAULT_KEYMAP;
+}
+
 /**
  * Finds the action of a key press.
  *
@@ -465,7 +505,7 @@ export interface ToolsApi {
   recordSaleCancelled(request: { readonly lineCount: number; readonly totalCents: number }): Promise<void>;
 
   /**
-   * Says the days a sale may move to (E1-74, ADR 0105).
+   * Says the days a sale may move to (E1-74, ADR 0107).
    *
    * @param saleId the sale
    * @returns its day, the days it may go to and which of them are cut, or why it cannot move

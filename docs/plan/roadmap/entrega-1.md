@@ -776,12 +776,21 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el margen debe comparar precio con IVA contra costo con IVA, o los dos sin IVA, y nunca mezclados? (2) ¿Por qué el estado de resultados se queda sin IVA aunque el resto de la pantalla lo muestre?
 
+### E1-71 · Venta por paquete, caja o bolsa
+- **Objetivo:** en el panel del producto (F10) el dueño agrega presentaciones (nombre, unidades, código y precio propios opcionales); al agregar el producto la cajera elige «Pieza» o «Paquete de 100», y el código del paquete lo agrega directo. La línea dice «1 paquete de 100 (100 pza)» y el inventario baja en piezas.
+- **Conceptos:** [Unidad base y presentación], [Repartir un precio con redondeo], [Casos de contrato compartidos entre lenguajes], [Datos copiados al momento de la venta], [Ignorar una ráfaga del lector]
+- **Claude / tú:** Claude escribe la regla de precio en TypeScript y Java con sus casos, la migración local 38, el servicio y el panel de presentaciones, el selector en la venta, el ticket, el ADR y las pruebas. Tú creas en la tienda un «Paquete de 100» de pijas, lo vendes por su código y revisas la existencia y el ticket.
+- **Pruebas:** casos de contrato de `package-price.json` en Vitest y JUnit; Vitest del servicio con SQLite (guardar, código repetido, PIN, bitácora, vender un paquete baja 100 piezas, venta pasada intacta), del reductor (paquetes enteros, `+` por paquete) y de la pantalla (selector, código del paquete, `3*`, F7); Playwright de crear el paquete en F10, venderlo y revisar `sale_line` y el inventario.
+- **Criterios:** ADR 0106; dinero en enteros; inventario en la unidad base; sin cambio en el contrato de sincronización; kits de productos distintos fuera de alcance.
+- **Depende de:** E1-43, E1-72, F2-06 · **Estimación:** 8 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué guardar la línea en piezas y no en paquetes? (2) ¿Qué pasa con el redondeo cuando un paquete de 3 cuesta $49.99, y cómo lo pruebas igual en dos lenguajes?
 ### E1-74 · Mover una venta a otro día y neto negativo de una captura atrasada
 - **Objetivo:** corregir que una venta cancelada dentro de una captura atrasada dejara el neto negativo en el día de hoy, y permitir mover desde «Ventas» una venta cobrada en el día equivocado a hoy o a un día de la ventana de captura, sin editar la venta ni ningún corte.
 - **Conceptos:** [Día de negocio contra momento real], [Registro de solo agregar], [El último movimiento gana], [Índice derivado por trigger], [Subconsulta correlacionada contra no correlacionada], [Idempotencia por id]
 - **Claude / tú:** Claude reproduce el error con una prueba, corrige las consultas, escribe el movimiento (tabla, servicio, puente, pantalla, contrato, núcleo con RLS), el ADR y las pruebas. Tú mueves en la tienda una venta de ayer a hoy y comparas F11 y el corte de los dos días.
 - **Pruebas:** Vitest del caso real (hoy limpio, ayer con la venta cancelada, estado de resultados), del movimiento (días ofrecidos y cortados, devoluciones, F11, «Ventas del día», estado de resultados, efectivo sin cambio, día cortado, rechazos, PIN, bitácora y bandeja de sincronización), del puente y de la pantalla; JUnit con Testcontainers del registrador; Playwright de ayer a hoy con F11 de ambos días.
-- **Criterios:** ADR 0105; la regla de E1-68 sigue; ninguna venta ni corte se edita; el efectivo esperado no cambia; `sale.day_moved` idempotente con `tenant_id` y RLS en el núcleo.
+- **Criterios:** ADR 0107; la regla de E1-68 sigue; ninguna venta ni corte se edita; el efectivo esperado no cambia; `sale.day_moved` idempotente con `tenant_id` y RLS en el núcleo.
 - **Depende de:** E1-60, E1-61, E1-68 · **Estimación:** 5 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el dinero de una venta movida se queda en el corte que la cobró? (2) ¿Por qué una subconsulta `IN` no correlacionada es más barata que buscar el último movimiento en cada fila?

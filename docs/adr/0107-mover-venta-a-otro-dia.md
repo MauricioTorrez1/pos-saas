@@ -1,4 +1,4 @@
-# ADR 0105: Mover una venta a otro día y devoluciones de una captura atrasada en su día
+# ADR 0107: Mover una venta a otro día y devoluciones de una captura atrasada en su día
 
 Estado: Aceptada · Fecha: 2026-12-11 · Concreta E1-74. Se apoya en los ADR 0047 (PIN del dueño), 0076 (captura atrasada), 0078 (sesiones por día), 0100 (ventas canceladas fuera del resumen) y 0103 (costos con IVA).
 
@@ -16,7 +16,7 @@ El dueño pidió: «En el menú de Ventas agregar un botón con la opción de mo
 - Una devolución hecha en vivo un día posterior sigue contando ese día como devolución (ADR 0100 sin cambio).
 
 ### Mover una venta es un registro nuevo, nunca una edición
-- Tabla local `sale_day_move` (migración local 38): venta, día de origen y destino, momento (`business_at`, la misma hora en el nuevo día), quién, quién autorizó, motivo (1 a 200 caracteres) y cuándo. Solo se agrega: triggers impiden editar o borrar un movimiento y mover una venta que no esté cobrada. La venta y los cortes nunca cambian.
+- Tabla local `sale_day_move` (migración local 39): venta, día de origen y destino, momento (`business_at`, la misma hora en el nuevo día), quién, quién autorizó, motivo (1 a 200 caracteres) y cuándo. Solo se agrega: triggers impiden editar o borrar un movimiento y mover una venta que no esté cobrada. La venta y los cortes nunca cambian.
 - Vale el **último** movimiento. Para leerlo rápido, un trigger mantiene `sale_day_current` (una fila por venta movida, llave primaria); es un índice derivado de los movimientos, no lo escribe el código.
 - Todo reporte por día lee el momento efectivo: último movimiento, si no el día de la captura atrasada, si no el cobro (`saleMomentSql`). La lista `IN` no correlacionada se arma una vez por consulta, así que una venta nunca movida casi no cuesta: un año de «Resumen» sigue bajo 300 ms.
 
@@ -38,7 +38,7 @@ El dueño pidió: «En el menú de Ventas agregar un botón con la opción de mo
 - `SaleLookup` (ventas por día, venta) y la factura global leen el día del último movimiento. Una venta ya incluida en una factura no se vuelve a incluir (la regla de ADR 0080 no cambia).
 
 ## Consecuencias
-- Caja 0.2.32 con la migración local 38 y el núcleo con V29.
+- Caja 0.2.34 con la migración local 39 y el núcleo con V29.
 - Un movimiento equivocado se corrige con otro movimiento.
 - Con varias cajas, el movimiento viaja al núcleo; las otras cajas no lo reciben todavía porque sus reportes son locales.
 

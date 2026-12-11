@@ -34,6 +34,8 @@ export interface SaleLineToSave {
   readonly unitPriceE4: number;
   /** Its base, its VAT, its total, and the rate it was sold at. */
   readonly totals: LineTotals;
+  /** The package it was sold in, such as «Paquete de 100» of 100 pieces (E1-71). The quantity is still in the base unit. */
+  readonly packaging?: { readonly name: string; readonly unitsMilli: number };
 }
 
 /** A sale with everything that has to be on disk before anything is charged. The ticket layout arrives with E1-13. */

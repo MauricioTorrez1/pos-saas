@@ -125,7 +125,7 @@ When a customer brings something that is not in the catalog imported from Eleven
 - **Más vendidos:** top 10, 20 or 50 by quantity, amount or profit. Pieces show whole and kilos, liters and meters show three decimals. Ties always come out in the same order.
 - **Inventario:** what ran out, what is about to (it sold in the period as much as what is left), what has stock and did not sell, and what has no cost.
 - **Costs with VAT (E1-73):** every cost in the summary (cost of goods sold, gross profit, unit cost and profit of the best sellers, stock value, Excel, PDF, the illustrated report and the cash cut ticket) leads with the VAT of each product and shows the figure without VAT below it; the margin compares VAT-inclusive sales with VAT-inclusive cost. The income statement stays without VAT so it adds up, and shows the cost with VAT beside it ([ADR 0103](../../docs/adr/0103-costos-con-iva-en-el-resumen.md)).
-- **Move a sale to another day (E1-74):** in «Ventas», a charged sale rung up on the wrong day moves to today or a day of the backdated window, with a reason and the owner PIN for a cashier. The move is an append-only record and the latest one wins; the sale and every cut stay untouched, and its money stays in the cash session that charged it. A return made inside a backdated capture now counts on that capture's day, so cancelling there no longer leaves a negative net on today ([ADR 0105](../../docs/adr/0105-mover-venta-a-otro-dia.md)).
+- **Move a sale to another day (E1-74):** in «Ventas», a charged sale rung up on the wrong day moves to today or a day of the backdated window, with a reason and the owner PIN for a cashier. The move is an append-only record and the latest one wins; the sale and every cut stay untouched, and its money stays in the cash session that charged it. A return made inside a backdated capture now counts on that capture's day, so cancelling there no longer leaves a negative net on today ([ADR 0107](../../docs/adr/0107-mover-venta-a-otro-dia.md)).
 - **Costs:** the cost the owner typed, or else the weighted average of the entries with a cost in the ledger ([ADR 0049](../../docs/adr/0049-costo-promedio-en-el-servidor.md)). A product with neither is marked "sin costo" and is left out of the profit instead of being guessed.
 - **Who sees what:** the owner sees everything. A cashier sees only the sales of their own shift and never receives costs, profit, margins or the stock value; with the PIN of an owner they see the whole summary, the same way as in the price change.
 - **Export:** **F3** saves an Excel file (`.xlsx`, written without a library) and **F4** a PDF (printed by Electron's `webContents.printToPDF`). The window to choose where to save is the one of Windows, and a file never has more than the screen had. For the owner, both carry the income statement of the same period.
@@ -188,6 +188,18 @@ In the suppliers, the owner picks a supplier and presses **F5** "Lista de precio
 | Decisions | Approve, reject ("No son iguales"), rename or remove. Each decision is appended to `catalog_match_decision` (never updated nor deleted) by supplier and supplier code, so it survives re-importing the list, and goes to the audit log. |
 | AI help | **F4** "Pedir ayuda a la IA" appears only when `POS_ANALYTICS_URL` and `POS_ANALYTICS_TOKEN` are set. It sends up to 120 ungrouped items with descriptions, units and pieces only, and suppliers as letters: no costs, no supplier names. The rules veto any group they see as a conflict, and the owner still approves each one. |
 | Comparator | "Comparar precios" also searches with the synonyms and shows a group's items side by side per base unit. An unlinked item with no pieces but "c/100" in its description is priced per piece, and the table says so. Only items linked to the group's product go to the cart. |
+
+## Packages, boxes and bags
+The panel of a product (**F10**) has "Presentaciones": up to 10 ways to sell it whole, each with a name, how many units it holds, and an optional barcode and price with VAT ([ADR 0106](../../docs/adr/0106-venta-por-paquete.md)). Saving one is for the owner, or a cashier with the owner's PIN, and goes to the audit log.
+
+| Rule | How it works |
+| --- | --- |
+| Choosing | A product with packagings asks "¿Cómo se vende …?" when it is added: **1**–**9**, arrows and Enter, or a click. Keys that arrive as a scanner burst are ignored |
+| Package code | Scanning the barcode of a package adds that package at once. It is checked against every product code, like any other |
+| The line | Stays in the base unit: one package of 100 is 100 pieces at a price per piece, shown as "1 paquete de 100 (100 pza)". Stock, returns, the cut, F11 and sync see 100 pieces |
+| Price | Without its own price, its units at the product price. With one, `packageUnitPriceE4` spreads it per piece, rounded half up in e4, and the main process prices the line from `packagingId` |
+| Not for packages | The club price lists and the one-sale price (F7) do not apply to a package with its own price, and a sale with packages cannot be put on layaway |
+| Ticket | The line keeps the package name and size, so the ticket says "Pija 1x1 (1 paquete de 100)" even if the packaging changes later |
 
 ## Settings, sales list and price for one sale
 Since [ADR 0061](../../docs/adr/0061-rediseno-de-la-caja-y-herramientas-del-dueno.md) the register has three more things on the sale screen. The keys below are the defaults; the owner changes them in the settings.

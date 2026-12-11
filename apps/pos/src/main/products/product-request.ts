@@ -1,5 +1,6 @@
 import { isUnit } from '@pos-saas/money';
 
+import type { SavePackagingRequest } from '../../shared/packaging';
 import { MAX_BARCODES_PER_PRODUCT, type NewProductRequest, type ReactivateProductRequest, type UpdateProductRequest } from '../../shared/product-admin';
 import { parseUuid } from '../purchasing/purchasing-request';
 
@@ -154,4 +155,49 @@ export function parseReactivateProductRequest(value: unknown): ReactivateProduct
     restoreCodes: parseBarcodeList(request.restoreCodes),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
+}
+
+/**
+ * Checks a packaging that came over the bridge (E1-71). The service checks the rules; this checks the shape.
+ *
+ * @param value what the screen sent
+ * @returns the request, with only the fields it knows
+ * @throws TypeError if something is missing or has the wrong type
+ */
+export function parseSavePackagingRequest(value: unknown): SavePackagingRequest {
+  const request = asRecord(value, 'a packaging');
+  if (typeof request.productId !== 'string' || !UUID_V7_TEXT.test(request.productId)) {
+    throw new TypeError('Expected the UUIDv7 of a product');
+  }
+  if (request.packagingId !== undefined && (typeof request.packagingId !== 'string' || !UUID_V7_TEXT.test(request.packagingId))) {
+    throw new TypeError('Expected the UUIDv7 of a packaging');
+  }
+  const barcode = request.barcode === null || request.barcode === undefined ? null : requireText(request.barcode, 'the barcode');
+  const packagePriceCents = request.packagePriceCents === null || request.packagePriceCents === undefined ? null : requireInteger(request.packagePriceCents, 'the package price');
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    productId: request.productId,
+    ...(request.packagingId === undefined ? {} : { packagingId: request.packagingId as string }),
+    name: requireText(request.name, 'the name'),
+    unitsMilli: requireInteger(request.unitsMilli, 'the units of the package'),
+    barcode,
+    packagePriceCents,
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
+}
+
+/**
+ * Checks the removal of a packaging that came over the bridge (E1-71).
+ *
+ * @param value what the screen sent
+ * @returns the packaging and the PIN
+ * @throws TypeError if something is missing or has the wrong type
+ */
+export function parseRemovePackagingRequest(value: unknown): { readonly packagingId: string; readonly ownerPin?: string } {
+  const request = asRecord(value, 'a packaging to remove');
+  if (typeof request.packagingId !== 'string' || !UUID_V7_TEXT.test(request.packagingId)) {
+    throw new TypeError('Expected the UUIDv7 of a packaging');
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return { packagingId: request.packagingId, ...(ownerPin === undefined ? {} : { ownerPin }) };
 }

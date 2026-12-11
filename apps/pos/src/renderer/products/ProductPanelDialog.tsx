@@ -18,6 +18,7 @@ import { GivenUpProductsDialog } from './GivenUpProductsDialog';
 import { ProductFields } from './ProductFields';
 import { ProductReorderLevel } from './ProductReorderLevel';
 import { ProductSuppliers } from './ProductSuppliers';
+import { ProductPackagings } from './ProductPackagings';
 import { ReactivateProductDialog } from './ReactivateProductDialog';
 import { StockAdjustDialog } from './StockAdjustDialog';
 import { formValuesOf, readEditForm, type ProductFormProblems, type ProductFormValues } from './product-form';
@@ -326,6 +327,17 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             currentPrice={unitCostText(product.unitPriceE4 * 100)}
           />
           {!isOwner && <Field label="PIN del dueño" numeric="integer" value={pin} onChange={setPin} type="password" maxLength={8} />}
+          {productApi.listPackagings !== undefined && productApi.savePackaging !== undefined && productApi.removePackaging !== undefined && product.isActive && (
+            <ProductPackagings
+              key={`packagings-${product.id}`}
+              api={{ listPackagings: productApi.listPackagings, savePackaging: productApi.savePackaging, removePackaging: productApi.removePackaging }}
+              productId={product.id}
+              unit={product.unit}
+              unitPriceE4={product.unitPriceE4}
+              isOwner={isOwner}
+              ownerPin={pin}
+            />
+          )}
           {purchasingApi !== undefined && (
             <ProductSuppliers key={product.id} api={purchasingApi} productId={product.id} unit={product.unit} barcode={product.barcodes[0] ?? null} isOwner={isOwner} ownerPin={pin} />
           )}

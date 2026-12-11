@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import amountSumCases from "../cases/amount-sum.json" with { type: "json" };
 import lineAmountCases from "../cases/line-amount.json" with { type: "json" };
 import lineTaxCases from "../cases/line-tax.json" with { type: "json" };
+import packagePriceCases from "../cases/package-price.json" with { type: "json" };
 import quantityForAmountCases from "../cases/quantity-for-amount.json" with { type: "json" };
 import saleTotalsCases from "../cases/sale-totals.json" with { type: "json" };
 import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
@@ -12,6 +13,7 @@ import textInputCases from "../cases/text-input.json" with { type: "json" };
 import amountSumSchema from "../schemas/amount-sum-cases.schema.json" with { type: "json" };
 import lineAmountSchema from "../schemas/line-amount-cases.schema.json" with { type: "json" };
 import lineTaxSchema from "../schemas/line-tax-cases.schema.json" with { type: "json" };
+import packagePriceSchema from "../schemas/package-price-cases.schema.json" with { type: "json" };
 import quantityForAmountSchema from "../schemas/quantity-for-amount-cases.schema.json" with { type: "json" };
 import saleTotalsSchema from "../schemas/sale-totals-cases.schema.json" with { type: "json" };
 import syncPullQuerySchema from "../schemas/sync-pull-query.schema.json" with { type: "json" };
@@ -29,6 +31,7 @@ const validateAmountSumCases = ajv.compile(amountSumSchema);
 const validateLineTaxCases = ajv.compile(lineTaxSchema);
 const validateSaleTotalsCases = ajv.compile(saleTotalsSchema);
 const validateQuantityForAmountCases = ajv.compile(quantityForAmountSchema);
+const validatePackagePriceCases = ajv.compile(packagePriceSchema);
 const validateSyncPushRequest = ajv.compile(syncPushRequestSchema);
 const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
@@ -40,6 +43,7 @@ describe.each([
   ["line tax cases", validateLineTaxCases, lineTaxCases],
   ["sale totals cases", validateSaleTotalsCases, saleTotalsCases],
   ["quantity for amount cases", validateQuantityForAmountCases, quantityForAmountCases],
+  ["package price cases", validatePackagePriceCases, packagePriceCases],
 ])("%s", (_description, validate, cases) => {
   test("follow their schema", () => {
     const isValid = validate(cases);

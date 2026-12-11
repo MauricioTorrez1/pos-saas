@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Stores a sale moved to another business day (E1-74, ADR 0105). The sale row never changes: the move is its own
+ * Stores a sale moved to another business day (E1-74, ADR 0107). The sale row never changes: the move is its own
  * record, and {@link SaleLookup} reads the day of the latest move. The core checks again what the register checked: the
  * sale must exist, the move must change its day, and a sale never moves to a day after the moment of the move. A move
  * sent twice is stored once, by its id.

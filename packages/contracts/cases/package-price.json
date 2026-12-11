@@ -1,0 +1,114 @@
+{
+  "$schema": "../schemas/package-price-cases.schema.json",
+  "prices": [
+    {
+      "name": "Owner's example: a package of 100 screws 1x1 at $45.00 sells each at $0.45",
+      "package_price_cents": 4500,
+      "units_milli": 100000,
+      "unit": "piece",
+      "expected_unit_price_e4": 4500,
+      "expected_package_amount_cents": 4500
+    },
+    {
+      "name": "Units x unit price: a box of 500 screws at $250.00 is $0.50 each",
+      "package_price_cents": 25000,
+      "units_milli": 500000,
+      "unit": "piece",
+      "expected_unit_price_e4": 5000,
+      "expected_package_amount_cents": 25000
+    },
+    {
+      "name": "A discount that does not divide: 3 spark plugs for $49.99 are $16.6633 each, and one package is still $49.99",
+      "package_price_cents": 4999,
+      "units_milli": 3000,
+      "unit": "piece",
+      "expected_unit_price_e4": 166633,
+      "expected_package_amount_cents": 4999
+    },
+    {
+      "name": "A big box that does not divide: 1,000 washers for $153.00 are $0.153 each",
+      "package_price_cents": 15300,
+      "units_milli": 1000000,
+      "unit": "piece",
+      "expected_unit_price_e4": 1530,
+      "expected_package_amount_cents": 15300
+    },
+    {
+      "name": "Seven pieces for $1.00 are $0.1429 each, and one package is still charged $1.00",
+      "package_price_cents": 100,
+      "units_milli": 7000,
+      "unit": "piece",
+      "expected_unit_price_e4": 1429,
+      "expected_package_amount_cents": 100
+    },
+    {
+      "name": "Measured: a roll of 100 m of cable at $1,100.00 is $11.00 per meter",
+      "package_price_cents": 110000,
+      "units_milli": 100000,
+      "unit": "meter",
+      "expected_unit_price_e4": 110000,
+      "expected_package_amount_cents": 110000
+    },
+    {
+      "name": "Measured with decimals: a bag of 2.5 kg of nails at $99.00 is $39.60 per kg",
+      "package_price_cents": 9900,
+      "units_milli": 2500,
+      "unit": "kilogram",
+      "expected_unit_price_e4": 396000,
+      "expected_package_amount_cents": 9900
+    },
+    {
+      "name": "Half a ten-thousandth rounds up: 2 pieces for $0.01 are $0.005 each",
+      "package_price_cents": 1,
+      "units_milli": 2000,
+      "unit": "piece",
+      "expected_unit_price_e4": 50,
+      "expected_package_amount_cents": 1
+    },
+    {
+      "name": "A free package gives a price of zero",
+      "package_price_cents": 0,
+      "units_milli": 12000,
+      "unit": "piece",
+      "expected_unit_price_e4": 0,
+      "expected_package_amount_cents": 0
+    }
+  ],
+  "rejections": [
+    {
+      "name": "A package with nothing in it",
+      "package_price_cents": 4500,
+      "units_milli": 0,
+      "unit": "piece",
+      "expected_error": "empty_package"
+    },
+    {
+      "name": "Half a piece in a package",
+      "package_price_cents": 4500,
+      "units_milli": 1500,
+      "unit": "piece",
+      "expected_error": "fractional_piece"
+    },
+    {
+      "name": "A negative package price",
+      "package_price_cents": -1,
+      "units_milli": 1000,
+      "unit": "piece",
+      "expected_error": "negative_input"
+    },
+    {
+      "name": "A unit that is not a base unit",
+      "package_price_cents": 4500,
+      "units_milli": 1000,
+      "unit": "bucket",
+      "expected_error": "unknown_unit"
+    },
+    {
+      "name": "A price too large for a Java long",
+      "package_price_cents": 9007199254740991,
+      "units_milli": 1000,
+      "unit": "piece",
+      "expected_error": "overflow"
+    }
+  ]
+}

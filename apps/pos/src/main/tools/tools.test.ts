@@ -224,6 +224,25 @@ describe('the settings the owner keeps', () => {
     expect(tools.keymap()).toEqual({ ...DEFAULT_KEYMAP, checkout: 'Ctrl+K' });
   });
 
+  it('keeps the keys the owner chose in an older version even when a newer action wants one of them', () => {
+    const write = store.prepare('INSERT INTO register_setting (tenant_id, name, value) VALUES (?, ?, ?) ON CONFLICT (tenant_id, name) DO UPDATE SET value = excluded.value');
+    // 0.2.11 knew neither «Clientes» (Mayús+F5 by default now) nor «Cotizaciones» (Mayús+F12).
+    store.transaction(() => write.run(TENANT, 'keymap', JSON.stringify({ reprint: 'Shift+F5', signOut: 'Shift+F12' })));
+
+    const keymap = tools.keymap();
+
+    expect([keymap.reprint, keymap.signOut]).toEqual(['Shift+F5', 'Shift+F12']);
+    expect([keymap.quotes, keymap.customers]).toEqual(['Ctrl+F1', 'Ctrl+F2']);
+    expect([keymap.layaways, keymap.reprint === keymap.customers]).toEqual(['Shift+F6', false]);
+    expect(new Set(Object.values(keymap)).size).toBe(Object.keys(keymap).length);
+  });
+
+  it('goes back to the defaults when the saved keys give two actions the same key', () => {
+    const write = store.prepare('INSERT INTO register_setting (tenant_id, name, value) VALUES (?, ?, ?) ON CONFLICT (tenant_id, name) DO UPDATE SET value = excluded.value');
+    store.transaction(() => write.run(TENANT, 'keymap', JSON.stringify({ reprint: 'F2', misc: 'F2' })));
+    expect(tools.keymap()).toEqual(DEFAULT_KEYMAP);
+  });
+
   it('asks before printing by default, and reads a design saved before E1-59 as asking too', () => {
     expect(DEFAULT_TICKET_DESIGN.printPolicy).toBe('ask');
     const { printPolicy: _absent, ...savedBefore } = { ...DEFAULT_TICKET_DESIGN, headerLines: ['Av. Juárez 12'], copies: 2 };

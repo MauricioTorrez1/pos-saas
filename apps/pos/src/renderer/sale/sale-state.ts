@@ -1,5 +1,6 @@
 import { lineTotals, MoneyError, quantityOf, saleTotals, type LineTotals, type Quantity, type SaleTotals } from '@pos-saas/money';
 
+import type { SalePackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 
 const MILLI_PER_UNIT = 1000;
@@ -19,6 +20,21 @@ export interface SaleLine {
   readonly catalogPriceE4?: number;
   /** The public price, kept only when the line is charged at the price list of a club member (F2-06). */
   readonly publicPriceE4?: number;
+  /**
+   * The package the line is sold in (E1-71). The quantity is still in the base unit, in whole packages, and `product`
+   * carries the price per base unit of the package. A product sold by the piece and by the package has two lines.
+   */
+  readonly packaging?: SalePackaging;
+}
+
+/**
+ * Tells two lines of the same product apart: the base unit and each packaging are lines of their own (E1-71).
+ *
+ * @param line the line
+ * @returns the id of the product, or the id of the product and of its packaging
+ */
+export function lineKeyOf(line: Pick<SaleLine, 'product' | 'packaging'>): string {
+  return line.packaging === undefined ? line.product.id : `${line.product.id}#${line.packaging.id}`;
 }
 
 /** The price list of the customer of the sale: the products whose price differs from the public one (F2-06). */
@@ -31,8 +47,8 @@ export interface SaleListPrices {
 export interface SaleState {
   /** One per product, in the order they were first added. */
   readonly lines: readonly SaleLine[];
-  /** The product the arrow keys, + and −, and Delete act on. */
-  readonly selectedProductId: string | null;
+  /** The line the arrow keys, + and −, and Delete act on, by its `lineKeyOf`. */
+  readonly selectedLineKey: string | null;
   readonly totals: SaleTotals;
   /** Why the last change could not be made, if it could not. */
   readonly problem: string | null;
@@ -42,7 +58,14 @@ export interface SaleState {
 
 /** What can happen to the sale. */
 export type SaleAction =
-  | { readonly type: 'add-product'; readonly product: CatalogProduct; readonly quantityMilli?: number }
+  | {
+      readonly type: 'add-product';
+      /** The product, with the price per base unit of its packaging when it comes in one. */
+      readonly product: CatalogProduct;
+      readonly quantityMilli?: number;
+      /** The package it is sold in (E1-71); the quantity is then whole packages in the base unit. */
+      readonly packaging?: SalePackaging;
+    }
   | { readonly type: 'change-quantity'; readonly units: 1 | -1 }
   /** Sets the quantity of the selected line to what the cashier typed (E1-72). */
   | { readonly type: 'set-quantity'; readonly quantityMilli: number }
@@ -55,7 +78,7 @@ export type SaleAction =
   | { readonly type: 'set-list-prices'; readonly listPrices: SaleListPrices | null }
   | { readonly type: 'clear' }
   | { readonly type: 'move-selection'; readonly offset: 1 | -1 }
-  | { readonly type: 'select'; readonly productId: string };
+  | { readonly type: 'select'; readonly lineKey: string };
 
 /** A product of a quote going onto the sale. */
 export interface QuoteSaleLine {
@@ -69,7 +92,7 @@ export interface QuoteSaleLine {
 /** A sale with nothing in it yet. */
 export const EMPTY_SALE: SaleState = {
   lines: [],
-  selectedProductId: null,
+  selectedLineKey: null,
   totals: saleTotals([]),
   problem: null,
 };
@@ -86,7 +109,7 @@ export const EMPTY_SALE: SaleState = {
 export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
   switch (action.type) {
     case 'add-product':
-      return addProduct(sale, action.product, action.quantityMilli ?? MILLI_PER_UNIT);
+      return addProduct(sale, action.product, action.quantityMilli ?? action.packaging?.unitsMilli ?? MILLI_PER_UNIT, action.packaging);
     case 'change-quantity':
       return changeSelectedQuantity(sale, action.units);
     case 'set-quantity':
@@ -108,23 +131,28 @@ export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
     case 'move-selection':
       return moveSelection(sale, action.offset);
     case 'select':
-      return { ...sale, selectedProductId: action.productId, problem: null };
+      return { ...sale, selectedLineKey: action.lineKey, problem: null };
   }
 }
 
-function addProduct(sale: SaleState, product: CatalogProduct, milli: number): SaleState {
-  const existing = sale.lines.find((line) => line.product.id === product.id);
-  return withLines(sale, product.id, () =>
+function addProduct(sale: SaleState, product: CatalogProduct, milli: number, packaging: SalePackaging | undefined): SaleState {
+  const key = lineKeyOf({ product, packaging });
+  const existing = sale.lines.find((line) => lineKeyOf(line) === key);
+  return withLines(sale, key, () =>
     existing === undefined
-      ? [...sale.lines, atListPrice(buildLine(product, milli), sale.listPrices ?? null)]
+      ? [...sale.lines, atListPrice(withPackaging(buildLine(product, milli), packaging), sale.listPrices ?? null)]
       : replaceLine(sale.lines, existing, existing.quantity.milli + milli),
   );
+}
+
+function withPackaging(line: SaleLine, packaging: SalePackaging | undefined): SaleLine {
+  return packaging === undefined ? line : { ...line, packaging };
 }
 
 function setListPrices(sale: SaleState, listPrices: SaleListPrices | null): SaleState {
   const merged =
     listPrices === null ? null : { name: listPrices.name, prices: { ...(sale.listPrices?.prices ?? {}), ...listPrices.prices } };
-  const next = withLines(sale, sale.selectedProductId, () => sale.lines.map((line) => atListPrice(line, merged)));
+  const next = withLines(sale, sale.selectedLineKey, () => sale.lines.map((line) => atListPrice(line, merged)));
   return { ...next, listPrices: merged };
 }
 
@@ -133,18 +161,19 @@ function setListPrices(sale: SaleState, listPrices: SaleListPrices | null): Sale
  * it: that price is for this sale only and wins.
  */
 function atListPrice(line: SaleLine, listPrices: SaleListPrices | null): SaleLine {
-  if (line.catalogPriceE4 !== undefined) {
+  // A package with its own price is already a special price for the whole package (E1-71).
+  if (line.catalogPriceE4 !== undefined || line.packaging?.hasOwnPrice === true) {
     return line;
   }
   const publicPriceE4 = line.publicPriceE4 ?? line.product.unitPriceE4;
   const listPriceE4 = listPrices?.prices[line.product.id];
   if (listPriceE4 === undefined || listPriceE4 === publicPriceE4) {
-    return line.publicPriceE4 === undefined ? line : buildLine({ ...line.product, unitPriceE4: publicPriceE4 }, line.quantity.milli);
+    return line.publicPriceE4 === undefined ? line : withPackaging(buildLine({ ...line.product, unitPriceE4: publicPriceE4 }, line.quantity.milli), line.packaging);
   }
   if (listPriceE4 === line.product.unitPriceE4) {
     return line;
   }
-  return { ...buildLine({ ...line.product, unitPriceE4: listPriceE4 }, line.quantity.milli), publicPriceE4 };
+  return { ...withPackaging(buildLine({ ...line.product, unitPriceE4: listPriceE4 }, line.quantity.milli), line.packaging), publicPriceE4 };
 }
 
 function changeSelectedQuantity(sale: SaleState, units: 1 | -1): SaleState {
@@ -152,21 +181,23 @@ function changeSelectedQuantity(sale: SaleState, units: 1 | -1): SaleState {
   if (selected === undefined) {
     return sale;
   }
-  const milli = selected.quantity.milli + units * MILLI_PER_UNIT;
+  // A line of a package moves one package at a time (E1-71).
+  const step = selected.packaging?.unitsMilli ?? MILLI_PER_UNIT;
+  const milli = selected.quantity.milli + units * step;
   // Going below one unit would be a removal, and that takes its own key so it cannot happen by accident.
-  if (milli < MILLI_PER_UNIT) {
+  if (milli < step) {
     return sale;
   }
-  return withLines(sale, selected.product.id, () => replaceLine(sale.lines, selected, milli));
+  return withLines(sale, lineKeyOf(selected), () => replaceLine(sale.lines, selected, milli));
 }
 
 function setSelectedQuantity(sale: SaleState, milli: number): SaleState {
   const selected = selectedLine(sale);
   // Zero would be a removal, and that takes its own key so it cannot happen by accident.
-  if (selected === undefined || milli <= 0) {
+  if (selected === undefined || milli <= 0 || (selected.packaging !== undefined && milli % selected.packaging.unitsMilli !== 0)) {
     return sale;
   }
-  return withLines(sale, selected.product.id, () => replaceLine(sale.lines, selected, milli));
+  return withLines(sale, lineKeyOf(selected), () => replaceLine(sale.lines, selected, milli));
 }
 
 function setSelectedPrice(sale: SaleState, unitPriceE4: number): SaleState {
@@ -175,12 +206,13 @@ function setSelectedPrice(sale: SaleState, unitPriceE4: number): SaleState {
     return sale;
   }
   const catalogPriceE4 = selected.catalogPriceE4 ?? selected.product.unitPriceE4;
-  return withLines(sale, selected.product.id, () =>
+  return withLines(sale, lineKeyOf(selected), () =>
     sale.lines.map((line) =>
       line === selected
         ? {
             ...buildLine({ ...selected.product, unitPriceE4 }, selected.quantity.milli, unitPriceE4 === catalogPriceE4 ? undefined : catalogPriceE4),
             ...(selected.publicPriceE4 === undefined ? {} : { publicPriceE4: selected.publicPriceE4 }),
+            ...(selected.packaging === undefined ? {} : { packaging: selected.packaging }),
           }
         : line,
     ),
@@ -195,7 +227,7 @@ function removeSelected(sale: SaleState): SaleState {
   const position = sale.lines.indexOf(selected);
   const lines = sale.lines.filter((line) => line !== selected);
   const nextSelected = lines[Math.min(position, lines.length - 1)];
-  return withLines(sale, nextSelected?.product.id ?? null, () => lines);
+  return withLines(sale, nextSelected === undefined ? null : lineKeyOf(nextSelected), () => lines);
 }
 
 function moveSelection(sale: SaleState, offset: 1 | -1): SaleState {
@@ -205,11 +237,11 @@ function moveSelection(sale: SaleState, offset: 1 | -1): SaleState {
   const selected = selectedLine(sale);
   const position = selected === undefined ? sale.lines.length : sale.lines.indexOf(selected);
   const nextPosition = Math.max(0, Math.min(position + offset, sale.lines.length - 1));
-  return { ...sale, selectedProductId: sale.lines[nextPosition]!.product.id, problem: null };
+  return { ...sale, selectedLineKey: lineKeyOf(sale.lines[nextPosition]!), problem: null };
 }
 
 function selectedLine(sale: SaleState): SaleLine | undefined {
-  return sale.lines.find((line) => line.product.id === sale.selectedProductId);
+  return sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey);
 }
 
 function buildLine(product: CatalogProduct, milli: number, catalogPriceE4?: number): SaleLine {
@@ -225,16 +257,19 @@ function buildLine(product: CatalogProduct, milli: number, catalogPriceE4?: numb
 function replaceLine(lines: readonly SaleLine[], line: SaleLine, milli: number): SaleLine[] {
   return lines.map((current) =>
     current === line
-      ? { ...buildLine(line.product, milli, line.catalogPriceE4), ...(line.publicPriceE4 === undefined ? {} : { publicPriceE4: line.publicPriceE4 }) }
+      ? {
+          ...withPackaging(buildLine(line.product, milli, line.catalogPriceE4), line.packaging),
+          ...(line.publicPriceE4 === undefined ? {} : { publicPriceE4: line.publicPriceE4 }),
+        }
       : current,
   );
 }
 
 /** The line and the sale are recalculated together, so a change that overflows either one leaves both untouched. */
-function withLines(sale: SaleState, selectedProductId: string | null, buildLines: () => readonly SaleLine[]): SaleState {
+function withLines(sale: SaleState, selectedLineKey: string | null, buildLines: () => readonly SaleLine[]): SaleState {
   try {
     const lines = buildLines();
-    return { ...sale, lines, selectedProductId, totals: saleTotals(lines.map((line) => line.totals)), problem: null };
+    return { ...sale, lines, selectedLineKey, totals: saleTotals(lines.map((line) => line.totals)), problem: null };
   } catch (error) {
     if (error instanceof MoneyError) {
       return { ...sale, problem: AMOUNT_TOO_LARGE };

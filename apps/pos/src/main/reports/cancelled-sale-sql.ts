@@ -23,7 +23,7 @@ export function cancelledSaleSql(sale: string): string {
 }
 
 /**
- * The moment a return counts on (E1-74, ADR 0105). A return made in a live drawer counts when it was made. A return made
+ * The moment a return counts on (E1-74, ADR 0107). A return made in a live drawer counts when it was made. A return made
  * while capturing a past day (E1-60) belongs to that day, like the sales of the capture: its time of day moved to the
  * business day of its cash session. Without this, a sale rung up and cancelled in yesterday's capture stayed in yesterday
  * and its refund landed today, so today showed a negative net.
@@ -55,7 +55,7 @@ export function returnOfCancelledSaleSql(saleReturn: string, saleWindow: string)
 }
 
 /**
- * The moment a sale counts on, for a sale of any alias: the day of its latest move (E1-74, ADR 0105), or else the business
+ * The moment a sale counts on, for a sale of any alias: the day of its latest move (E1-74, ADR 0107), or else the business
  * day it was captured for (E1-60), or else when it was charged. The sale row is never edited; a move is its own record.
  *
  * The `IN` list is not correlated, so SQLite builds it once per query and a sale that never moved costs one probe of it;

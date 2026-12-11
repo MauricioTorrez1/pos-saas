@@ -1,4 +1,4 @@
--- E1-74: a charged sale moved to another business day (ADR 0105), for a sale rung up on the wrong day, such as a sale of
+-- E1-74: a charged sale moved to another business day (ADR 0107), for a sale rung up on the wrong day, such as a sale of
 -- today captured while recording yesterday. The sale is never edited: the move is its own row, and the day a sale counts
 -- on is the to_date of its latest move, else its business_date, else its local day. Its money stays in the cash session
 -- that charged it, so no cut changes.

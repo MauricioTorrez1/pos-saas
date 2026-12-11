@@ -2,6 +2,7 @@ import type { StatementSync } from 'node:sqlite';
 
 import type { TaxFactor, Unit } from '@pos-saas/money';
 
+import type { ProductPackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 import type { LocalStore } from './local-store';
 
@@ -39,6 +40,8 @@ export class ProductCatalog {
   readonly #searchByNameAny: StatementSync;
   readonly #updatePrice: StatementSync;
   readonly #idsThatHadCode: StatementSync;
+  readonly #packagingsOf: StatementSync;
+  readonly #packagingByCode: StatementSync;
 
   /**
    * @param store the open local database
@@ -73,6 +76,10 @@ export class ProductCatalog {
       UNION
       SELECT product_id FROM product_code_history WHERE tenant_id = ?1 AND code = ?2
     `);
+    this.#packagingsOf = store.prepare(`
+      SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND product_id = ? ORDER BY units_milli, name
+    `);
+    this.#packagingByCode = store.prepare(`SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND barcode = ?`);
     this.#updatePrice = store.prepare('UPDATE product SET unit_price_e4 = ? WHERE tenant_id = ? AND id = ? AND unit_price_e4 = ?');
   }
 
@@ -100,7 +107,34 @@ export class ProductCatalog {
   findById(id: string, options: LookupOptions = {}): CatalogProduct | null {
     const statement = options.includeInactive === true ? this.#findByIdAny : this.#findById;
     const row = statement.get(this.#tenantId, id) as unknown as ProductRow | undefined;
-    return row === undefined ? null : toCatalogProduct(row);
+    return row === undefined ? null : this.#withPackagings(toCatalogProduct(row));
+  }
+
+  /**
+   * Lists the packagings of a product (E1-71).
+   *
+   * @param productId the UUIDv7 of the product
+   * @returns its packagings, smallest first, or an empty list
+   */
+  packagingsOf(productId: string): ProductPackaging[] {
+    return (this.#packagingsOf.all(this.#tenantId, productId) as unknown as PackagingRow[]).map(toPackaging);
+  }
+
+  /**
+   * Finds the packaging that has exactly this barcode (E1-71).
+   *
+   * @param code the barcode. Spaces around it are ignored.
+   * @returns the packaging, or null if none has it
+   */
+  packagingByCode(code: string): ProductPackaging | null {
+    const row = this.#packagingByCode.get(this.#tenantId, code.trim()) as unknown as PackagingRow | undefined;
+    return row === undefined ? null : toPackaging(row);
+  }
+
+  /** A product with its packagings, which only carries the field when it has some. */
+  #withPackagings(product: CatalogProduct): CatalogProduct {
+    const packagings = this.packagingsOf(product.id);
+    return packagings.length === 0 ? product : { ...product, packagings };
   }
 
   /**
@@ -108,12 +142,19 @@ export class ProductCatalog {
    *
    * @param code the barcode. Spaces around it are ignored.
    * @param options `includeInactive` also finds a product that was given up, for the product screens
-   * @returns the product, or null if no product of this business has that code
+   * @returns the product, or null if no product of this business has that code. The code of a packaging finds its product,
+   * with `scannedPackagingId` set.
    */
   findByCode(code: string, options: LookupOptions = {}): CatalogProduct | null {
     const statement = options.includeInactive === true ? this.#findByCodeAny : this.#findByCode;
     const row = statement.get(this.#tenantId, code.trim()) as unknown as ProductRow | undefined;
-    return row === undefined ? null : toCatalogProduct(row);
+    if (row !== undefined) {
+      return this.#withPackagings(toCatalogProduct(row));
+    }
+    // The code of a package adds the package itself, without asking which one (E1-71).
+    const packaging = this.packagingByCode(code);
+    const product = packaging === null ? null : this.findById(packaging.productId, options);
+    return product === null || packaging === null ? null : { ...product, scannedPackagingId: packaging.id };
   }
 
   /**
@@ -143,7 +184,7 @@ export class ProductCatalog {
     }
     const statement = options.includeInactive === true ? this.#searchByNameAny : this.#searchByName;
     const rows = statement.all(query, this.#tenantId, limit) as unknown as ProductRow[];
-    return rows.map(toCatalogProduct);
+    return rows.map((row) => this.#withPackagings(toCatalogProduct(row)));
   }
 }
 
@@ -157,6 +198,28 @@ export function toPrefixQuery(text: string): string | null {
     return null;
   }
   return words.map((word) => `"${word.replaceAll('"', '""')}"*`).join(' ');
+}
+
+const PACKAGING_COLUMNS = 'id, product_id, name, units_milli, barcode, package_price_cents';
+
+interface PackagingRow {
+  readonly id: string;
+  readonly product_id: string;
+  readonly name: string;
+  readonly units_milli: number;
+  readonly barcode: string | null;
+  readonly package_price_cents: number | null;
+}
+
+function toPackaging(row: PackagingRow): ProductPackaging {
+  return {
+    id: row.id,
+    productId: row.product_id,
+    name: row.name,
+    unitsMilli: row.units_milli,
+    barcode: row.barcode,
+    packagePriceCents: row.package_price_cents,
+  };
 }
 
 function toCatalogProduct(row: ProductRow): CatalogProduct {

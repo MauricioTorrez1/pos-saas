@@ -15,7 +15,8 @@ public enum MoneyErrorCode {
     TOO_MANY_DECIMALS,
     INVALID_TAX_RATE,
     ZERO_PRICE,
-    AMOUNT_TOO_SMALL;
+    AMOUNT_TOO_SMALL,
+    EMPTY_PACKAGE;
 
     /**
      * Returns the code as the shared cases and TypeScript write it.

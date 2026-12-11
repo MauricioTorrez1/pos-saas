@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 72 de 72 tareas hechas
+✅ 73 de 73 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -111,6 +111,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-70 · Revisión del día de pedido y mínimo en F10** (5 h) _(En revisión)_: los días que elige el dueño, la caja ofrece revisar uno por uno lo que está en su mínimo o agotado, «Sí, pedir» lo agrega al borrador del proveedor, y en F10 se pone el mínimo de piezas.
 - ✅ **E1-72 · Varias piezas al agregar un producto** (2 h) _(En revisión)_: `12*` antes de escanear o buscar agrega 12 del siguiente producto, y `*` con la caja vacía o `Mayús F3` cambian la cantidad de la línea.
 - ✅ **E1-73 · Costos con IVA en «Resumen»** (3 h) _(En revisión)_: en F11 el costo de lo vendido, la utilidad, el costo de «Más vendidos» y el inventario salen con el IVA de cada producto y sin IVA debajo; el margen compara con IVA contra con IVA.
+- ✅ **E1-71 · Venta por paquete, caja o bolsa** (8 h) _(En revisión)_: en F10 cada producto puede tener presentaciones con unidades, código y precio propios; al venderlo se elige «Pieza» o el paquete y el inventario baja en piezas.
 - ✅ **E1-74 · Mover una venta a otro día** (5 h) _(En revisión)_: en «Ventas» una venta cobrada en el día equivocado se pasa a hoy o a un día de la captura atrasada sin tocar su dinero ni ningún corte, y una venta cancelada dentro de una captura atrasada ya no deja el neto de hoy en negativo.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
@@ -230,4 +231,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 114 de 179 tareas hechas (490 h de 798 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 115 de 180 tareas hechas (498 h de 806 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

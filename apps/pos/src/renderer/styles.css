@@ -2847,3 +2847,47 @@ kbd {
   overflow-y: auto;
   white-space: pre;
 }
+
+/* E1-71: how a product with packagings is sold, and its packagings in the panel. */
+.packaging-choices {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.packaging-choice {
+  padding: 0.6rem 0.9rem;
+  font-size: 1.15rem;
+  border: 2px solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.packaging-choice[aria-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.line-packaging-units {
+  color: var(--ink-soft);
+}
+
+.product-packagings {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.product-packagings-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-packagings-form {
+  display: grid;
+  gap: 0.5rem;
+}

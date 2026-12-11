@@ -232,3 +232,58 @@ test('changes the supplier, the code and the cost of a product from its panel, a
   expect(await readRows(register, databasePath, 'SELECT count(*) AS total FROM supplier_product_code')).toEqual([{ total: 0 }]);
   expect(await readRows(register, databasePath, "SELECT action FROM audit_log WHERE action = 'supplier_codes.remove'")).toEqual([{ action: 'supplier_codes.remove' }]);
 });
+
+const BOX_CODE = '7509990000100';
+
+test('adds a box of 100 to a product from its panel, sells one box, and the stock drops 100 pieces (E1-71)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const page = await signInWindow(register);
+  const { databasePath } = testSalePaths(userDataDir);
+  const panel = page.locator('dialog[aria-labelledby="product-panel-title"]');
+
+  await page.keyboard.press('F10');
+  await page.getByRole('textbox', { name: 'Producto', exact: true }).fill(HAMMER_CODE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Martillo uña curva 16 oz' })).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar presentación' }).click();
+  await page.getByRole('textbox', { name: 'Nombre de la presentación' }).fill('Paquete de 100');
+  await page.getByRole('textbox', { name: 'Unidades que trae (pza)' }).fill('100');
+  await page.getByRole('textbox', { name: 'Código de barras del paquete (opcional)' }).fill(BOX_CODE);
+  await page.getByRole('textbox', { name: 'Precio del paquete con IVA (opcional)' }).fill('10000');
+  await page.getByRole('button', { name: 'Guardar presentación' }).click();
+  await expect(page.getByRole('list', { name: 'Presentaciones' })).toContainText('Paquete de 100');
+  expect(await readRows(register, databasePath, 'SELECT name, units_milli, barcode, package_price_cents FROM product_packaging')).toEqual([
+    { name: 'Paquete de 100', units_milli: 100_000, barcode: BOX_CODE, package_price_cents: 1_000_000 },
+  ]);
+  expect(await readRows(register, databasePath, "SELECT action FROM audit_log WHERE action LIKE 'product.packaging%'")).toEqual([{ action: 'product.packaging_added' }]);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  // The product code now asks how it is sold; 2 picks the box.
+  await expect(lookupBox(page)).toBeFocused();
+  await page.keyboard.type(HAMMER_CODE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: '¿Cómo se vende Martillo uña curva 16 oz?' })).toBeVisible();
+  await page.keyboard.press('2');
+  await expect(page.getByRole('table')).toContainText('1 paquete de 100');
+  await expect(total(page)).toHaveText('$10,000.00');
+
+  // The box code adds the box straight away, without asking.
+  await page.keyboard.press('Delete');
+  await expect(total(page)).toHaveText('$0.00');
+  await page.keyboard.type(BOX_CODE);
+  await page.keyboard.press('Enter');
+  await expect(total(page)).toHaveText('$10,000.00');
+
+  await page.keyboard.press('F12');
+  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await page.keyboard.type('10000');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('dialog', { name: /^(Venta registrada|Venta cobrada)$/ })).toContainText('Folio T1-000001');
+  await page.keyboard.press('Enter');
+
+  expect(await readRows(register, databasePath, 'SELECT quantity_milli, packaging_name, packaging_units_milli FROM sale_line')).toEqual([
+    { quantity_milli: 100_000, packaging_name: 'Paquete de 100', packaging_units_milli: 100_000 },
+  ]);
+  expect(await readRows(register, databasePath, "SELECT quantity_milli FROM stock_movement WHERE type = 'sale'")).toEqual([{ quantity_milli: -100_000 }]);
+});
