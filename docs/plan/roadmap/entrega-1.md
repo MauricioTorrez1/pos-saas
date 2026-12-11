@@ -745,3 +745,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-23, E1-56, E1-59 · **Estimación:** 4 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Cómo garantizas que el ticket del corte y el reporte del día nunca den cifras distintas? (2) ¿Por qué decidir en el proceso principal, y no en la pantalla, si una cajera ve la utilidad?
+
+### E1-73 · Costos con IVA en «Resumen» (F11)
+- **Objetivo:** cada costo de «Resumen» (costo de lo vendido, utilidad, costo unitario de «Más vendidos», valor del inventario, exportaciones, reporte ilustrado y ticket del corte) aparece con el IVA de cada producto como cifra principal y sin IVA debajo, y el margen compara con IVA contra con IVA.
+- **Conceptos:** [Cálculo en enteros con escala], [Redondear una sola vez], [Comparar lo mismo con lo mismo], [Cifra principal y secundaria], [Contabilidad sin IVA]
+- **Claude / tú:** Claude escribe el cálculo, los campos con IVA del tablero, el estado de resultados, las exportaciones, el reporte ilustrado y el ticket del corte, el ADR y las pruebas. Tú abres F11 en la tienda y comparas el costo con IVA de un producto contra su factura.
+- **Pruebas:** Vitest del cálculo (16 %, 8 %, exento, redondeo, números grandes), del servicio con SQLite (costo, utilidad y margen con IVA, tasas mezcladas, inventario, estado de resultados, cajera sin costo), de las pantallas y exportaciones, e instantáneas del ticket del corte.
+- **Criterios:** ADR 0102; dinero en enteros; el costo guardado sigue sin IVA; sin migración ni contrato nuevo.
+- **Depende de:** E1-56, E1-68, E1-69 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué el margen debe comparar precio con IVA contra costo con IVA, o los dos sin IVA, y nunca mezclados? (2) ¿Por qué el estado de resultados se queda sin IVA aunque el resto de la pantalla lo muestre?

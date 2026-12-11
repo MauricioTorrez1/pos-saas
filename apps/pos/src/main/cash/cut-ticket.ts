@@ -199,8 +199,10 @@ export function composeCutTicket(report: CutReport, design: TicketDesign, option
       const { profit } = report;
       parts.push(
         ...heading('UTILIDAD'),
-        row('Costo de lo vendido', profit.costOfGoodsCents),
-        row('Utilidad bruta', profit.grossProfitCents, true),
+        row('Costo vendido c/IVA', profit.costOfGoodsWithVatCents),
+        row('  sin IVA', profit.costOfGoodsCents),
+        row('Utilidad bruta c/IVA', profit.grossProfitWithVatCents, true),
+        row('  sin IVA', profit.grossProfitCents),
         textRow('Margen', profit.marginBp === null ? '—' : formatMargin(profit.marginBp)),
       );
       if (profit.productsWithoutCost > 0) {

@@ -11,6 +11,7 @@ const shareLabel = (line: StatementLine): string => (line.shareBp === null ? 'si
 export function statementNotes(statement: IncomeStatement): string[] {
   const notes = [
     `IVA cobrado (no es ingreso, se le paga al SAT): ${pesosLabel(statement.vatCollectedCents)}.`,
+    `Costo de lo vendido con IVA: ${pesosLabel(statement.costOfGoodsWithVatCents)}. El estado va sin IVA para que sume: el IVA no es ingreso ni gasto.`,
     'La caja todavía no maneja descuentos, así que valen cero.',
     'Las comisiones de la tarjeta cuentan cuando las anotas en «Gastos» con el concepto «Comisiones del banco».',
   ];
@@ -44,8 +45,8 @@ export function statementSheet(statement: IncomeStatement): Sheet {
     ['Devoluciones', money(statement.returns.amountCents)],
     ['Descuentos', money(statement.discounts.amountCents)],
     [],
-    [heading('Costo de lo vendido por producto'), heading('Costo')],
-    ...statement.detail.costByProduct.map((line): Cell[] => [line.name, money(line.costCents)]),
+    [heading('Costo de lo vendido por producto'), heading('Costo (sin IVA)'), heading('Con IVA')],
+    ...statement.detail.costByProduct.map((line): Cell[] => [line.name, money(line.costCents), money(line.costWithVatCents)]),
     [],
     [heading('Gastos por concepto'), heading('Monto'), heading('Veces'), heading('De la caja')],
     ...statement.detail.expensesByConcept.map((line): Cell[] => [
@@ -94,7 +95,11 @@ export function statementSection(statement: IncomeStatement): string {
       ['Tasa', 'Vendido', 'Devuelto', 'Neto'],
       statement.detail.byTaxRate.map((rate) => [taxRateLabel(rate), pesosLabel(rate.soldCents), pesosLabel(rate.returnedCents), pesosLabel(rate.netCents)]),
     ),
-    htmlTable('Costo de lo vendido por producto', ['Producto', 'Costo'], statement.detail.costByProduct.map((line) => [line.name, pesosLabel(line.costCents)])),
+    htmlTable(
+      'Costo de lo vendido por producto',
+      ['Producto', 'Costo (sin IVA)', 'Con IVA'],
+      statement.detail.costByProduct.map((line) => [line.name, pesosLabel(line.costCents), pesosLabel(line.costWithVatCents)]),
+    ),
     htmlTable(
       'Gastos por concepto',
       ['Concepto', 'Monto', 'Veces', 'De la caja'],
