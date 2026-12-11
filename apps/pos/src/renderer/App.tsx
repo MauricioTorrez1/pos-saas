@@ -39,11 +39,38 @@ import { SupplierOrderDialog } from './purchasing/SupplierOrderDialog';
 import { SaleScreen } from './sale/SaleScreen';
 import { SalesHistoryDialog } from './tools/SalesHistoryDialog';
 import { SettingsDialog } from './tools/SettingsDialog';
+import { buildMenuSlots } from './header/menu-groups';
+import { RegisterMenuBar } from './header/RegisterMenuBar';
+import { CompactNotice } from './ui/CompactNotice';
 
 type AppInfoState = { status: 'loading' } | { status: 'ready'; version: string } | { status: 'failed' };
 
 const UNNAMED_REGISTER = 'Caja';
 const SHIFT_MOMENT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+const SHIFT_TIME = new Intl.DateTimeFormat('es-MX', { timeStyle: 'short' });
+const SHIFT_DAY_AND_TIME = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/**
+ * Says when the shift opened in as few words as fit the top bar (E1-67): the hour alone when it opened today, and the
+ * day too when it comes from an earlier one. The full date and hour stay in the tooltip.
+ *
+ * @param openedAt when the cash was opened, as an ISO instant
+ * @param now the present moment, for tests
+ * @returns the moment, such as `10:15 a.m.` or `7 dic, 10:15 a.m.`
+ */
+export function shiftMomentLabel(openedAt: string, now: Date = new Date()): string {
+  const opened = new Date(openedAt);
+  return opened.toDateString() === now.toDateString() ? SHIFT_TIME.format(opened) : SHIFT_DAY_AND_TIME.format(opened);
+}
+
+/** The lookup box of the sale, where the keyboard goes back after a menu closes. */
+function focusLookup(): void {
+  window.setTimeout(() => {
+    if (document.querySelector("dialog[open], [role='menu']") === null) {
+      document.querySelector<HTMLInputElement>('.lookup-input')?.focus();
+    }
+  });
+}
 
 /**
  * Where a request to close the register stands: nobody is closing, the question is showing, or the person chose to make
@@ -200,9 +227,9 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
     return (
       <>
         {exitFlow.kind === 'cutting' && (
-          <p className="notice register-banner" role="status">
-            Entra con tu PIN para hacer el corte de caja. Al terminarlo, la caja se cierra.
-          </p>
+          <div className="register-notices">
+            <CompactNotice tone="warning" label="Corte antes de cerrar" text="Entra con tu PIN para hacer el corte de caja." details="Al terminarlo, la caja se cierra." />
+          </div>
         )}
         <LoginScreen posApi={posApi} authState={authState} onSignedIn={loadAuthState} />
         {exitDialog}
@@ -377,10 +404,67 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const key = (action: KeyAction): string => comboLabel(keymap[action]);
   const openReturns = useCallback(() => setIsReturning(true), []);
   const closeReturns = useCallback(() => setIsReturning(false), []);
+  const openCustomers = useCallback(() => setIsViewingCustomers(customersApi !== undefined), [customersApi]);
+  const openLayaways = useCallback(() => setIsViewingLayaways(layawaysApi !== undefined), [layawaysApi]);
+  const openReceivables = useCallback(() => setIsViewingReceivables(accountsApi !== undefined && isOwner), [accountsApi, isOwner]);
+  const openClub = useCallback(() => setIsViewingClub(clubApi !== undefined), [clubApi]);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The suggestion to withdraw cash can be closed, and comes back the next time the drawer is too full.
+  const [isWithdrawDismissed, setIsWithdrawDismissed] = useState(false);
+  const dismissWithdraw = useCallback(() => setIsWithdrawDismissed(true), []);
+  const shouldWithdraw = cash?.shouldWithdraw === true;
+  useEffect(() => {
+    if (!shouldWithdraw) {
+      setIsWithdrawDismissed(false);
+    }
+  }, [shouldWithdraw]);
+
+  const menuSlots = useMemo(() => {
+    const offered: Partial<Record<KeyAction, boolean>> = {
+      salesHistory: toolsApi !== undefined,
+      returns: true,
+      quotes: quotesApi !== undefined,
+      layaways: layawaysApi !== undefined,
+      customers: customersApi !== undefined,
+      receivables: accountsApi !== undefined && isOwner,
+      club: clubApi !== undefined,
+      missingItems: missingApi !== undefined,
+      supplierOrder: purchasingApi !== undefined,
+      cash: true,
+      admin: isOwner,
+      dashboard: dashboardApi !== undefined,
+      settings: isOwner && toolsApi !== undefined,
+      appearance: isOwner,
+      signOut: true,
+    };
+    return buildMenuSlots((action) => offered[action] === true);
+  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, purchasingApi, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
   const closeAppearance = useCallback(() => setIsEditingAppearance(false), []);
+
+  const menuActions: Partial<Record<KeyAction, () => void>> = {
+    salesHistory: openSales,
+    returns: openReturns,
+    quotes: openQuotes,
+    layaways: openLayaways,
+    customers: openCustomers,
+    receivables: openReceivables,
+    club: openClub,
+    missingItems: () => openMissing(''),
+    supplierOrder: openOrders,
+    cash: openCash,
+    admin: openAdmin,
+    dashboard: openDashboard,
+    settings: openSettings,
+    appearance: openAppearance,
+    signOut: onSignOut,
+  };
+  const runMenuAction = (action: KeyAction): void => {
+    menuActions[action]?.();
+    focusLookup();
+  };
 
   const saveAppearance = async (updated: Appearance): Promise<void> => {
     await posApi.saveAppearance(updated);
@@ -399,99 +483,45 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
           {cash === null ? '' : cash.session === null ? 'Caja cerrada' : 'Caja abierta'}
         </p>
         {cash?.session != null && (
-          <p className="register-user" aria-label="Turno de caja">
-            Abrió {cash.session.openedBy} · {SHIFT_MOMENT.format(new Date(cash.session.openedAt))}
+          <p className="register-shift" aria-label="Turno de caja" title={`Abrió ${cash.session.openedBy} · ${SHIFT_MOMENT.format(new Date(cash.session.openedAt))}`}>
+            Abrió {cash.session.openedBy} · {shiftMomentLabel(cash.session.openedAt)}
           </p>
         )}
         {/* Out of the tab order: the keys are the keyboard route, and Tab must not pull a scan out of the lookup box. */}
-        {isOwner && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openAdmin}>
-            Administración <kbd>{key('admin')}</kbd>
-          </button>
-        )}
-        {isOwner && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openAppearance}>
-            Apariencia <kbd>{key('appearance')}</kbd>
-          </button>
-        )}
-        {dashboardApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openDashboard}>
-            Resumen <kbd>{key('dashboard')}</kbd>
-          </button>
-        )}
-        {isOwner && toolsApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openSettings}>
-            Ajustes <kbd>{key('settings')}</kbd>
-          </button>
-        )}
-        {toolsApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openSales}>
-            Ventas <kbd>{key('salesHistory')}</kbd>
-          </button>
-        )}
-        {quotesApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={openQuotes}>
-            Cotizaciones <kbd>{key('quotes')}</kbd>
-          </button>
-        )}
-        {customersApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={() => setIsViewingCustomers(true)}>
-            Clientes
-          </button>
-        )}
-        {layawaysApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={() => setIsViewingLayaways(true)}>
-            Apartados
-          </button>
-        )}
-        {accountsApi !== undefined && isOwner && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={() => setIsViewingReceivables(true)}>
-            Por cobrar
-          </button>
-        )}
-        {clubApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={() => setIsViewingClub(true)}>
-            Club
-          </button>
-        )}
-        {missingApi !== undefined && (
-          <button type="button" className="header-button" tabIndex={-1} onClick={() => openMissing('')}>
-            Faltantes <kbd>{key('missingItems')}</kbd>
-          </button>
-        )}
-        <button type="button" className="header-button" tabIndex={-1} onClick={openReturns}>
-          Devolución <kbd>{key('returns')}</kbd>
-        </button>
-        <button type="button" className="header-button" tabIndex={-1} onClick={openCash}>
-          Caja <kbd>{key('cash')}</kbd>
-        </button>
-        <button type="button" className="header-button" tabIndex={-1} onClick={onSignOut}>
-          Salir <kbd>{key('signOut')}</kbd>
-        </button>
+        <RegisterMenuBar slots={menuSlots} keyLabel={key} onChoose={runMenuAction} onOpenChange={setIsMenuOpen} onDismiss={focusLookup} />
       </header>
-      {captureDay !== null && (
-        <p className="register-backdated" role="status" aria-label="Captura atrasada">
-          Capturando ventas del {captureDayLabel(captureDay)}. No cobres aquí las ventas de hoy: sal y entra con «Hoy».
-        </p>
-      )}
-      {cash !== null && cash.session === null && !isEditingCash && exitCut === undefined && (
-        <p className="notice register-banner" role="status" aria-label="Caja sin abrir">
-          {isOwner ? 'Solo administrar: l' : 'L'}a caja no está abierta y no se puede cobrar.{' '}
-          <button type="button" className="header-button" tabIndex={-1} onClick={openCash}>
-            Abrir caja <kbd>{key('cash')}</kbd>
-          </button>
-        </p>
-      )}
-      {cash?.shouldWithdraw === true && (
-        <p className="notice register-banner" role="status">
-          Hay mucho efectivo en el cajón. Haz un retiro parcial cuando puedas ({key('cash')}). Puedes seguir vendiendo.
-        </p>
-      )}
+      <div className="register-notices">
+        {captureDay !== null && (
+          <CompactNotice
+            tone="critical"
+            label="Captura atrasada"
+            text={`Capturando ventas del ${captureDayLabel(captureDay)}.`}
+            details="No cobres aquí las ventas de hoy: sal y entra con «Hoy»."
+          />
+        )}
+        {cash !== null && cash.session === null && !isEditingCash && exitCut === undefined && (
+          <CompactNotice
+            tone="critical"
+            label="Caja sin abrir"
+            text={`${isOwner ? 'Solo administrar: l' : 'L'}a caja no está abierta y no se puede cobrar.`}
+            action={{ label: 'Abrir caja', keyLabel: key('cash'), onClick: openCash }}
+          />
+        )}
+        {shouldWithdraw && !isWithdrawDismissed && (
+          <CompactNotice
+            tone="warning"
+            label="Retiro sugerido"
+            text="Hay mucho efectivo en el cajón."
+            details={`Haz un retiro parcial cuando puedas (${key('cash')}). Puedes seguir vendiendo.`}
+            onDismiss={dismissWithdraw}
+          />
+        )}
+      </div>
       <SaleScreen
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || isMenuOpen}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -503,10 +533,10 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(catalogApi === undefined ? {} : { catalogApi })}
         {...(missingApi === undefined ? {} : { onOpenMissingItems: openMissing })}
         {...(quotesApi === undefined ? {} : { onOpenQuotes: openQuotes, incomingQuote, onIncomingQuoteTaken: takeIncomingQuote, onQuoteSold: markQuoteSold })}
-        {...(customersApi === undefined ? {} : { customersApi, user })}
-        {...(accountsApi === undefined ? {} : { accountsApi })}
-        {...(layawaysApi === undefined ? {} : { layawaysApi })}
-        {...(clubApi === undefined ? {} : { clubApi })}
+        {...(customersApi === undefined ? {} : { customersApi, user, onOpenCustomers: openCustomers })}
+        {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
+        {...(layawaysApi === undefined ? {} : { layawaysApi, onOpenLayaways: openLayaways })}
+        {...(clubApi === undefined ? {} : { clubApi, onOpenClub: openClub })}
         onCashChanged={refreshCash}
         isCashOpen={cash === null || cash.session !== null}
         keymap={keymap}

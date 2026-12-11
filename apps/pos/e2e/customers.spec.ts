@@ -1,6 +1,6 @@
 import { test as base, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
-import { createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, testSalePaths } from './register-harness.ts';
+import { chooseFromMenu, createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, testSalePaths } from './register-harness.ts';
 
 /** A sample product the register starts with. Written out here so a change in the list breaks this test. */
 const HAMMER_CODE = '2000000000107';
@@ -98,7 +98,7 @@ test('adds a customer at the counter with the privacy notice, sells to them and 
   await expect(page.getByLabel('Cliente de la venta')).toContainText('Sin cliente');
 
   await expect(lookup).toBeFocused();
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await chooseFromMenu(page, 'Clientes', 'Clientes');
   const customers = page.getByRole('dialog', { name: 'Clientes' });
   await customers.getByRole('textbox', { name: 'Buscar por nombre o teléfono' }).fill('juan perez');
   await customers.getByRole('button', { name: 'Ver Juan Pérez' }).click();
