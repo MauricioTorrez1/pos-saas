@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -75,6 +75,12 @@ describe.each(Object.keys(FIELD_RELEASES) as FieldRelease[])('updating a registe
     expect((store.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(LATEST);
     expect(store.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
     expect(store.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  });
+
+  it('leaves a copy of the database exactly as the release had it, to go back to', () => {
+    const copies = readdirSync(directory).filter((name) => name.startsWith('pos.before-update-') && name.includes(`-schema${before.version}-`));
+    expect(copies).toHaveLength(1);
+    expect(readOldDatabase(join(directory, copies[0]!))).toEqual(before);
   });
 
   it('keeps every row of every table it had, column by column', () => {

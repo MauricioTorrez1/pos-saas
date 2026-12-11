@@ -41,6 +41,16 @@ export interface ProductFigures {
   readonly averageCostE6: number | null;
 }
 
+interface CutRow {
+  readonly id: string;
+  readonly expected_cash_cents: number;
+  readonly expected_card_cents: number;
+  readonly expected_transfer_cents: number;
+  readonly counted_cash_cents: number;
+  readonly counted_card_cents: number;
+  readonly counted_transfer_cents: number;
+}
+
 /** The tables SQLite and FTS5 keep for themselves: their content follows the tables they index. */
 function isInternalTable(name: string): boolean {
   return name.startsWith('sqlite_') || /_(data|idx|content|docsize|config)$/u.test(name);
@@ -115,7 +125,13 @@ export function businessFigures(db: DatabaseSync): BusinessFigures {
   }
 
   const cuts: Record<string, CutFigures> = {};
-  for (const cut of db.prepare('SELECT * FROM cash_cut ORDER BY cut_at').all() as Record<string, number & string>[]) {
+  const cutRows = db
+    .prepare(
+      `SELECT id, expected_cash_cents, expected_card_cents, expected_transfer_cents, counted_cash_cents, counted_card_cents, counted_transfer_cents
+       FROM cash_cut ORDER BY cut_at`,
+    )
+    .all() as unknown as CutRow[];
+  for (const cut of cutRows) {
     cuts[cut.id] = {
       expected: [cut.expected_cash_cents, cut.expected_card_cents, cut.expected_transfer_cents],
       counted: [cut.counted_cash_cents, cut.counted_card_cents, cut.counted_transfer_cents],
