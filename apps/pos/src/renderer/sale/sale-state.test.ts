@@ -159,4 +159,18 @@ describe('loading a quote (F2-07)', () => {
     expect(sale.totals.totalCents).toBe(20_000 + 4_375);
     expect(sale.selectedProductId).toBe('hammer');
   });
+
+  it('sets the quantity of the selected line to what was typed (E1-72)', () => {
+    const sale = apply(add(HAMMER), add(CABLE), { type: 'select', productId: 'hammer' }, { type: 'set-quantity', quantityMilli: 12_000 });
+
+    expect(sale.lines[0]!.quantity).toEqual({ milli: 12_000, unit: 'piece' });
+    expect(sale.lines[0]!.totals.totalCents).toBe(139_200);
+    expect(sale.lines[1]!.quantity.milli).toBe(1000);
+  });
+
+  it('never sets a quantity of zero, which would be a removal', () => {
+    const before = apply(add(HAMMER));
+
+    expect(saleReducer(before, { type: 'set-quantity', quantityMilli: 0 })).toBe(before);
+  });
 });

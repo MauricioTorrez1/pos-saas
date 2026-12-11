@@ -31,7 +31,7 @@ export interface ProductInput {
   readonly returnedSubtotalCents: number;
   /** Cost per unit without VAT in millionths of a peso, or null when it is not known. */
   readonly costE6: number | null;
-  /** The VAT of the product in basis points, 0 when exempt or 0 % (ADR 0102). */
+  /** The VAT of the product in basis points, 0 when exempt or 0 % (ADR 0103). */
   readonly vatBp: number;
 }
 
@@ -65,7 +65,7 @@ export function shareOfNetSales(amountCents: number, netSalesCents: number): num
   return amountCents < 0 ? -magnitude : magnitude;
 }
 
-/** The cost of the net units of a product with its VAT (ADR 0102); zero when nobody knows its cost. */
+/** The cost of the net units of a product with its VAT (ADR 0103); zero when nobody knows its cost. */
 function costWithVatOf(product: ProductInput): number {
   if (product.costE6 === null) {
     return 0;

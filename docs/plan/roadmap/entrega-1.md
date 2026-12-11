@@ -746,12 +746,22 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Cómo garantizas que el ticket del corte y el reporte del día nunca den cifras distintas? (2) ¿Por qué decidir en el proceso principal, y no en la pantalla, si una cajera ve la utilidad?
 
+### E1-72 · Varias piezas al agregar un producto
+- **Objetivo:** al agregar un producto (escaneado, por código o por nombre) la cajera da la cantidad de una vez: `12*` y el escaneo agrega 12; `*` con la caja vacía o `Mayús F3` cambian la cantidad de la línea; el escaneo repetido sigue sumando uno.
+- **Conceptos:** [Modificador de un solo uso], [Validar con el contexto que llega después], [Referencia contra estado en React], [Reutilizar un diálogo con propiedades opcionales]
+- **Claude / tú:** Claude escribe el multiplicador, la acción del reductor, la tecla nueva, el diálogo de la línea, el ADR y las pruebas. Tú vendes en la tienda 12 pijas con `12*` y el lector, y cambias la cantidad de una línea con `*`.
+- **Pruebas:** Vitest de la lectura del multiplicador (decimales, cero, máximo, texto que no es número), de piezas enteras y lo medido con confirmación, del formato «× 12», del reductor (`set-quantity`, nunca cero) y de la pantalla (`12*` y escaneo, suma a la línea existente, 2.5 m sin diálogo, media pieza rechazada, Esc, `*` en un nombre, `*` y `Mayús F3` en la línea); Playwright de `12*` y escanear el martillo.
+- **Criterios:** ADR 0102; cantidades en milésimas; piezas enteras; los diálogos de E1-08 y E1-64 siguen igual; sin migración ni contrato.
+- **Depende de:** E1-08, E1-64 · **Estimación:** 2 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué validar el multiplicador al llegar el producto y no al oprimir `*`? (2) ¿Qué problema evita guardar el multiplicador en un `useRef` además de en el estado?
+
 ### E1-73 · Costos con IVA en «Resumen» (F11)
 - **Objetivo:** cada costo de «Resumen» (costo de lo vendido, utilidad, costo unitario de «Más vendidos», valor del inventario, exportaciones, reporte ilustrado y ticket del corte) aparece con el IVA de cada producto como cifra principal y sin IVA debajo, y el margen compara con IVA contra con IVA.
 - **Conceptos:** [Cálculo en enteros con escala], [Redondear una sola vez], [Comparar lo mismo con lo mismo], [Cifra principal y secundaria], [Contabilidad sin IVA]
 - **Claude / tú:** Claude escribe el cálculo, los campos con IVA del tablero, el estado de resultados, las exportaciones, el reporte ilustrado y el ticket del corte, el ADR y las pruebas. Tú abres F11 en la tienda y comparas el costo con IVA de un producto contra su factura.
 - **Pruebas:** Vitest del cálculo (16 %, 8 %, exento, redondeo, números grandes), del servicio con SQLite (costo, utilidad y margen con IVA, tasas mezcladas, inventario, estado de resultados, cajera sin costo), de las pantallas y exportaciones, e instantáneas del ticket del corte.
-- **Criterios:** ADR 0102; dinero en enteros; el costo guardado sigue sin IVA; sin migración ni contrato nuevo.
+- **Criterios:** ADR 0103; dinero en enteros; el costo guardado sigue sin IVA; sin migración ni contrato nuevo.
 - **Depende de:** E1-56, E1-68, E1-69 · **Estimación:** 3 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el margen debe comparar precio con IVA contra costo con IVA, o los dos sin IVA, y nunca mezclados? (2) ¿Por qué el estado de resultados se queda sin IVA aunque el resto de la pantalla lo muestre?

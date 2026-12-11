@@ -187,7 +187,7 @@ describe('the indicators of a day', () => {
   });
 });
 
-describe('the costs with VAT (E1-73, ADR 0102)', () => {
+describe('the costs with VAT (E1-73, ADR 0103)', () => {
   it('adds the VAT of each product to the cost of what was sold, and takes the margin with VAT on both sides', () => {
     seedTheDay();
 

@@ -116,7 +116,7 @@ describe('the Excel file', () => {
     expect(rows['Ventas totales (con IVA)']).toEqual(['388.94', '0.00', 'nuevo']);
     expect(rows['Tickets']![0]).toBe('2');
     expect(rows['Venta neta (con IVA)']![0]).toBe('272.94');
-    // With VAT first (E1-73, ADR 0102): 2 net hammers at $69.60 and 3.275 m of cable at $5.80 cost $158.20.
+    // With VAT first (E1-73, ADR 0103): 2 net hammers at $69.60 and 3.275 m of cable at $5.80 cost $158.20.
     expect(rows['Costo de lo vendido (con IVA)']![0]).toBe('158.20');
     expect(rows['Utilidad bruta (con IVA)']![0]).toBe('114.74');
     expect(rows['Utilidad bruta (sin IVA)']![0]).toBe('98.91');

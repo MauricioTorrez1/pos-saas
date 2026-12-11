@@ -65,7 +65,7 @@ export function costInCents(quantityMilli: number, unitCostE6: number): number {
 const WHOLE_BP = 10_000n;
 
 /**
- * What an amount of a product costs with its VAT, rounded half up to the cent once (E1-73, ADR 0102). The stored cost is
+ * What an amount of a product costs with its VAT, rounded half up to the cent once (E1-73, ADR 0103). The stored cost is
  * without VAT, as in purchasing, so the VAT of the product is added on top; an exempt or 0 % product costs the same.
  *
  * @param quantityMilli thousandths of the unit, zero or more

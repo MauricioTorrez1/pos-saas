@@ -133,7 +133,7 @@ interface CostInfo {
   /** Cost per unit without VAT, in millionths of a peso. */
   readonly costE6: number;
   readonly source: Exclude<CostSource, 'none'>;
-  /** The VAT of the product in basis points, 0 when exempt or 0 %: what its cost with VAT adds (ADR 0102). */
+  /** The VAT of the product in basis points, 0 when exempt or 0 %: what its cost with VAT adds (ADR 0103). */
   readonly vatBp: number;
 }
 
@@ -790,7 +790,7 @@ function trendOf(period: ResolvedPeriod, byDay: ReadonlyMap<string, { salesCount
   });
 }
 
-/** Cost, profit and margin of the net sale of the products whose cost is known, without VAT and with it (ADR 0102). */
+/** Cost, profit and margin of the net sale of the products whose cost is known, without VAT and with it (ADR 0103). */
 interface Profit {
   readonly costOfGoodsCents: number;
   readonly costOfGoodsWithVatCents: number;
@@ -802,7 +802,7 @@ interface Profit {
 
 /**
  * Cost, profit and margin of the net sale of the products whose cost is known. Misc items and unknown costs stay out. The
- * margin compares like with like: the net sale with VAT against the cost with VAT, product by product (ADR 0102).
+ * margin compares like with like: the net sale with VAT against the cost with VAT, product by product (ADR 0103).
  */
 function profitOf(aggregates: ReadonlyMap<string, ProductAggregate>, costs: ReadonlyMap<string, CostInfo>): Profit {
   let costOfGoodsCents = 0;

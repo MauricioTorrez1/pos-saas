@@ -149,6 +149,8 @@ function describeError(error: MoneyError): string {
       return 'La cantidad lleva máximo 3 decimales, por ejemplo 3.275.';
     case 'overflow':
       return 'El importe es demasiado grande para esta venta. Revisa la cantidad.';
+    case 'fractional_piece':
+      return 'Las piezas van enteras, por ejemplo 12.';
     default:
       return 'Escribe la cantidad con números, por ejemplo 3 o 3.275.';
   }

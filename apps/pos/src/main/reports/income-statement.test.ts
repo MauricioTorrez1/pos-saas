@@ -136,7 +136,7 @@ describe('shareOfNetSales', () => {
     expect(shareOfNetSales(100, -50)).toBeNull();
   });
 
-  it('shows the cost of goods with the VAT of each product beside the statement, which stays without VAT (E1-73, ADR 0102)', () => {
+  it('shows the cost of goods with the VAT of each product beside the statement, which stays without VAT (E1-73, ADR 0103)', () => {
     const statement = buildIncomeStatement(
       inputs({
         rates: [{ ...RATE_16, soldSubtotalCents: 10_000, soldTaxCents: 1_600, returnedSubtotalCents: 0, returnedTaxCents: 0 }],

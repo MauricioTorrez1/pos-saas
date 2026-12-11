@@ -40,7 +40,7 @@ export interface TaxRateSales {
 export interface ProductCostLine {
   readonly name: string;
   readonly costCents: number;
-  /** The same cost with the VAT of the product (E1-73, ADR 0102). */
+  /** The same cost with the VAT of the product (E1-73, ADR 0103). */
   readonly costWithVatCents: number;
   /** True for the line that gathers every product after the first ones. */
   readonly isRest: boolean;
@@ -79,7 +79,7 @@ export interface IncomeStatement {
   /** Before income tax: the register has no other income or financial costs, so it equals the operating profit. */
   readonly netProfit: StatementLine;
   /**
-   * The cost of goods with the VAT of each product (E1-73, ADR 0102), shown beside the cost line. The statement itself stays
+   * The cost of goods with the VAT of each product (E1-73, ADR 0103), shown beside the cost line. The statement itself stays
    * without VAT so its lines add up: VAT is never income nor expense.
    */
   readonly costOfGoodsWithVatCents: number;

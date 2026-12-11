@@ -138,11 +138,11 @@ export interface CutExceptions {
 export interface CutProfit {
   /** Without VAT. */
   readonly costOfGoodsCents: number;
-  /** With the VAT of each product, as «Resumen» shows it first (E1-73, ADR 0102). */
+  /** With the VAT of each product, as «Resumen» shows it first (E1-73, ADR 0103). */
   readonly costOfGoodsWithVatCents: number;
   /** Net sale before VAT minus cost without VAT. */
   readonly grossProfitCents: number;
-  /** Net sale with VAT minus cost with VAT (ADR 0102). */
+  /** Net sale with VAT minus cost with VAT (ADR 0103). */
   readonly grossProfitWithVatCents: number;
   /** Margin of the profit with VAT over the net sale with VAT, as «Resumen», in basis points, or null without sales of known cost. */
   readonly marginBp: number | null;

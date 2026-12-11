@@ -1,4 +1,4 @@
-# ADR 0102: Los costos de «Resumen» se muestran con IVA
+# ADR 0103: Los costos de «Resumen» se muestran con IVA
 
 Estado: Aceptada · Fecha: 2026-12-10 · Concreta E1-73. Se apoya en los ADR 0011 (dinero en enteros), 0049 (costo promedio), 0060 (tablero), 0072 (estado de resultados), 0073 (reporte ilustrado), 0099 (ticket del corte) y 0100 (ventas canceladas).
 
@@ -36,7 +36,7 @@ Igual que antes: solo el dueño o una cajera con su PIN. A la cajera en su turno
 ## Consecuencias
 - Sin migración ni cambios de contrato con el núcleo: se calcula al leer. `PeriodTotals` gana `costOfGoodsWithVatCents` y `grossProfitWithVatCents`; `TopSeller`, `costWithVatE6` y `profitWithVatCents`; `StockLine` e `InventorySection`, `valueWithVatCents`; `IncomeStatement`, `costOfGoodsWithVatCents`, y cada renglón del costo por producto, `costWithVatCents`; `CutProfit`, las dos cifras con IVA.
 - `marginBp` cambia de definición (ahora con IVA en los dos lados); sus valores casi no se mueven.
-- Caja 0.2.29 (o la siguiente libre al fusionar).
+- Caja 0.2.30 (la siguiente libre al fusionar).
 
 ## Alternativas descartadas
 - **Cambiar el costo guardado a «con IVA»:** rompería el costo promedio, compras, el núcleo y la factura; el costo sin IVA es el que pide la contabilidad.

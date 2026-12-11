@@ -289,7 +289,7 @@ describe('the summary for the owner', () => {
     expect(within(indicators).getByText('$168.31')).toBeTruthy();
     expect(within(indicators).getByText('1.33')).toBeTruthy();
     expect(within(indicators).getByText('$388.94')).toBeTruthy();
-    // The cost and the profit lead with VAT, like the sales, and say the figure without VAT below (E1-73, ADR 0102).
+    // The cost and the profit lead with VAT, like the sales, and say the figure without VAT below (E1-73, ADR 0103).
     expect(within(indicators).getByText('Costo de lo vendido (con IVA)')).toBeTruthy();
     expect(within(indicators).getByText('$227.80')).toBeTruthy();
     expect(within(indicators).getByText('Sin IVA $196.38')).toBeTruthy();
