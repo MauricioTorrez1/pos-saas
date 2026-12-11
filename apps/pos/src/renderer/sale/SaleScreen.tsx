@@ -25,6 +25,8 @@ import { LinePriceDialog } from './LinePriceDialog';
 import { MiscItemDialog, type MiscItem } from './MiscItemDialog';
 import { QuantityDialog } from './QuantityDialog';
 import { needsMeasuring } from './quantity-entry';
+import { formatMultiplier, multipliedQuantity, MULTIPLIER_KEY, readMultiplier } from './quantity-multiplier';
+import { formatQuantity } from './format';
 import { SaleLines } from './SaleLines';
 import { EMPTY_SALE, saleReducer, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
@@ -39,6 +41,7 @@ const CATALOG_CHANGED =
   'El catálogo cambió mientras armabas la venta, y un precio o un producto ya no es el que ves. No se cobró nada. Quita los productos y vuelve a agregarlos para ver los precios nuevos.';
 const CASH_CLOSED = 'La caja está cerrada. Ábrela con su fondo para poder cobrar.';
 const CASH_NOT_OPENED = 'No se puede cobrar: la caja no está abierta (solo administrar). Ábrela con su fondo de caja (F3) para cobrar.';
+const NO_LINE_FOR_QUANTITY = 'Elige primero un producto de la venta: agrégalo o muévete a él con las flechas, y cambia su cantidad.';
 const NO_LINE_FOR_PRICE = 'Elige primero un producto de la venta: agrégalo o muévete a él con las flechas, y cambia su precio para esta venta.';
 const MISC_PRICE = 'El artículo varios ya lleva el precio que escribiste. Quítalo y agrégalo otra vez para cambiarlo.';
 const SAVE_FAILURE = 'No se pudo guardar la venta. No se cobró nada. Intenta de nuevo y, si sigue fallando, reinicia la caja.';
@@ -180,6 +183,14 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const [savedSale, setSavedSale] = useState<PendingSale | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState<CatalogProduct | null>(null);
+  /** What the quantity dialog of a measured product starts with: the multiplier, when it needs confirmation. */
+  const [measuringText, setMeasuringText] = useState('');
+  /** The quantity typed before `*`, waiting for the next product (E1-72). Null while there is none. */
+  const [multiplierMilli, setMultiplierMilli] = useState<number | null>(null);
+  /** The same multiplier, read when a product arrives after an await, so it is never the one of an older render. */
+  const multiplier = useRef<number | null>(null);
+  /** Whether the quantity of the selected line is being changed (E1-72). */
+  const [isChangingQuantity, setIsChangingQuantity] = useState(false);
   const [isAddingMisc, setIsAddingMisc] = useState(false);
   /** The customer the sale is for, if the cashier attached one (F2-04). */
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
@@ -260,10 +271,15 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const search = useProductSearch(posApi, showCatalogFailure);
 
   useEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
+
+  const setMultiplier = (milli: number | null): void => {
+    multiplier.current = milli;
+    setMultiplierMilli(milli);
+  };
 
   const addMiscItem = ({ name, unitPriceE4, quantityMilli, ownerPin: pin }: MiscItem): void => {
     const product: CatalogProduct = {
@@ -286,6 +302,25 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       dispatch({ type: 'add-product', product: measuring, quantityMilli });
     }
     setMeasuring(null);
+    setMeasuringText('');
+  };
+
+  // The quantity of the selected line, typed instead of pressing + many times (E1-72).
+  const openLineQuantity = (): void => {
+    if (isSaving.current) {
+      return;
+    }
+    if (sale.lines.some((line) => line.product.id === sale.selectedProductId)) {
+      setIsChangingQuantity(true);
+    } else {
+      setNotice(NO_LINE_FOR_QUANTITY);
+    }
+  };
+
+  const finishLineQuantity = (quantityMilli: number): void => {
+    setIsChangingQuantity(false);
+    dispatch({ type: 'set-quantity', quantityMilli });
+    setNotice(null);
   };
 
   // The sale is saved before the payment screen opens, so a power cut while charging leaves it to recover (ADR 0010).
@@ -294,7 +329,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setNotice(EMPTY_SALE_MESSAGE);
       return;
     }
-    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
+    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
       return;
     }
     if (!isCashOpen) {
@@ -389,6 +424,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     ownerPin.current = undefined;
     setFromQuote(null);
     setCustomer(null);
+    setMultiplier(null);
     dispatch({ type: 'clear' });
     clearLookup();
     setNotice(null);
@@ -460,7 +496,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     search.clear();
   };
 
-  const addProduct = (product: CatalogProduct, submittedText: string): void => {
+  const addForCustomer = (product: CatalogProduct, submittedText: string, multiplierForProduct: number | null): void => {
     // A product of a member is priced with his list before it goes onto the sale, so the total never jumps afterwards.
     if (customer !== null && clubApi !== undefined && sale.listPrices != null && !pricedForCustomer.current.has(product.id)) {
       pricedForCustomer.current.add(product.id);
@@ -472,20 +508,42 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           }
         })
         .catch(() => undefined)
-        .finally(() => addPricedProduct(product, submittedText));
+        .finally(() => addPricedProduct(product, submittedText, multiplierForProduct));
       return;
     }
-    addPricedProduct(product, submittedText);
+    addPricedProduct(product, submittedText, multiplierForProduct);
   };
 
-  const addPricedProduct = (product: CatalogProduct, submittedText: string): void => {
-    // What is measured is not added until the cashier says how much, and sees what it costs (RF-012).
-    if (needsMeasuring(product)) {
+  /** Adds a product with the quantity typed before `*`: 12 pieces, or 2.5 m without asking again (E1-72). */
+  const addMultiplied = (product: CatalogProduct, milli: number): void => {
+    const quantity = multipliedQuantity(product, milli);
+    if (quantity.status === 'invalid') {
+      setNotice(quantity.message);
+    } else if (quantity.status === 'confirm') {
+      setMeasuringText(formatQuantity({ milli, unit: product.unit }).replace(/ \S+$/u, ''));
+      setMeasuring(product);
+    } else {
+      dispatch({ type: 'add-product', product, quantityMilli: quantity.milli });
+    }
+  };
+
+  const addProduct = (product: CatalogProduct, submittedText: string): void => {
+    // The multiplier belongs to this product only, even if the next scan arrives before this one is added.
+    const multiplierForProduct = multiplier.current;
+    setMultiplier(null);
+    addForCustomer(product, submittedText, multiplierForProduct);
+  };
+
+  const addPricedProduct = (product: CatalogProduct, submittedText: string, multiplierForProduct: number | null): void => {
+    setNotice(null);
+    if (multiplierForProduct !== null) {
+      addMultiplied(product, multiplierForProduct);
+    } else if (needsMeasuring(product)) {
+      // What is measured is not added until the cashier says how much, and sees what it costs (RF-012).
       setMeasuring(product);
     } else {
       dispatch({ type: 'add-product', product });
     }
-    setNotice(null);
     // The cashier may already be typing the next product, and that text must stay.
     if (inputRef.current?.value.trim() === submittedText) {
       inputRef.current.value = '';
@@ -554,6 +612,32 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     return true;
   };
 
+  /**
+   * `*` after a number keeps it as the quantity of the next product; `*` in an empty box changes the quantity of the
+   * selected line (E1-72).
+   *
+   * @returns true when the key was used, false when it is typed as part of a name
+   */
+  const handleMultiplierKey = (): boolean => {
+    const text = inputRef.current?.value ?? '';
+    if (text.trim() === '') {
+      openLineQuantity();
+      return true;
+    }
+    const reading = readMultiplier(text);
+    if (reading.status === 'not-a-number') {
+      return false;
+    }
+    if (reading.status === 'invalid') {
+      setNotice(reading.message);
+      return true;
+    }
+    clearLookup();
+    setMultiplier(reading.milli);
+    setNotice(null);
+    return true;
+  };
+
   const handleArrow = (offset: 1 | -1): void => {
     if (search.results.length > 0) {
       search.moveHighlight(offset);
@@ -572,6 +656,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         return;
       case 'linePrice':
         openLinePrice();
+        return;
+      case 'lineQuantity':
+        openLineQuantity();
         return;
       case 'cancelSale':
         askToCancelSale();
@@ -647,8 +734,16 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       case 'Escape':
         event.preventDefault();
         clearLookup();
+        setMultiplier(null);
         setNotice(null);
         setMissing(null);
+        return;
+      case MULTIPLIER_KEY:
+        if (handleMultiplierKey()) {
+          event.preventDefault();
+          return;
+        }
+        detector.recordCharacter(event.timeStamp);
         return;
       case 'ArrowDown':
         event.preventDefault();
@@ -734,6 +829,11 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
             onKeyDown={handleKeyDown}
             onBlur={handleBlur}
           />
+          {multiplierMilli !== null && (
+            <span className="lookup-multiplier" role="status" aria-label="Cantidad del siguiente producto" title="Esc la quita">
+              {formatMultiplier(multiplierMilli)}
+            </span>
+          )}
           {isListOpen && (
             <SearchResults results={search.results} highlightedIndex={search.highlightedIndex} onChoose={handleChooseResult} />
           )}
@@ -865,10 +965,42 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         />
       )}
       {measuring !== null && (
-        <QuantityDialog product={atChargedPrice(measuring, sale)} onConfirm={confirmQuantity} onCancel={() => setMeasuring(null)} />
+        <QuantityDialog
+          product={atChargedPrice(measuring, sale)}
+          initialText={measuringText}
+          onConfirm={confirmQuantity}
+          onCancel={() => {
+            setMeasuring(null);
+            setMeasuringText('');
+          }}
+        />
+      )}
+      {isChangingQuantity && sale.lines.some((line) => line.product.id === sale.selectedProductId) && (
+        <LineQuantityDialog line={sale.lines.find((line) => line.product.id === sale.selectedProductId)!} onConfirm={finishLineQuantity} onCancel={() => setIsChangingQuantity(false)} />
       )}
       {savedSale !== null && <CheckoutDialog posApi={posApi} sale={savedSale} onFinished={finishCheckout} customerName={customer?.name ?? null} {...(clubApi === undefined ? {} : { clubApi })} />}
     </main>
+  );
+}
+
+/**
+ * Asks for the new quantity of a line of the sale, starting from the one it has (E1-72).
+ *
+ * @param props.line the line whose quantity changes
+ * @param props.onConfirm receives the quantity in thousandths
+ * @param props.onCancel called with Esc
+ * @returns the dialog
+ */
+function LineQuantityDialog({ line, onConfirm, onCancel }: { readonly line: SaleState['lines'][number]; readonly onConfirm: (quantityMilli: number) => void; readonly onCancel: () => void }): ReactElement {
+  return (
+    <QuantityDialog
+      product={line.product}
+      title={`Cantidad de ${line.product.name}`}
+      initialText={formatQuantity(line.quantity).replace(/ \S+$/u, '')}
+      confirmLabel="Cambiar"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 

@@ -745,3 +745,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-23, E1-56, E1-59 · **Estimación:** 4 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Cómo garantizas que el ticket del corte y el reporte del día nunca den cifras distintas? (2) ¿Por qué decidir en el proceso principal, y no en la pantalla, si una cajera ve la utilidad?
+
+### E1-72 · Varias piezas al agregar un producto
+- **Objetivo:** al agregar un producto (escaneado, por código o por nombre) la cajera da la cantidad de una vez: `12*` y el escaneo agrega 12; `*` con la caja vacía o `Mayús F3` cambian la cantidad de la línea; el escaneo repetido sigue sumando uno.
+- **Conceptos:** [Modificador de un solo uso], [Validar con el contexto que llega después], [Referencia contra estado en React], [Reutilizar un diálogo con propiedades opcionales]
+- **Claude / tú:** Claude escribe el multiplicador, la acción del reductor, la tecla nueva, el diálogo de la línea, el ADR y las pruebas. Tú vendes en la tienda 12 pijas con `12*` y el lector, y cambias la cantidad de una línea con `*`.
+- **Pruebas:** Vitest de la lectura del multiplicador (decimales, cero, máximo, texto que no es número), de piezas enteras y lo medido con confirmación, del formato «× 12», del reductor (`set-quantity`, nunca cero) y de la pantalla (`12*` y escaneo, suma a la línea existente, 2.5 m sin diálogo, media pieza rechazada, Esc, `*` en un nombre, `*` y `Mayús F3` en la línea); Playwright de `12*` y escanear el martillo.
+- **Criterios:** ADR 0102; cantidades en milésimas; piezas enteras; los diálogos de E1-08 y E1-64 siguen igual; sin migración ni contrato.
+- **Depende de:** E1-08, E1-64 · **Estimación:** 2 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué validar el multiplicador al llegar el producto y no al oprimir `*`? (2) ¿Qué problema evita guardar el multiplicador en un `useRef` además de en el estado?

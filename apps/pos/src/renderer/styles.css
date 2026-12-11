@@ -575,6 +575,20 @@ kbd {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
+.lookup-multiplier {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  padding: 0.2rem 0.7rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: var(--radius);
+  transform: translateY(-50%);
+}
+
 .lookup-input::placeholder {
   color: var(--ink-soft);
   opacity: 0.8;

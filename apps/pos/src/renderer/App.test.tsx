@@ -511,6 +511,102 @@ describe('products sold by length, weight, or volume (RF-012, E1-08)', () => {
   });
 });
 
+describe('several pieces at once (E1-72)', () => {
+  function typeMultiplier(text: string): boolean {
+    typeText(text);
+    return press('*');
+  }
+
+  function multiplierShown(): string | null {
+    return screen.queryByRole('status', { name: 'Cantidad del siguiente producto' })?.textContent ?? null;
+  }
+
+  it('adds 12 pieces when the cashier types 12* and scans', async () => {
+    await renderApp(fakePosApi());
+
+    expect(typeMultiplier('12')).toBe(false);
+    expect(lookupBox().value).toBe('');
+    expect(multiplierShown()).toBe('× 12');
+    scan(HAMMER_CODE);
+
+    await waitFor(() => expect(linesShown()).toEqual(['Martillo12 pza$116.00$1,392.00']));
+    expect(multiplierShown()).toBeNull();
+  });
+
+  it('adds the multiplier to a line that already has the product, and the next scan adds one', async () => {
+    await renderApp(fakePosApi());
+    await addByCode();
+
+    typeMultiplier('5');
+    scan(HAMMER_CODE);
+    await waitFor(() => expect(linesShown()).toEqual(['Martillo6 pza$116.00$696.00']));
+    scan(HAMMER_CODE);
+
+    await waitFor(() => expect(linesShown()).toEqual(['Martillo7 pza$116.00$812.00']));
+  });
+
+  it('adds a measured product with the quantity typed before *, without asking again', async () => {
+    await renderApp(fakePosApi());
+
+    typeMultiplier('2.5');
+    typeText('cable');
+    fireEvent.mouseDown((await screen.findAllByRole('option'))[1]!);
+
+    await waitFor(() => expect(linesShown()).toEqual(['Cable THW2.500 m$12.50$31.25']));
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  });
+
+  it('refuses half a piece and adds nothing', async () => {
+    await renderApp(fakePosApi());
+
+    typeMultiplier('1.5');
+    scan(HAMMER_CODE);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('se vende por pieza');
+    expect(totalShown()).toBe('$0.00');
+  });
+
+  it('forgets the multiplier with Esc', async () => {
+    await renderApp(fakePosApi());
+
+    typeMultiplier('12');
+    press('Escape');
+    expect(multiplierShown()).toBeNull();
+    await addByCode();
+
+    expect(linesShown()).toEqual(['Martillo1 pza$116.00$116.00']);
+  });
+
+  it('keeps * as part of a name that is not a number', async () => {
+    await renderApp(fakePosApi());
+
+    expect(typeMultiplier('tornillo')).toBe(true);
+    expect(multiplierShown()).toBeNull();
+  });
+
+  it('changes the quantity of the selected line with * in an empty box', async () => {
+    await renderApp(fakePosApi());
+    await addByCode();
+
+    press('*');
+    const box = await screen.findByRole('textbox', { name: 'Cantidad', hidden: true });
+    expect((box as HTMLInputElement).value).toBe('1');
+    fireEvent.change(box, { target: { value: '30' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+
+    await waitFor(() => expect(linesShown()).toEqual(['Martillo30 pza$116.00$3,480.00']));
+  });
+
+  it('changes the quantity of the selected line with Mayús F3', async () => {
+    await renderApp(fakePosApi());
+    await addByCode();
+
+    fireEvent.keyDown(lookupBox(), { key: 'F3', shiftKey: true });
+
+    expect(await screen.findByRole('dialog', { name: 'Cantidad de Martillo', hidden: true })).toBeDefined();
+  });
+});
+
 describe('pending sales', () => {
   const OLDER: PendingSale = {
     id: 'older-sale',
