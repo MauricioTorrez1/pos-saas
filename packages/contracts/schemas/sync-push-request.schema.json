@@ -33,7 +33,7 @@
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
     },
     "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "payment_method": { "description": "account is a sale on the customer's credit and layaway the money a layaway already collected (F2-08, F2-09, ADR 0097); points is the part a member paid with club points (F2-06, ADR 0098). None of them counts in the cut: no money came in at that moment.", "enum": ["cash", "transfer", "card", "card_manual", "account", "layaway", "points"] },
+    "payment_method": { "description": "account is a sale on the customer's credit and layaway the money a layaway already collected (F2-08, F2-09, ADR 0097); points is the part a member paid with club points (F2-06, ADR 0101). None of them counts in the cut: no money came in at that moment.", "enum": ["cash", "transfer", "card", "card_manual", "account", "layaway", "points"] },
     "collected_method": { "description": "How money was received at the counter: what counts in the cut.", "enum": ["cash", "transfer", "card_manual"] },
     "cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
     "positive_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 1 },
@@ -82,7 +82,7 @@
     },
 
     "sale_completed": {
-      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0092). A sale with a part on credit (method account) or paid with club points (method points) always names its customer (ADR 0097, ADR 0098).",
+      "description": "A sale that was charged. The totals are what the register showed the customer. businessDate is only sent by a backdated capture, and customerId only when the cashier attached a customer (F2-04, ADR 0092). A sale with a part on credit (method account) or paid with club points (method points) always names its customer (ADR 0097, ADR 0101).",
       "type": "object",
       "additionalProperties": false,
       "required": ["saleId", "folio", "cashSessionId", "cashierId", "completedAt", "subtotalCents", "taxCents", "totalCents", "lines", "payments"],
@@ -605,7 +605,7 @@
     },
 
     "loyalty_entry_recorded": {
-      "description": "A movement of the points ledger of the tradesmen club (F2-06, ADR 0098). It only appends: earn and restore add points, reverse, redeem and expire take them. The register computes the points; the core stores and relays the movement once, by its id, and a second earn or redeem of a sale or a second expire of a lot is skipped.",
+      "description": "A movement of the points ledger of the tradesmen club (F2-06, ADR 0101). It only appends: earn and restore add points, reverse, redeem and expire take them. The register computes the points; the core stores and relays the movement once, by its id, and a second earn or redeem of a sale or a second expire of a lot is skipped.",
       "type": "object",
       "additionalProperties": false,
       "required": ["entryId", "customerId", "kind", "points", "occurredAt", "expiresAt", "lotId", "saleId", "returnId", "accountPaymentId", "valueCents"],

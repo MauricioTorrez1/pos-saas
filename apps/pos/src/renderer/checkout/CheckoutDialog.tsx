@@ -39,7 +39,7 @@ export function describeCreditRefusal(refusal: CreditRefusal): string {
 }
 
 /**
- * Says why the part in points was not let through (F2-06, ADR 0098).
+ * Says why the part in points was not let through (F2-06, ADR 0101).
  *
  * @param refusal the answer of the register
  * @returns the message for the cashier

@@ -181,7 +181,7 @@ async function start(): Promise<void> {
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
   // needs the owner (F2-09, ADR 0097). The payments on account and the layaway deposits land in today's drawer.
   // The club writes its points inside the transactions of the sale, the return and the payment on account, so a points
-  // movement never exists without what caused it (F2-06, ADR 0098).
+  // movement never exists without what caused it (F2-06, ADR 0101).
   const club = new ClubBook(store, LOCAL_TENANT_ID, {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),

@@ -35,7 +35,7 @@ export class PendingSales {
    * @param misc who may sell a miscellaneous item and where it is written down. Without it, such a line is refused.
    * @param priceHistory the price a product had before its latest change, so a sale that was being rung up when the owner
    * changed a price keeps the price its lines show (ADR 0047). Without it, the catalog price is the only one honored.
-   * @param listPricer the price a club member pays with his list (F2-06, ADR 0098). Without it, everyone pays the catalog price.
+   * @param listPricer the price a club member pays with his list (F2-06, ADR 0101). Without it, everyone pays the catalog price.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,

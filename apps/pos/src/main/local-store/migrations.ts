@@ -1635,7 +1635,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 36,
     name: 'create_tradesmen_club',
-    // F2-06 (ADR 0098). Price lists and members are settings of this register; the points are an append-only ledger whose
+    // F2-06 (ADR 0101). Price lists and members are settings of this register; the points are an append-only ledger whose
     // balance is the sum of its points, never stored. A sale writes its earn and its redeem in the transaction that
     // completes it, a return writes its reverse and restore in its own, and an expiry is written once per lot when it is
     // found, so every register and the core add up the same movements. `points` is a payment part that moves no money:

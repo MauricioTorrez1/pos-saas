@@ -1,4 +1,4 @@
--- F2-06: the points ledger of the tradesmen club (ADR 0099).
+-- F2-06: the points ledger of the tradesmen club (ADR 0101).
 -- The register computes the points: what a paid sale earns, what a return takes back, what a member redeems as a payment
 -- and what expires. The core keeps every movement once and relays it to the other registers, so every register adds up
 -- the same balance. The balance is never stored: it is the sum of the points of a customer.

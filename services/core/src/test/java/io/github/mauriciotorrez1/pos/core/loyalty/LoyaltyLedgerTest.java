@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The points ledger of the tradesmen club through the real sync API and a real PostgreSQL (F2-06, ADR 0099): every
+ * The points ledger of the tradesmen club through the real sync API and a real PostgreSQL (F2-06, ADR 0101): every
  * movement is kept once and relayed to the registers, a second earn of the same sale is skipped, a movement of an unknown
  * customer goes to quarantine, the ledger cannot be edited, and the contract examples are accepted.
  */

@@ -86,7 +86,7 @@ export interface AccountEntryState {
   readonly method: 'cash' | 'transfer' | 'card_manual' | null;
 }
 
-/** One movement of the points of a customer, written by any register (F2-06, ADR 0098). Its id is the `entityId`. */
+/** One movement of the points of a customer, written by any register (F2-06, ADR 0101). Its id is the `entityId`. */
 export interface LoyaltyEntryState {
   readonly customerId: string;
   readonly kind: 'earn' | 'reverse' | 'redeem' | 'restore' | 'expire';

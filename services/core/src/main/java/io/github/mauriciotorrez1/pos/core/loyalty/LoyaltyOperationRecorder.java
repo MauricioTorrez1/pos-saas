@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Stores the movements of points that a register wrote (F2-06, ADR 0099). The schema already checked the shape and the
+ * Stores the movements of points that a register wrote (F2-06, ADR 0101). The schema already checked the shape and the
  * sign of each kind; a movement of a customer the core does not know goes to quarantine, because the customer always
  * reaches the core first.
  */

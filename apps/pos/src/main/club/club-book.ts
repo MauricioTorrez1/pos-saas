@@ -153,7 +153,7 @@ interface NewEntry {
 const NOT_PAID_NOW = new Set(['account', 'points']);
 
 /**
- * The tradesmen club at this register (F2-06, RF-056, ADR 0098): the price lists, the members and the points ledger.
+ * The tradesmen club at this register (F2-06, RF-056, ADR 0101): the price lists, the members and the points ledger.
  *
  * The ledger `loyalty_entry` only appends. A sale writes its earn and redeem through {@link onSaleCompleted}, which the sale
  * store calls inside the transaction that completes the sale; a return and a payment on account do the same in theirs.
@@ -216,7 +216,7 @@ export class ClubBook {
     this.#entries = store.prepare(`
       SELECT e.id, e.kind, e.points, e.occurred_at, e.expires_at, e.lot_id, s.folio
       FROM loyalty_entry e LEFT JOIN sale s ON s.id = e.sale_id
-      WHERE e.tenant_id = ? AND e.customer_id = ? ORDER BY e.occurred_at, e.id
+      WHERE e.tenant_id = ? AND e.customer_id = ? ORDER BY e.occurred_at, e.rowid
     `);
     this.#insertEntry = store.prepare(`
       INSERT INTO loyalty_entry (id, tenant_id, customer_id, kind, points, occurred_at, expires_at, lot_id, sale_id, return_id,
@@ -570,7 +570,7 @@ export class ClubBook {
 
   /**
    * Checks the part of a sale paid with points right before it is completed. Nothing awaits between this check and the
-   * transaction that writes the redeem, so this register cannot spend the same points twice (ADR 0098).
+   * transaction that writes the redeem, so this register cannot spend the same points twice (ADR 0101).
    *
    * @param saleId the pending sale
    * @param amountCents what the sale pays in points
@@ -729,7 +729,7 @@ export class ClubBook {
   }
 
   /**
-   * Writes the points a payment on account earns: what went on credit earns when it is paid (ADR 0098). The account book
+   * Writes the points a payment on account earns: what went on credit earns when it is paid (ADR 0101). The account book
    * calls it inside the transaction that records the payment.
    *
    * @param customerId the customer

@@ -15,7 +15,7 @@ export interface PaymentTender {
   readonly cards?: readonly TransferTender[];
   /** What the customer leaves on credit, in cents (F2-09). The sale needs a customer, which the main process checks. */
   readonly accountCents?: number;
-  /** What the customer pays with points, in cents (F2-06, ADR 0098). The main process checks the balance and the cost. */
+  /** What the customer pays with points, in cents (F2-06, ADR 0101). The main process checks the balance and the cost. */
   readonly pointsCents?: number;
 }
 

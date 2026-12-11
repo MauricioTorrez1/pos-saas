@@ -38,7 +38,7 @@ export interface CreditGate {
 }
 
 /**
- * What a sale paid in part with points needs (F2-06, ADR 0098): the check of the balance and the cost, right before the
+ * What a sale paid in part with points needs (F2-06, ADR 0101): the check of the balance and the cost, right before the
  * sale is completed, and what the ticket says about the club.
  */
 export interface PointsGate {
@@ -241,7 +241,7 @@ export class SalePayments {
     return this.#credit.check({ customerId: this.#credit.customerOf(saleId), amountCents, saleId, ...(ownerPin === undefined ? {} : { ownerPin }) });
   }
 
-  /** Checks the part in points right before the sale is completed, with nothing awaited in between (ADR 0098). */
+  /** Checks the part in points right before the sale is completed, with nothing awaited in between (ADR 0101). */
   #checkPoints(saleId: string, payments: readonly PlannedPayment[]): PointsRefusal | null {
     const amountCents = payments.find(({ method }) => method === 'points')?.amountCents ?? 0;
     if (amountCents === 0) {

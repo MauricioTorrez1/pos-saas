@@ -109,7 +109,7 @@ export class ChangeApplier {
       ON CONFLICT (id) DO NOTHING
     `);
     // A points movement never changes either; a second expire of a lot or earn of a sale, written by another register,
-    // breaks a unique index of the ledger and is skipped, so the balance counts it once (ADR 0098). Only uniqueness is
+    // breaks a unique index of the ledger and is skipped, so the balance counts it once (ADR 0101). Only uniqueness is
     // skipped: a movement that breaks a rule of the ledger fails the page instead of vanishing.
     this.#saveLoyaltyEntry = store.prepare(`
       INSERT INTO loyalty_entry (id, tenant_id, customer_id, kind, points, occurred_at, expires_at, lot_id, sale_id, return_id,

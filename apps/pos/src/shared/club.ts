@@ -1,5 +1,5 @@
 /**
- * The tradesmen club at the register (F2-06, RF-056, ADR 0098): price lists, members and the points ledger. This file
+ * The tradesmen club at the register (F2-06, RF-056, ADR 0101): price lists, members and the points ledger. This file
  * holds the types that cross the bridge and the arithmetic that the screen, the main process and the tests share. Money
  * is in integer cents, prices in ten-thousandths of a peso (ADR 0011), and points are whole numbers.
  */
@@ -269,7 +269,7 @@ export interface ListPriceInput {
 }
 
 /**
- * Works out the price of a product in a list (ADR 0098). A special price wins; otherwise the share comes off the public
+ * Works out the price of a product in a list (ADR 0101). A special price wins; otherwise the share comes off the public
  * price and the result is rounded to whole cents, half up. The price never goes below the cost, so a list never sells at a
  * loss, and never above the public price, so a member never pays more than anyone else.
  *
@@ -317,7 +317,7 @@ export function lineEarns(line: EarningLine, marginFloorBp: number): boolean {
 
 /**
  * The part of the eligible amount that was paid with money now: what went on credit earns when it is paid, and what was
- * paid with points earns nothing (ADR 0098).
+ * paid with points earns nothing (ADR 0101).
  *
  * @param eligibleCents the total of the lines that earn
  * @param totalCents the total of the sale
@@ -356,7 +356,7 @@ export interface SaleEarning {
 }
 
 /**
- * Works out the points a return takes back (ADR 0098): the sale keeps the points of what it still has, worked out again with
+ * Works out the points a return takes back (ADR 0101): the sale keeps the points of what it still has, worked out again with
  * the rule it was made with, and the rest goes. Returning a line that earned nothing takes nothing back.
  *
  * @param earning what the sale earned and has now
@@ -406,7 +406,7 @@ export interface RedeemInput {
 }
 
 /**
- * Works out the most of a sale that can be paid with points (ADR 0098): never more than the balance, and never so much
+ * Works out the most of a sale that can be paid with points (ADR 0101): never more than the balance, and never so much
  * that what comes in with money is less than what the goods cost. It is a whole number of points.
  *
  * @param input the total, the cost, the balance and the value of a point
@@ -460,17 +460,19 @@ export interface LedgerState {
 }
 
 /**
- * Reads the ledger of one customer (ADR 0098). The balance is the sum of the points. To know what expires, every movement
+ * Reads the ledger of one customer (ADR 0101). The balance is the sum of the points. To know what expires, every movement
  * that takes points away uses the oldest lots first that had not expired when it happened (first in, first out); a lot
  * that reaches its date with points left is due to expire. A return can take back points already spent: the balance goes
  * below 0, and the next lot pays that debt first.
  *
- * @param entries every movement of the customer, in any order
+ * @param entries every movement of the customer; movements at the same moment keep the order given, which is the order
+ *   they were written in
  * @param asOf the moment to read the ledger at, in ISO 8601
  * @returns the balance and the lots due to expire
  */
 export function readLedger(entries: readonly LoyaltyEntry[], asOf: string): LedgerState {
-  const sorted = [...entries].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+  // A stable sort: two movements of one sale share their moment, and a UUIDv7 does not say which came first.
+  const sorted = [...entries].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   const lots: Lot[] = [];
   const expired = new Set<string>();
   let debt = 0;

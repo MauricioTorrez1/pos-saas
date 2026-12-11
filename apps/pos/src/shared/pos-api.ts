@@ -175,7 +175,7 @@ export interface PaymentRequest {
   }[];
   /** What the customer leaves on credit, in cents (F2-09). */
   readonly accountCents?: number;
-  /** What the customer pays with points, in cents (F2-06, ADR 0098). */
+  /** What the customer pays with points, in cents (F2-06, ADR 0101). */
   readonly pointsCents?: number;
   /** The PIN of an owner, to sell over the limit or while the balance may be old (ADR 0097). */
   readonly ownerPin?: string;

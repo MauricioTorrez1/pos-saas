@@ -181,7 +181,7 @@
       }
     },
     "loyalty_entry": {
-      "description": "One movement of the points ledger of the tradesmen club, written by any register (F2-06, ADR 0098). The id is the entityId. Movements never change and are never deleted; the balance of a customer is the sum of their points. A register keeps every one it has not seen, and skips a second earn or redeem of a sale or a second expire of a lot.",
+      "description": "One movement of the points ledger of the tradesmen club, written by any register (F2-06, ADR 0101). The id is the entityId. Movements never change and are never deleted; the balance of a customer is the sum of their points. A register keeps every one it has not seen, and skips a second earn or redeem of a sale or a second expire of a lot.",
       "type": "object",
       "additionalProperties": false,
       "required": ["customerId", "kind", "points", "occurredAt", "expiresAt", "lotId", "saleId", "returnId", "accountPaymentId", "valueCents"],

@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The points ledger of the tradesmen club (ADR 0099). It only appends. A movement the core already has, or a second earn
+ * The points ledger of the tradesmen club (ADR 0101). It only appends. A movement the core already has, or a second earn
  * or redeem of a sale or a second expire of a lot written by another register, is skipped, so the balance counts it once.
  * Each new movement is published to the registers.
  */

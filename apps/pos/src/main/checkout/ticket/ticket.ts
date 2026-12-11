@@ -50,7 +50,7 @@ export interface TicketData {
   readonly backdatedDay?: string | null;
   /** The code the buyer types in the self-invoicing portal (F2-01), or null when the ticket has none. */
   readonly selfInvoiceCode?: string | null;
-  /** What a sale of a club member shows: the list, what was saved and the points (F2-06, ADR 0098). */
+  /** What a sale of a club member shows: the list, what was saved and the points (F2-06, ADR 0101). */
   readonly club?: TicketClub | null;
 }
 

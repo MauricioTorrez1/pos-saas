@@ -207,7 +207,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const pricedForCustomer = useRef(new Set<string>());
 
   // A member buys at the price of his list: attaching him prices every line again, and taking him off puts them back at
-  // the public price. The main process prices the sale again when it is saved, so this only shows it (ADR 0098).
+  // the public price. The main process prices the sale again when it is saved, so this only shows it (ADR 0101).
   useEffect(() => {
     pricedForCustomer.current = new Set();
     if (customer === null || clubApi === undefined) {
