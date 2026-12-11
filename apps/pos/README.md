@@ -32,6 +32,22 @@ Electron 45 runs on Windows 10 and later, which covers the machines of [ADR 0002
 - **Compile time:** `tsconfig.web.json` has no Node types, so screen code that uses `process` or `node:fs` does not compile.
 - **Imports:** `src/main/screen-boundary.test.ts` fails if any file in `src/renderer` or `src/shared` imports Electron or a file from `src/main` or `src/preload`, such as a device or its fake.
 
+## Top bar and notices
+The top bar stays in one row from 1366 px wide ([ADR 0098](../../docs/adr/0098-avisos-compactos-y-menu-agrupado.md)). On the left: business, person, the cash chip and who opened the shift (the full date is in its tooltip). On the right, grouped menus, each entry with its key:
+
+| Menu | Entries |
+| --- | --- |
+| Venta | Ventas `Shift+F4`, Devolución `F4`, Cotizaciones `Shift+F12`, Apartados `Shift+F6` |
+| Clientes | Clientes `Shift+F5`, Por cobrar `Shift+F7` (owner) |
+| Inventario | Faltantes `Shift+F2`, Pedido a proveedor `Shift+F11` |
+| Caja | `F3` |
+| Dueño | Administración `F1`, Resumen `F11`, Ajustes `Shift+F9`, Apariencia `F9` |
+| Salir | `F6` |
+
+A menu with only one entry for that person is a plain button. Menus open with a click, Enter or ↓, move with the arrows, Home and End, jump with ← →, and close with Esc or a click outside, giving the keyboard back to the lookup box. The keys work without opening any menu.
+
+Notices (backdated capture, cash not open, suggested withdrawal, cut before closing) sit in their own row between the bar and the sale, one slim line each, so they never take the sale's room. «ver más» shows the rest, and non-critical ones close with ×. Critical ones (backdated capture, cash not open) show everything and cannot be closed.
+
 ## Sale screen
 The lookup box always holds the keyboard, so a scan lands there even after a click somewhere else. The decisions behind the screen are in [ADR 0024](../../docs/adr/0024-pantalla-de-venta.md).
 
@@ -101,7 +117,7 @@ When a customer brings something that is not in the catalog imported from Eleven
 | Sales already made | Nothing in `sale`, `sale_line`, a ticket or the ledger is touched |
 
 ## Summary of the business
-**F11** on the sale screen (or **F9** inside the administration) opens "Resumen del negocio" ([ADR 0060](../../docs/adr/0060-tablero-de-indicadores-y-mas-vendidos.md)). It works with no internet, because every number comes from the register's own database: the completed sales, the returns and the stock ledger. A sale abandoned before it was charged, or still open, never counts. A charged sale that was cancelled (given back whole before the period ended) counts neither as a sale nor as a return and shows apart as «Ventas canceladas» ([ADR 0098](../../docs/adr/0098-ventas-canceladas-fuera-del-resumen-y-ventas-del-dia.md)); one cancelled in a later period stays in its own period and its refund is a return of the later one.
+**F11** on the sale screen (or **F9** inside the administration) opens "Resumen del negocio" ([ADR 0060](../../docs/adr/0060-tablero-de-indicadores-y-mas-vendidos.md)). It works with no internet, because every number comes from the register's own database: the completed sales, the returns and the stock ledger. A sale abandoned before it was charged, or still open, never counts. A charged sale that was cancelled (given back whole before the period ended) counts neither as a sale nor as a return and shows apart as «Ventas canceladas» ([ADR 0100](../../docs/adr/0100-ventas-canceladas-fuera-del-resumen-y-ventas-del-dia.md)); one cancelled in a later period stays in its own period and its refund is a return of the later one.
 
 - **Period:** day, week (Monday to Sunday), month, year or a custom range, counted in the `America/Mexico_City` time zone, including the days the clocks changed. The arrows move to the previous or next period, and every number is compared with the period right before it.
 - **Resumen:** sales with and without VAT, tickets, average ticket, lines per ticket, returns, net sales, cost of goods sold, gross profit and margin, cancellations, sales by way of payment (a sale paid two ways is "mixto"), by hour, by weekday, by day or month and by cashier, and the value of the stock at cost. The charts are drawn as SVG by `BarChart`, with a text for screen readers and the same numbers as a table under "Ver como tabla".
@@ -195,7 +211,7 @@ The product panel lists every supplier of the product, links one more, and has a
 Boxes for amounts, quantities and PINs take digits and one decimal point only (`keepNumeric`). The settings live in `register_setting`, so there is no migration. The catalog import reads `.xlsx` as well as CSV with a reader of its own (`main/import/xlsx-reader.ts`), and shows how to title the columns before the file is chosen.
 
 ## Missing items
-**Faltantes** (`Shift+F2`, or the header button) is the log of what customers ask for and the store does not carry ([ADR 0063](../../docs/adr/0063-bitacora-de-faltantes-y-letra-del-ticket.md)). When a search by name finds nothing, the notice offers «Anotar como faltante» with the text already typed.
+**Faltantes** (`Shift+F2`, or «Inventario» in the top bar) is the log of what customers ask for and the store does not carry ([ADR 0063](../../docs/adr/0063-bitacora-de-faltantes-y-letra-del-ticket.md)). When a search by name finds nothing, the notice offers «Anotar como faltante» with the text already typed.
 
 - Each time is a row of `missing_item_request`; only its notes can change (migration 20). Times of the same item are counted together by a key without accents, capitals or extra spaces.
 - The dialog shows the most asked items, the totals, and charts by week and by day of the week, for 30 days, 3 months, a year, or everything.
@@ -203,11 +219,11 @@ Boxes for amounts, quantities and PINs take digits and one decimal point only (`
 - «Descargar PDF con gráficas» saves the log of the period with three SVG charts and every item.
 
 ## Quotes
-**Clientes** (header button) searches customers by name or phone and adds one at the counter, even without internet, once the customer accepted the privacy notice shown in the form ([ADR 0092](../../docs/adr/0092-clientes-y-aviso-de-privacidad.md)). The sale screen has «Asignar cliente»: the sale keeps its customer (`sale.customer_id`, never changed later) and sends it to the core in `sale.completed`. Quotes can pick a registered customer too. Reading the whole customer (e-mail, fiscal data), changing it or erasing it needs the owner or the owner PIN; the audit log records which fields changed, never their values. Each change raises the customer's revision and travels as `customer.upserted`; the highest revision wins. The customer view shows their purchases, returns and quotes at this register.
+**Clientes** (`Shift+F5`, or «Clientes» in the top bar) searches customers by name or phone and adds one at the counter, even without internet, once the customer accepted the privacy notice shown in the form ([ADR 0092](../../docs/adr/0092-clientes-y-aviso-de-privacidad.md)). The sale screen has «Asignar cliente»: the sale keeps its customer (`sale.customer_id`, never changed later) and sends it to the core in `sale.completed`. Quotes can pick a registered customer too. Reading the whole customer (e-mail, fiscal data), changing it or erasing it needs the owner or the owner PIN; the audit log records which fields changed, never their values. Each change raises the customer's revision and travels as `customer.upserted`; the highest revision wins. The customer view shows their purchases, returns and quotes at this register.
 
 **Credit, payments on account and layaways** ([ADR 0097](../../docs/adr/0097-apartados-credito-y-abonos.md)). Each customer has a credit limit only an owner sets («Clientes» → «Cuenta de …» → «Cambiar límite»). When the sale has a customer, the payment screen shows «A crédito» (`F8` puts the rest on credit); a trigger writes the charge in `account_entry` in the same transaction as the payment, and the check of the limit runs right before it without yielding. Passing the limit, or selling on credit while a configured core has not been reached for five minutes, needs the PIN of an owner and lands in the audit log. A payment on account (cash, transfer or typed card with its folio) never passes the balance and counts in the cash cut; the aging (0–30, 31–60, 61–90, 90+ days) applies payments to the oldest charges first, and the statement prints on the ticket printer. «Apartar» turns a sale with a customer into a layaway with a deposit of at least 10 % and 30 days; it reserves the goods without a stock movement (the kardex shows «Apartado» and «Disponible»), its payments count in the cut, and «Entregar mercancía» completes a sale paid with `layaway` once the balance is zero. Cancelling (with a refund in cash less what the owner keeps) and extending need an owner. «Por cobrar» (owners) lists the aging of every customer.
 
-**Cotizaciones** (`Shift+F12`, or the header button) is a panel of its own for quotes ([ADR 0077](../../docs/adr/0077-cotizaciones-en-la-caja.md)). Cashiers and owners create them with an optional customer name and phone, products by barcode or name, quantities in the unit of each product, notes, and a last valid day (15 days by default).
+**Cotizaciones** (`Shift+F12`, or «Venta» in the top bar) is a panel of its own for quotes ([ADR 0077](../../docs/adr/0077-cotizaciones-en-la-caja.md)). Cashiers and owners create them with an optional customer name and phone, products by barcode or name, quantities in the unit of each product, notes, and a last valid day (15 days by default).
 
 - A quote lives in `quote`, `quote_line`, `quote_status` and `quote_print` (migration 24) and never writes stock, sales, payments or cash: it does not show in cuts, the summary or the inventory. Each line copies the name, unit, price (e4) and VAT rate at the time it was quoted; the price always comes from the catalog in the main process.
 - The status is an append-only history (`draft`, `converted`, `cancelled`) guarded by triggers. «Vencida» is worked out when it is read. An open quote is edited keeping its quoted prices; an expired one that is edited is quoted again at today's prices. «Duplicar» makes a new quote at today's prices.
@@ -281,6 +297,12 @@ Nothing works until a person enters with a PIN of four to eight digits, with or 
 Signing in with the cash closed opens "Abrir la caja" for the opening float ([ADR 0070](../../docs/adr/0070-fondo-de-caja-al-entrar-y-corte-al-salir.md)). A cashier cannot skip it. The owner also sees **Solo administrar** (Esc): products, the summary and the suppliers work, but a sale cannot be charged, and a banner with **Abrir caja** stays until the cash opens. A session of today that is already open, from another shift or from before a restart, is not asked again, and the header says who opened it and when. A session left open on a past day is never today's drawer: today gets a new one, and the sign-in says which days still have a cash without its cut. Every opening goes to the audit log with who and how much.
 
 Closing the window with the cash open (the X, Alt+F4 or the menu) asks first: **Hacer corte de caja** (F2) opens the cut and closes the register after it, **No hacer corte y salir** (F4) leaves the session open and writes it to the audit log, and Esc goes back to work. The main process decides it in the `close` event, so a frozen or crashed screen, or Windows shutting down, never blocks the close; every sale is already committed to SQLite, and the audit log records why the session stayed open.
+
+### Cut ticket
+
+Each cut prints a ticket with everything in it (E1-69, [ADR 0099](../../docs/adr/0099-ticket-del-corte-de-caja.md)): the header (register, cut folio, who opened and closed, business day, «CORTE SUPLEMENTARIO», «REIMPRESIÓN»), every bill and coin as quantity × value, the cash by origin against what was counted, card and transfer, sales by payment method, gross and net sales with and without VAT, cancellations, dropped sales and price overrides. The full version adds indicators (average ticket, largest sale, first and last folio, pieces, credit), cost of goods sold, gross profit and margin, and the 5 best sellers. Sales come from the same queries as the F11 summary, scoped to the cash session, in integer cents.
+
+The owner picks in **Ajustes › Ticket del corte** whether it prints always, asks (default) or never; short or full; and whether a cashier sees cost and profit (off by default; the main process decides it with the role of whoever prints). After the cut, F2 prints, F4 shows the preview at the paper width and F8 saves a PDF. **Cortes anteriores** (F9 in the cash dialog) lists the last 30 cuts to reprint one; it never prints by itself. Every print goes to the audit log.
 
 ### Capture a past day
 Some days not every sale gets rung up. The next morning, the sign-in screen offers **Día de captura**: today first, then up to 7 days back, never a future day and never before the first cash session ([ADR 0076](../../docs/adr/0076-captura-de-ventas-de-un-dia-atrasado.md)).

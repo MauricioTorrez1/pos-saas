@@ -187,7 +187,7 @@ describe('the indicators of a day', () => {
   });
 });
 
-describe('a charged sale that was cancelled (E1-68, ADR 0098)', () => {
+describe('a charged sale that was cancelled (E1-68, ADR 0100)', () => {
   /** A hammer sold at 11:00 and cancelled from «Ventas» at 11:15 the same day. */
   function sellAndCancel(cancelAt = at('2026-11-10T11:15:00.000')): void {
     const sale = fixture.sale({ at: at('2026-11-10T11:00:00.000'), lines: [{ productId: hammer, milli: 1_000 }], cashierId: cashier.id });

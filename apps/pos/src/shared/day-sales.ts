@@ -65,7 +65,7 @@ export interface DaySale {
   readonly status: DaySaleStatus;
   /** Part or all of it was charged to the customer's account. */
   readonly onCredit: boolean;
-  /** It counts in the totals of the list: false for a sale cancelled before the end of the day or the session (ADR 0098). */
+  /** It counts in the totals of the list: false for a sale cancelled before the end of the day or the session (ADR 0100). */
   readonly counts: boolean;
   readonly ticketPrinted: boolean;
 }

@@ -1,6 +1,6 @@
 import { test as base, expect, type ElectronApplication, type Page } from '@playwright/test';
 
-import { createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, testSalePaths } from './register-harness.ts';
+import { chooseFromMenu, createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, testSalePaths } from './register-harness.ts';
 
 /** A sample product the register starts with. Written out here so a change in the list breaks this test. */
 const HAMMER_CODE = '2000000000107';
@@ -46,7 +46,7 @@ async function query<Row>(register: ElectronApplication, databasePath: string, s
 
 /** Adds a customer from the customers dialog of the header, with the privacy notice accepted. */
 async function addCustomer(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await chooseFromMenu(page, 'Clientes', 'Clientes');
   const customers = page.getByRole('dialog', { name: 'Clientes' });
   await customers.getByRole('button', { name: 'Nuevo cliente' }).click();
   await customers.getByRole('textbox', { name: 'Nombre' }).fill(name);
@@ -106,7 +106,7 @@ test('sells on credit up to the limit and takes a payment on account that counts
   const [charge] = await query<{ amount_cents: number }>(register, databasePath, 'SELECT amount_cents FROM account_entry');
   expect(await query(register, databasePath, "SELECT method FROM payment")).toEqual([{ method: 'account' }]);
 
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await chooseFromMenu(page, 'Clientes', 'Clientes');
   await customers.getByRole('button', { name: 'Cuenta de Maestro Ramírez' }).click();
   await customers.getByRole('button', { name: 'Abonar' }).click();
   await customers.getByRole('textbox', { name: 'Importe del abono' }).fill('50');
@@ -144,7 +144,7 @@ test('sets goods aside with a deposit, takes the rest and hands them over as a s
   const [deposit] = await query<{ amount_cents: number }>(register, databasePath, 'SELECT amount_cents FROM layaway_payment');
   const restCents = layaway!.total_cents - deposit!.amount_cents;
 
-  await page.getByRole('button', { name: 'Apartados', exact: true }).click();
+  await chooseFromMenu(page, 'Venta', 'Apartados');
   const layaways = page.getByRole('dialog', { name: 'Apartados' });
   await layaways.getByRole('button', { name: 'Abrir A-0001' }).click();
   await layaways.getByRole('button', { name: 'Abonar' }).click();

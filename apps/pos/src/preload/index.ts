@@ -8,6 +8,7 @@ import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
+import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CUSTOMER_CHANNELS, type CustomersApi } from '../shared/customers';
 import type { PricingApi } from '../shared/pricing';
@@ -158,6 +159,16 @@ const quotesApi: QuotesApi = {
   markConverted: (request) => ipcRenderer.invoke(QUOTE_CHANNELS.markConverted, request),
 };
 
+/** The ticket of each cash cut (E1-69). */
+const cutTicketApi: CutTicketApi = {
+  getSettings: () => ipcRenderer.invoke(CUT_TICKET_CHANNELS.getSettings),
+  saveSettings: (settings) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.saveSettings, settings),
+  listCuts: () => ipcRenderer.invoke(CUT_TICKET_CHANNELS.listCuts),
+  preview: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.preview, cutId),
+  print: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.print, cutId),
+  savePdf: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.savePdf, cutId),
+};
+
 /** The operating expenses of the business (E1-56). */
 const expensesApi: ExpensesApi = {
   record: (request) => ipcRenderer.invoke(EXPENSE_CHANNELS.record, request),
@@ -233,6 +244,7 @@ contextBridge.exposeInMainWorld('missing', missingApi);
 contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
+contextBridge.exposeInMainWorld('cutTicket', cutTicketApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);
 contextBridge.exposeInMainWorld('layaways', layawaysApi);

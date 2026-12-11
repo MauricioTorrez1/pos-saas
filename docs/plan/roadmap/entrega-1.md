@@ -686,6 +686,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué volver a leer el artículo en el servicio si la pantalla ya lo encontró? (2) ¿Qué ganas al escribir el producto y su vínculo en la misma transacción en lugar de en dos llamadas?
 
+### E1-67 · Avisos compactos y menú principal ordenado
+- **Objetivo:** los avisos de la caja (captura atrasada, «Solo administrar», caja sin abrir, retiro sugerido, corte antes de cerrar) dejan de ocupar media pantalla: cada uno es una línea delgada con ícono, «ver más», su botón y, si no es crítico, una «×»; la barra superior queda en una fila a 1366 y 1920 px con menús agrupados (Venta, Clientes, Inventario, Caja, Dueño, Salir), cada opción con su tecla.
+- **Conceptos:** [Filas de CSS Grid y la fila elástica `1fr`], [Un componente para todos los avisos], [Patrón de botón de menú (menu button) accesible], [Navegación con flechas y Esc], [Foco que vuelve a la caja de búsqueda], [Agrupar por tarea y no por orden de llegada]
+- **Claude / tú:** Claude escribe el componente de aviso, los menús, las teclas nuevas, las pruebas, las capturas y el ADR. Tú revisas en la PC de la tienda que la barra quepa en una fila y que los avisos ya no empujen la venta.
+- **Pruebas:** Vitest de la agrupación (todo para el dueño, botón directo con una sola opción, sin teclas repetidas), del teclado del menú (↓, ↑, Inicio, Fin, ← →, Esc, clic fuera), del aviso (ver más, cerrar, crítico sin cerrar, acción con tecla) y de la caja (Mayús F5 abre Clientes, Esc devuelve el foco, las teclas de venta no corren con el menú abierto, el retiro se cierra y la captura atrasada no); Playwright a 1366×768 y 1920×1080 con capturas.
+- **Criterios:** ADR 0098; ningún aviso pasa de una línea salvo con «ver más»; los estados críticos no se pueden cerrar; todas las teclas de antes siguen iguales; tema claro y oscuro.
+- **Depende de:** E1-48, E1-54, E1-60 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué un aviso de una línea ocupaba media pantalla en una cuadrícula `auto 1fr auto`? (2) ¿Qué debe pasar con el foco cuando un menú se cierra con Esc en una pantalla que vive del lector de código?
+
 ### E1-63 · Productos equivalentes entre catálogos de proveedores
 - **Objetivo:** el dueño compara el precio de un mismo producto aunque cada proveedor lo escriba distinto y con otro código («BROCAS HSS 1/4"» y «Broca de alta velocidad 6.35 mm»): la caja propone grupos equivalentes sin internet, la IA ayuda si hay conexión, el dueño aprueba cada uno y el comparador los muestra juntos; el lector de catálogos en papel acepta también PDF escaneados.
 - **Conceptos:** [Normalización de texto], [Diccionario de sinónimos], [Extracción de atributos], [IDF y coeficiente de Dice], [Bloqueo para no comparar todo contra todo], [Union-find], [Decisiones de solo agregar], [Humano en el ciclo]
@@ -721,7 +731,17 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Conceptos:** [Una regla en un solo lugar], [Subconsulta correlacionada], [Periodo cerrado contra periodo abierto], [Conciliación con el corte], [Filtros del lado del cliente]
 - **Claude / tú:** Claude escribe la regla compartida en SQL, la arregla en el resumen, el estado de resultados y el reporte diario, el servicio y la pestaña «Ventas del día» con acciones y exportación, y las pruebas. Tú cancelas una venta en la tienda y revisas que F11 la reste y que «Ventas del día» cuadre con tu corte.
 - **Pruebas:** Vitest que reproduce el error (resumen, turno, estado de resultados, reporte diario, cancelación en otro día, devolución parcial), de la lista (canceladas marcadas, totales por forma de pago, crédito, día atrasado, permisos) y de que el neto de la caja abierta es igual a lo esperado del corte; de la pantalla (lista, filtros, detalle, reimprimir, cancelar y devolver, F3); Playwright de vender dos, cancelar una y ver en F11 el monto de una y las dos ventas con la cancelada marcada.
-- **Criterios:** ADR 0098; sin migración local ni cambios de contrato; dinero en enteros; la venta cancelada nunca se borra y sigue a la vista.
+- **Criterios:** ADR 0100; sin migración local ni cambios de contrato; dinero en enteros; la venta cancelada nunca se borra y sigue a la vista.
 - **Depende de:** E1-48, E1-50, E1-56 · **Estimación:** 5 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué una venta cancelada al día siguiente sigue contando en el día en que se cobró? (2) ¿Cómo garantizas que el resumen, el estado de resultados y la lista del día cuenten lo mismo?
+
+### E1-69 · Ticket del corte de caja con todos sus datos
+- **Objetivo:** al hacer el corte la caja imprime en la impresora de tickets, con el diseño del dueño, un ticket con el conteo billete por billete, el efectivo por origen (fondo, ventas, abonos, apartados, entradas, retiros, proveedores, gastos y devoluciones), esperado, contado y sobrante o faltante, tarjeta y transferencias, ventas por forma de pago, ventas brutas y netas con y sin IVA, devoluciones y cancelaciones, cambios de precio, indicadores, más vendidos, costo, utilidad y margen, y renglones para firmar; también se reimprime desde «Cortes anteriores» y se ve o se guarda en PDF sin impresora.
+- **Conceptos:** [Una sola fuente de cifras], [Alcance de una consulta reutilizable], [Vista según el rol en el servidor], [Reimpresión desde la bitácora], [Diseño de texto a ancho fijo], [Pruebas de instantánea]
+- **Claude / tú:** Claude escribe el lector de cifras, el diseño del ticket, el ajuste, los canales, la pantalla, el ADR y las pruebas. Tú haces un corte real en la tienda, revisas el papel contra el conteo y el F11 y firmas.
+- **Pruebas:** Vitest de las cifras (efectivo por origen que suma el esperado, igual que el F11, devoluciones, venta cancelada completa, sin cobrar, abandonada, cambio de precio, «Varios», crédito, apartados, proveedores, gastos, costo y utilidad, corte suplementario con el día completo), del diseño a 58 y 80 mm (instantáneas) y de que ningún renglón pase el ancho con cualquier papel, fuente y tamaño, de los bytes ESC/POS, del ajuste, de los canales (reimpresión, sin impresora, falla, PDF, cajera sin costo) y de la pantalla (imprimir siempre, preguntar, nunca, F4, F8, F9 y Ajustes); Playwright de un corte con billetes y monedas, la vista previa y la lista de cortes.
+- **Criterios:** ADR 0099; dinero en enteros; las cifras salen de las mismas consultas que el corte y el F11; la cajera no ve costo ni utilidad salvo permiso del dueño; sin migración.
+- **Depende de:** E1-23, E1-56, E1-59 · **Estimación:** 4 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Cómo garantizas que el ticket del corte y el reporte del día nunca den cifras distintas? (2) ¿Por qué decidir en el proceso principal, y no en la pantalla, si una cajera ve la utilidad?

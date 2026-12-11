@@ -1,5 +1,5 @@
 /**
- * The one rule every report of sales follows for a cancelled sale (E1-68, ADR 0098).
+ * The one rule every report of sales follows for a cancelled sale (E1-68, ADR 0100).
  *
  * Cancelling a charged sale is recorded as a return of all of it (ADR 0061): the sale stays `completed` and is never
  * erased, and its money and products come back through `sale_return`. So a report that adds up the completed sales and

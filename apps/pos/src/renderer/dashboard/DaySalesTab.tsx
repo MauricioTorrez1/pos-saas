@@ -211,7 +211,7 @@ function TotalsBlock({ list }: { readonly list: DaySalesList }): ReactElement {
 /**
  * «Ventas del día» (E1-68): every charged sale of a day or of the open cash session with its ticket, who charged it, the
  * customer, how it was paid and what became of it; cancelled sales stay in the list, marked, and out of the totals
- * (ADR 0098). From a row the ticket is printed again, the sale is cancelled or returned through the dialogs that guard
+ * (ADR 0100). From a row the ticket is printed again, the sale is cancelled or returned through the dialogs that guard
  * those actions, and its products are shown.
  *
  * @param props.api bridge to the main process

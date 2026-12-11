@@ -20,7 +20,7 @@ import { resolvePeriod } from './period';
 
 /**
  * Which sales and returns a list is about, as SQL on `sale s` and on `sale_return r`, with the moment that ends it: a
- * sale given back whole before that moment was cancelled inside the window and counts on neither side (ADR 0098).
+ * sale given back whole before that moment was cancelled inside the window and counts on neither side (ADR 0100).
  */
 interface Window {
   readonly day: string | null;
@@ -65,7 +65,7 @@ interface MoneyRow {
 const NOTHING = '0';
 
 /**
- * «Ventas del día» of «Resumen» (E1-68, ADR 0098): every charged sale of a day or of the open cash session with its
+ * «Ventas del día» of «Resumen» (E1-68, ADR 0100): every charged sale of a day or of the open cash session with its
  * ticket, how it was paid, whether it was cancelled or partly returned, and totals by way of payment that agree with
  * «Resumen» and with the cash cut. It only reads.
  *

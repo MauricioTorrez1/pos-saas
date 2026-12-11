@@ -1,4 +1,4 @@
-# ADR 0098: Las ventas canceladas no cuentan en «Resumen» y «Ventas del día» lista cada ticket
+# ADR 0100: Las ventas canceladas no cuentan en «Resumen» y «Ventas del día» lista cada ticket
 
 Estado: Aceptada · Fecha: 2026-12-08 · Concreta E1-68. Se apoya en los ADR 0011 (dinero en enteros), 0025 (devoluciones), 0047 (PIN del dueño), 0060 (tablero), 0061 (cancelar ventas sin perder rastro), 0072 (estado de resultados), 0073 (reporte ilustrado) y 0076 a 0078 (día atrasado).
 

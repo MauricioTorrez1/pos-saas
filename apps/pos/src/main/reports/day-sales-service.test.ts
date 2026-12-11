@@ -118,7 +118,8 @@ describe('«Ventas del día» (E1-68)', () => {
       sessionId: capture,
       at: at('2026-11-11T10:30:00.000'),
       lines: [{ productId: hammer, milli: 1_000 }],
-      backdated: { day: '2026-11-10', at: at('2026-11-10T08:00:00.000') },
+      businessDay: '2026-11-10',
+      businessAt: at('2026-11-10T08:00:00.000'),
     });
 
     const day = list();

@@ -63,7 +63,7 @@ interface Filter {
 }
 
 /**
- * The sales of the scope that count: those not cancelled before the end of the period (ADR 0098).
+ * The sales of the scope that count: those not cancelled before the end of the period (ADR 0100).
  *
  * @param scope the shift, or the whole business
  * @param to the end of the period, in ISO 8601 UTC
@@ -86,6 +86,26 @@ function keptReturns(scope: Scope, from: string, to: string): Filter {
     sql: `${scope.returns} AND NOT ${returnOfCancelledSaleSql('r', `${SALE_IN_RANGE} ${scope.sales}`)}`,
     params: [...scope.params, from, to, ...scope.params, to],
   };
+}
+
+/** Every moment the register can hold, for reads narrowed by their scope rather than by dates. */
+const WHOLE_HISTORY: ResolvedPeriod = {
+  kind: 'shift',
+  fromDay: '1970-01-01',
+  toDay: '9999-12-31',
+  dayCount: 1,
+  fromMs: 0,
+  toMs: Date.parse('9999-12-31T00:00:00Z'),
+};
+
+/** The sales of one cash session, as «Resumen» counts them (E1-69). */
+export interface SessionFigures {
+  readonly totals: PeriodTotals;
+  /** Sales started in the session and cancelled before being charged. */
+  readonly cancellations: { readonly count: number; readonly totalCents: number };
+  readonly topSellers: readonly TopSeller[];
+  /** Net pieces sold, in thousandths, of the products sold by the piece. */
+  readonly piecesMilli: number;
 }
 
 interface ProductAggregate {
@@ -130,7 +150,7 @@ interface Catalog {
 }
 
 /**
- * What the dashboard reads: the completed sales (less those cancelled, ADR 0098), the returns and the ledger of the register, everything in SQLite and
+ * What the dashboard reads: the completed sales (less those cancelled, ADR 0100), the returns and the ledger of the register, everything in SQLite and
  * summarized by the database, so a year of sales answers while the cashier waits. It only reads (ADR 0060).
  *
  * The owner sees the whole business. A cashier sees only the sales of their own shift, with no costs, unless they type the
@@ -319,6 +339,27 @@ export class DashboardService {
     return {
       summary: this.#business(request),
       statement: this.#statementOf({ period: request.period, date: request.date, ...(request.endDate === undefined ? {} : { endDate: request.endDate }) }),
+    };
+  }
+
+  /**
+   * The sales of one cash session for its cut ticket (E1-69, ADR 0099): the totals, the cancellations and «Más vendidos» of
+   * «Resumen», read by the same queries narrowed to the sales and returns of the session, with the cost of the owner's view.
+   * It has no gate of its own: the cut ticket decides who sees the cost.
+   *
+   * @param sessionId the cash session
+   * @param topLimit how many products of «Más vendidos», by amount
+   * @returns the totals with cost and profit, the sales cancelled before being charged, and the top products
+   */
+  sessionFigures(sessionId: string, topLimit: number): SessionFigures {
+    const scope: Scope = { sales: 'AND s.cash_session_id = ?', returns: 'AND r.cash_session_id = ?', params: [sessionId] };
+    const { costs } = this.#catalog();
+    const current = this.#totals(WHOLE_HISTORY, scope, costs);
+    return {
+      totals: current.totals,
+      cancellations: this.#cancellations(WHOLE_HISTORY, scope),
+      topSellers: topSellers(current.aggregates, costs, 'amount', topLimit),
+      piecesMilli: [...current.aggregates.values()].filter((aggregate) => aggregate.unit === 'piece').reduce((sum, aggregate) => sum + aggregate.soldMilli - aggregate.returnedMilli, 0),
     };
   }
 
@@ -598,7 +639,7 @@ export class DashboardService {
     return { count: row.count, totalCents: row.total };
   }
 
-  /** The charged sales of the period that were given back whole before it ended (ADR 0098). */
+  /** The charged sales of the period that were given back whole before it ended (ADR 0100). */
   #cancelledSales(period: ResolvedPeriod, scope: Scope): { count: number; totalCents: number } {
     const to = new Date(period.toMs).toISOString();
     const row = this.#store

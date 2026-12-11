@@ -199,7 +199,7 @@ export interface DashboardSummary {
   /** Sales abandoned before they were charged: they never counted as sales. */
   readonly cancellations: { readonly count: number; readonly totalCents: number };
   /**
-   * Charged sales given back whole inside the period (E1-68, ADR 0098). They count neither as sales nor as returns; this is
+   * Charged sales given back whole inside the period (E1-68, ADR 0100). They count neither as sales nor as returns; this is
    * the only place they show up in the numbers.
    */
   readonly cancelledSales: { readonly count: number; readonly totalCents: number };

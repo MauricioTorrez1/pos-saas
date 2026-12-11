@@ -20,10 +20,12 @@ export interface SeededSale {
   readonly sessionId?: string;
   /** The means of payment. The first parts get an even share and the last one the rest. Cash by default. */
   readonly pay?: readonly ('cash' | 'card' | 'transfer' | 'card_manual' | 'account')[];
-  /** The customer it was for; a sale on credit needs one. */
+  /** The customer of the sale, which a sale on credit needs (F2-09). */
   readonly customerId?: string;
-  /** For a sale captured later for a past day (E1-60): that day as `YYYY-MM-DD` and the moment it counts on. */
-  readonly backdated?: { readonly day: string; readonly at: string };
+  /** The past day a backdated capture puts the sale on (E1-60); its moment is `businessAt`, or else `at`. */
+  readonly businessDay?: string;
+  /** The moment a backdated sale counts on, when it was captured later than its past day (at `at`). */
+  readonly businessAt?: string;
 }
 
 export interface SeededSaleResult {
@@ -292,7 +294,7 @@ export class DashboardFixture {
         .prepare(
           'INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at, cash_session_id, cashier_id, customer_id, business_day, business_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier', sale.customerId ?? null, sale.backdated?.day ?? null, sale.backdated?.at ?? null);
+        .run(prepared.saleId, this.#tenantId, uuidV7(), status, prepared.subtotalCents, prepared.taxCents, prepared.totalCents, sale.at, sessionId, sale.cashierId ?? 'fixture-cashier', sale.customerId ?? null, sale.businessDay ?? null, sale.businessDay === undefined ? null : (sale.businessAt ?? sale.at));
       for (const [index, line] of sale.lines.entries()) {
         const product = this.#productOf(line.productId);
         const price = line.priceE4 ?? product.price;
