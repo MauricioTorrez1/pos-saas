@@ -203,25 +203,29 @@ export function SummaryTab({ summary }: { readonly summary: DashboardSummary }):
           </dl>
         </Group>
         {includesCosts && (
-          <Group id="group-profit" title="Rentabilidad" lead="Lo que te costó lo que vendiste y lo que te dejó, sin IVA.">
+          <Group id="group-profit" title="Rentabilidad" lead="Lo que te costó lo que vendiste y lo que te dejó, con IVA como las ventas; abajo, sin IVA.">
             <dl className="kpi-grid">
               <Kpi
-                label="Costo de lo vendido"
-                value={money(totals.costOfGoodsCents ?? 0)}
-                compare={compareOf(before, totals.costOfGoodsCents, before?.costOfGoodsCents ?? null, money)}
+                label="Costo de lo vendido (con IVA)"
+                value={money(totals.costOfGoodsWithVatCents ?? 0)}
+                detail={`Sin IVA ${money(totals.costOfGoodsCents ?? 0)}`}
+                compare={compareOf(before, totals.costOfGoodsWithVatCents, before?.costOfGoodsWithVatCents ?? null, money)}
               />
               <Kpi
-                label="Utilidad bruta"
-                value={money(totals.grossProfitCents ?? 0)}
-                detail="Venta neta sin IVA menos costo"
-                compare={compareOf(before, totals.grossProfitCents, before?.grossProfitCents ?? null, money)}
+                label="Utilidad bruta (con IVA)"
+                value={money(totals.grossProfitWithVatCents ?? 0)}
+                detail={`Venta neta con IVA menos costo con IVA · sin IVA ${money(totals.grossProfitCents ?? 0)}`}
+                compare={compareOf(before, totals.grossProfitWithVatCents, before?.grossProfitWithVatCents ?? null, money)}
               />
               <Kpi
                 label="Margen"
                 value={totals.marginBp === null ? 'Sin datos' : percentLabel(totals.marginBp)}
+                detail="Utilidad con IVA entre venta neta con IVA"
                 compare={compareOf(before, totals.marginBp, before?.marginBp ?? null, percentLabel)}
               />
-              {summary.inventory !== null && <Kpi label="Inventario a costo" value={money(summary.inventory.valueCents)} />}
+              {summary.inventory !== null && (
+                <Kpi label="Inventario a costo (con IVA)" value={money(summary.inventory.valueWithVatCents)} detail={`Sin IVA ${money(summary.inventory.valueCents)}`} />
+              )}
             </dl>
             {totals.productsWithoutCostSold > 0 && (
               <p className="notice" role="note">

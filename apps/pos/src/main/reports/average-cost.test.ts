@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { averageCostE6, costInCents, divideHalfUp } from './average-cost';
+import { averageCostE6, costInCents, costWithVatInCents, divideHalfUp, unitCostWithVatE6 } from './average-cost';
 
 describe('the weighted average cost', () => {
   it('is unknown without an entry that has a cost', () => {
@@ -68,5 +68,32 @@ describe('the weighted average cost', () => {
     expect(costInCents(0, 60_000_000)).toBe(0);
     expect(divideHalfUp(5n, 2n)).toBe(3n);
     expect(divideHalfUp(4n, 3n)).toBe(1n);
+  });
+});
+
+describe('the cost with VAT (E1-73)', () => {
+  it('adds the VAT of the product to the cost, rounding once to the cent', () => {
+    // 3 units at $10.333333 without VAT: $31.00 without VAT, $35.96 with 16 % VAT.
+    expect(costInCents(3_000, 10_333_333)).toBe(3_100);
+    expect(costWithVatInCents(3_000, 10_333_333, 1_600)).toBe(3_596);
+  });
+
+  it('leaves an exempt or 0 % product at the same cost', () => {
+    expect(costWithVatInCents(2_500, 4_000_000, 0)).toBe(costInCents(2_500, 4_000_000));
+  });
+
+  it('uses the border rate of 8 % when the product has it', () => {
+    expect(costWithVatInCents(1_000, 50_000_000, 800)).toBe(5_400);
+  });
+
+  it('rounds half up and never uses floating point on big amounts', () => {
+    // 1 000 000 units at $999.999999 with 16 %: exact integers all the way.
+    expect(costWithVatInCents(1_000_000_000, 999_999_999, 1_600)).toBe(115_999_999_884);
+    expect(costWithVatInCents(1, 1, 1_600)).toBe(0);
+  });
+
+  it('gives the unit cost with VAT in millionths', () => {
+    expect(unitCostWithVatE6(10_000_000, 1_600)).toBe(11_600_000);
+    expect(unitCostWithVatE6(3, 1_600)).toBe(3);
   });
 });

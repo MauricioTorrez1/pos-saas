@@ -26,7 +26,7 @@ import type { IncomeStatement, StatementRequest, StatementResult } from '../../s
 import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
 import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import type { LocalStore } from '../local-store/local-store';
-import { averageCostE6, costInCents, divideHalfUp, type CostedEntry } from './average-cost';
+import { averageCostE6, costInCents, costWithVatInCents, divideHalfUp, unitCostWithVatE6, type CostedEntry } from './average-cost';
 import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
 import { buildIncomeStatement, type ExpenseInput, type RateInput } from './income-statement';
 import {
@@ -130,8 +130,11 @@ interface RateRow {
 }
 
 interface CostInfo {
+  /** Cost per unit without VAT, in millionths of a peso. */
   readonly costE6: number;
   readonly source: Exclude<CostSource, 'none'>;
+  /** The VAT of the product in basis points, 0 when exempt or 0 %: what its cost with VAT adds (ADR 0102). */
+  readonly vatBp: number;
 }
 
 interface ProductRow {
@@ -140,6 +143,8 @@ interface ProductRow {
   readonly unit: Unit;
   readonly typedCostE6: number | null;
   readonly isActive: number;
+  readonly taxFactor: 'rate' | 'exempt';
+  readonly taxRateBp: number;
 }
 
 /** The facts about products that the owner's sections share. */
@@ -380,6 +385,7 @@ export class DashboardService {
       soldSubtotalCents: aggregate.soldSubtotalCents,
       returnedSubtotalCents: aggregate.returnedSubtotalCents,
       costE6: costs.get(aggregate.productId)?.costE6 ?? null,
+      vatBp: costs.get(aggregate.productId)?.vatBp ?? 0,
     }));
     return buildIncomeStatement({
       period: { kind: request.period, fromDay: period.fromDay, toDay: period.toDay, dayCount: period.dayCount },
@@ -517,7 +523,9 @@ export class DashboardService {
       netCents: sales.total - returns.total,
       netSubtotalCents,
       costOfGoodsCents: profit?.costOfGoodsCents ?? null,
+      costOfGoodsWithVatCents: profit?.costOfGoodsWithVatCents ?? null,
       grossProfitCents: profit?.grossProfitCents ?? null,
+      grossProfitWithVatCents: profit?.grossProfitWithVatCents ?? null,
       marginBp: profit?.marginBp ?? null,
       productsWithoutCostSold: profit?.productsWithoutCostSold ?? 0,
     };
@@ -718,7 +726,7 @@ export class DashboardService {
   /** The products, their stock, and the cost of each: typed by the owner, or else the weighted average of the entries. */
   #catalog(): Catalog {
     const products = this.#store
-      .prepare('SELECT id, name, base_unit AS unit, unit_cost_e6 AS typedCostE6, is_active AS isActive FROM product WHERE tenant_id = ?')
+      .prepare('SELECT id, name, base_unit AS unit, unit_cost_e6 AS typedCostE6, is_active AS isActive, tax_factor AS taxFactor, tax_rate_bp AS taxRateBp FROM product WHERE tenant_id = ?')
       .all(this.#tenantId) as unknown as ProductRow[];
     const stock = new Map(
       (
@@ -747,13 +755,14 @@ export class DashboardService {
     }
     const costs = new Map<string, CostInfo>();
     for (const product of products) {
+      const vatBp = product.taxFactor === 'exempt' ? 0 : product.taxRateBp;
       if (product.typedCostE6 !== null) {
-        costs.set(product.id, { costE6: product.typedCostE6, source: 'typed' });
+        costs.set(product.id, { costE6: product.typedCostE6, source: 'typed', vatBp });
         continue;
       }
       const average = averageCostE6(entriesByProduct.get(product.id) ?? []);
       if (average !== null) {
-        costs.set(product.id, { costE6: average, source: 'average' });
+        costs.set(product.id, { costE6: average, source: 'average', vatBp });
       }
     }
     return { products, costs, stock };
@@ -781,13 +790,25 @@ function trendOf(period: ResolvedPeriod, byDay: ReadonlyMap<string, { salesCount
   });
 }
 
-/** Cost, profit and margin of the net sale of the products whose cost is known. Misc items and unknown costs stay out. */
-function profitOf(
-  aggregates: ReadonlyMap<string, ProductAggregate>,
-  costs: ReadonlyMap<string, CostInfo>,
-): { costOfGoodsCents: number; grossProfitCents: number; marginBp: number | null; productsWithoutCostSold: number } {
+/** Cost, profit and margin of the net sale of the products whose cost is known, without VAT and with it (ADR 0102). */
+interface Profit {
+  readonly costOfGoodsCents: number;
+  readonly costOfGoodsWithVatCents: number;
+  readonly grossProfitCents: number;
+  readonly grossProfitWithVatCents: number;
+  readonly marginBp: number | null;
+  readonly productsWithoutCostSold: number;
+}
+
+/**
+ * Cost, profit and margin of the net sale of the products whose cost is known. Misc items and unknown costs stay out. The
+ * margin compares like with like: the net sale with VAT against the cost with VAT, product by product (ADR 0102).
+ */
+function profitOf(aggregates: ReadonlyMap<string, ProductAggregate>, costs: ReadonlyMap<string, CostInfo>): Profit {
   let costOfGoodsCents = 0;
+  let costOfGoodsWithVatCents = 0;
   let costedNetSubtotalCents = 0;
+  let costedNetTotalCents = 0;
   let productsWithoutCostSold = 0;
   for (const aggregate of aggregates.values()) {
     const cost = costs.get(aggregate.productId);
@@ -798,10 +819,19 @@ function profitOf(
       continue;
     }
     costOfGoodsCents += costInCents(aggregate.soldMilli, cost.costE6) - costInCents(aggregate.returnedMilli, cost.costE6);
+    costOfGoodsWithVatCents += costWithVatInCents(aggregate.soldMilli, cost.costE6, cost.vatBp) - costWithVatInCents(aggregate.returnedMilli, cost.costE6, cost.vatBp);
     costedNetSubtotalCents += aggregate.soldSubtotalCents - aggregate.returnedSubtotalCents;
+    costedNetTotalCents += aggregate.soldTotalCents - aggregate.returnedTotalCents;
   }
-  const grossProfitCents = costedNetSubtotalCents - costOfGoodsCents;
-  return { costOfGoodsCents, grossProfitCents, marginBp: marginBp(grossProfitCents, costedNetSubtotalCents), productsWithoutCostSold };
+  const grossProfitWithVatCents = costedNetTotalCents - costOfGoodsWithVatCents;
+  return {
+    costOfGoodsCents,
+    costOfGoodsWithVatCents,
+    grossProfitCents: costedNetSubtotalCents - costOfGoodsCents,
+    grossProfitWithVatCents,
+    marginBp: marginBp(grossProfitWithVatCents, costedNetTotalCents),
+    productsWithoutCostSold,
+  };
 }
 
 function marginBp(profitCents: number, baseCents: number): number | null {
@@ -830,10 +860,11 @@ function topSellers(
         aggregate,
         cost,
         profit: cost === undefined ? null : aggregate.soldSubtotalCents - costInCents(aggregate.soldMilli, cost.costE6),
+        profitWithVat: cost === undefined ? null : aggregate.soldTotalCents - costWithVatInCents(aggregate.soldMilli, cost.costE6, cost.vatBp),
       };
     });
-  const metricOf = ({ aggregate, profit }: (typeof rows)[number]): number =>
-    metric === 'quantity' ? aggregate.soldMilli : metric === 'amount' ? aggregate.soldTotalCents : (profit ?? Number.NEGATIVE_INFINITY);
+  const metricOf = ({ aggregate, profitWithVat }: (typeof rows)[number]): number =>
+    metric === 'quantity' ? aggregate.soldMilli : metric === 'amount' ? aggregate.soldTotalCents : (profitWithVat ?? Number.NEGATIVE_INFINITY);
   rows.sort(
     (a, b) =>
       metricOf(b) - metricOf(a) ||
@@ -842,7 +873,7 @@ function topSellers(
       a.aggregate.name.localeCompare(b.aggregate.name, 'es') ||
       a.aggregate.productId.localeCompare(b.aggregate.productId),
   );
-  return rows.slice(0, limit).map(({ aggregate, cost, profit }, index) => ({
+  return rows.slice(0, limit).map(({ aggregate, cost, profit, profitWithVat }, index) => ({
     rank: index + 1,
     productId: aggregate.productId,
     name: aggregate.name,
@@ -850,7 +881,9 @@ function topSellers(
     quantityMilli: aggregate.soldMilli,
     amountCents: aggregate.soldTotalCents,
     profitCents: costs === null ? null : profit,
+    profitWithVatCents: costs === null ? null : profitWithVat,
     costE6: costs === null ? null : (cost?.costE6 ?? null),
+    costWithVatE6: costs === null || cost === undefined ? null : unitCostWithVatE6(cost.costE6, cost.vatBp),
     costSource: costs === null ? null : (cost?.source ?? 'none'),
   }));
 }
@@ -862,6 +895,7 @@ function limited(lines: readonly StockLine[]): LimitedList<StockLine> {
 /** Only for the owner: what the stock is worth, and what needs a look. */
 function inventoryOf(catalog: Catalog, aggregates: ReadonlyMap<string, ProductAggregate>): InventorySection {
   let valueCents = 0;
+  let valueWithVatCents = 0;
   let stockedWithoutCost = 0;
   const notSelling: StockLine[] = [];
   const outOfStock: StockLine[] = [];
@@ -871,18 +905,28 @@ function inventoryOf(catalog: Catalog, aggregates: ReadonlyMap<string, ProductAg
     const stockMilli = catalog.stock.get(product.id);
     const cost = catalog.costs.get(product.id);
     const sold = aggregates.get(product.id)?.soldMilli ?? 0;
-    const lineValue = stockMilli !== undefined && stockMilli > 0 && cost !== undefined ? costInCents(stockMilli, cost.costE6) : null;
+    const isValued = stockMilli !== undefined && stockMilli > 0 && cost !== undefined;
+    const lineValue = isValued ? costInCents(stockMilli, cost.costE6) : null;
+    const lineValueWithVat = isValued ? costWithVatInCents(stockMilli, cost.costE6, cost.vatBp) : null;
     if (stockMilli !== undefined && stockMilli > 0) {
-      if (lineValue === null) {
+      if (lineValue === null || lineValueWithVat === null) {
         stockedWithoutCost += 1;
       } else {
         valueCents += lineValue;
+        valueWithVatCents += lineValueWithVat;
       }
     }
     if (product.isActive === 0) {
       continue;
     }
-    const line: StockLine = { productId: product.id, name: product.name, unit: product.unit, stockMilli: stockMilli ?? 0, valueCents: lineValue };
+    const line: StockLine = {
+      productId: product.id,
+      name: product.name,
+      unit: product.unit,
+      stockMilli: stockMilli ?? 0,
+      valueCents: lineValue,
+      valueWithVatCents: lineValueWithVat,
+    };
     if (stockMilli !== undefined && stockMilli <= 0) {
       outOfStock.push(line);
     }
@@ -898,12 +942,13 @@ function inventoryOf(catalog: Catalog, aggregates: ReadonlyMap<string, ProductAg
     }
   }
   const byName = (a: StockLine, b: StockLine): number => a.name.localeCompare(b.name, 'es') || a.productId.localeCompare(b.productId);
-  notSelling.sort((a, b) => (b.valueCents ?? -1) - (a.valueCents ?? -1) || byName(a, b));
+  notSelling.sort((a, b) => (b.valueWithVatCents ?? -1) - (a.valueWithVatCents ?? -1) || byName(a, b));
   outOfStock.sort(byName);
   runningLow.sort((a, b) => a.stockMilli - b.stockMilli || byName(a, b));
   withoutCost.sort(byName);
   return {
     valueCents,
+    valueWithVatCents,
     stockedWithoutCost,
     notSelling: limited(notSelling),
     outOfStock: limited(outOfStock),

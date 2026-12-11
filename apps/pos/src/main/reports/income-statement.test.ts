@@ -10,7 +10,7 @@ function inputs(overrides: Partial<StatementInputs> = {}): StatementInputs {
 }
 
 function product(name: string, overrides: Partial<ProductInput> = {}): ProductInput {
-  return { name, soldMilli: 0, returnedMilli: 0, soldSubtotalCents: 0, returnedSubtotalCents: 0, costE6: null, ...overrides };
+  return { name, soldMilli: 0, returnedMilli: 0, soldSubtotalCents: 0, returnedSubtotalCents: 0, costE6: null, vatBp: 1_600, ...overrides };
 }
 
 const RATE_16 = { factor: 'rate', rateBp: 1600 } as const;
@@ -102,9 +102,9 @@ describe('buildIncomeStatement (ADR 0072)', () => {
     const lines = buildIncomeStatement(inputs({ products })).detail.costByProduct;
 
     expect(lines).toHaveLength(COST_DETAIL_LIMIT + 1);
-    expect(lines[0]).toEqual({ name: 'Producto 12', costCents: 1_200, isRest: false });
+    expect(lines[0]).toEqual({ name: 'Producto 12', costCents: 1_200, costWithVatCents: 1_392, isRest: false });
     // The two cheapest, $1.00 and $2.00, are the rest.
-    expect(lines.at(-1)).toEqual({ name: 'Otros productos (2)', costCents: 300, isRest: true });
+    expect(lines.at(-1)).toEqual({ name: 'Otros productos (2)', costCents: 300, costWithVatCents: 348, isRest: true });
   });
 
   it('orders the tax rates from the highest to the exempt ones', () => {
@@ -134,5 +134,26 @@ describe('shareOfNetSales', () => {
   it('has no share without net sales, even when they are negative because of returns', () => {
     expect(shareOfNetSales(100, 0)).toBeNull();
     expect(shareOfNetSales(100, -50)).toBeNull();
+  });
+
+  it('shows the cost of goods with the VAT of each product beside the statement, which stays without VAT (E1-73, ADR 0102)', () => {
+    const statement = buildIncomeStatement(
+      inputs({
+        rates: [{ ...RATE_16, soldSubtotalCents: 10_000, soldTaxCents: 1_600, returnedSubtotalCents: 0, returnedTaxCents: 0 }],
+        products: [
+          product('Martillo', { soldMilli: 2_000, soldSubtotalCents: 6_000, costE6: 15_000_000 }),
+          product('Semilla', { soldMilli: 1_000, soldSubtotalCents: 4_000, costE6: 20_000_000, vatBp: 0 }),
+        ],
+      }),
+    );
+
+    expect(statement.costOfGoods.amountCents).toBe(5_000);
+    // $30.00 × 1.16 + $20.00 × 1.00.
+    expect(statement.costOfGoodsWithVatCents).toBe(5_480);
+    expect(statement.grossProfit.amountCents).toBe(5_000);
+    expect(statement.detail.costByProduct.map((line) => [line.name, line.costCents, line.costWithVatCents])).toEqual([
+      ['Martillo', 3_000, 3_480],
+      ['Semilla', 2_000, 2_000],
+    ]);
   });
 });

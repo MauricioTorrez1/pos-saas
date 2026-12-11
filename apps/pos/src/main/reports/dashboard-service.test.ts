@@ -187,6 +187,67 @@ describe('the indicators of a day', () => {
   });
 });
 
+describe('the costs with VAT (E1-73, ADR 0102)', () => {
+  it('adds the VAT of each product to the cost of what was sold, and takes the margin with VAT on both sides', () => {
+    seedTheDay();
+
+    const { totals } = ownerSummary();
+
+    // Hammers: 3 net at $60.00 × 1.16 = 20,880. Cable: 3.275 m at $5.00 × 1.16 = 1,899.5 → 1,900. Together 22,780.
+    expect(totals.costOfGoodsWithVatCents).toBe(22_780);
+    expect(totals.costOfGoodsCents).toBe(19_638);
+    // The net sale with VAT of the costed products is 38,894, so the profit with VAT is 38,894 − 22,780 = 16,114.
+    expect(totals.grossProfitWithVatCents).toBe(16_114);
+    // 16,114 / 38,894 = 41.43 %: the same percentage as without VAT, because both sides carry the same VAT.
+    expect(totals.marginBp).toBe(4_143);
+    expect(totals.grossProfitCents).toBe(13_891);
+  });
+
+  it('adds nothing to an exempt product, and keeps the margin right when the rates are mixed', () => {
+    // Seed at $20.00 without VAT that costs $10.00; a hammer at $116.00 with VAT that costs $60.00.
+    const seed = fixture.product('Semilla', 'piece', { priceE4: 200_000, costE6: 10_000_000, exempt: true });
+    fixture.stock(seed, 10_000);
+    fixture.sale({ at: at('2026-11-10T10:00:00.000'), lines: [{ productId: seed, milli: 2_000 }, { productId: hammer, milli: 1_000 }] });
+
+    const summary = ownerSummary({ topMetric: 'profit' });
+
+    // Cost with VAT: 2 × $10.00 + $60.00 × 1.16 = 2,000 + 6,960 = 8,960; without VAT 8,000.
+    expect(summary.totals).toMatchObject({ costOfGoodsCents: 8_000, costOfGoodsWithVatCents: 8_960 });
+    // Charged 4,000 + 11,600 = 15,600 with VAT: the profit with VAT is 6,640, 42.56 % of it.
+    expect(summary.totals).toMatchObject({ grossProfitWithVatCents: 6_640, marginBp: 4_256 });
+    const [first, second] = summary.topSellers;
+    expect(first).toMatchObject({ name: 'Martillo', costE6: 60_000_000, costWithVatE6: 69_600_000, profitCents: 4_000, profitWithVatCents: 4_640 });
+    expect(second).toMatchObject({ name: 'Semilla', costE6: 10_000_000, costWithVatE6: 10_000_000, profitCents: 2_000, profitWithVatCents: 2_000 });
+  });
+
+  it('values the stock with the VAT of each product as well', () => {
+    const seed = fixture.product('Semilla', 'piece', { costE6: 10_000_000, exempt: true });
+    fixture.stock(seed, 5_000);
+
+    const { inventory } = ownerSummary();
+
+    // 100 hammers at $69.60 + 100 m of cable at $5.80 + 5 seeds at $10.00 = 696,000 + 58,000 + 5,000.
+    expect(inventory?.valueWithVatCents).toBe(759_000);
+    expect(inventory?.valueCents).toBe(655_000);
+  });
+
+  it('gives the income statement the cost with VAT beside the one without it', () => {
+    seedTheDay();
+
+    const result = service.statement({ period: 'day', date: '2026-11-10' }, owner);
+
+    expect(result.status === 'ok' && result.statement.costOfGoodsWithVatCents).toBe(22_780);
+    expect(result.status === 'ok' && result.statement.costOfGoods.amountCents).toBe(19_638);
+  });
+
+  it('never sends a cashier a cost with VAT either', () => {
+    fixture.openSession();
+    const sale = service.summary(request(), cashier);
+
+    expect(JSON.stringify(sale)).not.toMatch(/WithVat(Cents|E6)":\d/);
+  });
+});
+
 describe('a charged sale that was cancelled (E1-68, ADR 0100)', () => {
   /** A hammer sold at 11:00 and cancelled from «Ventas» at 11:15 the same day. */
   function sellAndCancel(cancelAt = at('2026-11-10T11:15:00.000')): void {
