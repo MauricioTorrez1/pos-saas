@@ -108,7 +108,9 @@ export function costReading(statement: IncomeStatement): string {
       : 'No salió mercancía con costo en el periodo.';
   }
   const share = statement.costOfGoods.shareBp;
-  return `La mercancía que salió costó ${pesosLabel(statement.costOfGoods.amountCents)}${share === null ? '' : `, ${percentLabel(share)} de las ventas netas`}. La que más pesó fue «${first.name}» (${pesosLabel(first.costCents)}).`;
+  return `La mercancía que salió costó ${pesosLabel(statement.costOfGoodsWithVatCents)} con IVA (${pesosLabel(statement.costOfGoods.amountCents)} sin IVA${
+    share === null ? '' : `, ${percentLabel(share)} de las ventas netas`
+  }). La que más pesó fue «${first.name}» (${pesosLabel(first.costWithVatCents)} con IVA).`;
 }
 
 /** The biggest expense. */
@@ -150,8 +152,8 @@ export function inventoryReading(summary: DashboardSummary): string {
   if (inventory === null) {
     return '';
   }
-  const idle = inventory.notSelling.items.reduce((sum, line) => sum + (line.valueCents ?? 0), 0);
-  const parts = [`Tienes ${pesosLabel(inventory.valueCents)} en mercancía a costo.`];
+  const idle = inventory.notSelling.items.reduce((sum, line) => sum + (line.valueWithVatCents ?? 0), 0);
+  const parts = [`Tienes ${pesosLabel(inventory.valueWithVatCents)} en mercancía a costo con IVA (${pesosLabel(inventory.valueCents)} sin IVA).`];
   if (inventory.notSelling.total > 0) {
     parts.push(
       `${String(inventory.notSelling.total)} producto(s) con existencia no se vendieron en el periodo${idle > 0 ? `; los de la lista suman ${pesosLabel(idle)} parados` : ''}.`,

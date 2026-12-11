@@ -116,11 +116,15 @@ describe('the Excel file', () => {
     expect(rows['Ventas totales (con IVA)']).toEqual(['388.94', '0.00', 'nuevo']);
     expect(rows['Tickets']![0]).toBe('2');
     expect(rows['Venta neta (con IVA)']![0]).toBe('272.94');
-    expect(rows['Utilidad bruta']![0]).toBe('98.91');
+    // With VAT first (E1-73, ADR 0103): 2 net hammers at $69.60 and 3.275 m of cable at $5.80 cost $158.20.
+    expect(rows['Costo de lo vendido (con IVA)']![0]).toBe('158.20');
+    expect(rows['Utilidad bruta (con IVA)']![0]).toBe('114.74');
+    expect(rows['Utilidad bruta (sin IVA)']![0]).toBe('98.91');
     expect(rows['Margen (%)']![0]).toBe('42.04');
-    expect(rows['Valor del inventario a costo']![0]).toBe('6363.63');
-    expect(workbook['Más vendidos']![2]).toEqual(['1', 'Martillo', 'Pieza', '3.000', '348.00', '60.000000', '120.00', 'Capturado']);
-    expect(workbook['Más vendidos']![3]).toEqual(['2', 'Cable THW', 'Metro', '3.275', '40.94', '5.000000', '18.91', 'Promedio ponderado']);
+    expect(rows['Valor del inventario a costo (sin IVA)']![0]).toBe('6363.63');
+    expect(rows['Valor del inventario a costo (con IVA)']![0]).toBe('7381.81');
+    expect(workbook['Más vendidos']![2]).toEqual(['1', 'Martillo', 'Pieza', '3.000', '348.00', '69.600000', '60.000000', '139.20', '120.00', 'Capturado']);
+    expect(workbook['Más vendidos']![3]).toEqual(['2', 'Cable THW', 'Metro', '3.275', '40.94', '5.800000', '5.000000', '21.94', '18.91', 'Promedio ponderado']);
     expect(workbook['Por hora']!).toHaveLength(25);
     expect(workbook['Por hora']![11]).toEqual(['10:00', '2', '388.94']);
   });
@@ -182,7 +186,7 @@ describe('the page of the PDF', () => {
     expect(html).toContain('<th scope="row">Margen (%)</th><td>42.04 %</td>');
     expect(html).toContain('<th scope="row">2. Martillo</th><td>3 pza</td>');
     expect(html).toContain('3.275 m');
-    expect(html).toContain('Valor del inventario a costo: $6,363.63');
+    expect(html).toContain('Valor del inventario a costo: $7,381.81 con IVA ($6,363.63 sin IVA)');
   });
 
   it('escapes what a person typed and blocks scripts and the network', () => {
