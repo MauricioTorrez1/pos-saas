@@ -775,3 +775,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-56, E1-68, E1-69 · **Estimación:** 3 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el margen debe comparar precio con IVA contra costo con IVA, o los dos sin IVA, y nunca mezclados? (2) ¿Por qué el estado de resultados se queda sin IVA aunque el resto de la pantalla lo muestre?
+
+### E1-74 · Mover una venta a otro día y neto negativo de una captura atrasada
+- **Objetivo:** corregir que una venta cancelada dentro de una captura atrasada dejara el neto negativo en el día de hoy, y permitir mover desde «Ventas» una venta cobrada en el día equivocado a hoy o a un día de la ventana de captura, sin editar la venta ni ningún corte.
+- **Conceptos:** [Día de negocio contra momento real], [Registro de solo agregar], [El último movimiento gana], [Índice derivado por trigger], [Subconsulta correlacionada contra no correlacionada], [Idempotencia por id]
+- **Claude / tú:** Claude reproduce el error con una prueba, corrige las consultas, escribe el movimiento (tabla, servicio, puente, pantalla, contrato, núcleo con RLS), el ADR y las pruebas. Tú mueves en la tienda una venta de ayer a hoy y comparas F11 y el corte de los dos días.
+- **Pruebas:** Vitest del caso real (hoy limpio, ayer con la venta cancelada, estado de resultados), del movimiento (días ofrecidos y cortados, devoluciones, F11, «Ventas del día», estado de resultados, efectivo sin cambio, día cortado, rechazos, PIN, bitácora y bandeja de sincronización), del puente y de la pantalla; JUnit con Testcontainers del registrador; Playwright de ayer a hoy con F11 de ambos días.
+- **Criterios:** ADR 0105; la regla de E1-68 sigue; ninguna venta ni corte se edita; el efectivo esperado no cambia; `sale.day_moved` idempotente con `tenant_id` y RLS en el núcleo.
+- **Depende de:** E1-60, E1-61, E1-68 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué el dinero de una venta movida se queda en el corte que la cobró? (2) ¿Por qué una subconsulta `IN` no correlacionada es más barata que buscar el último movimiento en cada fila?
