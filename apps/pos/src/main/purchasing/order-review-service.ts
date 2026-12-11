@@ -67,7 +67,7 @@ interface AnswerRow {
 type Answerer = NonNullable<ReturnType<AuthService['currentUser']>>;
 
 /**
- * The order-day review of the register (E1-70, ADR 0102). It keeps the schedule the owner set, works out which products a
+ * The order-day review of the register (E1-70, ADR 0103). It keeps the schedule the owner set, works out which products a
  * review goes through (those at or below their reorder level of F2-12, and the ones without levels that ran out but still
  * sell), remembers the answers of each day, and puts every «Sí, pedir» on the draft order of its supplier through
  * «Pedir más», so the drafts follow the same rules as everywhere else: the owner PIN for a cashier, the audit, the folio.

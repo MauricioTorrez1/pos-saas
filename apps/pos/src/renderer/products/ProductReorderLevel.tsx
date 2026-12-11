@@ -27,7 +27,7 @@ interface ProductReorderLevelProps {
 }
 
 /**
- * The minimum of a product in its panel (E1-70, ADR 0102): at or below it, the product is low and the order-day review asks
+ * The minimum of a product in its panel (E1-70, ADR 0103): at or below it, the product is low and the order-day review asks
  * whether to order it. It is the minimum of F2-12 and F2-16, not a second one, so the reorder report, the levels screen and
  * this field always agree. The maximum says how far a suggestion fills; a reorder point set in «Niveles» is kept.
  *

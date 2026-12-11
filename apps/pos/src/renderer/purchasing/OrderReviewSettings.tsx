@@ -73,7 +73,7 @@ interface OrderReviewSettingsProps {
 }
 
 /**
- * The settings of the order-day review (E1-70, ADR 0102): which weekdays the register asks to review what is low, which days
+ * The settings of the order-day review (E1-70, ADR 0103): which weekdays the register asks to review what is low, which days
  * belong to a single supplier, whom it asks, and when. It never interrupts a sale: it shows a notice the person opens.
  *
  * @param props.api bridge of the review

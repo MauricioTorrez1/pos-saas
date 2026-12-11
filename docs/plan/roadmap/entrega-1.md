@@ -755,3 +755,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-08, E1-64 · **Estimación:** 2 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué validar el multiplicador al llegar el producto y no al oprimir `*`? (2) ¿Qué problema evita guardar el multiplicador en un `useRef` además de en el estado?
+
+### E1-70 · Revisión del día de pedido y mínimo en el panel del producto
+- **Objetivo:** el dueño elige uno o varios días de la semana (y, si quiere, días de un proveedor) y a quién y cuándo se le pregunta; ese día la caja ofrece, sin interrumpir la venta, revisar uno por uno los productos en su mínimo o agotados, con «Sí, pedir» que los agrega al borrador del proveedor y «No pedir»; y en el panel F10 se escribe el mínimo de piezas que cuenta como faltante.
+- **Conceptos:** [Un solo concepto de dominio], [Estado de trabajo reanudable], [Día local del negocio contra UTC], [Notificación que no interrumpe], [Idempotencia al volver a contestar], [Reloj inyectable en pruebas]
+- **Claude / tú:** Claude escribe el horario, la lista de candidatos, las respuestas por día, el aviso, la pantalla de revisión, el campo de F10, el ADR y las pruebas. Tú eliges el lunes, pones mínimos a lo que más se acaba y el lunes contestas la revisión y envías los borradores.
+- **Pruebas:** Vitest del horario (días, zona horaria del negocio, una vez por día, días de un proveedor, permisos), de los candidatos (bajo mínimo, agotado que se vende, sugerido hasta el máximo o el último pedido, costo con IVA, faltantes recientes), de las respuestas (Sí al borrador, cambiar cantidad o proveedor, No lo quita, PIN de la cajera, cambio de día, resumen) y de las pantallas; Playwright que pone el mínimo en F10, elige el lunes, finge un lunes, contesta Sí y No y encuentra el borrador.
+- **Criterios:** ADR 0103; reutiliza el mínimo y el máximo de F2-12/F2-16; cantidades en milésimas en la unidad del producto; migración local 37; sin contrato ni núcleo nuevos.
+- **Depende de:** E1-44, E1-49, E1-50, F2-12, F2-16 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué el día de la revisión lo decide el proceso principal con la zona del negocio y no la pantalla con la hora de la computadora? (2) ¿Cómo haces que contestar dos veces el mismo producto no lo duplique en el pedido?
