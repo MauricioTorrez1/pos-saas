@@ -20,10 +20,10 @@ Genera `apps/pos/dist/Caja Setup <versión>.exe`, de unos 115 MB. Se pasa a la c
    - **F6:** configurar los respaldos con una USB o carpeta y una contraseña. Guarda esa contraseña en un lugar seguro: sin ella no se puede abrir ninguna copia.
 
 ## Actualizar
-Ejecuta el instalador nuevo encima. Los datos (ventas, productos, usuarios) viven en la carpeta de datos del usuario y no se tocan. La base se actualiza sola al abrir la caja. Si algo sale mal, vuelve a instalar la versión anterior.
+Sigue la lista de [actualizar-la-caja.md](actualizar-la-caja.md): corte, respaldo, cerrar la caja y ejecutar el instalador nuevo encima (también sirve `Caja Setup <versión>.exe /S` para instalarlo sin ventanas). Los datos (ventas, productos, usuarios, ajustes) viven en la carpeta de datos del usuario y el instalador no la toca. Al abrir, la caja guarda una copia `pos.before-update-…` de la base y luego la pone al día ([ADR 0104](adr/0104-actualizar-la-caja-sin-perder-datos.md)). Para regresar a la versión anterior no basta con reinstalarla: hay que poner también esa copia como `pos.db`, porque una caja vieja no abre una base ya actualizada.
 
 ## Dónde están los datos
-En `%APPDATA%\Caja` (o `%APPDATA%\@pos-saas\pos` en versiones de desarrollo). Desinstalar la caja nunca borra esa carpeta.
+En `%APPDATA%\@pos-saas\pos` (la carpeta toma el nombre del paquete, no el de «Caja»). Desinstalar la caja nunca borra esa carpeta. El programa se instala en `%LOCALAPPDATA%\Programs\@pos-saaspos`.
 
 ## Restaurar un respaldo
 1. **F1**, luego **F8**.
