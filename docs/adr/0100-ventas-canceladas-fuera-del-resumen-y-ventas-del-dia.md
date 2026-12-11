@@ -20,6 +20,10 @@ Revisión del corte de caja (`CashSessionStore.totals`): suma los pagos de las v
 - **Cobros no terminados** (`status = 'cancelled'`, ventas que se abandonaron antes de cobrarse): siguen contándose aparte como antes; en pantalla se llaman ahora «Cobros no terminados» para no confundirlos con las ventas canceladas.
 - La venta cancelada **sigue visible** en «Ventas», en la búsqueda de F11 y en «Ventas del día», marcada como cancelada. Nada se borra.
 
+### El ticket del corte (E1-69) sigue la misma regla
+- Sus ventas brutas y netas, devoluciones, más vendidos, ventas por forma de pago y vendido a crédito se leen **al momento del corte** con la misma regla: una venta de la sesión devuelta completa antes del corte no cuenta ni como venta ni como devolución. Una reimpresión dice lo mismo aunque después se cancele una venta de esa sesión.
+- El efectivo por origen no cambia: el cobro de la venta cancelada entró y su reembolso salió del cajón, así que el esperado sigue cuadrando con lo contado.
+
 ### «Ventas del día» en F11
 - Pestaña nueva de «Resumen». Por omisión, **hoy**; el dueño elige otro día o «Caja abierta» (la sesión abierta, lo mismo que mide el corte).
 - Cada venta cobrada con folio, hora, cajero, cliente, formas de pago, número de artículos, total y estado: **Completada**, **Cancelada**, **Con devolución**, más las marcas **A crédito** y **Día atrasado**. El estado usa todas las devoluciones hasta hoy; si se canceló después del día, la fila dice «Cancelada» pero sigue contando en el total de ese día (regla de arriba).
