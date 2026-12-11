@@ -1764,4 +1764,31 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a club sale line is never deleted'); END;
     `,
   },
+  {
+    version: 37,
+    name: 'create_product_packaging',
+    // E1-71 (ADR 0103). A packaging is a way to sell a product: a package of 100 screws, a box of 500. It holds a quantity
+    // of the base unit and may have its own barcode and its own price for the whole package; without one, the package is
+    // its units at the price of the product. A sale line of a package is still in the base unit, so the stock, the returns,
+    // the cut and the sync see 100 pieces; the line only keeps the name and the size of the package to show it. Packagings
+    // are settings of this register, like the price lists of the club (ADR 0101).
+    sql: `
+      CREATE TABLE product_packaging (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL REFERENCES product (id) ON DELETE CASCADE,
+        name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 40),
+        units_milli INTEGER NOT NULL CHECK (units_milli > 0),
+        barcode TEXT CHECK (barcode IS NULL OR length(trim(barcode)) > 0),
+        package_price_cents INTEGER CHECK (package_price_cents IS NULL OR package_price_cents > 0),
+        created_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX product_packaging_by_product ON product_packaging (tenant_id, product_id);
+      CREATE UNIQUE INDEX product_packaging_barcode ON product_packaging (tenant_id, barcode) WHERE barcode IS NOT NULL;
+
+      ALTER TABLE sale_line ADD COLUMN packaging_name TEXT;
+      ALTER TABLE sale_line ADD COLUMN packaging_units_milli INTEGER CHECK (packaging_units_milli IS NULL OR packaging_units_milli > 0);
+    `,
+  },
 ];
