@@ -110,6 +110,8 @@ test('exposes only the agreed functions through the bridge', async ({ appWindow 
     'getIncomeStatement',
     'exportIncomeStatement',
     'exportBusinessReport',
+    'getDaySales',
+    'exportDaySales',
     'getAppearance',
     'saveAppearance',
     'savePendingSale',

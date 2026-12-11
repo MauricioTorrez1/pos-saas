@@ -22,6 +22,8 @@ import { UserStore } from './auth/user-store';
 import { PendingSales } from './checkout/pending-sales';
 import { DashboardExporter } from './reports/dashboard-exporter';
 import { DashboardService } from './reports/dashboard-service';
+import { DaySalesExporter } from './reports/day-sales-ipc';
+import { DaySalesService } from './reports/day-sales-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
 import { AccountBook } from './customers/account-book';
@@ -241,6 +243,11 @@ async function start(): Promise<void> {
       renderPdf: printHtmlToPdf,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     }),
+    daySales: (() => {
+      const service = new DaySalesService(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)));
+      const exporter = new DaySalesExporter(service, { pickSavePath, renderPdf: printHtmlToPdf, businessName: () => appearance.read().businessName || UNNAMED_BUSINESS });
+      return { service, exporter };
+    })(),
     cash,
     prices,
     products,

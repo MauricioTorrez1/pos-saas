@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import type { UserSummary } from '../../shared/auth';
+import type { DaySalesScope } from '../../shared/day-sales';
+import type { PrintTicketResult } from '../../shared/pos-api';
 import type { SaleSummary } from '../../shared/register-tools';
 import {
   PERIOD_KINDS,
@@ -20,6 +22,7 @@ import type { StatementRequest } from '../../shared/income-statement';
 import { Field, Message } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
+import { DaySalesTab, type DaySaleAction } from './DaySalesTab';
 import { ExpensesTab } from './ExpensesTab';
 import { IncomeStatementTab } from './IncomeStatementTab';
 import { InventoryTab } from './InventoryTab';
@@ -36,10 +39,11 @@ const PERIOD_NAMES: Readonly<Record<PeriodKind, string>> = {
   custom: 'Rango',
 };
 
-type TabName = 'summary' | 'top' | 'inventory' | 'statement' | 'expenses';
+type TabName = 'summary' | 'daySales' | 'top' | 'inventory' | 'statement' | 'expenses';
 
 const TABS: readonly { readonly name: TabName; readonly label: string; readonly ownerOnly: boolean }[] = [
   { name: 'summary', label: 'Resumen', ownerOnly: false },
+  { name: 'daySales', label: 'Ventas del día', ownerOnly: false },
   { name: 'top', label: 'Más vendidos', ownerOnly: false },
   { name: 'inventory', label: 'Inventario', ownerOnly: true },
   { name: 'statement', label: 'Estado de resultados', ownerOnly: true },
@@ -54,6 +58,10 @@ interface DashboardDialogProps {
   readonly searchSales?: (text: string) => Promise<readonly SaleSummary[]>;
   /** The book of expenses (E1-56). Without it, there is no «Gastos» tab. */
   readonly expensesApi?: ExpensesApi;
+  /** Prints the ticket of a sale again, from «Ventas del día». */
+  readonly printTicket?: (saleId: string) => Promise<PrintTicketResult>;
+  /** Opens the dialog that cancels or returns a sale of «Ventas del día», with its folio. */
+  readonly onOpenSale?: (folio: string, action: DaySaleAction) => void;
 }
 
 function refusalText(result: Exclude<DashboardResult, { status: 'ok' }> | Extract<ExportResult, { status: 'wrong_pin' | 'locked' }>): string {
@@ -73,9 +81,11 @@ function refusalText(result: Exclude<DashboardResult, { status: 'ok' }> | Extrac
  * @param props.onClose called when the person is done
  * @param props.searchSales finds sales by ticket, product name or code, for the search bar of «Resumen»
  * @param props.expensesApi the book of expenses, for the «Gastos» tab
+ * @param props.printTicket prints a ticket again, from «Ventas del día»
+ * @param props.onOpenSale opens the dialog that cancels or returns a sale of «Ventas del día»
  * @returns the dialog
  */
-export function DashboardDialog({ api, user, onClose, searchSales, expensesApi }: DashboardDialogProps): ReactElement {
+export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, printTicket, onOpenSale }: DashboardDialogProps): ReactElement {
   const isOwner = user.role === 'owner';
   const [period, setPeriod] = useState<PeriodKind>('day');
   const [date, setDate] = useState(() => todayInRegisterZone());
@@ -98,6 +108,8 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi }
   /** Changes to make the statement read again: F2, or an expense recorded or voided. */
   const [refreshKey, setRefreshKey] = useState(0);
   const latest = useRef(0);
+  /** The day or the open session of «Ventas del día» (E1-68). */
+  const [daySalesScope, setDaySalesScope] = useState<DaySalesScope>(() => ({ kind: 'day', day: todayInRegisterZone() }));
 
   const hasFullAccess = isOwner || ownerPin !== null;
   const dayProblem = !isDayText(date) || (period === 'custom' && (!isDayText(endDate) || endDate < date));
@@ -154,6 +166,12 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi }
     ...(ownerPin === null ? {} : { ownerPin }),
   });
 
+  /** A PIN refused while reading «Ventas del día» leaves the shift view, as in the rest of «Resumen». */
+  const refuseDaySalesPin = useCallback((text: string) => {
+    setOwnerPin(null);
+    setPinMessage(text);
+  }, []);
+
   const reload = (): void => {
     load();
     setRefreshKey((key) => key + 1);
@@ -166,7 +184,12 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi }
     setIsExporting(true);
     setNote(null);
     // From its own tab, the statement is saved alone, so «Desde el inicio» can be saved too.
-    const saving = activeTab === 'statement' ? api.exportIncomeStatement(buildStatementRequest(), format) : api.exportDashboard(buildRequest(), format);
+    const saving =
+      activeTab === 'statement'
+        ? api.exportIncomeStatement(buildStatementRequest(), format)
+        : activeTab === 'daySales'
+          ? api.exportDaySales({ scope: daySalesScope, ...(ownerPin === null ? {} : { ownerPin }) }, format)
+          : api.exportDashboard(buildRequest(), format);
     saving.then(
       (result) => {
         setIsExporting(false);
@@ -349,6 +372,19 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi }
             {hasFullAccess && searchSales !== undefined && <SaleSearch search={searchSales} />}
             <SummaryTab summary={summary} />
           </>
+        ) : activeTab === 'daySales' ? (
+          <DaySalesTab
+            api={api}
+            scope={daySalesScope}
+            onScopeChange={setDaySalesScope}
+            defaultDay={date}
+            ownerPin={ownerPin}
+            hasFullAccess={hasFullAccess}
+            refreshKey={refreshKey}
+            onRefused={refuseDaySalesPin}
+            {...(printTicket === undefined ? {} : { printTicket })}
+            {...(onOpenSale === undefined ? {} : { onOpenSale })}
+          />
         ) : activeTab === 'top' ? (
           <TopSellersTab summary={summary} metric={topMetric} limit={topLimit} onMetricChange={setTopMetric} onLimitChange={setTopLimit} />
         ) : activeTab === 'statement' ? (

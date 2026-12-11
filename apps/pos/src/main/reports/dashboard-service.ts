@@ -27,6 +27,7 @@ import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
 import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import type { LocalStore } from '../local-store/local-store';
 import { averageCostE6, costInCents, divideHalfUp, type CostedEntry } from './average-cost';
+import { cancelledSaleSql, returnOfCancelledSaleSql, SALE_IN_RANGE } from './cancelled-sale-sql';
 import { buildIncomeStatement, type ExpenseInput, type RateInput } from './income-statement';
 import {
   dayCountBetween,
@@ -54,6 +55,38 @@ interface Scope {
 }
 
 const WHOLE_BUSINESS: Scope = { sales: '', returns: '', params: [] };
+
+/** A filter added to a query on `sale s`, or on `sale_return r`, with the parameters it takes, in order. */
+interface Filter {
+  readonly sql: string;
+  readonly params: readonly string[];
+}
+
+/**
+ * The sales of the scope that count: those not cancelled before the end of the period (ADR 0100).
+ *
+ * @param scope the shift, or the whole business
+ * @param to the end of the period, in ISO 8601 UTC
+ * @returns the condition on `sale s` to append to a query
+ */
+function keptSales(scope: Scope, to: string): Filter {
+  return { sql: `${scope.sales} AND NOT ${cancelledSaleSql('s')}`, params: [...scope.params, to] };
+}
+
+/**
+ * The returns of the scope that count: those not of a sale cancelled in the same period, which counts on neither side.
+ *
+ * @param scope the shift, or the whole business
+ * @param from the start of the period, in ISO 8601 UTC
+ * @param to the end of the period, in ISO 8601 UTC
+ * @returns the condition on `sale_return r` to append to a query
+ */
+function keptReturns(scope: Scope, from: string, to: string): Filter {
+  return {
+    sql: `${scope.returns} AND NOT ${returnOfCancelledSaleSql('r', `${SALE_IN_RANGE} ${scope.sales}`)}`,
+    params: [...scope.params, from, to, ...scope.params, to],
+  };
+}
 
 /** Every moment the register can hold, for reads narrowed by their scope rather than by dates. */
 const WHOLE_HISTORY: ResolvedPeriod = {
@@ -117,7 +150,7 @@ interface Catalog {
 }
 
 /**
- * What the dashboard reads: the completed sales, the returns and the ledger of the register, everything in SQLite and
+ * What the dashboard reads: the completed sales (less those cancelled, ADR 0100), the returns and the ledger of the register, everything in SQLite and
  * summarized by the database, so a year of sales answers while the cashier waits. It only reads (ADR 0060).
  *
  * The owner sees the whole business. A cashier sees only the sales of their own shift, with no costs, unless they type the
@@ -253,6 +286,7 @@ export class DashboardService {
       totals: current.totals,
       previousTotals: context.previousTotals,
       cancellations: this.#cancellations(period, scope),
+      cancelledSales: this.#cancelledSales(period, scope),
       paymentKinds: this.#paymentKinds(period, scope),
       methodAmounts: this.#methodAmounts(period, scope),
       trendUnit: dayCount > MONTHLY_TREND_FROM_DAYS ? 'month' : 'day',
@@ -313,17 +347,22 @@ export class DashboardService {
    * «Resumen», read by the same queries narrowed to the sales and returns of the session, with the cost of the owner's view.
    * It has no gate of its own: the cut ticket decides who sees the cost.
    *
+   * A sale of the session given back whole by `asOf` counts neither as a sale nor as a return (E1-68, ADR 0100), so a
+   * reprint later says what the cut said even if a sale of the session is cancelled in another session afterwards.
+   *
    * @param sessionId the cash session
    * @param topLimit how many products of «Más vendidos», by amount
+   * @param asOf the end of the reading in ISO 8601 UTC, just after the cut: cancellations after it do not change it
    * @returns the totals with cost and profit, the sales cancelled before being charged, and the top products
    */
-  sessionFigures(sessionId: string, topLimit: number): SessionFigures {
+  sessionFigures(sessionId: string, topLimit: number, asOf: string): SessionFigures {
     const scope: Scope = { sales: 'AND s.cash_session_id = ?', returns: 'AND r.cash_session_id = ?', params: [sessionId] };
     const { costs } = this.#catalog();
-    const current = this.#totals(WHOLE_HISTORY, scope, costs);
+    const reading: ResolvedPeriod = { ...WHOLE_HISTORY, toMs: Date.parse(asOf) };
+    const current = this.#totals(reading, scope, costs);
     return {
       totals: current.totals,
-      cancellations: this.#cancellations(WHOLE_HISTORY, scope),
+      cancellations: this.#cancellations(reading, scope),
       topSellers: topSellers(current.aggregates, costs, 'amount', topLimit),
       piecesMilli: [...current.aggregates.values()].filter((aggregate) => aggregate.unit === 'piece').reduce((sum, aggregate) => sum + aggregate.soldMilli - aggregate.returnedMilli, 0),
     };
@@ -373,10 +412,10 @@ export class DashboardService {
       .prepare(
         `SELECT l.tax_factor AS factor, l.tax_rate_bp AS rateBp, sum(l.subtotal_cents) AS subtotal, sum(l.tax_cents) AS tax
          FROM sale s JOIN sale_line l ON l.sale_id = s.id
-         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ?
+         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${keptSales(WHOLE_BUSINESS, to).sql}
          GROUP BY l.tax_factor, l.tax_rate_bp`,
       )
-      .all(this.#tenantId, from, to) as unknown as RateRow[];
+      .all(this.#tenantId, from, to, ...keptSales(WHOLE_BUSINESS, to).params) as unknown as RateRow[];
     const returned = this.#store
       .prepare(
         `SELECT factor, rateBp, sum(subtotal) AS subtotal, sum(refund - subtotal) AS tax FROM (
@@ -384,10 +423,10 @@ export class DashboardService {
                   CASE WHEN l.line_total_cents = 0 THEN 0
                        ELSE (rl.refund_cents * l.subtotal_cents * 2 + l.line_total_cents) / (l.line_total_cents * 2) END AS subtotal
            FROM sale_return r JOIN sale_return_line rl ON rl.return_id = r.id JOIN sale_line l ON l.id = rl.sale_line_id
-           WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ?
+           WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(WHOLE_BUSINESS, from, to).sql}
          ) GROUP BY factor, rateBp`,
       )
-      .all(this.#tenantId, from, to) as unknown as RateRow[];
+      .all(this.#tenantId, from, to, ...keptReturns(WHOLE_BUSINESS, from, to).params) as unknown as RateRow[];
     const byKey = new Map<string, RateInput>();
     for (const row of sold) {
       byKey.set(`${row.factor}:${String(row.rateBp)}`, {
@@ -446,15 +485,15 @@ export class DashboardService {
     const sales = this.#store
       .prepare(
         `SELECT count(*) AS count, coalesce(sum(total_cents), 0) AS total, coalesce(sum(subtotal_cents), 0) AS subtotal, coalesce(sum(tax_cents), 0) AS tax
-         FROM sale s WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}`,
+         FROM sale s WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${keptSales(scope, to).sql}`,
       )
-      .get(this.#tenantId, from, to, ...scope.params) as unknown as { count: number; total: number; subtotal: number; tax: number };
+      .get(this.#tenantId, from, to, ...keptSales(scope, to).params) as unknown as { count: number; total: number; subtotal: number; tax: number };
     const returns = this.#store
       .prepare(
         `SELECT count(*) AS count, coalesce(sum(total_cents), 0) AS total
-         FROM sale_return r WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${scope.returns}`,
+         FROM sale_return r WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(scope, from, to).sql}`,
       )
-      .get(this.#tenantId, from, to, ...scope.params) as unknown as { count: number; total: number };
+      .get(this.#tenantId, from, to, ...keptReturns(scope, from, to).params) as unknown as { count: number; total: number };
     const aggregates = this.#aggregates(from, to, scope);
 
     let lineCount = 0;
@@ -492,10 +531,10 @@ export class DashboardService {
         `SELECT l.product_id AS productId, coalesce(p.name, max(l.product_name)) AS name, max(l.unit) AS unit,
                 sum(l.quantity_milli) AS soldMilli, sum(l.subtotal_cents) AS soldSubtotal, sum(l.line_total_cents) AS soldTotal, count(*) AS lines
          FROM sale s JOIN sale_line l ON l.sale_id = s.id LEFT JOIN product p ON p.id = l.product_id
-         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}
+         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${keptSales(scope, to).sql}
          GROUP BY l.product_id`,
       )
-      .all(this.#tenantId, from, to, ...scope.params) as unknown as {
+      .all(this.#tenantId, from, to, ...keptSales(scope, to).params) as unknown as {
       productId: string;
       name: string;
       unit: Unit;
@@ -527,10 +566,10 @@ export class DashboardService {
                          ELSE (rl.refund_cents * l.subtotal_cents * 2 + l.line_total_cents) / (l.line_total_cents * 2) END) AS subtotal
          FROM sale_return r JOIN sale_return_line rl ON rl.return_id = r.id JOIN sale_line l ON l.id = rl.sale_line_id
               LEFT JOIN product p ON p.id = l.product_id
-         WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${scope.returns}
+         WHERE r.tenant_id = ? AND r.occurred_at >= ? AND r.occurred_at < ? ${keptReturns(scope, from, to).sql}
          GROUP BY l.product_id`,
       )
-      .all(this.#tenantId, from, to, ...scope.params) as unknown as {
+      .all(this.#tenantId, from, to, ...keptReturns(scope, from, to).params) as unknown as {
       productId: string;
       name: string;
       unit: Unit;
@@ -564,10 +603,12 @@ export class DashboardService {
     const byDay = new Map<string, { salesCount: number; totalCents: number }>();
     const hours = Array.from({ length: 24 }, (_, hour): HourBucket => ({ hour, salesCount: 0, totalCents: 0 }));
     const weekdays = Array.from({ length: 7 }, (_, weekday): WeekdayBucket => ({ weekday, salesCount: 0, totalCents: 0 }));
+    // A sale cancelled before the end of the whole period stays out of every stretch of it, not only of its own.
+    const kept = keptSales(scope, new Date(period.toMs).toISOString());
     const statement = this.#store.prepare(
       `SELECT strftime('%Y-%m-%d', coalesce(s.business_at, s.resolved_at), ?) AS day, CAST(strftime('%H', coalesce(s.business_at, s.resolved_at), ?) AS INTEGER) AS hour,
               count(*) AS count, sum(s.total_cents) AS total
-       FROM sale s WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}
+       FROM sale s WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${kept.sql}
        GROUP BY day, hour`,
     );
     for (const segment of offsetSegments(period.fromMs, period.toMs)) {
@@ -578,7 +619,7 @@ export class DashboardService {
         this.#tenantId,
         new Date(segment.fromMs).toISOString(),
         new Date(segment.toMs).toISOString(),
-        ...scope.params,
+        ...kept.params,
       ) as unknown as { day: string; hour: number; count: number; total: number }[];
       for (const row of rows) {
         const day = byDay.get(row.day) ?? { salesCount: 0, totalCents: 0 };
@@ -603,7 +644,20 @@ export class DashboardService {
     return { count: row.count, totalCents: row.total };
   }
 
+  /** The charged sales of the period that were given back whole before it ended (ADR 0100). */
+  #cancelledSales(period: ResolvedPeriod, scope: Scope): { count: number; totalCents: number } {
+    const to = new Date(period.toMs).toISOString();
+    const row = this.#store
+      .prepare(
+        `SELECT count(*) AS count, coalesce(sum(s.total_cents), 0) AS total FROM sale s
+         WHERE s.tenant_id = ? AND s.status = 'completed' AND ${SALE_IN_RANGE} ${scope.sales} AND ${cancelledSaleSql('s')}`,
+      )
+      .get(this.#tenantId, new Date(period.fromMs).toISOString(), to, ...scope.params, to) as unknown as { count: number; total: number };
+    return { count: row.count, totalCents: row.total };
+  }
+
   #paymentKinds(period: ResolvedPeriod, scope: Scope): PaymentKindSales[] {
+    const kept = keptSales(scope, new Date(period.toMs).toISOString());
     const rows = this.#store
       .prepare(
         `SELECT kind, count(*) AS count, sum(total) AS total FROM (
@@ -611,11 +665,11 @@ export class DashboardService {
                   CASE WHEN count(DISTINCT CASE p.method WHEN 'card_manual' THEN 'card' ELSE p.method END) > 1 THEN 'mixed'
                        ELSE min(CASE p.method WHEN 'card_manual' THEN 'card' ELSE p.method END) END AS kind
            FROM sale s JOIN payment p ON p.sale_id = s.id
-           WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}
+           WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${kept.sql}
            GROUP BY s.id
          ) GROUP BY kind`,
       )
-      .all(this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...scope.params) as unknown as {
+      .all(this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...kept.params) as unknown as {
       kind: PaymentKind;
       count: number;
       total: number;
@@ -628,14 +682,15 @@ export class DashboardService {
   }
 
   #methodAmounts(period: ResolvedPeriod, scope: Scope): MethodAmount[] {
+    const kept = keptSales(scope, new Date(period.toMs).toISOString());
     const rows = this.#store
       .prepare(
         `SELECT CASE p.method WHEN 'card_manual' THEN 'card' ELSE p.method END AS method, sum(p.amount_cents) AS amount
          FROM sale s JOIN payment p ON p.sale_id = s.id
-         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}
+         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${kept.sql}
          GROUP BY 1`,
       )
-      .all(this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...scope.params) as unknown as {
+      .all(this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...kept.params) as unknown as {
       method: MethodAmount['method'];
       amount: number;
     }[];
@@ -644,14 +699,15 @@ export class DashboardService {
   }
 
   #byCashier(period: ResolvedPeriod, scope: Scope): CashierBucket[] {
+    const kept = keptSales(scope, new Date(period.toMs).toISOString());
     const rows = this.#store
       .prepare(
         `SELECT coalesce(u.name, ?) AS name, count(*) AS count, sum(s.total_cents) AS total
          FROM sale s LEFT JOIN app_user u ON u.id = s.cashier_id
-         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${scope.sales}
+         WHERE s.tenant_id = ? AND s.status = 'completed' AND coalesce(s.business_at, s.resolved_at) >= ? AND coalesce(s.business_at, s.resolved_at) < ? ${kept.sql}
          GROUP BY s.cashier_id ORDER BY name`,
       )
-      .all(NO_CASHIER, this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...scope.params) as unknown as {
+      .all(NO_CASHIER, this.#tenantId, new Date(period.fromMs).toISOString(), new Date(period.toMs).toISOString(), ...kept.params) as unknown as {
       name: string;
       count: number;
       total: number;

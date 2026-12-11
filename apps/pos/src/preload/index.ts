@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { EXIT_CHANNELS, type ExitApi } from '../shared/exit-api';
 import { CATALOG_EXPORT_CHANNELS, type CatalogExportApi } from '../shared/catalog-export';
 import { DASHBOARD_CHANNELS, type DashboardApi } from '../shared/dashboard-api';
+import { DAY_SALES_CHANNELS } from '../shared/day-sales';
 import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
@@ -56,6 +57,8 @@ const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
   getIncomeStatement: (request) => ipcRenderer.invoke(DASHBOARD_CHANNELS.getIncomeStatement, request),
   exportIncomeStatement: (request, format) => ipcRenderer.invoke(DASHBOARD_CHANNELS.exportIncomeStatement, { request, format }),
   exportBusinessReport: (request) => ipcRenderer.invoke(DASHBOARD_CHANNELS.exportBusinessReport, request),
+  getDaySales: (request) => ipcRenderer.invoke(DAY_SALES_CHANNELS.getDaySales, request),
+  exportDaySales: (request, format) => ipcRenderer.invoke(DAY_SALES_CHANNELS.exportDaySales, { request, format }),
   getAppearance: () => ipcRenderer.invoke(IPC_CHANNELS.getAppearance),
   saveAppearance: (appearance) => ipcRenderer.invoke(IPC_CHANNELS.saveAppearance, appearance),
   savePendingSale: (request) => ipcRenderer.invoke(IPC_CHANNELS.savePendingSale, request),

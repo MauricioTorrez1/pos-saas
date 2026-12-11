@@ -20,6 +20,7 @@ import type { DashboardApi } from '../shared/dashboard-api';
 import type { ExitApi } from '../shared/exit-api';
 import { ExitDialog } from './exit/ExitDialog';
 import { DashboardDialog } from './dashboard/DashboardDialog';
+import type { DaySaleAction } from './dashboard/DaySalesTab';
 import { AdminDialog } from './admin/AdminDialog';
 import { LoginScreen } from './auth/LoginScreen';
 import { CashDialog, type CashDialogMode } from './cash/CashDialog';
@@ -304,6 +305,8 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [keymap, setKeymap] = useState<Keymap>(DEFAULT_KEYMAP);
   const [isEditingSettings, setIsEditingSettings] = useState(false);
   const [isViewingSales, setIsViewingSales] = useState(false);
+  /** The folio «Ventas del día» handed to «Ventas» or «Devolución», or empty. */
+  const [saleFolio, setSaleFolio] = useState('');
   // What the log of missing items opened with: null while it is closed.
   const [missingFor, setMissingFor] = useState<string | null>(null);
   const [isViewingQuotes, setIsViewingQuotes] = useState(false);
@@ -372,7 +375,10 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const openSettings = useCallback(() => setIsEditingSettings(isOwner && toolsApi !== undefined), [isOwner, toolsApi]);
   const closeSettings = useCallback(() => setIsEditingSettings(false), []);
   const openSales = useCallback(() => setIsViewingSales(toolsApi !== undefined), [toolsApi]);
-  const closeSales = useCallback(() => setIsViewingSales(false), []);
+  const closeSales = useCallback(() => {
+    setIsViewingSales(false);
+    setSaleFolio('');
+  }, []);
   const openMissing = useCallback((text: string) => setMissingFor(missingApi === undefined ? null : text), [missingApi]);
   const closeMissing = useCallback(() => setMissingFor(null), []);
   const openQuotes = useCallback(() => setIsViewingQuotes(quotesApi !== undefined), [quotesApi]);
@@ -394,7 +400,23 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   );
   const key = (action: KeyAction): string => comboLabel(keymap[action]);
   const openReturns = useCallback(() => setIsReturning(true), []);
-  const closeReturns = useCallback(() => setIsReturning(false), []);
+  const closeReturns = useCallback(() => {
+    setIsReturning(false);
+    setSaleFolio('');
+  }, []);
+  // From «Ventas del día» of «Resumen», a sale goes to the dialog that already guards its cancellation or its return (E1-68).
+  const openSaleFromDashboard = useCallback(
+    (folio: string, action: DaySaleAction) => {
+      setIsViewingDashboard(false);
+      setSaleFolio(folio);
+      if (action === 'cancel') {
+        setIsViewingSales(toolsApi !== undefined);
+      } else {
+        setIsReturning(true);
+      }
+    },
+    [toolsApi],
+  );
   const openCustomers = useCallback(() => setIsViewingCustomers(customersApi !== undefined), [customersApi]);
   const openLayaways = useCallback(() => setIsViewingLayaways(layawaysApi !== undefined), [layawaysApi]);
   const openReceivables = useCallback(() => setIsViewingReceivables(accountsApi !== undefined && isOwner), [accountsApi, isOwner]);
@@ -557,13 +579,13 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       {isAdministering && !hasPendingSales && (
         <AdminDialog posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboardFromAdmin })} {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrdersFromAdmin })} {...(catalogExportApi === undefined ? {} : { catalogExportApi })} onClose={closeAdmin} />
       )}
-      {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} />}
+      {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} printTicket={(saleId: string) => posApi.printSaleTicket(saleId)} onOpenSale={openSaleFromDashboard} />}
       {ordering !== null && !hasPendingSales && purchasingApi !== undefined && <SupplierOrderDialog api={purchasingApi} {...(catalogApi === undefined ? {} : { catalogApi })} isOwner={isOwner} onClose={closeOrders} />}
       {isEditingSettings && !hasPendingSales && toolsApi !== undefined && (
         <SettingsDialog toolsApi={toolsApi} keymap={keymap} onKeymapSaved={setKeymap} onClose={closeSettings} />
       )}
       {isViewingSales && !hasPendingSales && toolsApi !== undefined && (
-        <SalesHistoryDialog posApi={posApi} toolsApi={toolsApi} isOwner={isOwner} onCancelled={refreshCash} onClose={closeSales} />
+        <SalesHistoryDialog posApi={posApi} toolsApi={toolsApi} isOwner={isOwner} onCancelled={refreshCash} onClose={closeSales} initialSearch={saleFolio} />
       )}
       {missingFor !== null && !hasPendingSales && missingApi !== undefined && (
         <MissingItemsDialog api={missingApi} isOwner={isOwner} initialDescription={missingFor} onClose={closeMissing} />
@@ -578,7 +600,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       {isViewingQuotes && !hasPendingSales && quotesApi !== undefined && (
         <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
       )}
-      {isReturning && !hasPendingSales && <ReturnDialog posApi={posApi} user={user} onReturned={refreshCash} onClose={closeReturns} />}
+      {isReturning && !hasPendingSales && <ReturnDialog posApi={posApi} user={user} onReturned={refreshCash} onClose={closeReturns} initialFolio={saleFolio} />}
       {exitCut !== undefined && !hasPendingSales && cash !== null && (
         <CashDialog posApi={posApi} user={user} status={cash} onStatusChange={setCash} mode="exit_cut" onClose={exitCut.onCancel} onCutDone={exitCut.onDone} captureDay={captureDay} />
       )}

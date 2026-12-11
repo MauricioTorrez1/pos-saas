@@ -38,7 +38,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 67 de 67 tareas hechas
+✅ 68 de 68 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -107,6 +107,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **E1-66 · Vincular un producto nuevo con la lista del proveedor** (3 h) _(En revisión)_: al dar de alta un producto cuyo código está en una lista ya importada, la caja pregunta «¿Vincularlo?» con «Sí» y «No»; «Sí» llena el costo con IVA y deja el producto ligado a ese proveedor con su código.
 - ✅ **E1-67 · Avisos compactos y menú principal ordenado** (3 h) _(En revisión)_: los avisos son una línea delgada con «ver más» (los críticos no se cierran) y ya no empujan la venta; la barra superior va en una fila con menús Venta, Clientes, Inventario, Caja, Dueño y Salir, cada opción con su tecla, y Clientes, Apartados y Por cobrar ganan `Mayús F5`, `F6` y `F7`.
 - ✅ **E1-69 · Ticket del corte de caja con todos sus datos** (4 h) _(En revisión)_: al hacer el corte imprime (o pregunta) un ticket con el conteo billete por billete, el efectivo por origen contra lo contado, ventas brutas y netas con y sin IVA, cancelaciones y cambios de precio, indicadores, costo, utilidad y margen (solo el dueño, salvo permiso) y los más vendidos; vista previa, PDF y reimpresión desde «Cortes anteriores».
+- ✅ **E1-68 · «Resumen» resta las ventas canceladas y lista las ventas del día** (5 h) _(En revisión)_: una venta cancelada ya no infla ventas, tickets, más vendidos ni formas de pago en F11, y «Ventas del día» muestra cada ticket del día con su estado, sus acciones y totales por forma de pago que cuadran con el corte.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -225,4 +226,4 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 
 ## Total
 
-✅ 108 de 174 tareas hechas (465 h de 778 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 109 de 175 tareas hechas (470 h de 783 h) · ⚠️ 66 faltan (313 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

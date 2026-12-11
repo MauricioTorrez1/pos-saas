@@ -1,5 +1,6 @@
 import type { Unit } from '@pos-saas/money';
 
+import type { DaySalesRequest, DaySalesResult } from './day-sales';
 import type { StatementRequest, StatementResult } from './income-statement';
 
 /** The time zone every day, week, month and year of the dashboard is counted in (ADR 0060). */
@@ -195,7 +196,13 @@ export interface DashboardSummary {
   readonly isInProgress: boolean;
   readonly totals: PeriodTotals;
   readonly previousTotals: PeriodTotals | null;
+  /** Sales abandoned before they were charged: they never counted as sales. */
   readonly cancellations: { readonly count: number; readonly totalCents: number };
+  /**
+   * Charged sales given back whole inside the period (E1-68, ADR 0100). They count neither as sales nor as returns; this is
+   * the only place they show up in the numbers.
+   */
+  readonly cancelledSales: { readonly count: number; readonly totalCents: number };
   readonly paymentKinds: readonly PaymentKindSales[];
   readonly methodAmounts: readonly MethodAmount[];
   readonly trendUnit: 'day' | 'month';
@@ -295,4 +302,22 @@ export interface DashboardApi {
    * @returns where it was saved, or why not
    */
   exportBusinessReport(request: BusinessReportRequest): Promise<ExportResult>;
+
+  /**
+   * Lists every charged sale of a day or of the open cash session with its ticket, and the totals by way of payment
+   * (E1-68). A cashier gets only their own shift unless the request carries the PIN of an owner.
+   *
+   * @param request the day or the open session, and for a cashier the PIN of an owner
+   * @returns the list, or why it was not given
+   */
+  getDaySales(request: DaySalesRequest): Promise<DaySalesResult>;
+
+  /**
+   * Saves «Ventas del día» as an Excel file or a PDF, asking where.
+   *
+   * @param request the same request the screen made to read it
+   * @param format `xlsx` or `pdf`
+   * @returns where it was saved, or why not
+   */
+  exportDaySales(request: DaySalesRequest, format: ExportFormat): Promise<ExportResult>;
 }
