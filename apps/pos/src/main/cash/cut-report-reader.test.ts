@@ -218,7 +218,7 @@ describe('CutReportReader', () => {
     ]);
   });
 
-  it('counts the sales like «Resumen»: completed only, returns apart, the cancelled before payment left out', () => {
+  it('counts the sales like «Resumen»: completed only, returns apart, the cancelled ones left out (ADR 0100)', () => {
     const { cutId } = busyDay();
     const { sales, credit, layaways } = read(cutId);
     const result = dashboard.summary({ period: 'day', date: localDayOf(Date.now()), topMetric: 'amount', topLimit: 10 }, owner);
@@ -227,16 +227,17 @@ describe('CutReportReader', () => {
     }
     const f11 = result.summary.totals;
 
-    expect(sales.salesCount).toBe(8);
+    // Eight charged sales in the session, one given back whole: it counts neither as a sale nor as a return (E1-68).
+    expect(sales.salesCount).toBe(7);
     expect(sales.salesCount).toBe(f11.salesCount);
     expect(sales.grossCents).toBe(f11.totalCents);
     expect(sales.grossSubtotalCents).toBe(f11.subtotalCents);
     expect(sales.grossTaxCents).toBe(f11.taxCents);
-    expect(sales.returns).toEqual({ count: 2, amountCents: 23_200 });
+    expect(sales.returns).toEqual({ count: 1, amountCents: 11_600 });
     expect(sales.netCents).toBe(f11.netCents);
     expect(sales.netSubtotalCents).toBe(f11.netSubtotalCents);
     expect(sales.netSubtotalCents + sales.netTaxCents).toBe(sales.netCents);
-    expect(sales.byMethod).toEqual({ cashCents: 62_640, cardCents: 11_600, transferCents: 11_600, creditCents: 11_600, layawayCents: 0 });
+    expect(sales.byMethod).toEqual({ cashCents: 51_040, cardCents: 11_600, transferCents: 11_600, creditCents: 11_600, layawayCents: 0 });
     expect(sales.firstFolio).toBe('T1-000001');
     expect(sales.lastFolio).toBe('T1-000008');
     expect(sales.largestSaleCents).toBe(23_200);
@@ -265,13 +266,13 @@ describe('CutReportReader', () => {
       throw new Error('expected the summary');
     }
 
-    // Seven hammers sold, two returned: five at $60.00.
+    // Six hammers sold and kept, one returned: five at $60.00; the cancelled sale counts on neither side.
     expect(profit.costOfGoodsCents).toBe(30_000);
     expect(profit.costOfGoodsCents).toBe(result.summary.totals.costOfGoodsCents);
     expect(profit.grossProfitCents).toBe(result.summary.totals.grossProfitCents);
     expect(profit.marginBp).toBe(result.summary.totals.marginBp);
     expect(profit.productsWithoutCost).toBe(1);
-    expect(topProducts[0]).toMatchObject({ name: 'Martillo', unit: 'piece', quantityMilli: 7000 });
+    expect(topProducts[0]).toMatchObject({ name: 'Martillo', unit: 'piece', quantityMilli: 6000 });
     expect(topProducts.length).toBeLessThanOrEqual(5);
   });
 

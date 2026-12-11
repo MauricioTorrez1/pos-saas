@@ -6,6 +6,7 @@ import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
 import { PROVISIONAL_REGISTER_CODE } from '../checkout/ticket/ticket';
 import type { LocalStore } from '../local-store/local-store';
 import { divideHalfUp } from '../reports/average-cost';
+import { cancelledSaleSql } from '../reports/cancelled-sale-sql';
 import type { DashboardService } from '../reports/dashboard-service';
 import { localDayOf } from '../reports/period';
 
@@ -175,13 +176,23 @@ export class CutReportReader {
       return null;
     }
     const sessionId = row.session_id;
-    const figures = this.#figures.sessionFigures(sessionId, CUT_TOP_PRODUCTS);
+    // Just after the cut, so a sale cancelled by then is out and a reprint does not move with later cancellations.
+    const asOf = new Date(Date.parse(row.cut_at) + 1).toISOString();
+    const figures = this.#figures.sessionFigures(sessionId, CUT_TOP_PRODUCTS, asOf);
     const { totals } = figures;
     const salePayments = this.#methods(
       `SELECT p.method, sum(p.amount_cents) AS amount FROM payment p JOIN sale s ON s.id = p.sale_id
        WHERE s.tenant_id = ? AND s.cash_session_id = ? AND s.status = 'completed' GROUP BY p.method`,
       sessionId,
     );
+    // The sales by way of payment, like «Resumen», leave out the sales cancelled whole (ADR 0100); the cash keeps them,
+    // because their money came in and went back out as a refund.
+    const keptSalePayments = this.#store
+      .prepare(
+        `SELECT p.method, sum(p.amount_cents) AS amount FROM payment p JOIN sale s ON s.id = p.sale_id
+         WHERE s.tenant_id = ? AND s.cash_session_id = ? AND s.status = 'completed' AND NOT ${cancelledSaleSql('s')} GROUP BY p.method`,
+      )
+      .all(this.#tenantId, sessionId, asOf) as unknown as MethodRowSql[];
     const accountPayments = this.#methods(
       `SELECT method, sum(amount_cents) AS amount FROM account_entry WHERE tenant_id = ? AND cash_session_id = ? AND kind = 'payment' GROUP BY method`,
       sessionId,
@@ -249,11 +260,11 @@ export class CutReportReader {
         netSubtotalCents: totals.netSubtotalCents,
         netTaxCents: totals.netCents - totals.netSubtotalCents,
         byMethod: {
-          cashCents: sumOf(salePayments, 'cash'),
-          cardCents: sumOf(salePayments, 'card', 'card_manual'),
-          transferCents: sumOf(salePayments, 'transfer'),
-          creditCents: sumOf(salePayments, 'account'),
-          layawayCents: sumOf(salePayments, 'layaway'),
+          cashCents: sumOf(keptSalePayments, 'cash'),
+          cardCents: sumOf(keptSalePayments, 'card', 'card_manual'),
+          transferCents: sumOf(keptSalePayments, 'transfer'),
+          creditCents: sumOf(keptSalePayments, 'account'),
+          layawayCents: sumOf(keptSalePayments, 'layaway'),
         },
         averageTicketCents: totals.averageTicketCents,
         lineCount: totals.lineCount,
@@ -270,7 +281,7 @@ export class CutReportReader {
         miscLines: this.#miscLines(sessionId),
       },
       credit: {
-        soldCents: sumOf(salePayments, 'account'),
+        soldCents: sumOf(keptSalePayments, 'account'),
         collectedCents: accountPayments.reduce((sum, payment) => sum + payment.amount, 0),
       },
       layaways: {

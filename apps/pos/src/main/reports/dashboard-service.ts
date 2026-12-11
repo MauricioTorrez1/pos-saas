@@ -347,17 +347,22 @@ export class DashboardService {
    * «Resumen», read by the same queries narrowed to the sales and returns of the session, with the cost of the owner's view.
    * It has no gate of its own: the cut ticket decides who sees the cost.
    *
+   * A sale of the session given back whole by `asOf` counts neither as a sale nor as a return (E1-68, ADR 0100), so a
+   * reprint later says what the cut said even if a sale of the session is cancelled in another session afterwards.
+   *
    * @param sessionId the cash session
    * @param topLimit how many products of «Más vendidos», by amount
+   * @param asOf the end of the reading in ISO 8601 UTC, just after the cut: cancellations after it do not change it
    * @returns the totals with cost and profit, the sales cancelled before being charged, and the top products
    */
-  sessionFigures(sessionId: string, topLimit: number): SessionFigures {
+  sessionFigures(sessionId: string, topLimit: number, asOf: string): SessionFigures {
     const scope: Scope = { sales: 'AND s.cash_session_id = ?', returns: 'AND r.cash_session_id = ?', params: [sessionId] };
     const { costs } = this.#catalog();
-    const current = this.#totals(WHOLE_HISTORY, scope, costs);
+    const reading: ResolvedPeriod = { ...WHOLE_HISTORY, toMs: Date.parse(asOf) };
+    const current = this.#totals(reading, scope, costs);
     return {
       totals: current.totals,
-      cancellations: this.#cancellations(WHOLE_HISTORY, scope),
+      cancellations: this.#cancellations(reading, scope),
       topSellers: topSellers(current.aggregates, costs, 'amount', topLimit),
       piecesMilli: [...current.aggregates.values()].filter((aggregate) => aggregate.unit === 'piece').reduce((sum, aggregate) => sum + aggregate.soldMilli - aggregate.returnedMilli, 0),
     };
