@@ -11,7 +11,7 @@ Lista para el dueño. Toma unos 10 minutos. Hazla con la tienda cerrada o en un 
 ## Actualizar
 1. Copia `Caja Setup <versión nueva>.exe` de la USB al escritorio y ábrelo. Si Windows dice «Windows protegió su PC», oprime **Más información** y **Ejecutar de todas formas**.
 2. Se instala solo, sin preguntar nada, y no pide administrador. Tus datos no se tocan.
-3. Abre **Caja**. La primera vez tarda unos segundos más: antes de actualizar la base guarda una copia de ella y luego la pone al día.
+3. Al terminar, el instalador abre **Caja** solo. Si no se abrió, ábrela **una sola vez** y espera: la primera vez tarda unos segundos más porque guarda una copia de la base y luego la pone al día. Desde 0.2.35, si le das doble clic otra vez, solo se trae al frente la caja que ya está abierta.
 4. Entra con tu PIN como siempre. Tus usuarios, PIN, productos, proveedores y ajustes deben estar igual.
 
 ## Revisa que todo cuadre (5 minutos)

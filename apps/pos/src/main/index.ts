@@ -2,10 +2,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { app, dialog, safeStorage } from 'electron';
+import { app, BrowserWindow, dialog, safeStorage } from 'electron';
 
 import { AdminActions, type PassphraseVault } from './admin/admin-actions';
 import { applyPendingRestore } from './backup/backup-service';
+import { claimSingleInstance, describeStartupError } from './startup-guard';
 import { CatalogImporter } from './import/catalog-importer';
 import { AuditLog } from './audit/audit-log';
 import { OwnerGate } from './auth/owner-gate';
@@ -111,7 +112,7 @@ function openLocalStore(): LocalStore {
     seedSampleCatalogIfEmpty(store, LOCAL_TENANT_ID);
     return store;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = describeStartupError(error);
     dialog.showErrorBox(
       'La caja no pudo abrir su base de datos',
       `No se abrió para no dañar los datos. Avísale a soporte y compárteles este mensaje:\n\n${detail}`,
@@ -405,7 +406,13 @@ async function start(): Promise<void> {
   );
 }
 
-start().catch((error: unknown) => {
-  console.error('The register failed to start', error);
-  app.exit(1);
-});
+// Only one register runs at a time: a second copy started while the first migrates would fight over the database
+// (ADR 0108). The later copy brings the running one forward and quits before opening anything.
+if (claimSingleInstance(app, () => BrowserWindow.getAllWindows()[0])) {
+  start().catch((error: unknown) => {
+    console.error('The register failed to start', error);
+    app.exit(1);
+  });
+} else {
+  app.quit();
+}
