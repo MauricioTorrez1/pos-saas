@@ -18,6 +18,7 @@ import { TOOLS_CHANNELS, type ToolsApi } from '../shared/register-tools';
 import { EQUIVALENCE_CHANNELS, type EquivalenceApi } from '../shared/catalog-equivalence';
 import { SUPPLIER_CATALOG_CHANNELS, type SupplierCatalogApi } from '../shared/supplier-catalog';
 import { PURCHASING_CHANNELS, type PurchasingApi } from '../shared/supplier-order';
+import { ORDER_REVIEW_CHANNELS, type OrderReviewApi } from '../shared/order-review';
 
 const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.getAppInfo),
@@ -75,6 +76,15 @@ const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
 };
 
 /** The suppliers and the purchase orders (E1-44). They are a bridge of their own, so the register bridge above stays as it was. */
+/** The order-day review (E1-70). A bridge of its own, so the screens that only order do not see it. */
+const orderReviewApi: OrderReviewApi = {
+  orderReviewStatus: () => ipcRenderer.invoke(ORDER_REVIEW_CHANNELS.status),
+  orderReviewSheet: () => ipcRenderer.invoke(ORDER_REVIEW_CHANNELS.sheet),
+  answerOrderReview: (request) => ipcRenderer.invoke(ORDER_REVIEW_CHANNELS.answer, request),
+  finishOrderReview: (day) => ipcRenderer.invoke(ORDER_REVIEW_CHANNELS.finish, day),
+  saveOrderReviewSchedule: (request) => ipcRenderer.invoke(ORDER_REVIEW_CHANNELS.saveSchedule, request),
+};
+
 const purchasingApi: PurchasingApi = {
   listSuppliers: (includeInactive) => ipcRenderer.invoke(PURCHASING_CHANNELS.listSuppliers, includeInactive),
   saveSupplier: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.saveSupplier, request),
@@ -95,6 +105,7 @@ const purchasingApi: PurchasingApi = {
   revealFile: (path) => ipcRenderer.invoke(PURCHASING_CHANNELS.revealFile, path),
   orderMore: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.orderMore, request),
   reorderReport: () => ipcRenderer.invoke(PURCHASING_CHANNELS.reorderReport),
+  reorderLevelOf: (productId) => ipcRenderer.invoke(PURCHASING_CHANNELS.reorderLevelOf, productId),
   createSuggestedOrders: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.createSuggestedOrders, request),
   receivingSheet: (orderId) => ipcRenderer.invoke(PURCHASING_CHANNELS.receivingSheet, orderId),
   recordReceipt: (request) => ipcRenderer.invoke(PURCHASING_CHANNELS.recordReceipt, request),
@@ -258,6 +269,7 @@ contextBridge.exposeInMainWorld('supplierCatalog', supplierCatalogApi);
 contextBridge.exposeInMainWorld('exit', exitApi);
 contextBridge.exposeInMainWorld('tools', toolsApi);
 contextBridge.exposeInMainWorld('purchasing', purchasingApi);
+contextBridge.exposeInMainWorld('orderReview', orderReviewApi);
 contextBridge.exposeInMainWorld('missing', missingApi);
 contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);

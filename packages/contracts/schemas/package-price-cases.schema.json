@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Package price cases",
-  "description": "Cases for selling a product by its package (E1-71, ADR 0103): the price per base unit of a package is round_half_up(package_price_cents * 100000 / units_milli) in ten-thousandths of a peso, and one package is charged the line amount of that price times its units, round_half_up(unit_price_e4 * units_milli / 100000).",
+  "description": "Cases for selling a product by its package (E1-71, ADR 0105): the price per base unit of a package is round_half_up(package_price_cents * 100000 / units_milli) in ten-thousandths of a peso, and one package is charged the line amount of that price times its units, round_half_up(unit_price_e4 * units_milli / 100000).",
   "type": "object",
   "required": ["prices", "rejections"],
   "additionalProperties": false,

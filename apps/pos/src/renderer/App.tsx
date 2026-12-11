@@ -12,6 +12,8 @@ import type { MissingItemsApi } from '../shared/missing-items';
 import type { QuotesApi } from '../shared/quotes';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
+import { shouldOfferReview, type OrderReviewApi, type OrderReviewStatus } from '../shared/order-review';
+import { OrderReviewDialog } from './purchasing/OrderReviewDialog';
 import { applyAppearance } from './appearance/apply-appearance';
 import { AppearanceDialog } from './appearance/AppearanceDialog';
 import { captureDayLabel } from '../shared/capture-day';
@@ -113,6 +115,8 @@ interface AppProps {
   readonly dashboardApi?: DashboardApi;
   /** Orders to suppliers (E1-44). Without it, the register offers no purchase order. */
   readonly purchasingApi?: PurchasingApi;
+  /** The order-day review (E1-70). Without it, the register never offers the review. */
+  readonly orderReviewApi?: OrderReviewApi;
   /** Bridge for the price lists of the suppliers, only for the owner. */
   readonly catalogApi?: SupplierCatalogApi;
   /** The log of what customers ask for and the store does not carry (E1-49). Without it, the register offers no log. */
@@ -145,6 +149,7 @@ interface AppProps {
  * @param props.productApi bridge for adding products, when the register offers it
  * @param props.dashboardApi bridge for the summary of the business, when the register offers it
  * @param props.purchasingApi bridge for the orders to suppliers, when the register offers it
+ * @param props.orderReviewApi bridge for the order-day review, when the register offers it
  * @param props.toolsApi bridge for the settings and the list of sales, when the register offers them
  * @param props.exitApi bridge for closing the register with the cash open
  * @param props.expensesApi bridge for the operating expenses, when the register offers them
@@ -156,7 +161,7 @@ interface AppProps {
  * @param props.clubApi bridge for the tradesmen club
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -246,6 +251,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(productApi === undefined ? {} : { productApi })}
       {...(dashboardApi === undefined ? {} : { dashboardApi })}
       {...(purchasingApi === undefined ? {} : { purchasingApi })}
+      {...(orderReviewApi === undefined ? {} : { orderReviewApi })}
       {...(catalogApi === undefined ? {} : { catalogApi })}
       {...(missingApi === undefined ? {} : { missingApi })}
       {...(catalogExportApi === undefined ? {} : { catalogExportApi })}
@@ -275,6 +281,7 @@ interface RegisterScreenProps {
   readonly productApi?: ProductAdminApi;
   readonly dashboardApi?: DashboardApi;
   readonly purchasingApi?: PurchasingApi;
+  readonly orderReviewApi?: OrderReviewApi;
   /** Bridge for the price lists of the suppliers, only for the owner. */
   readonly catalogApi?: SupplierCatalogApi;
   /** The log of what customers ask for and the store does not carry (E1-49). Without it, the register offers no log. */
@@ -300,7 +307,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -324,6 +331,9 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const pendingSales = usePendingSales(posApi);
   const hasPendingSales = pendingSales.sales.length > 0;
   const isOwner = user.role === 'owner';
+  const review = useOrderReview(orderReviewApi, user, cash?.session != null);
+  // The draft the review hands to the orders, to review and send it.
+  const [orderToOpen, setOrderToOpen] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     posApi.getAppInfo().then(
@@ -372,7 +382,22 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     setIsAdministering(false);
     openDashboard();
   }, [openDashboard]);
-  const openOrders = useCallback(() => setOrdering('sale'), []);
+  const openOrders = useCallback(() => {
+    setOrderToOpen(undefined);
+    setOrdering('sale');
+  }, []);
+  const startReviewFromOrders = useCallback(() => {
+    setOrdering(null);
+    review.open();
+  }, [review]);
+  const openOrderFromReview = useCallback(
+    (orderId: string) => {
+      review.close();
+      setOrderToOpen(orderId);
+      setOrdering('sale');
+    },
+    [review],
+  );
   const openOrdersFromAdmin = useCallback(() => {
     setIsAdministering(false);
     setOrdering('admin');
@@ -530,6 +555,16 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
             action={{ label: 'Abrir caja', keyLabel: key('cash'), onClick: openCash }}
           />
         )}
+        {review.shouldOffer && (
+          <CompactNotice
+            tone="warning"
+            label="Día de pedido"
+            text={`Hoy toca revisar el pedido: ${review.pendingCount} producto${review.pendingCount === 1 ? '' : 's'} en su mínimo o agotado${review.pendingCount === 1 ? '' : 's'}.`}
+            details="Es uno por uno, con Sí o No. Puedes seguir vendiendo y abrirlo cuando haya calma."
+            action={{ label: 'Revisar pedido', onClick: review.open }}
+            secondaryAction={{ label: 'Recordarme más tarde', onClick: review.snooze }}
+          />
+        )}
         {shouldWithdraw && !isWithdrawDismissed && (
           <CompactNotice
             tone="warning"
@@ -544,7 +579,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || isMenuOpen}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -594,7 +629,19 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         <AdminDialog posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboardFromAdmin })} {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrdersFromAdmin })} {...(catalogExportApi === undefined ? {} : { catalogExportApi })} onClose={closeAdmin} />
       )}
       {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} printTicket={(saleId: string) => posApi.printSaleTicket(saleId)} onOpenSale={openSaleFromDashboard} />}
-      {ordering !== null && !hasPendingSales && purchasingApi !== undefined && <SupplierOrderDialog api={purchasingApi} {...(catalogApi === undefined ? {} : { catalogApi })} isOwner={isOwner} onClose={closeOrders} />}
+      {ordering !== null && !hasPendingSales && purchasingApi !== undefined && (
+        <SupplierOrderDialog
+          api={purchasingApi}
+          {...(catalogApi === undefined ? {} : { catalogApi })}
+          {...(orderReviewApi === undefined ? {} : { reviewApi: orderReviewApi, onStartReview: startReviewFromOrders })}
+          {...(orderToOpen === undefined ? {} : { initialOrderId: orderToOpen })}
+          isOwner={isOwner}
+          onClose={closeOrders}
+        />
+      )}
+      {review.isOpen && !hasPendingSales && orderReviewApi !== undefined && purchasingApi !== undefined && (
+        <OrderReviewDialog api={orderReviewApi} listSuppliers={() => purchasingApi.listSuppliers(false)} isOwner={isOwner} onOpenOrder={openOrderFromReview} onClose={review.close} />
+      )}
       {isEditingSettings && !hasPendingSales && toolsApi !== undefined && (
         <SettingsDialog toolsApi={toolsApi} keymap={keymap} onKeymapSaved={setKeymap} onClose={closeSettings} />
       )}
@@ -636,4 +683,62 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       {hasPendingSales && <PendingSaleDialog sales={pendingSales.sales} onAnswer={pendingSales.answer} />}
     </div>
   );
+}
+
+/** How long «Recordarme más tarde» hides the notice of the order-day review. */
+export const REVIEW_SNOOZE_MS = 60 * 60 * 1000;
+
+/** What the register knows and does about the order-day review. */
+interface OrderReviewState {
+  readonly shouldOffer: boolean;
+  readonly pendingCount: number;
+  readonly isOpen: boolean;
+  readonly open: () => void;
+  readonly close: () => void;
+  readonly snooze: () => void;
+}
+
+/**
+ * Follows the order-day review (E1-70): reads how today stands after the sign-in and whenever the cash opens or the review
+ * closes, and decides whether the notice that offers it shows. «Recordarme más tarde» hides it for an hour.
+ *
+ * @param api the bridge of the review, when the register offers it
+ * @param user the person signed in
+ * @param isCashOpen whether the cash of the day is open
+ * @returns the state and the actions of the review
+ */
+function useOrderReview(api: OrderReviewApi | undefined, user: UserSummary, isCashOpen: boolean): OrderReviewState {
+  const [status, setStatus] = useState<OrderReviewStatus | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [snoozedUntil, setSnoozedUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  const refresh = useCallback(() => {
+    // The review never stops a sale, so a status that cannot be read only means no notice.
+    api?.orderReviewStatus().then(setStatus, () => setStatus(null));
+  }, [api]);
+
+  useEffect(refresh, [refresh, isCashOpen]);
+
+  useEffect(() => {
+    if (snoozedUntil <= now) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setNow(Date.now()), snoozedUntil - now);
+    return () => window.clearTimeout(timer);
+  }, [snoozedUntil, now]);
+
+  const open = useCallback(() => setIsOpen(api !== undefined), [api]);
+  const close = useCallback(() => {
+    setIsOpen(false);
+    refresh();
+  }, [refresh]);
+  const snooze = useCallback(() => {
+    const moment = Date.now();
+    setNow(moment);
+    setSnoozedUntil(moment + REVIEW_SNOOZE_MS);
+  }, []);
+
+  const shouldOffer = status !== null && !isOpen && snoozedUntil <= now && shouldOfferReview({ status, role: user.role, isCashOpen });
+  return useMemo(() => ({ shouldOffer, pendingCount: status?.pendingCount ?? 0, isOpen, open, close, snooze }), [shouldOffer, status, isOpen, open, close, snooze]);
 }

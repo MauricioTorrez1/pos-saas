@@ -1766,8 +1766,38 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 37,
+    name: 'create_order_review_answers',
+    // E1-70 (ADR 0104). The order-day review remembers what was answered for each product on each day, so a review left
+    // halfway resumes where it was, and which days were finished, so the register asks once per review day. It is working
+    // state of this register: what it orders lives in the drafts of the purchase order, which are the documents.
+    sql: `
+      CREATE TABLE order_review_answer (
+        tenant_id TEXT NOT NULL,
+        review_day TEXT NOT NULL CHECK (review_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        product_id TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('order', 'skip')),
+        supplier_id TEXT,
+        quantity_milli INTEGER CHECK (quantity_milli IS NULL OR quantity_milli > 0),
+        order_id TEXT,
+        answered_by TEXT NOT NULL,
+        answered_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, review_day, product_id),
+        CHECK ((decision = 'order') = (supplier_id IS NOT NULL AND quantity_milli IS NOT NULL AND order_id IS NOT NULL))
+      ) STRICT, WITHOUT ROWID;
+
+      CREATE TABLE order_review_day (
+        tenant_id TEXT NOT NULL,
+        review_day TEXT NOT NULL CHECK (review_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        finished_by TEXT NOT NULL,
+        finished_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, review_day)
+      ) STRICT, WITHOUT ROWID;
+    `,
+  },
+  {
+    version: 38,
     name: 'create_product_packaging',
-    // E1-71 (ADR 0103). A packaging is a way to sell a product: a package of 100 screws, a box of 500. It holds a quantity
+    // E1-71 (ADR 0105). A packaging is a way to sell a product: a package of 100 screws, a box of 500. It holds a quantity
     // of the base unit and may have its own barcode and its own price for the whole package; without one, the package is
     // its units at the price of the product. A sale line of a package is still in the base unit, so the stock, the returns,
     // the cut and the sync see 100 pieces; the line only keeps the name and the size of the package to show it. Packagings

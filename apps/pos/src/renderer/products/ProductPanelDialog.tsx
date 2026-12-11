@@ -16,6 +16,7 @@ import { useWindowKeys } from '../ui/use-window-keys';
 import type { PurchasingApi } from '../../shared/supplier-order';
 import { GivenUpProductsDialog } from './GivenUpProductsDialog';
 import { ProductFields } from './ProductFields';
+import { ProductReorderLevel } from './ProductReorderLevel';
 import { ProductSuppliers } from './ProductSuppliers';
 import { ProductPackagings } from './ProductPackagings';
 import { ReactivateProductDialog } from './ReactivateProductDialog';
@@ -339,6 +340,9 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
           )}
           {purchasingApi !== undefined && (
             <ProductSuppliers key={product.id} api={purchasingApi} productId={product.id} unit={product.unit} barcode={product.barcodes[0] ?? null} isOwner={isOwner} ownerPin={pin} />
+          )}
+          {purchasingApi !== undefined && product.isActive && (
+            <ProductReorderLevel key={`level-${product.id}`} api={purchasingApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} />
           )}
         </>
       )}

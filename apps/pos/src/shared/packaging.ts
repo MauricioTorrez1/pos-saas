@@ -1,7 +1,7 @@
 import { formatCents, lineAmountCents, packageUnitPriceE4, quantityOf, type Unit } from '@pos-saas/money';
 
 /**
- * A way to sell a product besides its base unit (E1-71, ADR 0103): a package of 100 screws, a box of 500, a roll of 100 m.
+ * A way to sell a product besides its base unit (E1-71, ADR 0105): a package of 100 screws, a box of 500, a roll of 100 m.
  * The line of a package is still in the base unit, so the stock moves 100 pieces when one package of 100 is sold.
  */
 export interface ProductPackaging {
@@ -82,7 +82,7 @@ export function packagingUnitPriceE4(packaging: Pick<ProductPackaging, 'unitsMil
 
 /**
  * What one package is charged in a sale, which may be a cent away from the typed package price when its units do not
- * divide it (ADR 0103).
+ * divide it (ADR 0105).
  *
  * @param packaging the packaging
  * @param unit the base unit of the product

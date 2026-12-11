@@ -213,7 +213,7 @@ export class PendingSales {
   }
 
   /**
-   * Prices a line sold in a package (E1-71, ADR 0103). A package with its own price is charged that price spread over its
+   * Prices a line sold in a package (E1-71, ADR 0105). A package with its own price is charged that price spread over its
    * units, never a club list or a one-time price; without one, its units are priced as any line of the product. The
    * quantity stays in the base unit and must be whole packages.
    *

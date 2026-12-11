@@ -756,6 +756,16 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué validar el multiplicador al llegar el producto y no al oprimir `*`? (2) ¿Qué problema evita guardar el multiplicador en un `useRef` además de en el estado?
 
+### E1-70 · Revisión del día de pedido y mínimo en el panel del producto
+- **Objetivo:** el dueño elige uno o varios días de la semana (y, si quiere, días de un proveedor) y a quién y cuándo se le pregunta; ese día la caja ofrece, sin interrumpir la venta, revisar uno por uno los productos en su mínimo o agotados, con «Sí, pedir» que los agrega al borrador del proveedor y «No pedir»; y en el panel F10 se escribe el mínimo de piezas que cuenta como faltante.
+- **Conceptos:** [Un solo concepto de dominio], [Estado de trabajo reanudable], [Día local del negocio contra UTC], [Notificación que no interrumpe], [Idempotencia al volver a contestar], [Reloj inyectable en pruebas]
+- **Claude / tú:** Claude escribe el horario, la lista de candidatos, las respuestas por día, el aviso, la pantalla de revisión, el campo de F10, el ADR y las pruebas. Tú eliges el lunes, pones mínimos a lo que más se acaba y el lunes contestas la revisión y envías los borradores.
+- **Pruebas:** Vitest del horario (días, zona horaria del negocio, una vez por día, días de un proveedor, permisos), de los candidatos (bajo mínimo, agotado que se vende, sugerido hasta el máximo o el último pedido, costo con IVA, faltantes recientes), de las respuestas (Sí al borrador, cambiar cantidad o proveedor, No lo quita, PIN de la cajera, cambio de día, resumen) y de las pantallas; Playwright que pone el mínimo en F10, elige el lunes, finge un lunes, contesta Sí y No y encuentra el borrador.
+- **Criterios:** ADR 0104; reutiliza el mínimo y el máximo de F2-12/F2-16; cantidades en milésimas en la unidad del producto; migración local 37; sin contrato ni núcleo nuevos.
+- **Depende de:** E1-44, E1-49, E1-50, F2-12, F2-16 · **Estimación:** 5 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué el día de la revisión lo decide el proceso principal con la zona del negocio y no la pantalla con la hora de la computadora? (2) ¿Cómo haces que contestar dos veces el mismo producto no lo duplique en el pedido?
+
 ### E1-73 · Costos con IVA en «Resumen» (F11)
 - **Objetivo:** cada costo de «Resumen» (costo de lo vendido, utilidad, costo unitario de «Más vendidos», valor del inventario, exportaciones, reporte ilustrado y ticket del corte) aparece con el IVA de cada producto como cifra principal y sin IVA debajo, y el margen compara con IVA contra con IVA.
 - **Conceptos:** [Cálculo en enteros con escala], [Redondear una sola vez], [Comparar lo mismo con lo mismo], [Cifra principal y secundaria], [Contabilidad sin IVA]
@@ -769,9 +779,9 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 ### E1-71 · Venta por paquete, caja o bolsa
 - **Objetivo:** en el panel del producto (F10) el dueño agrega presentaciones (nombre, unidades, código y precio propios opcionales); al agregar el producto la cajera elige «Pieza» o «Paquete de 100», y el código del paquete lo agrega directo. La línea dice «1 paquete de 100 (100 pza)» y el inventario baja en piezas.
 - **Conceptos:** [Unidad base y presentación], [Repartir un precio con redondeo], [Casos de contrato compartidos entre lenguajes], [Datos copiados al momento de la venta], [Ignorar una ráfaga del lector]
-- **Claude / tú:** Claude escribe la regla de precio en TypeScript y Java con sus casos, la migración local 37, el servicio y el panel de presentaciones, el selector en la venta, el ticket, el ADR y las pruebas. Tú creas en la tienda un «Paquete de 100» de pijas, lo vendes por su código y revisas la existencia y el ticket.
+- **Claude / tú:** Claude escribe la regla de precio en TypeScript y Java con sus casos, la migración local 38, el servicio y el panel de presentaciones, el selector en la venta, el ticket, el ADR y las pruebas. Tú creas en la tienda un «Paquete de 100» de pijas, lo vendes por su código y revisas la existencia y el ticket.
 - **Pruebas:** casos de contrato de `package-price.json` en Vitest y JUnit; Vitest del servicio con SQLite (guardar, código repetido, PIN, bitácora, vender un paquete baja 100 piezas, venta pasada intacta), del reductor (paquetes enteros, `+` por paquete) y de la pantalla (selector, código del paquete, `3*`, F7); Playwright de crear el paquete en F10, venderlo y revisar `sale_line` y el inventario.
-- **Criterios:** ADR 0104; dinero en enteros; inventario en la unidad base; sin cambio en el contrato de sincronización; kits de productos distintos fuera de alcance.
+- **Criterios:** ADR 0105; dinero en enteros; inventario en la unidad base; sin cambio en el contrato de sincronización; kits de productos distintos fuera de alcance.
 - **Depende de:** E1-43, E1-72, F2-06 · **Estimación:** 8 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué guardar la línea en piezas y no en paquetes? (2) ¿Qué pasa con el redondeo cuando un paquete de 3 cuesta $49.99, y cómo lo pruebas igual en dos lenguajes?

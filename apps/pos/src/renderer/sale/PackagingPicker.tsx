@@ -26,7 +26,7 @@ interface PackagingPickerProps {
 }
 
 /**
- * Asks how a product with packagings is sold this time: by the piece, or in one of its packages (E1-71, ADR 0103). The
+ * Asks how a product with packagings is sold this time: by the piece, or in one of its packages (E1-71, ADR 0105). The
  * digits choose an option, the arrows and Enter choose the highlighted one, and Esc adds nothing. Scanning the code of a
  * package never opens it: the package is added directly. A burst of keys from the scanner while it is open chooses nothing.
  *

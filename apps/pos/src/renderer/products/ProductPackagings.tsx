@@ -78,7 +78,7 @@ export function readPackagingDraft(draft: PackagingDraft, unit: Unit): { readonl
 }
 
 /**
- * The packagings of a product in its panel (E1-71, ADR 0103): «Paquete de 100», «Caja de 500». Each one says how many units
+ * The packagings of a product in its panel (E1-71, ADR 0105): «Paquete de 100», «Caja de 500». Each one says how many units
  * it holds, its own barcode and its own price, or none to charge its units at the price of the product; the list shows what
  * one package is really charged. Only the owner saves them, or a cashier with the PIN of the owner typed in the panel.
  *

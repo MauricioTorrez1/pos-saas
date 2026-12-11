@@ -48,8 +48,13 @@ import {
   parseCloseCountRequest,
   parseSaveCountRequest,
   parseSetReorderLevelsRequest,
+  parseAnswerReviewRequest,
+  parseReviewDay,
+  parseSaveReviewScheduleRequest,
 } from './purchasing-request';
 import type { SupplierService } from './supplier-service';
+import type { OrderReviewService } from './order-review-service';
+import { ORDER_REVIEW_CHANNELS } from '../../shared/order-review';
 
 /** What the handlers of the purchase order answer with. */
 export interface PurchasingServices {
@@ -59,6 +64,8 @@ export interface PurchasingServices {
   readonly payables: PayableBook;
   readonly counts: CycleCountService;
   readonly exporter: OrderExporter;
+  /** The order-day review (E1-70); absent in tests that do not use it. */
+  readonly reviews?: OrderReviewService;
 }
 
 /** Registers a channel that answers only while somebody is signed in, and only to the register screen. */
@@ -71,7 +78,7 @@ export type AnswerSignedIn = <Result>(channel: string, respond: (argument: unkno
  * @param answerSignedIn registers a channel that refuses calls from any other page and while nobody is signed in
  * @param services the local data the answers come from
  */
-export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, receipts, payables, counts, exporter }: PurchasingServices): void {
+export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { suppliers, orders, receipts, payables, counts, exporter, reviews }: PurchasingServices): void {
   answerSignedIn(PURCHASING_CHANNELS.listSuppliers, (includeInactive): Supplier[] => suppliers.list(includeInactive === true));
   answerSignedIn(PURCHASING_CHANNELS.saveSupplier, (request): SaveSupplierResult => suppliers.save(parseSaveSupplierRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.getSupplierLinks, (productId): SupplierProductLink[] => suppliers.linksOfProduct(parseProductId(productId)));
@@ -91,6 +98,7 @@ export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { sup
   answerSignedIn(PURCHASING_CHANNELS.orderMore, (request): OrderMoreResult => orders.orderMore(parseOrderMoreRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.revealFile, (path): void => exporter.reveal(parsePath(path)));
   answerSignedIn(PURCHASING_CHANNELS.reorderReport, (): ReorderReport => orders.reorderReport());
+  answerSignedIn(PURCHASING_CHANNELS.reorderLevelOf, (productId): OrderCandidate | null => orders.reorderLevelOf(parseProductId(productId)));
   answerSignedIn(PURCHASING_CHANNELS.createSuggestedOrders, (request): CreateSuggestedOrdersResult => orders.createSuggestedOrders(parseCreateSuggestedOrdersRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.receivingSheet, (orderId): ReceivingSheetResult => receipts.sheet(parseUuid(orderId, 'an order')));
   answerSignedIn(PURCHASING_CHANNELS.recordReceipt, (request): RecordReceiptResult => receipts.record(parseRecordReceiptRequest(request)));
@@ -106,4 +114,11 @@ export function registerPurchasingHandlers(answerSignedIn: AnswerSignedIn, { sup
   answerSignedIn(PURCHASING_CHANNELS.discardCount, (request) => counts.discard(parseCloseCountRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.levelSheet, (request) => counts.levelSheet(parseChooseProductsRequest(request)));
   answerSignedIn(PURCHASING_CHANNELS.setReorderLevels, (request) => orders.setReorderLevels(parseSetReorderLevelsRequest(request)));
+  if (reviews !== undefined) {
+    answerSignedIn(ORDER_REVIEW_CHANNELS.status, () => reviews.status());
+    answerSignedIn(ORDER_REVIEW_CHANNELS.sheet, () => reviews.sheet());
+    answerSignedIn(ORDER_REVIEW_CHANNELS.answer, (request) => reviews.answer(parseAnswerReviewRequest(request)));
+    answerSignedIn(ORDER_REVIEW_CHANNELS.finish, (day) => reviews.finish(parseReviewDay(day)));
+    answerSignedIn(ORDER_REVIEW_CHANNELS.saveSchedule, (request) => reviews.saveSchedule(parseSaveReviewScheduleRequest(request)));
+  }
 }

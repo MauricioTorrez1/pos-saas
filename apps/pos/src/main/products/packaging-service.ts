@@ -18,7 +18,7 @@ import type { ProductReader } from './product-reader';
 import { uuidV7 } from '../uuid-v7';
 
 /**
- * The packagings of the products (E1-71, ADR 0103): a package of 100 screws, a box of 500. Changing them is a change of the
+ * The packagings of the products (E1-71, ADR 0105): a package of 100 screws, a box of 500. Changing them is a change of the
  * catalog, so it follows the rule of the owner (ADR 0047) and goes to the audit log. They are settings of this register,
  * like the price lists of the club; a sale line keeps the name and the size of its package, so removing one never changes
  * a past sale.

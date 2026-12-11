@@ -4,7 +4,7 @@ import { quantityOf, type Quantity } from "./quantity.js";
 import { requireNonNegativeInteger } from "./value-limits.js";
 
 /**
- * Turns the price of a whole package into the price per base unit that its line is charged at (E1-71, ADR 0103): a
+ * Turns the price of a whole package into the price per base unit that its line is charged at (E1-71, ADR 0105): a
  * package of 100 screws at $45.00 sells each screw at $0.45.
  *
  * The line of a package is still quantity × unit price (ADR 0011), so the inventory and the returns stay in the base
