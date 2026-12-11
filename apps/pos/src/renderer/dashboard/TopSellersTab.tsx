@@ -52,8 +52,8 @@ export function TopSellersTab({ summary, metric, limit, onMetricChange, onLimitC
               <th scope="col">Importe (con IVA)</th>
               {includesCosts && (
                 <>
-                  <th scope="col">Costo unitario</th>
-                  <th scope="col">Utilidad (sin IVA)</th>
+                  <th scope="col">Costo unitario (con IVA)</th>
+                  <th scope="col">Utilidad (con IVA)</th>
                 </>
               )}
             </tr>
@@ -68,10 +68,26 @@ export function TopSellersTab({ summary, metric, limit, onMetricChange, onLimitC
                 {includesCosts && (
                   <>
                     <td>
-                      {seller.costE6 === null ? <span className="badge-warning">sin costo</span> : costLabel(seller.costE6)}
+                      {seller.costWithVatE6 === null || seller.costE6 === null ? (
+                        <span className="badge-warning">sin costo</span>
+                      ) : (
+                        <>
+                          {costLabel(seller.costWithVatE6)}
+                          <small className="cost-note"> sin IVA {costLabel(seller.costE6)}</small>
+                        </>
+                      )}
                       {seller.costSource === 'average' && <small className="cost-note"> promedio</small>}
                     </td>
-                    <td>{seller.profitCents === null ? '—' : pesosLabel(seller.profitCents)}</td>
+                    <td>
+                      {seller.profitWithVatCents === null ? (
+                        '—'
+                      ) : (
+                        <>
+                          {pesosLabel(seller.profitWithVatCents)}
+                          {seller.profitCents !== null && <small className="cost-note"> sin IVA {pesosLabel(seller.profitCents)}</small>}
+                        </>
+                      )}
+                    </td>
                   </>
                 )}
               </tr>

@@ -37,6 +37,9 @@ function GeneralView({ statement }: { readonly statement: IncomeStatement }): Re
               <th scope="row">
                 <span className="statement-label">{line.label}</span>
                 <span className="statement-explanation">{line.explanation}</span>
+                {line.key === 'costOfGoods' && (
+                  <span className="statement-explanation">Con IVA: {pesosLabel(statement.costOfGoodsWithVatCents)}. El estado va sin IVA para que sume: el IVA no es ingreso ni gasto.</span>
+                )}
               </th>
               <td className={value.amountCents < 0 ? 'amount-negative' : undefined}>{pesosLabel(value.amountCents)}</td>
               <td>{shareText(value)}</td>
@@ -88,7 +91,8 @@ function DetailView({ statement }: { readonly statement: IncomeStatement }): Rea
         <thead>
           <tr>
             <th scope="col">Producto</th>
-            <th scope="col">Costo</th>
+            <th scope="col">Costo (sin IVA)</th>
+            <th scope="col">Con IVA</th>
           </tr>
         </thead>
         <tbody>
@@ -96,16 +100,18 @@ function DetailView({ statement }: { readonly statement: IncomeStatement }): Rea
             <tr key={line.name}>
               <th scope="row">{line.name}</th>
               <td>{pesosLabel(line.costCents)}</td>
+              <td>{pesosLabel(line.costWithVatCents)}</td>
             </tr>
           ))}
           {detail.costByProduct.length === 0 && (
             <tr>
-              <td colSpan={2}>No hay costo en este periodo.</td>
+              <td colSpan={3}>No hay costo en este periodo.</td>
             </tr>
           )}
           <tr className="statement-result">
             <th scope="row">Costo de lo vendido</th>
             <td>{pesosLabel(statement.costOfGoods.amountCents)}</td>
+            <td>{pesosLabel(statement.costOfGoodsWithVatCents)}</td>
           </tr>
         </tbody>
       </table>

@@ -5,7 +5,7 @@ import type {
   StatementLine,
   TaxRateSales,
 } from '../../shared/income-statement';
-import { costInCents, divideHalfUp } from './average-cost';
+import { costInCents, costWithVatInCents, divideHalfUp } from './average-cost';
 
 /** How many products the detail of the cost lists before gathering the rest. */
 export const COST_DETAIL_LIMIT = 10;
@@ -29,8 +29,10 @@ export interface ProductInput {
   readonly returnedMilli: number;
   readonly soldSubtotalCents: number;
   readonly returnedSubtotalCents: number;
-  /** Cost per unit in millionths of a peso, or null when it is not known. */
+  /** Cost per unit without VAT in millionths of a peso, or null when it is not known. */
   readonly costE6: number | null;
+  /** The VAT of the product in basis points, 0 when exempt or 0 % (ADR 0103). */
+  readonly vatBp: number;
 }
 
 /** One expense that counts: not voided, and its day inside the period. */
@@ -63,19 +65,33 @@ export function shareOfNetSales(amountCents: number, netSalesCents: number): num
   return amountCents < 0 ? -magnitude : magnitude;
 }
 
+/** The cost of the net units of a product with its VAT (ADR 0103); zero when nobody knows its cost. */
+function costWithVatOf(product: ProductInput): number {
+  if (product.costE6 === null) {
+    return 0;
+  }
+  return costWithVatInCents(product.soldMilli, product.costE6, product.vatBp) - costWithVatInCents(product.returnedMilli, product.costE6, product.vatBp);
+}
+
 function costByProduct(products: readonly ProductInput[]): ProductCostLine[] {
   const lines = products
     .filter((product) => product.costE6 !== null)
     .map((product) => ({
       name: product.name,
       costCents: costInCents(product.soldMilli, product.costE6!) - costInCents(product.returnedMilli, product.costE6!),
+      costWithVatCents: costWithVatOf(product),
     }))
     .filter((line) => line.costCents !== 0)
     .sort((a, b) => b.costCents - a.costCents || a.name.localeCompare(b.name, 'es'));
   const first: ProductCostLine[] = lines.slice(0, COST_DETAIL_LIMIT).map((line) => ({ ...line, isRest: false }));
   const rest = lines.slice(COST_DETAIL_LIMIT);
   if (rest.length > 0) {
-    first.push({ name: `${REST_NAME} (${String(rest.length)})`, costCents: rest.reduce((sum, line) => sum + line.costCents, 0), isRest: true });
+    first.push({
+      name: `${REST_NAME} (${String(rest.length)})`,
+      costCents: rest.reduce((sum, line) => sum + line.costCents, 0),
+      costWithVatCents: rest.reduce((sum, line) => sum + line.costWithVatCents, 0),
+      isRest: true,
+    });
   }
   return first;
 }
@@ -145,6 +161,7 @@ export function buildIncomeStatement(inputs: StatementInputs): IncomeStatement {
     }
     costOfGoodsCents += costInCents(product.soldMilli, product.costE6) - costInCents(product.returnedMilli, product.costE6);
   }
+  const costOfGoodsWithVatCents = inputs.products.reduce((sum, product) => sum + costWithVatOf(product), 0);
   const operatingExpensesCents = inputs.expenses.reduce((sum, expense) => sum + expense.amountCents, 0);
   const grossProfitCents = netSalesCents - costOfGoodsCents;
   const operatingProfitCents = grossProfitCents - operatingExpensesCents;
@@ -163,6 +180,7 @@ export function buildIncomeStatement(inputs: StatementInputs): IncomeStatement {
     operatingExpenses: line(operatingExpensesCents),
     operatingProfit: line(operatingProfitCents),
     netProfit: line(operatingProfitCents),
+    costOfGoodsWithVatCents,
     vatCollectedCents,
     uncosted: { productCount: uncostedCount, netSalesCents: uncostedNetSalesCents },
     detail: {
