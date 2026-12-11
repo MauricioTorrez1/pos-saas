@@ -60,3 +60,30 @@ export function averageCostE6(entries: readonly CostedEntry[]): number | null {
 export function costInCents(quantityMilli: number, unitCostE6: number): number {
   return Number(divideHalfUp(BigInt(quantityMilli) * BigInt(unitCostE6), COST_DIVISOR));
 }
+
+/** Basis points of a whole: 100 % is 10 000. */
+const WHOLE_BP = 10_000n;
+
+/**
+ * What an amount of a product costs with its VAT, rounded half up to the cent once (E1-73, ADR 0103). The stored cost is
+ * without VAT, as in purchasing, so the VAT of the product is added on top; an exempt or 0 % product costs the same.
+ *
+ * @param quantityMilli thousandths of the unit, zero or more
+ * @param unitCostE6 cost per unit without VAT, in millionths of a peso
+ * @param vatBp the VAT rate of the product in basis points: 1 600 is 16 %, 0 for exempt or 0 %
+ * @returns cents
+ */
+export function costWithVatInCents(quantityMilli: number, unitCostE6: number, vatBp: number): number {
+  return Number(divideHalfUp(BigInt(quantityMilli) * BigInt(unitCostE6) * (WHOLE_BP + BigInt(vatBp)), COST_DIVISOR * WHOLE_BP));
+}
+
+/**
+ * The cost per unit with VAT, rounded half up to the millionth of a peso.
+ *
+ * @param unitCostE6 cost per unit without VAT, in millionths of a peso
+ * @param vatBp the VAT rate in basis points, 0 for exempt or 0 %
+ * @returns millionths of a peso
+ */
+export function unitCostWithVatE6(unitCostE6: number, vatBp: number): number {
+  return Number(divideHalfUp(BigInt(unitCostE6) * (WHOLE_BP + BigInt(vatBp)), WHOLE_BP));
+}

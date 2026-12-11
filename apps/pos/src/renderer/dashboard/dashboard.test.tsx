@@ -32,7 +32,9 @@ const TOTALS: PeriodTotals = {
   netCents: 38_894,
   netSubtotalCents: 33_529,
   costOfGoodsCents: 19_638,
+  costOfGoodsWithVatCents: 22_780,
   grossProfitCents: 13_891,
+  grossProfitWithVatCents: 16_114,
   marginBp: 4_143,
   productsWithoutCostSold: 1,
 };
@@ -68,17 +70,18 @@ function summaryOf(overrides: Partial<DashboardSummary> = {}): DashboardSummary 
     topMetric: 'quantity',
     topLimit: 10,
     topSellers: [
-      { rank: 1, productId: 'cable', name: 'Cable THW', unit: 'meter', quantityMilli: 12_250, amountCents: 15_313, profitCents: 7_076, costE6: 5_000_000, costSource: 'average' },
-      { rank: 2, productId: 'nails', name: 'Clavos', unit: 'kilogram', quantityMilli: 1_500, amountCents: 4_500, profitCents: null, costE6: null, costSource: 'none' },
-      { rank: 3, productId: 'hammer', name: 'Martillo', unit: 'piece', quantityMilli: 3_000, amountCents: 34_800, profitCents: 12_000, costE6: 60_000_000, costSource: 'typed' },
+      { rank: 1, productId: 'cable', name: 'Cable THW', unit: 'meter', quantityMilli: 12_250, amountCents: 15_313, profitCents: 7_076, profitWithVatCents: 8_208, costE6: 5_000_000, costWithVatE6: 5_800_000, costSource: 'average' },
+      { rank: 2, productId: 'nails', name: 'Clavos', unit: 'kilogram', quantityMilli: 1_500, amountCents: 4_500, profitCents: null, profitWithVatCents: null, costE6: null, costWithVatE6: null, costSource: 'none' },
+      { rank: 3, productId: 'hammer', name: 'Martillo', unit: 'piece', quantityMilli: 3_000, amountCents: 34_800, profitCents: 12_000, profitWithVatCents: 13_920, costE6: 60_000_000, costWithVatE6: 69_600_000, costSource: 'typed' },
     ],
     inventory: {
       valueCents: 650_000,
+      valueWithVatCents: 754_000,
       stockedWithoutCost: 1,
-      notSelling: { total: 2, items: [{ productId: 'paint', name: 'Pintura', unit: 'piece', stockMilli: 5_000, valueCents: 50_000 }] },
-      outOfStock: { total: 1, items: [{ productId: 'brush', name: 'Brochas', unit: 'piece', stockMilli: 0, valueCents: null }] },
+      notSelling: { total: 2, items: [{ productId: 'paint', name: 'Pintura', unit: 'piece', stockMilli: 5_000, valueCents: 50_000, valueWithVatCents: 58_000 }] },
+      outOfStock: { total: 1, items: [{ productId: 'brush', name: 'Brochas', unit: 'piece', stockMilli: 0, valueCents: null, valueWithVatCents: null }] },
       runningLow: { total: 0, items: [] },
-      withoutCost: { total: 1, items: [{ productId: 'nails', name: 'Clavos', unit: 'kilogram', stockMilli: 20_000, valueCents: null }] },
+      withoutCost: { total: 1, items: [{ productId: 'nails', name: 'Clavos', unit: 'kilogram', stockMilli: 20_000, valueCents: null, valueWithVatCents: null }] },
     },
     cashMovements: { inCents: 10_000, outCents: 65_000, drawerExpensesCents: 45_000 },
     ...overrides,
@@ -91,11 +94,11 @@ const SHIFT_SUMMARY = summaryOf({
   period: { kind: 'shift', fromDay: '2026-11-12', toDay: '2026-11-12', dayCount: 1 },
   previousPeriod: null,
   previousTotals: null,
-  totals: { ...TOTALS, costOfGoodsCents: null, grossProfitCents: null, marginBp: null, productsWithoutCostSold: 0 },
+  totals: { ...TOTALS, costOfGoodsCents: null, costOfGoodsWithVatCents: null, grossProfitCents: null, grossProfitWithVatCents: null, marginBp: null, productsWithoutCostSold: 0 },
   byCashier: null,
   inventory: null,
   cashMovements: null,
-  topSellers: [{ rank: 1, productId: 'hammer', name: 'Martillo', unit: 'piece', quantityMilli: 1_000, amountCents: 11_600, profitCents: null, costE6: null, costSource: null }],
+  topSellers: [{ rank: 1, productId: 'hammer', name: 'Martillo', unit: 'piece', quantityMilli: 1_000, amountCents: 11_600, profitCents: null, profitWithVatCents: null, costE6: null, costWithVatE6: null, costSource: null }],
 });
 
 beforeAll(() => {
@@ -286,8 +289,14 @@ describe('the summary for the owner', () => {
     expect(within(indicators).getByText('$168.31')).toBeTruthy();
     expect(within(indicators).getByText('1.33')).toBeTruthy();
     expect(within(indicators).getByText('$388.94')).toBeTruthy();
-    expect(within(indicators).getByText('$138.91')).toBeTruthy();
+    // The cost and the profit lead with VAT, like the sales, and say the figure without VAT below (E1-73, ADR 0103).
+    expect(within(indicators).getByText('Costo de lo vendido (con IVA)')).toBeTruthy();
+    expect(within(indicators).getByText('$227.80')).toBeTruthy();
+    expect(within(indicators).getByText('Sin IVA $196.38')).toBeTruthy();
+    expect(within(indicators).getByText('$161.14')).toBeTruthy();
+    expect(within(indicators).getByText('Venta neta con IVA menos costo con IVA · sin IVA $138.91')).toBeTruthy();
     expect(within(indicators).getByText('41.43 %')).toBeTruthy();
+    expect(within(indicators).getByText('$7,540.00')).toBeTruthy();
     // 50,494 against 25,247 is up 100 %.
     expect(within(indicators).getAllByText(/\+100\.0 % · antes \$252\.47/).length).toBe(1);
     expect(within(indicators).getByText('No aplica')).toBeTruthy();
@@ -364,7 +373,11 @@ describe('the summary for the owner', () => {
     expect(within(rows[2]!).getByText('1.500 kg')).toBeTruthy();
     expect(within(rows[2]!).getByText('sin costo')).toBeTruthy();
     expect(within(rows[3]!).getByText('3 pza')).toBeTruthy();
-    expect(within(rows[1]!).getByText('$5.00')).toBeTruthy();
+    expect(within(rows[1]!).getByText('$5.80')).toBeTruthy();
+    expect(within(rows[1]!).getByText('sin IVA $5.00')).toBeTruthy();
+    expect(within(rows[1]!).getByText('$82.08')).toBeTruthy();
+    expect(within(rows[1]!).getByText('sin IVA $70.76')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Costo unitario (con IVA)' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Por importe' }));
     await waitFor(() => expect(getDashboard).toHaveBeenLastCalledWith(expect.objectContaining({ topMetric: 'amount', topLimit: 10 })));
@@ -379,7 +392,8 @@ describe('the summary for the owner', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Inventario' }));
 
-    expect(screen.getByText('$6,500.00')).toBeTruthy();
+    expect(screen.getByText('$7,540.00')).toBeTruthy();
+    expect(screen.getByText('Sin IVA $6,500.00')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Agotados o en negativo' })).toBeTruthy();
     const notSelling = screen.getByRole('region', { name: 'Sin movimiento' });
     expect(within(notSelling).getByText('Pintura')).toBeTruthy();
@@ -525,11 +539,12 @@ const STATEMENT: IncomeStatement = {
   operatingExpenses: { amountCents: 20_000, shareBp: 5_965 },
   operatingProfit: { amountCents: -6_109, shareBp: -1_822 },
   netProfit: { amountCents: -6_109, shareBp: -1_822 },
+  costOfGoodsWithVatCents: 22_780,
   vatCollectedCents: 5_365,
   uncosted: { productCount: 1, netSalesCents: 1_000 },
   detail: {
     byTaxRate: [{ factor: 'rate', rateBp: 1600, soldCents: 43_529, returnedCents: 10_000, netCents: 33_529 }],
-    costByProduct: [{ name: 'Martillo', costCents: 18_000, isRest: false }],
+    costByProduct: [{ name: 'Martillo', costCents: 18_000, costWithVatCents: 20_880, isRest: false }],
     expensesByConcept: [{ concept: 'Renta', amountCents: 20_000, count: 1, fromDrawerCents: 0 }],
   },
 };
@@ -544,8 +559,8 @@ describe('the groups of «Resumen» (E1-56)', () => {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy();
     }
     const profit = screen.getByRole('region', { name: 'Rentabilidad' });
-    expect(within(profit).getByText('Utilidad bruta')).toBeTruthy();
-    expect(within(profit).getByText('Inventario a costo')).toBeTruthy();
+    expect(within(profit).getByText('Utilidad bruta (con IVA)')).toBeTruthy();
+    expect(within(profit).getByText('Inventario a costo (con IVA)')).toBeTruthy();
     const drawer = screen.getByRole('region', { name: 'Caja' });
     expect(within(drawer).getByText('$650.00')).toBeTruthy();
     expect(within(drawer).getByText('Retiros y pagos · de ellos, gastos $450.00')).toBeTruthy();
@@ -581,7 +596,10 @@ describe('the income statement tab (E1-56)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Detallado' }));
     expect(within(screen.getByRole('table', { name: 'Ventas por tasa de IVA' })).getByText('Con IVA 16 %')).toBeTruthy();
-    expect(within(screen.getByRole('table', { name: 'Costo de lo vendido por producto' })).getByText('Martillo')).toBeTruthy();
+    const costTable = screen.getByRole('table', { name: 'Costo de lo vendido por producto' });
+    expect(within(costTable).getByText('Martillo')).toBeTruthy();
+    expect(within(costTable).getByText('$208.80')).toBeTruthy();
+    expect(within(costTable).getByText('$227.80')).toBeTruthy();
     expect(within(screen.getByRole('table', { name: 'Gastos de operación por concepto' })).getByText('Renta')).toBeTruthy();
   });
 

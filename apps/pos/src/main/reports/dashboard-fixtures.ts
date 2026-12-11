@@ -60,14 +60,25 @@ export class DashboardFixture {
    *
    * @param name its name
    * @param unit its unit
-   * @param options its price with VAT in ten-thousandths of a peso, the cost typed by the owner, and whether it is active
+   * @param options its price with VAT in ten-thousandths of a peso, the cost typed by the owner, whether it is active, and
+   *   whether it is exempt of VAT (16 % otherwise)
    * @returns its id
    */
-  product(name: string, unit: Unit = 'piece', options: { priceE4?: number; costE6?: number; isActive?: boolean } = {}): string {
+  product(name: string, unit: Unit = 'piece', options: { priceE4?: number; costE6?: number; isActive?: boolean; exempt?: boolean } = {}): string {
     const id = uuidV7();
     this.#store
-      .prepare('INSERT INTO product (id, tenant_id, name, base_unit, unit_price_e4, tax_factor, tax_rate_bp, unit_cost_e6, is_active) VALUES (?, ?, ?, ?, ?, ?, 1600, ?, ?)')
-      .run(id, this.#tenantId, name, unit, options.priceE4 ?? 1_160_000, 'rate', options.costE6 ?? null, options.isActive === false ? 0 : 1);
+      .prepare('INSERT INTO product (id, tenant_id, name, base_unit, unit_price_e4, tax_factor, tax_rate_bp, unit_cost_e6, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(
+        id,
+        this.#tenantId,
+        name,
+        unit,
+        options.priceE4 ?? 1_160_000,
+        options.exempt === true ? 'exempt' : 'rate',
+        options.exempt === true ? 0 : 1600,
+        options.costE6 ?? null,
+        options.isActive === false ? 0 : 1,
+      );
     return id;
   }
 
@@ -261,22 +272,25 @@ export class DashboardFixture {
   }
 
   /** A miscellaneous item is not in the catalog, so it has a name and a price of its own. */
-  #productOf(productId: string): { name: string; unit: Unit; price: number } {
+  #productOf(productId: string): { name: string; unit: Unit; price: number; factor: 'rate' | 'exempt'; rateBp: number } {
     if (productId === MISC_PRODUCT_ID) {
-      return { name: 'Llave inglesa', unit: 'piece', price: 1_160_000 };
+      return { name: 'Llave inglesa', unit: 'piece', price: 1_160_000, factor: 'rate', rateBp: 1600 };
     }
-    return this.#store.prepare('SELECT name, base_unit AS unit, unit_price_e4 AS price FROM product WHERE id = ?').get(productId) as unknown as {
+    return this.#store
+      .prepare('SELECT name, base_unit AS unit, unit_price_e4 AS price, tax_factor AS factor, tax_rate_bp AS rateBp FROM product WHERE id = ?')
+      .get(productId) as unknown as {
       name: string;
       unit: Unit;
       price: number;
+      factor: 'rate' | 'exempt';
+      rateBp: number;
     };
   }
 
   #prepare(sale: Omit<SeededSale, 'pay'>): SeededSaleResult {
-    const rate = taxRateOf('rate', 1600);
     const totals = sale.lines.map((line) => {
       const product = this.#productOf(line.productId);
-      return lineTotals(line.priceE4 ?? product.price, quantityOf(line.milli, product.unit), rate);
+      return lineTotals(line.priceE4 ?? product.price, quantityOf(line.milli, product.unit), taxRateOf(product.factor, product.rateBp));
     });
     const total = saleTotals(totals);
     return {
@@ -298,12 +312,12 @@ export class DashboardFixture {
       for (const [index, line] of sale.lines.entries()) {
         const product = this.#productOf(line.productId);
         const price = line.priceE4 ?? product.price;
-        const totals = lineTotals(price, quantityOf(line.milli, product.unit), taxRateOf('rate', 1600));
+        const totals = lineTotals(price, quantityOf(line.milli, product.unit), taxRateOf(product.factor, product.rateBp));
         connection
           .prepare(
             'INSERT INTO sale_line (id, tenant_id, sale_id, line_number, product_id, product_name, unit, quantity_milli, unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           )
-          .run(prepared.lineIds[index]!, this.#tenantId, prepared.saleId, index + 1, line.productId, product.name, product.unit, line.milli, price, 'rate', 1600, totals.subtotalCents, totals.taxCents, totals.totalCents);
+          .run(prepared.lineIds[index]!, this.#tenantId, prepared.saleId, index + 1, line.productId, product.name, product.unit, line.milli, price, product.factor, product.rateBp, totals.subtotalCents, totals.taxCents, totals.totalCents);
       }
       if (!withPayments) {
         return;

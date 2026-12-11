@@ -4,6 +4,7 @@ import {
   TOP_METRIC_LABELS,
   WEEKDAY_LABELS,
   changeLabel,
+  costLabel,
   costNumberText,
   hundredthsLabel,
   pesosLabel,
@@ -52,8 +53,10 @@ function indicators(includesCosts: boolean): Indicator[] {
   }
   return [
     ...common,
-    { label: 'Costo de lo vendido', kind: 'money', value: (t) => t.costOfGoodsCents },
-    { label: 'Utilidad bruta', kind: 'money', value: (t) => t.grossProfitCents },
+    { label: 'Costo de lo vendido (con IVA)', kind: 'money', value: (t) => t.costOfGoodsWithVatCents },
+    { label: 'Costo de lo vendido (sin IVA)', kind: 'money', value: (t) => t.costOfGoodsCents },
+    { label: 'Utilidad bruta (con IVA)', kind: 'money', value: (t) => t.grossProfitWithVatCents },
+    { label: 'Utilidad bruta (sin IVA)', kind: 'money', value: (t) => t.grossProfitCents },
     { label: 'Margen (%)', kind: 'percent', value: (t) => t.marginBp },
   ];
 }
@@ -88,6 +91,7 @@ function stockRows(section: string, list: { readonly items: readonly StockLine[]
     line.name,
     UNIT_NAMES[line.unit],
     { decimal: quantityNumberText(line.stockMilli), format: 'quantity' },
+    line.valueWithVatCents === null ? 'sin costo' : money(line.valueWithVatCents),
     line.valueCents === null ? 'sin costo' : money(line.valueCents),
   ]);
 }
@@ -102,7 +106,9 @@ function topRow(seller: TopSeller, includesCosts: boolean): Cell[] {
   ];
   if (includesCosts) {
     row.push(
+      seller.costWithVatE6 === null ? 'sin costo' : { decimal: costNumberText(seller.costWithVatE6), format: 'money' },
       seller.costE6 === null ? 'sin costo' : { decimal: costNumberText(seller.costE6), format: 'money' },
+      seller.profitWithVatCents === null ? 'sin costo' : money(seller.profitWithVatCents),
       seller.profitCents === null ? 'sin costo' : money(seller.profitCents),
       COST_SOURCE_NAMES[seller.costSource ?? 'none'],
     );
@@ -143,7 +149,10 @@ export function summarySheets(summary: DashboardSummary, statement: IncomeStatem
     ['Cobros no terminados (monto)', money(summary.cancellations.totalCents)],
   );
   if (summary.inventory !== null) {
-    summaryRows.push(['Valor del inventario a costo', money(summary.inventory.valueCents)]);
+    summaryRows.push(
+      ['Valor del inventario a costo (con IVA)', money(summary.inventory.valueWithVatCents)],
+      ['Valor del inventario a costo (sin IVA)', money(summary.inventory.valueCents)],
+    );
   }
   if (summary.cashMovements !== null) {
     summaryRows.push(
@@ -200,11 +209,13 @@ export function summarySheets(summary: DashboardSummary, statement: IncomeStatem
           heading('Unidad'),
           heading('Cantidad'),
           heading('Importe (con IVA)'),
-          ...(includesCosts ? [heading('Costo unitario'), heading('Utilidad (sin IVA)'), heading('Origen del costo')] : []),
+          ...(includesCosts
+            ? [heading('Costo unitario (con IVA)'), heading('Costo unitario (sin IVA)'), heading('Utilidad (con IVA)'), heading('Utilidad (sin IVA)'), heading('Origen del costo')]
+            : []),
         ],
         ...summary.topSellers.map((seller) => topRow(seller, includesCosts)),
       ],
-      widths: [6, 40, 12, 14, 18, 16, 18, 22],
+      widths: [6, 40, 12, 14, 18, 18, 18, 18, 18, 22],
     },
   ];
   if (summary.byCashier !== null) {
@@ -219,7 +230,7 @@ export function summarySheets(summary: DashboardSummary, statement: IncomeStatem
     sheets.push({
       name: 'Existencias',
       rows: [
-        [heading('Sección'), heading('Producto'), heading('Unidad'), heading('Existencia'), heading('Valor a costo')],
+        [heading('Sección'), heading('Producto'), heading('Unidad'), heading('Existencia'), heading('Valor a costo (con IVA)'), heading('Valor a costo (sin IVA)')],
         ...stockRows('Sin movimiento en el periodo', inventory.notSelling),
         ...stockRows('Agotados o en negativo', inventory.outOfStock),
         ...stockRows('Por agotarse', inventory.runningLow),
@@ -300,7 +311,9 @@ export function summaryHtml(summary: DashboardSummary, businessName: string, sta
     `<p>Generado el ${escapeHtml(summary.generatedAt)}</p>`,
     table('Indicadores', ['Indicador', 'Periodo', ...(previousTotals === null ? [] : ['Periodo anterior', 'Cambio'])], indicatorRows),
     `<p>Ventas canceladas (no cuentan en las ventas ni en las devoluciones): ${summary.cancelledSales.count} por ${escapeHtml(pesosLabel(summary.cancelledSales.totalCents))}. Cobros no terminados: ${summary.cancellations.count} por ${escapeHtml(pesosLabel(summary.cancellations.totalCents))}. La caja todavía no maneja descuentos.</p>`,
-    summary.inventory === null ? '' : `<p>Valor del inventario a costo: ${escapeHtml(pesosLabel(summary.inventory.valueCents))}</p>`,
+    summary.inventory === null
+      ? ''
+      : `<p>Valor del inventario a costo: ${escapeHtml(pesosLabel(summary.inventory.valueWithVatCents))} con IVA (${escapeHtml(pesosLabel(summary.inventory.valueCents))} sin IVA)</p>`,
     summary.cashMovements === null
       ? ''
       : `<p>Caja: entraron ${escapeHtml(pesosLabel(summary.cashMovements.inCents))} y salieron ${escapeHtml(pesosLabel(summary.cashMovements.outCents))}, de ellos ${escapeHtml(pesosLabel(summary.cashMovements.drawerExpensesCents))} en gastos.</p>`,
@@ -329,12 +342,19 @@ export function summaryHtml(summary: DashboardSummary, businessName: string, sta
     ),
     table(
       `Más vendidos (${TOP_METRIC_LABELS[summary.topMetric].toLowerCase()}, ${summary.topLimit})`,
-      ['Producto', 'Cantidad', 'Importe (con IVA)', ...(includesCosts ? ['Utilidad (sin IVA)', 'Costo'] : [])],
+      ['Producto', 'Cantidad', 'Importe (con IVA)', ...(includesCosts ? ['Costo unitario (con IVA)', 'Utilidad (con IVA)', 'Utilidad (sin IVA)', 'Costo'] : [])],
       summary.topSellers.map((seller) => [
         `${seller.rank}. ${seller.name}`,
         quantityText(seller.quantityMilli, seller.unit),
         pesosLabel(seller.amountCents),
-        ...(includesCosts ? [seller.profitCents === null ? 'sin costo' : pesosLabel(seller.profitCents), COST_SOURCE_NAMES[seller.costSource ?? 'none']] : []),
+        ...(includesCosts
+          ? [
+              seller.costWithVatE6 === null ? 'sin costo' : costLabel(seller.costWithVatE6),
+              seller.profitWithVatCents === null ? 'sin costo' : pesosLabel(seller.profitWithVatCents),
+              seller.profitCents === null ? 'sin costo' : pesosLabel(seller.profitCents),
+              COST_SOURCE_NAMES[seller.costSource ?? 'none'],
+            ]
+          : []),
       ]),
     ),
   ];
@@ -349,13 +369,18 @@ export function summaryHtml(summary: DashboardSummary, businessName: string, sta
   }
   if (summary.inventory !== null) {
     const toRows = (items: readonly StockLine[]): string[][] =>
-      items.map((line) => [line.name, quantityText(line.stockMilli, line.unit), line.valueCents === null ? 'sin costo' : pesosLabel(line.valueCents)]);
+      items.map((line) => [
+        line.name,
+        quantityText(line.stockMilli, line.unit),
+        line.valueWithVatCents === null ? 'sin costo' : pesosLabel(line.valueWithVatCents),
+        line.valueCents === null ? 'sin costo' : pesosLabel(line.valueCents),
+      ]);
     const { inventory } = summary;
     parts.push(
-      table(`Sin movimiento en el periodo (${inventory.notSelling.total})`, ['Producto', 'Existencia', 'Valor a costo'], toRows(inventory.notSelling.items)),
-      table(`Agotados o en negativo (${inventory.outOfStock.total})`, ['Producto', 'Existencia', 'Valor a costo'], toRows(inventory.outOfStock.items)),
-      table(`Por agotarse (${inventory.runningLow.total})`, ['Producto', 'Existencia', 'Valor a costo'], toRows(inventory.runningLow.items)),
-      table(`Sin costo (${inventory.withoutCost.total})`, ['Producto', 'Existencia', 'Valor a costo'], toRows(inventory.withoutCost.items)),
+      table(`Sin movimiento en el periodo (${inventory.notSelling.total})`, ['Producto', 'Existencia', 'Valor a costo (con IVA)', 'Sin IVA'], toRows(inventory.notSelling.items)),
+      table(`Agotados o en negativo (${inventory.outOfStock.total})`, ['Producto', 'Existencia', 'Valor a costo (con IVA)', 'Sin IVA'], toRows(inventory.outOfStock.items)),
+      table(`Por agotarse (${inventory.runningLow.total})`, ['Producto', 'Existencia', 'Valor a costo (con IVA)', 'Sin IVA'], toRows(inventory.runningLow.items)),
+      table(`Sin costo (${inventory.withoutCost.total})`, ['Producto', 'Existencia', 'Valor a costo (con IVA)', 'Sin IVA'], toRows(inventory.withoutCost.items)),
     );
   }
   if (statement !== null) {

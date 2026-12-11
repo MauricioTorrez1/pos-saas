@@ -153,10 +153,10 @@ function glanceSection(data: BusinessReportData): string {
     { name: 'Tickets', value: String(totals.salesCount), change: compared(totals, previousTotals, (t) => t.salesCount) },
     { name: 'Venta promedio por ticket', value: pesosLabel(totals.averageTicketCents), change: compared(totals, previousTotals, (t) => t.averageTicketCents) },
     {
-      name: 'Utilidad bruta',
-      value: totals.grossProfitCents === null ? 'sin datos' : pesosLabel(totals.grossProfitCents),
-      change: compared(totals, previousTotals, (t) => t.grossProfitCents),
-      isLoss: (totals.grossProfitCents ?? 0) < 0,
+      name: 'Utilidad bruta (con IVA)',
+      value: totals.grossProfitWithVatCents === null ? 'sin datos' : pesosLabel(totals.grossProfitWithVatCents),
+      change: compared(totals, previousTotals, (t) => t.grossProfitWithVatCents),
+      isLoss: (totals.grossProfitWithVatCents ?? 0) < 0,
     },
     { name: 'Margen bruto', value: totals.marginBp === null ? 'sin datos' : percentLabel(totals.marginBp), change: compared(totals, previousTotals, (t) => t.marginBp) },
     { name: 'Utilidad neta (antes de ISR)', value: pesosLabel(net), isLoss: net < 0 },
@@ -237,17 +237,17 @@ function productsSection(summary: DashboardSummary, statement: IncomeStatement):
     format: wholePesosLabel,
     emptyText: 'Ningún producto se vendió en el periodo',
   });
-  const profits = summary.topSellers.filter((seller) => seller.profitCents !== null);
+  const profits = summary.topSellers.filter((seller) => seller.profitWithVatCents !== null);
   const profitChart = barList({
-    label: 'Lo que dejó cada uno (sin IVA, menos su costo)',
-    data: profits.map((seller) => ({ label: seller.name, value: seller.profitCents ?? 0 })),
+    label: 'Lo que dejó cada uno (con IVA, menos su costo con IVA)',
+    data: profits.map((seller) => ({ label: seller.name, value: seller.profitWithVatCents ?? 0 })),
     format: wholePesosLabel,
     color: CHART_COLORS.positive,
     emptyText: 'Ninguno de estos productos tiene costo capturado',
   });
   const costs = barList({
-    label: 'Lo que más costó la mercancía vendida',
-    data: statement.detail.costByProduct.map((line) => ({ label: line.name, value: line.costCents })),
+    label: 'Lo que más costó la mercancía vendida (con IVA)',
+    data: statement.detail.costByProduct.map((line) => ({ label: line.name, value: line.costWithVatCents })),
     format: wholePesosLabel,
     color: CHART_COLORS.series[3],
     emptyText: 'No salió mercancía con costo en el periodo',
@@ -314,9 +314,14 @@ function cashSection(summary: DashboardSummary, extras: ReportExtras): string {
 function stockTable(caption: string, list: { readonly total: number; readonly items: readonly StockLine[] }): string {
   const rows = list.items
     .slice(0, LIST_ROWS)
-    .map((line) => [line.name, quantityText(line.stockMilli, line.unit), line.valueCents === null ? 'sin costo' : pesosLabel(line.valueCents)]);
+    .map((line) => [
+      line.name,
+      quantityText(line.stockMilli, line.unit),
+      line.valueWithVatCents === null ? 'sin costo' : pesosLabel(line.valueWithVatCents),
+      line.valueCents === null ? 'sin costo' : pesosLabel(line.valueCents),
+    ]);
   const more = list.total > rows.length ? ` · se muestran ${String(rows.length)} de ${String(list.total)}` : '';
-  return table(`${caption} (${String(list.total)})${more}`, ['Producto', 'Existencia', 'Valor a costo'], rows);
+  return table(`${caption} (${String(list.total)})${more}`, ['Producto', 'Existencia', 'Valor a costo (con IVA)', 'Sin IVA'], rows);
 }
 
 function inventorySection(summary: DashboardSummary): string {
@@ -336,8 +341,9 @@ function inventorySection(summary: DashboardSummary): string {
     color: CHART_COLORS.series[1],
     emptyText: 'Todo en orden: ningún producto en estas listas',
   });
-  return `<section><h2>Inventario</h2><p class="lead">La mercancía que tienes hoy, valuada a su costo sin IVA, y la que pide atención.</p>${tiles([
-    { name: 'Valor del inventario a costo', value: pesosLabel(inventory.valueCents) },
+  return `<section><h2>Inventario</h2><p class="lead">La mercancía que tienes hoy, valuada a su costo con IVA, y la que pide atención.</p>${tiles([
+    { name: 'Valor del inventario a costo (con IVA)', value: pesosLabel(inventory.valueWithVatCents) },
+    { name: 'Sin IVA', value: pesosLabel(inventory.valueCents) },
     { name: 'Con existencia y sin costo', value: String(inventory.stockedWithoutCost) },
     { name: 'Agotados o en negativo', value: String(inventory.outOfStock.total) },
   ])}${figure('Productos que piden atención', chart)}${reading(inventoryReading(summary))}${stockTable('Sin movimiento en el periodo', inventory.notSelling)}${stockTable(

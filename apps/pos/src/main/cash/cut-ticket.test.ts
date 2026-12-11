@@ -89,7 +89,7 @@ const REPORT: CutReport = {
   },
   credit: { soldCents: 11_600, collectedCents: 5000 },
   layaways: { paidCents: 7000, refundedCents: 1000 },
-  profit: { costOfGoodsCents: 30_000, grossProfitCents: 34_345, marginBp: 5338, productsWithoutCost: 1 },
+  profit: { costOfGoodsCents: 30_000, costOfGoodsWithVatCents: 34_800, grossProfitCents: 34_345, grossProfitWithVatCents: 39_840, marginBp: 5338, productsWithoutCost: 1 },
   topProducts: [
     { name: 'Martillo de uña 16 oz mango de fibra', quantityMilli: 7000, unit: 'piece', amountCents: 79_240 },
     { name: 'Cable calibre 12', quantityMilli: 2500, unit: 'meter', amountCents: 5800 },
@@ -157,7 +157,7 @@ describe('composeCutTicket', () => {
   it('keeps cost and profit off the full ticket of a cashier the owner did not allow', () => {
     const full = lines(REPORT, PAPER_80, cutTicketView(DEFAULT_CUT_TICKET_SETTINGS, false)).join('\n');
     expect(full).toContain('MÁS VENDIDOS');
-    expect(full).not.toContain('Costo de lo vendido');
+    expect(full).not.toContain('Costo vendido');
     expect(full).not.toContain('Utilidad bruta');
   });
 
