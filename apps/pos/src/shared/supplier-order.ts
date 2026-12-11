@@ -390,6 +390,11 @@ export type ExportOrderResult =
 export interface OrderMoreRequest {
   readonly productId: string;
   readonly supplierId: string;
+  /**
+   * How much to order, in thousandths of the unit (E1-70). Without it the suggestion is used and a product already on the
+   * draft is left alone; with it, a product already on the draft takes this quantity instead.
+   */
+  readonly quantityMilli?: number;
   readonly ownerPin?: string;
 }
 
@@ -500,6 +505,8 @@ export interface PurchasingApi {
   orderMore(request: OrderMoreRequest): Promise<OrderMoreResult>;
   /** Lists every product at or below its reorder point, grouped by the supplier that would bring it (F2-12). */
   reorderReport(): Promise<ReorderReport>;
+  /** The stock and the reorder levels of one product, for the product panel (E1-70), or null if it does not exist. */
+  reorderLevelOf(productId: string): Promise<OrderCandidate | null>;
   /** Turns groups of the reorder report into drafts: a new one per supplier, or its newest draft (F2-12). */
   createSuggestedOrders(request: CreateSuggestedOrdersRequest): Promise<CreateSuggestedOrdersResult>;
   /** What arrived of a sent order and its receipts (F2-13). */
@@ -553,6 +560,7 @@ export const PURCHASING_CHANNELS = {
   revealFile: 'purchasing:reveal-file',
   orderMore: 'purchasing:order-more',
   reorderReport: 'purchasing:reorder-report',
+  reorderLevelOf: 'purchasing:reorder-level-of',
   createSuggestedOrders: 'purchasing:create-suggested-orders',
   receivingSheet: 'purchasing:receiving-sheet',
   recordReceipt: 'purchasing:record-receipt',

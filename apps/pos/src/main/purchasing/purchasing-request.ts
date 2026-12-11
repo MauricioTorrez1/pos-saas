@@ -19,6 +19,7 @@ import {
 import type { ReceiptLineRequest, RecordReceiptRequest } from '../../shared/purchase-receipt';
 import type { ChooseProductsRequest, CloseCountRequest, SaveCountRequest, SetReorderLevelsRequest } from '../../shared/cycle-count';
 import type { PaySupplierRequest } from '../../shared/supplier-payable';
+import type { AnswerReviewRequest, SaveReviewScheduleRequest } from '../../shared/order-review';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
 
@@ -300,6 +301,7 @@ export function parseOrderMoreRequest(value: unknown): OrderMoreRequest {
   return {
     productId: parseProductId(request.productId),
     supplierId: parseUuid(request.supplierId, 'a supplier'),
+    ...(request.quantityMilli === undefined ? {} : { quantityMilli: requireInteger(request.quantityMilli, 'the quantity') }),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
 }
@@ -463,4 +465,55 @@ export function parseSetReorderLevelsRequest(value: unknown): SetReorderLevelsRe
     }),
     ...(ownerPin === undefined ? {} : { ownerPin }),
   };
+}
+
+/**
+ * Checks an answer of the order-day review that came over the bridge (E1-70).
+ *
+ * @param value what the screen sent
+ * @returns the answer
+ * @throws TypeError if something is missing or has the wrong type
+ */
+export function parseAnswerReviewRequest(value: unknown): AnswerReviewRequest {
+  const request = asRecord(value, 'an answer of the order-day review');
+  const decision = request.decision;
+  if (decision !== 'order' && decision !== 'skip') {
+    throw new TypeError('Expected the answer to be order or skip');
+  }
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return {
+    day: parseReviewDay(request.day),
+    productId: parseProductId(request.productId),
+    decision,
+    supplierId: request.supplierId === null || request.supplierId === undefined ? null : parseUuid(request.supplierId, 'a supplier'),
+    quantityMilli: nullableInteger(request.quantityMilli ?? null, 'the quantity'),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
+}
+
+/**
+ * Checks a day of the order-day review.
+ *
+ * @param value what the screen sent
+ * @returns the day as `YYYY-MM-DD`
+ * @throws TypeError if it is not a day
+ */
+export function parseReviewDay(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new TypeError('Expected a day as YYYY-MM-DD');
+  }
+  return value;
+}
+
+/**
+ * Checks a new schedule of the order-day review. Its parts are checked by the service, which knows the suppliers.
+ *
+ * @param value what the screen sent
+ * @returns the request
+ * @throws TypeError if the request is not an object
+ */
+export function parseSaveReviewScheduleRequest(value: unknown): SaveReviewScheduleRequest {
+  const request = asRecord(value, 'a schedule of the order-day review');
+  const ownerPin = parseOwnerPin(request.ownerPin);
+  return { schedule: request.schedule as SaveReviewScheduleRequest['schedule'], ...(ownerPin === undefined ? {} : { ownerPin }) };
 }
