@@ -56,7 +56,7 @@ class LoyaltyLedgerTest extends SecuredApiTest {
         ObjectNode earn = earn(customer, Uuid7.next(), Uuid7.next(), 10);
 
         assertThat(push(store, earn)).containsExactly("accepted");
-        assertThat(push(store, earn)).containsExactly("accepted");
+        assertThat(push(store, earn)).containsExactly("duplicate");
 
         assertThat(balance(store, customer)).isEqualTo(10);
         String feed = admin.queryForObject("SELECT payload::text FROM sync_change WHERE tenant_id = ? AND entity_type = 'loyalty_entry'",
