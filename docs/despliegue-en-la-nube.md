@@ -171,14 +171,26 @@ Los respaldos se cifran con una llave pública que vive en el repositorio. Solo 
 
 > Analogía: la llave pública es un buzón con ranura: cualquiera puede meter cartas, nadie puede sacarlas. La privada es la única llave del buzón.
 
-1. Instala `age` (`winget install FiloSottile.age`) y crea el par:
+1. Instala `age` (`winget install FiloSottile.age`), cierra y abre PowerShell, y crea el par en tu carpeta de usuario (`C:\Users\<tú>`), fuera del repositorio:
 
 ```powershell
-age-keygen -o pos-backup.key
+Set-Location $HOME; age-keygen -o pos-backup.key
 ```
 
-2. Guarda `pos-backup.key` en tu gestor de contraseñas **y** en una USB que se quede en la tienda. Sin ella ningún respaldo se puede restaurar.
-3. Copia la línea `Public key: age1...` (solo la parte `age1...`) al final de `infra/backup/age-recipients.txt`, haz commit y PR. Borra `pos-backup.key` de la carpeta del repositorio.
+   Desde age 1.3 la llave es **post-cuántica** (resiste computadoras cuánticas futuras): la pública empieza con `age1pq1` y mide casi 2,000 caracteres. Es normal. La imagen de respaldos usa age 1.4, que la entiende; el `age` de Debian (1.2) no.
+
+2. Copia la línea `Public key: age1pq1...` (solo la parte `age1...`, en una sola línea) al final de `infra/backup/age-recipients.txt`, haz commit y PR.
+3. Comprueba el par antes de guardarlo: cifra con la pública del repositorio y abre con tu privada. Debe imprimir `prueba`:
+
+```powershell
+"prueba" | age -a -R infra\backup\age-recipients.txt | age -d -i $HOME\pos-backup.key
+```
+
+4. Guarda `pos-backup.key` en tu gestor de contraseñas **y** en una USB que se quede en la tienda. Sin ella ningún respaldo se puede restaurar. Después bórrala de la PC:
+
+```powershell
+Remove-Item $HOME\pos-backup.key
+```
 
 ## 11. Token de R2 para el respaldo
 En Cloudflare > R2 > **Manage API tokens** > Create API token: permiso **Object Read & Write**, aplicado **solo** al bucket `pos-saas-backups`. Copia el *Access Key ID* y el *Secret Access Key*; van como secretos de GitHub en el paso 12.
@@ -223,8 +235,7 @@ Mientras falte algo de esto, los workflows **Deploy**, **Backups** y **Uptime** 
 ## 13. Simulacro de restauración (cada trimestre)
 Un respaldo que nunca se restauró no es un respaldo. CI ya prueba cada día la ida y vuelta con datos de prueba (job *Backup restore test*); el simulacro prueba **tu** llave con **tu** respaldo real, en tu PC y nunca contra producción.
 
-1. Descarga el respaldo más reciente de R2 (Dashboard > R2 > `pos-saas-backups` > `daily/`) a una carpeta fuera del repositorio, por ejemplo `C:
-espaldos`.
+1. Descarga el respaldo más reciente de R2 (Dashboard > R2 > `pos-saas-backups` > `daily/`) a una carpeta fuera del repositorio, por ejemplo `C:\respaldos`.
 2. Copia ahí también `pos-backup.key`.
 3. Levanta un PostgreSQL 17 desechable y restaura con la imagen de herramientas:
 
@@ -237,8 +248,7 @@ docker network create drill; docker run -d --name drill-db --network drill -e PO
 ```
 
 ```powershell
-docker run --rm --network drill -v C:
-espaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
+docker run --rm --network drill -v C:\respaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
 ```
 
 4. Debe imprimir algo como `tables: 32, policies: 30, migrations: 16`. Revisa a mano que estén tus productos y las ventas de ayer:
