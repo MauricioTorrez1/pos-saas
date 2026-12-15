@@ -4,7 +4,7 @@ Daily encrypted backups of the Supabase database to Cloudflare R2, and the scrip
 
 | File | Purpose |
 | --- | --- |
-| `Dockerfile` | Tools image: PostgreSQL 17 client tools plus `age`. Production and the test use the same one |
+| `Dockerfile` | Tools image: PostgreSQL 17 client tools plus `age` 1.4 from its official release, pinned by checksum (Debian's 1.2 cannot encrypt to post-quantum `age1pq1` keys). Production and the test use the same one |
 | `create-backup.sh` | `pg_dump` of the `public` schema, checked with `pg_restore --list`, then encrypted with `age` |
 | `upload-backup.sh` | Uploads to `daily/` (and `monthly/` on the 1st) and checks the stored size |
 | `restore-backup.sh` | Decrypts and restores into an empty database in one transaction |

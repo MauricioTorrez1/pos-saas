@@ -44,3 +44,6 @@ Con la infraestructura de F0-24 falta lo que la ficha pide: que un merge a `main
 - La ficha pedía Caddy y un dominio: Cloud Run ya da HTTPS en `*.run.app`, así que Caddy no hace falta. El panel en la nube espera a que Keycloak tenga casa en producción (ADR 0081).
 - Los workflows programados de GitHub se desactivan tras 60 días sin actividad en el repositorio; con commits frecuentes no pasa, pero si el proyecto se queda quieto hay que reactivarlos.
 - Cada job gasta minutos de Actions, que son gratis en un repositorio público.
+
+## Actualización 2026-12-14: age 1.4 y llave post-cuántica
+`age-keygen` crea por defecto, desde la versión 1.3, una llave híbrida post-cuántica (`age1pq1...`, ML-KEM + X25519). La llave del dueño es de ese tipo. Protege los respaldos contra quien los guarde hoy para abrirlos con una computadora cuántica futura. El `age` de Debian trixie (1.2.1) no puede cifrar para ella, así que `infra/backup/Dockerfile` instala age 1.4.0 desde su release oficial, verificado con su SHA-256. La decisión (opción 1, `age` con la llave pública en el repositorio) no cambia; solo cambia de dónde sale la herramienta. Para subir de versión hay que cambiar `AGE_VERSION` y las dos sumas en el mismo commit.
