@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-10 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-14 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -32,9 +32,36 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 - ✅ **F0-21 · Pantallas de catálogo** (6 h) _(En revisión)_: el dueño crea, busca, edita e importa productos.
 - ✅ **F0-22 · Etiquetas en PDF** (3 h) _(En revisión)_: el dueño imprime etiquetas desde cualquier impresora.
 - ✅ **F0-23 · Contratos y casos compartidos** (4 h): `packages/contracts` contiene esquemas y casos de cálculo en JSON.
-- ✅ **F0-24 · Servidor con Terraform** (5 h) _(En revisión)_: existe un servidor reproducible dentro del presupuesto decidido.
-- ✅ **F0-25 · Despliegue automático y respaldos** (5 h) _(En revisión)_: un merge a `main` despliega en staging, con HTTPS y respaldo diario.
+- ✅ **F0-24 · Servidor con Terraform** (5 h) _(En producción desde el 2026-12-14)_: existe un servidor reproducible dentro del presupuesto decidido.
+- ✅ **F0-25 · Despliegue automático y respaldos** (5 h) _(En producción desde el 2026-12-14)_: un merge a `main` que toque el núcleo despliega en producción después de tu aprobación, con HTTPS y respaldo diario cifrado.
 - ✅ **F0-26 · El rol en `GET /me`** (1 h) _(En revisión)_: el panel decide por el rol que guarda el núcleo, no por roles del realm que nadie mantiene.
+
+## Producción y despliegue
+
+Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`, pasos 1 a 12), a $0 al mes:
+
+- ✅ **Núcleo** en Cloud Run (`pos-core`, `us-east1`): `/actuator/health` responde `UP`; sin sesión responde 401, como debe.
+- ✅ **Base de datos** en Supabase Free: 29 migraciones (v29), RLS activo y `pos_app` con su contraseña.
+- ✅ **Despliegue automático** (`Deploy`): con tu aprobación en el entorno `production`; el primero salió verde con `e9e0b00`.
+- ✅ **Respaldo diario** (`Backups`, 03:17): `pg_dump` cifrado con tu llave post-cuántica y subido a R2; el primero es `daily/pos-saas-2026-12-14T210828-0600.dump.age`.
+- ✅ **Monitoreo** (`Uptime`, cada hora) y **alerta de presupuesto** en la cuenta de facturación.
+
+Pendiente de operación (tú, sin código):
+
+- ⚠️ **Simulacro de restauración** (paso 13): con tu llave de la USB y el respaldo real, en tu PC. Programado para el 2026-12-15; después, cada trimestre.
+- ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
+- ⚠️ **Caja 0.2.35 en la tienda**: abrirla una sola vez (ADR 0108) y recorrer la lista de pruebas de `progreso.md`.
+- ⚠️ **Revisión con el contador** de la factura global (E1-32) y los motivos de cancelación (E1-33).
+
+Falta para que la nube sirva a la tienda (por planear como tareas):
+
+- ⚠️ **Conectar la caja con el núcleo:** hoy la caja vende sola; solo sincroniza si arranca con `POS_SYNC_URL` y `POS_DEVICE_TOKEN`. Faltan el negocio, la sucursal y la caja en la base de producción, enrolar el dispositivo (ADR 0054) y una forma sencilla de configurarlo en la PC de la tienda. Sin esto la nube no tiene datos reales y la Fase 5 no tiene qué analizar.
+- ⚠️ **Keycloak en producción** (ADR 0081): sin él nadie inicia sesión en el núcleo, así que el panel, el catálogo web y la facturación desde el panel (E1-30 a E1-33) solo corren en local.
+- ⚠️ **Panel y portal de autofactura en la nube** (F0-20, F2-01): las apps web de Next.js todavía no se despliegan.
+- ⚠️ **Facturapi con llaves reales** por negocio, después de la revisión del contador.
+- ⚠️ **Dominio propio** (opcional, ADR 0081): Cloud Run ya da HTTPS en `*.run.app`; hace falta para el portal de autofactura y la venta en línea (F3).
+- ⚠️ **30 alertas de Dependabot** en `main` (1 crítica, 26 altas, 3 moderadas) por revisar.
+- ⚠️ **Prueba inestable del panel** (`login · a token the core rejects offers to sign in again`): falla al azar en CI y obliga a repetir el job.
 
 ## Entrega 1 · Reemplazar a Eleventa
 
