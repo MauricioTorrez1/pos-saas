@@ -213,10 +213,10 @@ En Cloudflare > R2 > **Manage API tokens** > Create API token: permiso **Object 
 | `R2_BUCKET` | `output backup_bucket` |
 | `CORE_URL` | `output core_url` |
 
-3. **Secretos del repositorio.** El de la base se pasa directo de Terraform a GitHub, sin que lo veas:
+3. **Secretos del repositorio.** El de la base se pasa directo de Terraform a GitHub, sin que lo veas. Usa `--body` y no `| gh secret set`: en PowerShell 5.1 la tubería agrega un salto de línea invisible al final de la contraseña:
 
 ```powershell
-terraform -chdir=infra/terraform output -raw migrator_db_password | gh secret set SUPABASE_DB_PASSWORD
+gh secret set SUPABASE_DB_PASSWORD --body (terraform -chdir=infra/terraform output -raw migrator_db_password)
 ```
 
 ```powershell
