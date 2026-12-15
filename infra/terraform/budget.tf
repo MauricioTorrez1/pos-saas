@@ -10,10 +10,11 @@ resource "google_billing_budget" "zero_spend" {
     projects = ["projects/${data.google_project.current.number}"]
   }
 
+  # No currency: the amount is in the currency of the billing account (MXN for a Mexican account). Naming one that
+  # differs from the account's makes Google reject the budget.
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.budget_alert_amount_usd)
+      units = tostring(var.budget_alert_amount)
     }
   }
 
@@ -24,6 +25,9 @@ resource "google_billing_budget" "zero_spend" {
   threshold_rules {
     threshold_percent = 1.0
   }
+
+  # The Billing Budgets API must be on in this project, which bills its quota (providers.tf).
+  depends_on = [google_project_service.required]
 }
 
 data "google_project" "current" {

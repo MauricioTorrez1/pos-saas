@@ -63,6 +63,17 @@ dbt_packages/
 *.tfvars
 !*.tfvars.example
 crash.log
+crash.*.log
+# A saved plan holds every value of the state it compares against, database passwords included (ADR 0081)
+tfplan
+*.tfplan
+*.tfplan.json
+# Overrides and the local backend point at one person's resources
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+infra/terraform/backend.tf
 
 # Logs
 logs/

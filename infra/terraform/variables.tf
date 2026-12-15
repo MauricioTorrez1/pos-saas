@@ -115,8 +115,8 @@ variable "billing_account_id" {
   default     = ""
 }
 
-variable "budget_alert_amount_usd" {
-  description = "Monthly amount, in whole US dollars, that triggers the budget e-mails. The plan is to spend 0."
+variable "budget_alert_amount" {
+  description = "Monthly amount, in whole units of the billing account's currency, that triggers the budget e-mails. The plan is to spend 0."
   type        = number
   default     = 1
 }
