@@ -46,7 +46,7 @@ gcloud billing projects link TU-PROYECTO-ID --billing-account=XXXXXX-XXXXXX-XXXX
 1. Crea la cuenta en https://supabase.com (puedes entrar con GitHub). El plan **Free** no pide tarjeta.
 2. Crea una **organización** en plan Free. No crees el proyecto a mano: lo crea Terraform.
 3. Anota el **slug** de la organización: Dashboard > Organization settings > General.
-4. Crea un **token personal**: Account > Access Tokens > Generate new token, con nombre `terraform`. Cópialo una sola vez a tu gestor de contraseñas.
+4. Crea un **token personal**: Account > Access Tokens > Generate new token > enlace **Create legacy token**, con nombre `terraform`. Cópialo una sola vez a tu gestor de contraseñas.
 
 ## 3. Cuenta de Cloudflare y R2
 1. Crea la cuenta en https://dash.cloudflare.com.
@@ -69,7 +69,7 @@ $env:CLOUDFLARE_API_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host -
 
 Estas dos líneas funcionan en Windows PowerShell 5.1 y en PowerShell 7: piden el token sin mostrarlo y no lo guardan en el historial. Las variables viven solo en esa ventana; al cerrarla, desaparecen.
 
-- **Token de Supabase:** tipo *Organization* (no *Project*, porque Terraform crea el proyecto), solo tu organización, con permiso de administrar proyectos, y expiración de 90 días si la pantalla lo ofrece. Supabase lo marca como *High risk*: es normal para este uso.
+- **Token de Supabase:** *Generate new token* → en *Resource access* usa el enlace **Create legacy token**. Los tokens con alcance (*Project* u *Organization*) responden 403 al crear el proyecto. Ponle expiración de 90 días si la pantalla lo ofrece y borra los tokens que ya no uses.
 - **Token de Cloudflare:** *Custom token* → *Start with an Account policy* → tu cuenta → *Workers R2 Storage: Edit* (Edit ya incluye leer), 90 días y sin filtro de IP, porque la IP de tu casa cambia.
 
 Google no necesita variable: usa la sesión de `gcloud auth application-default login`.
