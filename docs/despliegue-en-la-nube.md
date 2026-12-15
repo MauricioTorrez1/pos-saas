@@ -7,7 +7,9 @@ Esta guía pone el núcleo en internet con costo de $0 (ADR 0081): **Cloud Run**
 Todos los comandos son de PowerShell y se corren desde la raíz del repositorio, salvo que se diga otra cosa.
 
 ## 0. Herramientas en tu PC
-1. **Google Cloud CLI** (`gcloud`): instálalo desde https://cloud.google.com/sdk/docs/install.
+> Corre **toda** la guía en PowerShell normal, **sin** «Ejecutar como administrador». `winget` se niega a instalar desde una ventana de administrador un programa que se instala por usuario, y ningún paso necesita permisos de administrador.
+
+1. **Google Cloud CLI** (`gcloud`): instálalo desde https://cloud.google.com/sdk/docs/install. Al final del instalador deja marcado solo «Create Start Menu shortcut»: no corras `gcloud init`, porque te hace elegir o crear un proyecto y esta guía lo hace en orden.
 2. **Terraform 1.14**: `winget install Hashicorp.Terraform`, o usa la imagen de Docker `hashicorp/terraform:1.14.9` como en CI.
 3. **Docker Desktop**, que ya usas para Compose.
 4. **GitHub CLI** (`gh`), que ya usas.
@@ -58,12 +60,17 @@ El token de R2 que usará el respaldo diario (llave de acceso S3) se crea en la 
 En cada ventana de PowerShell donde corras Terraform:
 
 ```powershell
-$env:SUPABASE_ACCESS_TOKEN = Read-Host -MaskInput "Token de Supabase"
+$env:SUPABASE_ACCESS_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host -AsSecureString "Token de Supabase")).Password
 ```
 
 ```powershell
-$env:CLOUDFLARE_API_TOKEN = Read-Host -MaskInput "Token de Cloudflare"
+$env:CLOUDFLARE_API_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host -AsSecureString "Token de Cloudflare")).Password
 ```
+
+Estas dos líneas funcionan en Windows PowerShell 5.1 y en PowerShell 7: piden el token sin mostrarlo y no lo guardan en el historial. Las variables viven solo en esa ventana; al cerrarla, desaparecen.
+
+- **Token de Supabase:** tipo *Organization* (no *Project*, porque Terraform crea el proyecto), solo tu organización, con permiso de administrar proyectos, y expiración de 90 días si la pantalla lo ofrece. Supabase lo marca como *High risk*: es normal para este uso.
+- **Token de Cloudflare:** *Custom token* → *Start with an Account policy* → tu cuenta → *Workers R2 Storage: Edit* (Edit ya incluye leer), 90 días y sin filtro de IP, porque la IP de tu casa cambia.
 
 Google no necesita variable: usa la sesión de `gcloud auth application-default login`.
 
@@ -78,7 +85,7 @@ gcloud storage buckets create gs://TU-PROYECTO-ID-tfstate --location=us-east1 --
 gcloud storage buckets update gs://TU-PROYECTO-ID-tfstate --versioning
 ```
 
-Después copia `infra/terraform/backend.tf.example` a `infra/terraform/backend.tf` y cambia el nombre del bucket. Si prefieres empezar con estado local, omite este paso: el archivo `terraform.tfstate` queda en `infra/terraform/`, ignorado por Git, y debes respaldarlo tú.
+Después copia `infra/terraform/backend.tf.example` a `infra/terraform/backend.tf` y cambia el nombre del bucket. Git ignora `backend.tf`, porque apunta a tus recursos. El bucket no es público (`--public-access-prevention`), Google lo cifra y guarda versiones, así que un `apply` equivocado se puede deshacer recuperando la versión anterior del estado. Si prefieres empezar con estado local, omite este paso: el archivo `terraform.tfstate` queda en `infra/terraform/`, ignorado por Git, y debes respaldarlo tú.
 
 ## 6. Aplicar Terraform
 1. Copia `infra/terraform/terraform.tfvars.example` a `infra/terraform/terraform.tfvars` y llena el ID del proyecto, el slug de Supabase, el Account ID de Cloudflare y, si quieres la alerta, la cuenta de facturación.
@@ -97,6 +104,14 @@ terraform -chdir=infra/terraform plan -out=tfplan
 ```powershell
 terraform -chdir=infra/terraform apply tfplan
 ```
+
+Al terminar, borra el plan. Un plan guardado lleva todos los valores del *state* contra el que se comparó, incluidas las contraseñas de la base en los `plan` siguientes. Git ya lo ignora (`tfplan`, `*.tfplan`), pero no debe quedarse en disco:
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+Para revisar cambios más adelante sin guardar nada, usa `terraform -chdir=infra/terraform plan` sin `-out`.
 
 Crear el proyecto de Supabase tarda unos minutos. Si el `apply` falla al leer el pooler (`supabase_pooler`), copia el host de Supabase > proyecto > **Connect** > **Session pooler** (algo como `aws-0-us-east-1.pooler.supabase.com`) a `supabase_pooler_host` en `terraform.tfvars` y repite `plan` y `apply`.
 
@@ -208,7 +223,8 @@ Mientras falte algo de esto, los workflows **Deploy**, **Backups** y **Uptime** 
 ## 13. Simulacro de restauración (cada trimestre)
 Un respaldo que nunca se restauró no es un respaldo. CI ya prueba cada día la ida y vuelta con datos de prueba (job *Backup restore test*); el simulacro prueba **tu** llave con **tu** respaldo real, en tu PC y nunca contra producción.
 
-1. Descarga el respaldo más reciente de R2 (Dashboard > R2 > `pos-saas-backups` > `daily/`) a una carpeta fuera del repositorio, por ejemplo `C:espaldos`.
+1. Descarga el respaldo más reciente de R2 (Dashboard > R2 > `pos-saas-backups` > `daily/`) a una carpeta fuera del repositorio, por ejemplo `C:
+espaldos`.
 2. Copia ahí también `pos-backup.key`.
 3. Levanta un PostgreSQL 17 desechable y restaura con la imagen de herramientas:
 
@@ -221,7 +237,8 @@ docker network create drill; docker run -d --name drill-db --network drill -e PO
 ```
 
 ```powershell
-docker run --rm --network drill -v C:espaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
+docker run --rm --network drill -v C:
+espaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
 ```
 
 4. Debe imprimir algo como `tables: 32, policies: 30, migrations: 16`. Revisa a mano que estén tus productos y las ventas de ayer:
