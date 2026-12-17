@@ -12,6 +12,7 @@ import type { MissingItemsApi } from '../shared/missing-items';
 import type { QuotesApi } from '../shared/quotes';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
+import type { ReceivingApi } from '../shared/fast-receiving';
 import { shouldOfferReview, type OrderReviewApi, type OrderReviewStatus } from '../shared/order-review';
 import { LinkReviewOffer } from './purchasing/LinkReviewOffer';
 import { OrderReviewDialog } from './purchasing/OrderReviewDialog';
@@ -40,6 +41,7 @@ import { LayawaysDialog } from './layaways/LayawaysDialog';
 import { ReceivablesDialog } from './layaways/ReceivablesDialog';
 import { ClubDialog } from './club/ClubDialog';
 import type { ClubApi } from '../shared/club';
+import { ReceivingDialog } from './purchasing/ReceivingDialog';
 import { SupplierOrderDialog } from './purchasing/SupplierOrderDialog';
 import { SaleScreen } from './sale/SaleScreen';
 import { SalesHistoryDialog } from './tools/SalesHistoryDialog';
@@ -117,6 +119,8 @@ interface AppProps {
   readonly dashboardApi?: DashboardApi;
   /** Orders to suppliers (E1-44). Without it, the register offers no purchase order. */
   readonly purchasingApi?: PurchasingApi;
+  /** The fast receiving panel (E1-77). Without it, the register offers no «Recibir mercancía». */
+  readonly receivingApi?: ReceivingApi;
   /** The order-day review (E1-70). Without it, the register never offers the review. */
   readonly orderReviewApi?: OrderReviewApi;
   /** Bridge for the price lists of the suppliers, only for the owner. */
@@ -151,6 +155,7 @@ interface AppProps {
  * @param props.productApi bridge for adding products, when the register offers it
  * @param props.dashboardApi bridge for the summary of the business, when the register offers it
  * @param props.purchasingApi bridge for the orders to suppliers, when the register offers it
+ * @param props.receivingApi bridge for the fast receiving panel, when the register offers it
  * @param props.orderReviewApi bridge for the order-day review, when the register offers it
  * @param props.toolsApi bridge for the settings and the list of sales, when the register offers them
  * @param props.exitApi bridge for closing the register with the cash open
@@ -163,7 +168,7 @@ interface AppProps {
  * @param props.clubApi bridge for the tradesmen club
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -253,6 +258,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(productApi === undefined ? {} : { productApi })}
       {...(dashboardApi === undefined ? {} : { dashboardApi })}
       {...(purchasingApi === undefined ? {} : { purchasingApi })}
+      {...(receivingApi === undefined ? {} : { receivingApi })}
       {...(orderReviewApi === undefined ? {} : { orderReviewApi })}
       {...(catalogApi === undefined ? {} : { catalogApi })}
       {...(missingApi === undefined ? {} : { missingApi })}
@@ -283,6 +289,7 @@ interface RegisterScreenProps {
   readonly productApi?: ProductAdminApi;
   readonly dashboardApi?: DashboardApi;
   readonly purchasingApi?: PurchasingApi;
+  readonly receivingApi?: ReceivingApi;
   readonly orderReviewApi?: OrderReviewApi;
   /** Bridge for the price lists of the suppliers, only for the owner. */
   readonly catalogApi?: SupplierCatalogApi;
@@ -309,7 +316,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -320,6 +327,8 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [isViewingDashboard, setIsViewingDashboard] = useState(false);
   // Where the orders to suppliers were opened from, so closing them goes back there.
   const [ordering, setOrdering] = useState<'sale' | 'admin' | null>(null);
+  const [isReceiving, setIsReceiving] = useState(false);
+  const canReceive = receivingApi !== undefined && purchasingApi !== undefined;
   const [keymap, setKeymap] = useState<Keymap>(DEFAULT_KEYMAP);
   const [isEditingSettings, setIsEditingSettings] = useState(false);
   const [isViewingSales, setIsViewingSales] = useState(false);
@@ -403,6 +412,8 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     },
     [review],
   );
+  const openReceiving = useCallback(() => setIsReceiving(canReceive), [canReceive]);
+  const closeReceiving = useCallback(() => setIsReceiving(false), []);
   const openOrdersFromAdmin = useCallback(() => {
     setIsAdministering(false);
     setOrdering('admin');
@@ -488,6 +499,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       missingItems: missingApi !== undefined,
       missingCosts: missingCostsApi !== undefined,
       supplierOrder: purchasingApi !== undefined,
+      receiveGoods: canReceive,
       cash: true,
       admin: isOwner,
       dashboard: dashboardApi !== undefined,
@@ -496,7 +508,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       signOut: true,
     };
     return buildMenuSlots((action) => offered[action] === true);
-  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, dashboardApi, isOwner]);
+  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, canReceive, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
@@ -513,6 +525,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     missingItems: () => openMissing(''),
     missingCosts: openMissingCosts,
     supplierOrder: openOrders,
+    receiveGoods: openReceiving,
     cash: openCash,
     admin: openAdmin,
     dashboard: openDashboard,
@@ -600,6 +613,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         onOpenAdmin={openAdmin}
         {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboard })}
         {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrders, purchasingApi })}
+        {...(canReceive ? { onOpenReceiving: openReceiving } : {})}
         {...(catalogApi === undefined ? {} : { catalogApi })}
         {...(missingApi === undefined ? {} : { onOpenMissingItems: openMissing })}
         {...(missingCostsApi === undefined ? {} : { onOpenMissingCosts: openMissingCosts })}
@@ -650,6 +664,16 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
           {...(orderToOpen === undefined ? {} : { initialOrderId: orderToOpen })}
           isOwner={isOwner}
           onClose={closeOrders}
+        />
+      )}
+      {isReceiving && !hasPendingSales && receivingApi !== undefined && purchasingApi !== undefined && (
+        <ReceivingDialog
+          api={receivingApi}
+          listSuppliers={() => purchasingApi.listSuppliers(false)}
+          isOwner={isOwner}
+          posApi={posApi}
+          {...(productApi === undefined ? {} : { productApi })}
+          onClose={closeReceiving}
         />
       )}
       {review.isOpen && !hasPendingSales && orderReviewApi !== undefined && purchasingApi !== undefined && (

@@ -1932,4 +1932,26 @@ export const MIGRATIONS: readonly Migration[] = [
       LEFT JOIN cash_cut_revision r ON r.rowid = (SELECT max(x.rowid) FROM cash_cut_revision x WHERE x.cut_id = c.id);
     `,
   },
+  {
+    version: 42,
+    name: 'create_receiving_drafts',
+    // Fast receiving (E1-77, ADR 0111). A draft is the work in progress of the receiving panel: what was scanned so far, at
+    // what cost, and how far finishing it got. It is not a record of the business: it is deleted when it is finished or
+    // discarded, and it never travels to the core. What stays is the receipt of F2-13. Only a new table: no row changes.
+    sql: `
+      CREATE TABLE receiving_draft (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        supplier_id TEXT NOT NULL REFERENCES supplier (id),
+        order_id TEXT REFERENCES purchase_order (id),
+        content TEXT NOT NULL CHECK (json_valid(content)),
+        progress TEXT NOT NULL CHECK (json_valid(progress)),
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX receiving_draft_by_tenant ON receiving_draft (tenant_id, updated_at);
+    `,
+  },
 ];

@@ -74,6 +74,8 @@ import { registerCustomerHandlers } from './customers/customers-ipc';
 import type { ClubBook } from './club/club-book';
 import { registerClubHandlers } from './club/club-ipc';
 import { registerAccountHandlers, type AccountServices } from './layaways/accounts-ipc';
+import { registerFastReceivingHandlers } from './purchasing/fast-receiving-ipc';
+import type { FastReceivingService } from './purchasing/fast-receiving-service';
 import { registerPurchasingHandlers, type PurchasingServices } from './purchasing/purchasing-ipc';
 import { registerSupplierCatalogHandlers, type SupplierCatalogServices } from './purchasing/supplier-catalog-ipc';
 import { registerToolsHandlers, type ToolsServices } from './tools/tools-ipc';
@@ -105,6 +107,8 @@ export interface IpcServices {
   readonly salePayments: SalePayments;
   /** The suppliers and the purchase orders (E1-44). */
   readonly purchasing: PurchasingServices;
+  /** The fast receiving panel (E1-77); absent in tests that do not use it. */
+  readonly receiving?: FastReceivingService;
   /** The keys, the ticket, the printer and the list of sales. */
   readonly tools: ToolsServices;
   /** The log of what customers ask for and the store does not carry (E1-49). */
@@ -155,7 +159,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -278,6 +282,9 @@ export function registerIpcHandlers(
   answerSignedIn(IPC_CHANNELS.confirmPendingSale, (request): CheckoutSaleResult => salePayments.confirm(parsePaymentRequest(request)));
   answerSignedIn(IPC_CHANNELS.cancelPendingSale, (saleId): void => pendingSales.cancel(parseSaleId(saleId)));
   registerPurchasingHandlers(answerSignedIn, purchasing);
+  if (receiving !== undefined) {
+    registerFastReceivingHandlers(answerSignedIn, receiving);
+  }
   registerToolsHandlers(answerSignedIn, (message) => new NotAllowedError(message), tools);
   registerMissingItemsHandlers(answerSignedIn, (message) => new NotAllowedError(message), missingItems);
   registerQuoteHandlers(answerSignedIn, quotes);
