@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import type { FinishedReceipt, OpenOrderSummary, ReceivingApi, ReceivingDraft, ReceivingDraftSummary } from '../../shared/fast-receiving';
 import type { PosApi } from '../../shared/pos-api';
+import type { PricingApi } from '../../shared/pricing';
 import type { ProductAdminApi } from '../../shared/product-admin';
 import { formatReceiptFolio } from '../../shared/purchase-receipt';
 import { formatFolio, type Supplier } from '../../shared/supplier-order';
@@ -24,6 +25,8 @@ interface ReceivingDialogProps {
   /** To create a product for a code nobody knows. */
   readonly posApi?: PosApi;
   readonly productApi?: ProductAdminApi;
+  /** To change the sale price of a line (E1-81). */
+  readonly pricingApi?: PricingApi;
   readonly onClose: () => void;
 }
 
@@ -37,10 +40,11 @@ interface ReceivingDialogProps {
  * @param props.isOwner whether the person at the register is the owner
  * @param props.posApi bridge of the register, to create a product
  * @param props.productApi bridge of the products, to create a product
+ * @param props.pricingApi bridge of the prices, to change the sale price of a line
  * @param props.onClose called when the person closes the dialog
  * @returns the dialog
  */
-export function ReceivingDialog({ api, listSuppliers, isOwner, posApi, productApi, onClose }: ReceivingDialogProps): ReactElement {
+export function ReceivingDialog({ api, listSuppliers, isOwner, posApi, productApi, pricingApi, onClose }: ReceivingDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'start' });
 
   return (
@@ -52,6 +56,7 @@ export function ReceivingDialog({ api, listSuppliers, isOwner, posApi, productAp
           isOwner={isOwner}
           {...(posApi === undefined ? {} : { posApi })}
           {...(productApi === undefined ? {} : { productApi })}
+          {...(pricingApi === undefined ? {} : { pricingApi })}
           onFinished={(receipts) => setView({ kind: 'finished', receipts })}
           onLeave={() => setView({ kind: 'start' })}
         />

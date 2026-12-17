@@ -1,13 +1,15 @@
-import { formatCents, MoneyError, parseCents, parseQuantity, type Unit } from '@pos-saas/money';
+import { formatCents, formatUnitPriceE4, MoneyError, parseCents, parseQuantity, type Unit } from '@pos-saas/money';
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactElement } from 'react';
 
 import {
   addToLines,
   lineCostWithVatE6,
   MAX_SCAN_COUNT,
+  otherInvoiceAmountCents,
   readScan,
   receiveEverythingOrdered,
   receivingTotals,
+  startingCostE6,
   vatCentsOf,
   type FinishedReceipt,
   type ReceivingApi,
@@ -17,10 +19,12 @@ import {
   type ReceivingProduct,
 } from '../../shared/fast-receiving';
 import type { PosApi } from '../../shared/pos-api';
-import { costWithoutTaxE6 } from '../../shared/pricing';
+import { costWithoutTaxE6, type PricingApi } from '../../shared/pricing';
 import { formatUnitCost, readUnitCost, unitCostText, type ProductAdminApi } from '../../shared/product-admin';
 import { costChangeBasisPoints, MAX_DOCUMENT_FOLIO_LENGTH } from '../../shared/purchase-receipt';
 import { formatFolio, orderLineCents } from '../../shared/supplier-order';
+import { describeRefusal as describePriceRefusal } from '../pricing/PriceChangeDialog';
+import { readNewPrice } from '../pricing/price-input';
 import { NewProductDialog } from '../products/NewProductDialog';
 import { newProductFormFor } from '../products/product-form';
 import { formatQuantity, unitLabel } from '../sale/format';
@@ -142,6 +146,19 @@ export function costChange(previousCostE6: number | null, unitCostE6: number | n
   return { text: `${basisPoints > 0 ? '▲ +' : '▼ −'}${(Math.abs(basisPoints) / 100).toFixed(2)} %`, direction: basisPoints > 0 ? 'up' : 'down' };
 }
 
+/**
+ * Writes a price in ten-thousandths of a peso as the text of its box: at least two decimals, and the other two only when
+ * the price has them. Integers only.
+ *
+ * @param unitPriceE4 the price with VAT, in ten-thousandths of a peso
+ * @returns the price as typed, such as «12.50» or «3.1416»
+ */
+export function priceInputText(unitPriceE4: number): string {
+  const pesos = Math.floor(unitPriceE4 / 10_000);
+  const fraction = String(unitPriceE4 % 10_000).padStart(4, '0').replace(/0{1,2}$/, '');
+  return `${pesos}.${fraction}`;
+}
+
 function centsText(cents: number | null): string {
   return cents === null ? '' : (cents / 100).toFixed(2);
 }
@@ -165,6 +182,8 @@ interface ReceivingPanelProps {
   /** To create a product for a code nobody knows; without them the panel only offers linking. */
   readonly posApi?: PosApi;
   readonly productApi?: ProductAdminApi;
+  /** To change the sale price of a line, through the same change of price as F10 (E1-81); without it the price is only shown. */
+  readonly pricingApi?: PricingApi;
   /** Called once the receipts are recorded. */
   readonly onFinished: (receipts: readonly FinishedReceipt[]) => void;
   /** Called after the draft is saved, to go back to the list of receipts. */
@@ -182,11 +201,12 @@ interface ReceivingPanelProps {
  * @param props.isOwner whether the person at the register is the owner
  * @param props.posApi bridge of the register, to create a product
  * @param props.productApi bridge of the products, to create a product
+ * @param props.pricingApi bridge of the prices, to change the sale price of a line
  * @param props.onFinished called with the receipts once they are recorded
  * @param props.onLeave called after saving, to go back
  * @returns the panel, to put inside a dialog
  */
-export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFinished, onLeave }: ReceivingPanelProps): ReactElement {
+export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, pricingApi, onFinished, onLeave }: ReceivingPanelProps): ReactElement {
   const [content, setContent] = useState<ReceivingDraftContent>({
     lines: draft.lines,
     documentFolio: draft.documentFolio,
@@ -206,6 +226,8 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFini
   const [isCreating, setIsCreating] = useState(false);
   const [unmatched, setUnmatched] = useState<readonly UnknownCode[]>([]);
   const [pin, setPin] = useState('');
+  /** The sale price being typed in a line, kept as typed until it is saved with Enter or by leaving the box. */
+  const [pricing, setPricing] = useState<{ readonly productId: string; readonly text: string } | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'gone'>('saved');
   const { isBusy, message, setMessage, run } = useAction();
   const codeRef = useRef<HTMLInputElement>(null);
@@ -240,7 +262,7 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFini
 
   const addProduct = (product: ReceivingProduct, addMilli: number, unitCostE6: number | null = null): void => {
     setContent((previous) => {
-      const added = addToLines(previous.lines, product, addMilli, product.listCostE6 ?? product.previousCostE6);
+      const added = addToLines(previous.lines, product, addMilli, startingCostE6(product));
       setSelected(added.index);
       const lines = unitCostE6 === null ? added.lines : added.lines.map((line, index) => (index === added.index ? { ...line, unitCostE6 } : line));
       return { ...previous, lines };
@@ -374,12 +396,50 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFini
     }
   };
 
+  // Typing one amount of the invoice writes the other (E1-81). The other one is only written again when this one changes, so
+  // what was typed by hand stays until the person edits the box beside it.
   const changeInvoiceAmount = (text: string, field: 'documentSubtotalCents' | 'invoiceTotalCents'): void => {
-    (field === 'documentSubtotalCents' ? setSubtotalText : setTotalText)(text);
+    const isSubtotal = field === 'documentSubtotalCents';
+    (isSubtotal ? setSubtotalText : setTotalText)(text);
     const cents = readCentsText(text);
-    if (cents !== 'invalid') {
-      setContent((previous) => ({ ...previous, [field]: cents }));
+    if (cents === 'invalid') {
+      return;
     }
+    const other = cents === null ? null : otherInvoiceAmountCents(cents, isSubtotal ? 'subtotal' : 'total', content.lines);
+    (isSubtotal ? setTotalText : setSubtotalText)(centsText(other));
+    setContent((previous) => ({ ...previous, documentSubtotalCents: isSubtotal ? cents : other, invoiceTotalCents: isSubtotal ? other : cents }));
+  };
+
+  // The sale price goes through the change of price of F10, so the log, the history of prices and the sync are the same.
+  const savePrice = (line: ReceivingLine): void => {
+    if (pricing === null || pricing.productId !== line.productId || pricingApi === undefined) {
+      return;
+    }
+    const typed = pricing.text;
+    const reading = readNewPrice(typed);
+    if (!reading.ok) {
+      setMessage(`${line.name}: ${reading.message}`);
+      return;
+    }
+    setPricing(null);
+    if (reading.unitPriceE4 === line.unitPriceE4) {
+      return;
+    }
+    run(async () => {
+      const result = await pricingApi.changePrice({ productId: line.productId, previousUnitPriceE4: line.unitPriceE4, newUnitPriceE4: reading.unitPriceE4, ...pinRequest });
+      if (result.status === 'changed' || result.status === 'stale') {
+        const unitPriceE4 = result.product.unitPriceE4;
+        setContent((previous) => ({ ...previous, lines: previous.lines.map((current) => (current.productId === line.productId ? { ...current, unitPriceE4 } : current)) }));
+      }
+      if (result.status === 'changed') {
+        setMessage(`Precio de ${line.name}: ${formatUnitPriceE4(result.previousUnitPriceE4)} → ${formatUnitPriceE4(result.product.unitPriceE4)}.`);
+        return;
+      }
+      if (result.status !== 'stale') {
+        setPricing({ productId: line.productId, text: typed });
+      }
+      setMessage(`${line.name}: ${describePriceRefusal(result)}`);
+    });
   };
 
   const receiveEverything = (): void => {
@@ -648,8 +708,10 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFini
               <th scope="col">Llega ahora</th>
               <th scope="col">Costo s/IVA</th>
               <th scope="col">Costo c/IVA</th>
-              <th scope="col">Costo anterior</th>
+              <th scope="col">Costo anterior s/IVA</th>
               <th scope="col">Importe c/IVA</th>
+              <th scope="col">Existencia</th>
+              <th scope="col">Precio de venta c/IVA</th>
               <th scope="col">
                 <span className="visually-hidden">Quitar</span>
               </th>
@@ -737,6 +799,33 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, onFini
                     )}
                   </td>
                   <td className="order-amount">{lineCents === null ? '—' : formatCents(lineCents + vatCentsOf(lineCents, line.taxRate))}</td>
+                  <td aria-label={`Existencia de ${line.name}`}>
+                    {formatQuantity({ milli: line.stockMilli, unit: line.unit })}
+                    {line.quantityMilli > 0 && <small>Quedará en {formatQuantity({ milli: line.stockMilli + line.quantityMilli, unit: line.unit })}</small>}
+                  </td>
+                  <td>
+                    {pricingApi === undefined ? (
+                      formatUnitPriceE4(line.unitPriceE4)
+                    ) : (
+                      <input
+                        className="order-input"
+                        aria-label={`Precio de venta de ${line.name}`}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={14}
+                        value={pricing !== null && pricing.productId === line.productId ? pricing.text : priceInputText(line.unitPriceE4)}
+                        onChange={(event) => setPricing({ productId: line.productId, text: keepNumeric(event.target.value, 'decimal') })}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            savePrice(line);
+                          }
+                        }}
+                        onBlur={() => savePrice(line)}
+                      />
+                    )}
+                  </td>
                   <td>
                     {line.orderedMilli === 0 && (
                       <button type="button" className="button" tabIndex={-1} aria-label={`Quitar ${line.name}`} onClick={() => discardLine(index)}>

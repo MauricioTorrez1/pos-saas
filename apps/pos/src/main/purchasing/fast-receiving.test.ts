@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { UserSummary } from '../../shared/auth';
-import { addToLines, type ReceivingDraft, type ReceivingDraftContent } from '../../shared/fast-receiving';
+import { addToLines, startingCostE6, type ReceivingDraft, type ReceivingDraftContent } from '../../shared/fast-receiving';
 import type { PurchaseOrder } from '../../shared/supplier-order';
 import { AuditLog } from '../audit/audit-log';
 import { AuthService } from '../auth/auth-service';
@@ -122,7 +122,7 @@ function scan(content: ReceivingDraftContent, code: string, times = 1): Receivin
   if (found.status !== 'found') {
     throw new Error(`${code} was not found: ${found.status}`);
   }
-  const added = addToLines(content.lines, found.product, found.unitsPerScanMilli * times, found.product.listCostE6 ?? found.product.previousCostE6);
+  const added = addToLines(content.lines, found.product, found.unitsPerScanMilli * times, startingCostE6(found.product));
   return { ...content, lines: added.lines };
 }
 
@@ -174,6 +174,28 @@ describe('a receipt in progress (E1-77)', () => {
     ]);
   });
 
+  it('shows the cost of F10 without VAT when the order line was typed with VAT, with the stock and the sale price (E1-81)', () => {
+    // The owner typed in the order the cost of the tape as F10 shows it with VAT: $58.00 for $50.00 without VAT.
+    const typedWithVat = orders.save({ supplierId, notes: null, lines: [{ productId: tapeId, supplierCode: null, quantityMilli: 2_000, unitCostE6: 58_000_000 }] });
+    if (typedWithVat.status !== 'saved') {
+      throw new Error('Could not save the order');
+    }
+    const sent = orders.markSent({ orderId: typedWithVat.order.id, expectedRevision: typedWithVat.order.revision });
+    if (sent.status !== 'sent') {
+      throw new Error('Could not send the order');
+    }
+    stock.post([{ productId: tapeId, type: 'adjustment', quantityMilli: 7_000, source: 'test', sourceId: 'count-1' }]);
+
+    const draft = startDraft(sent.order.id);
+
+    expect(draft.lines).toEqual([
+      expect.objectContaining({ productId: tapeId, unitCostE6: 50_000_000, orderCostE6: 50_000_000, previousCostE6: 50_000_000, stockMilli: 7_000, unitPriceE4: 125_000 }),
+    ]);
+    // The stock and the price are read again with the draft, so a draft that waited shows them as they are now.
+    stock.post([{ productId: tapeId, type: 'sale', quantityMilli: -1_000, source: 'test', sourceId: 'sale-1' }]);
+    expect(receiving.getDraft(draft.id)?.lines[0]).toMatchObject({ stockMilli: 6_000, unitPriceE4: 125_000 });
+  });
+
   it('keeps what was scanned until it is finished or discarded', () => {
     const draft = startDraft(order.id);
     save(draft, scan(draft, '7501000000011', 3));
@@ -211,7 +233,8 @@ describe('finishing a receipt (E1-77)', () => {
       status: 'finished',
       receipts: [
         { folio: 1, orderFolio: 1, isCreatedOrder: false, totalCents: 50_000 + 4_200 },
-        { folio: 2, orderFolio: 2, isCreatedOrder: true, totalCents: 30_000, differences: [] },
+        // The glue starts at its cost in F10, $80.00 (E1-81).
+        { folio: 2, orderFolio: 2, isCreatedOrder: true, totalCents: 32_000, differences: [] },
       ],
     });
     expect(result.status === 'finished' && result.receipts[0]?.differences).toEqual([
@@ -234,13 +257,13 @@ describe('finishing a receipt (E1-77)', () => {
 
   it('receives without an order on an order created while receiving, with the subtotal of the invoice', () => {
     const draft = startDraft(null);
-    save(draft, { ...scan(draft, 'PEG-1L', 2), documentSubtotalCents: 15_000 });
+    save(draft, { ...scan(draft, 'PEG-1L', 2), documentSubtotalCents: 16_000 });
 
     const result = receiving.finish({ draftId: draft.id });
 
-    expect(result).toMatchObject({ status: 'finished', receipts: [{ folio: 1, orderFolio: 2, isCreatedOrder: true, totalCents: 15_000, differences: [] }] });
+    expect(result).toMatchObject({ status: 'finished', receipts: [{ folio: 1, orderFolio: 2, isCreatedOrder: true, totalCents: 16_000, differences: [] }] });
     expect(orders.get(orders.list().find(({ folio }) => folio === 2)!.id)?.notes).toBe('Recibido sin pedido');
-    expect(store.prepare('SELECT document_subtotal_cents FROM purchase_receipt').get()).toEqual({ document_subtotal_cents: 15_000 });
+    expect(store.prepare('SELECT document_subtotal_cents FROM purchase_receipt').get()).toEqual({ document_subtotal_cents: 16_000 });
   });
 
   it('refuses nothing arriving and a line without a cost, and keeps the draft', () => {

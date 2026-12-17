@@ -79,6 +79,9 @@ function lineOf(value: unknown): ReceivingLine {
     supplierCode: nullableText(line.supplierCode, 'a code of the supplier', MAX_NAME_LENGTH),
     listCostE6: nullableWholeNumber(line.listCostE6, 'a list cost', MAX_ORDER_UNIT_COST_E6),
     previousCostE6: nullableWholeNumber(line.previousCostE6, 'a previous cost', MAX_ORDER_UNIT_COST_E6),
+    // Only shown: the draft is read with the stock and the price of now (E1-81), so a draft saved before keeps working.
+    stockMilli: Number.isSafeInteger(line.stockMilli) ? (line.stockMilli as number) : 0,
+    unitPriceE4: Number.isSafeInteger(line.unitPriceE4) && (line.unitPriceE4 as number) >= 0 ? (line.unitPriceE4 as number) : 0,
     orderedMilli: wholeNumber(line.orderedMilli, 'what was ordered', MAX_ORDER_QUANTITY_MILLI),
     alreadyReceivedMilli: wholeNumber(line.alreadyReceivedMilli, 'what arrived before', Number.MAX_SAFE_INTEGER),
     quantityMilli: wholeNumber(line.quantityMilli, 'what arrives', MAX_ORDER_QUANTITY_MILLI),

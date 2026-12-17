@@ -673,6 +673,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
           isOwner={isOwner}
           posApi={posApi}
           {...(productApi === undefined ? {} : { productApi })}
+          {...(pricingApi === undefined ? {} : { pricingApi })}
           onClose={closeReceiving}
         />
       )}

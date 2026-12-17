@@ -29,6 +29,10 @@ export interface ReceivingProduct {
   readonly listCostE6: number | null;
   /** The last known cost of the product before VAT, in millionths of a peso, or null. */
   readonly previousCostE6: number | null;
+  /** What the ledger says there is now, before this receipt, in thousandths of the unit (E1-81). */
+  readonly stockMilli: number;
+  /** The sale price with VAT, in ten-thousandths of a peso (E1-81). */
+  readonly unitPriceE4: number;
 }
 
 /** A line of the panel: a product with what was ordered, what arrived before and what is arriving now. */
@@ -328,6 +332,61 @@ export function receivingTotals(lines: readonly ReceivingLine[]): ReceivingTotal
  */
 export function lineCostWithVatE6(line: Pick<ReceivingLine, 'unitCostE6' | 'taxRate'>): number | null {
   return line.unitCostE6 === null ? null : costWithTaxE6(line.unitCostE6, line.taxRate);
+}
+
+/**
+ * The cost a line starts with (E1-81). The cost of the product in F10 comes first: it is always kept without VAT (ADR 0110),
+ * while the cost of an order line was typed by hand in a box that did not say which one it was. Then the list of the
+ * supplier, and last the cost of the order.
+ *
+ * @param product the product of the line
+ * @param orderCostE6 the cost of the order line, already without VAT, or null
+ * @returns millionths of a peso without VAT, or null when nothing is known
+ */
+export function startingCostE6(product: Pick<ReceivingProduct, 'previousCostE6' | 'listCostE6'>, orderCostE6: number | null = null): number | null {
+  return product.previousCostE6 ?? product.listCostE6 ?? orderCostE6;
+}
+
+/** One cent, in millionths of a peso. */
+const CENT_E6 = 10_000;
+
+/**
+ * Reads the cost of an order line without VAT (E1-81). The box of the order never said whether its cost had VAT, and an
+ * owner who reads every cost with VAT typed it so. When the order cost is exactly the cost of the product with its VAT, as
+ * F10 shows it (to the millionth or to the cent), it is that cost with VAT, and the cost of the product is returned.
+ *
+ * @param orderCostE6 the cost of the order line, or null
+ * @param productCostE6 the cost of the product without VAT, or null
+ * @param taxRate the VAT of the product
+ * @returns the cost of the order without VAT, in millionths of a peso, or null
+ */
+export function orderCostWithoutVatE6(orderCostE6: number | null, productCostE6: number | null, taxRate: TaxRate): number | null {
+  if (orderCostE6 === null || productCostE6 === null || taxRate.factor === 'exempt' || taxRate.rateBp === 0) {
+    return orderCostE6;
+  }
+  const withVatE6 = costWithTaxE6(productCostE6, taxRate);
+  const withVatToTheCentE6 = Math.round(withVatE6 / CENT_E6) * CENT_E6;
+  return orderCostE6 === withVatE6 || orderCostE6 === withVatToTheCentE6 ? productCostE6 : orderCostE6;
+}
+
+/** The VAT the invoice boxes use when no line with a cost says otherwise: 16 %, the general rate. */
+const GENERAL_VAT_BP = 1_600;
+
+/**
+ * Works out the other amount of the invoice from the one typed (E1-81): the total with VAT from the subtotal, or the
+ * subtotal from the total. Lines can have different VAT rates, so the ratio is the one of the lines received with a cost;
+ * with none, the general 16 %. Integers only, rounded half up to the cent.
+ *
+ * @param typedCents the amount typed, in cents
+ * @param typed which amount it is
+ * @param lines the lines of the panel
+ * @returns the other amount, in cents
+ */
+export function otherInvoiceAmountCents(typedCents: number, typed: 'subtotal' | 'total', lines: readonly ReceivingLine[]): number {
+  const totals = receivingTotals(lines);
+  const [subtotal, total] = totals.subtotalCents > 0 ? [BigInt(totals.subtotalCents), BigInt(totals.totalCents)] : [10_000n, BigInt(10_000 + GENERAL_VAT_BP)];
+  const [from, to] = typed === 'subtotal' ? [subtotal, total] : [total, subtotal];
+  return Number((BigInt(typedCents) * to * 2n + from) / (from * 2n));
 }
 
 /** An empty progress: nothing of the draft was recorded yet. */

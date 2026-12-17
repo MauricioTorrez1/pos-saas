@@ -20,6 +20,8 @@ import {
   type SaveReceivingDraftResult,
   type StartReceivingRequest,
   type StartReceivingResult,
+  orderCostWithoutVatE6,
+  startingCostE6,
 } from '../../shared/fast-receiving';
 import type { ReceiptLineRequest, ReceivingLine as OrderReceivingLine, RecordReceiptResult } from '../../shared/purchase-receipt';
 import { formatFolio, type OwnerRefusalResult, type PurchaseOrder } from '../../shared/supplier-order';
@@ -185,14 +187,24 @@ export class FastReceivingService {
   }
 
   /**
-   * Reads a receipt in progress.
+   * Reads a receipt in progress, with the stock and the price of each product as they are now (E1-81): both change while the
+   * draft waits, so the draft does not keep them.
    *
    * @param draftId the draft
    * @returns the draft, or null if there is none with that id
    */
   getDraft(draftId: string): ReceivingDraft | null {
     const row = this.#draftById.get(this.#tenantId, draftId) as unknown as DraftRow | undefined;
-    return row === undefined ? null : toDraft(row);
+    if (row === undefined) {
+      return null;
+    }
+    const draft = toDraft(row);
+    return { ...draft, lines: draft.lines.map((line) => this.#withCurrentStockAndPrice(line)) };
+  }
+
+  #withCurrentStockAndPrice(line: ReceivingLine): ReceivingLine {
+    const detail = this.#reader.detail(line.productId);
+    return detail === null ? line : { ...line, stockMilli: detail.stockMilli, unitPriceE4: detail.unitPriceE4 };
   }
 
   /**
@@ -449,14 +461,16 @@ export class FastReceivingService {
       if (product === null) {
         continue;
       }
+      // The cost of the order line was typed in a box that never said whether it had VAT (E1-81).
+      const orderCostE6 = orderCostWithoutVatE6(line.estimatedCostE6, product.previousCostE6, product.taxRate);
       byProduct.set(line.productId, {
         ...product,
         name: line.description,
         orderedMilli: line.orderedMilli,
         alreadyReceivedMilli: line.receivedMilli,
         quantityMilli: 0,
-        unitCostE6: line.estimatedCostE6 ?? product.listCostE6 ?? product.previousCostE6,
-        orderCostE6: line.estimatedCostE6,
+        unitCostE6: startingCostE6(product, orderCostE6),
+        orderCostE6,
       });
     }
     return [...byProduct.values()];
@@ -479,6 +493,8 @@ export class FastReceivingService {
       supplierCode: code?.supplierCode ?? null,
       listCostE6: code?.listCostE6 ?? null,
       previousCostE6: detail.effectiveCostE6,
+      stockMilli: detail.stockMilli,
+      unitPriceE4: detail.unitPriceE4,
     };
   }
 }

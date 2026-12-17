@@ -3,18 +3,22 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   addToLines,
+  orderCostWithoutVatE6,
+  otherInvoiceAmountCents,
   readScan,
   receiveEverythingOrdered,
   receivingTotals,
+  startingCostE6,
   type ReceivingApi,
   type ReceivingDraft,
   type ReceivingLine,
   type ReceivingProduct,
 } from '../../shared/fast-receiving';
+import type { ChangePriceResult, PricingApi } from '../../shared/pricing';
 import type { Supplier } from '../../shared/supplier-order';
 import { readCfdi, scaledDecimal } from './cfdi-invoice';
 import { ReceivingDialog } from './ReceivingDialog';
-import { compareWithInvoice, costChange, scanQuantity } from './ReceivingPanel';
+import { compareWithInvoice, costChange, priceInputText, scanQuantity } from './ReceivingPanel';
 
 const SUPPLIER_ID = '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1';
 const ORDER_ID = '019a5f2e-7c40-7b1a-9d2e-cccccccccc01';
@@ -30,6 +34,8 @@ const TAPE: ReceivingProduct = {
   supplierCode: 'CM-5',
   listCostE6: null,
   previousCostE6: 50_000_000,
+  stockMilli: 3_000,
+  unitPriceE4: 899_000,
 };
 
 const GLUE: ReceivingProduct = { ...TAPE, productId: '019a5f2e-7c40-7b1a-9d2e-bbbbbbbbbbb2', name: 'Pegamento blanco 1 litro', barcode: null, supplierCode: 'PEG-1L', listCostE6: 75_000_000, previousCostE6: 80_000_000 };
@@ -88,8 +94,8 @@ function apiWith(overrides: Partial<ReceivingApi> = {}): ReceivingApi {
   };
 }
 
-async function openPanel(api: ReceivingApi, isOwner = true): Promise<void> {
-  render(<ReceivingDialog api={api} listSuppliers={() => Promise.resolve([SUPPLIER])} isOwner={isOwner} onClose={() => {}} />);
+async function openPanel(api: ReceivingApi, isOwner = true, pricingApi?: PricingApi): Promise<void> {
+  render(<ReceivingDialog api={api} listSuppliers={() => Promise.resolve([SUPPLIER])} isOwner={isOwner} {...(pricingApi === undefined ? {} : { pricingApi })} onClose={() => {}} />);
   await waitFor(() => expect(screen.getByRole('option', { name: 'Ferretera del Centro' })).toBeTruthy());
   fireEvent.change(screen.getByRole('combobox', { name: 'Proveedor' }), { target: { value: SUPPLIER_ID } });
   fireEvent.click(await screen.findByRole('button', { name: /PED-0007 · 1 productos · recibido en parte/ }));
@@ -156,6 +162,47 @@ describe('the lines of the panel (E1-77)', () => {
     expect(compareWithInvoice(10_000, 10_000)).toEqual({ text: 'Coincide con la factura.', matches: true });
     expect(compareWithInvoice(10_000, 10_150)).toEqual({ text: 'Lo recibido suma $1.50 más que la factura.', matches: false });
     expect(compareWithInvoice(null, 1)).toBeNull();
+  });
+});
+
+describe('the fixes the owner asked for after testing the panel (E1-81)', () => {
+  it('reads an order cost that is the F10 cost with VAT as the cost without VAT', () => {
+    // F10 keeps $50.00 without VAT and shows $58.00 with it; the owner typed $58.00 in the order.
+    expect(orderCostWithoutVatE6(58_000_000, 50_000_000, SIXTEEN)).toBe(50_000_000);
+    // A cost with VAT that is not a whole cent still matches F10 to the cent: $10.333333 shows as $11.99 with VAT.
+    expect(orderCostWithoutVatE6(11_990_000, 10_333_333, SIXTEEN)).toBe(10_333_333);
+    expect(orderCostWithoutVatE6(52_000_000, 50_000_000, SIXTEEN)).toBe(52_000_000);
+    expect(orderCostWithoutVatE6(50_000_000, 50_000_000, { factor: 'exempt', rateBp: 0 })).toBe(50_000_000);
+    expect(orderCostWithoutVatE6(null, 50_000_000, SIXTEEN)).toBeNull();
+    expect(orderCostWithoutVatE6(58_000_000, null, SIXTEEN)).toBe(58_000_000);
+  });
+
+  it('starts a line at the cost of F10, then the list of the supplier, then the order', () => {
+    expect(startingCostE6({ previousCostE6: 80_000_000, listCostE6: 75_000_000 }, 70_000_000)).toBe(80_000_000);
+    expect(startingCostE6({ previousCostE6: null, listCostE6: 75_000_000 }, 70_000_000)).toBe(75_000_000);
+    expect(startingCostE6({ previousCostE6: null, listCostE6: null }, 70_000_000)).toBe(70_000_000);
+    expect(startingCostE6({ previousCostE6: null, listCostE6: null })).toBeNull();
+  });
+
+  it('works out the other invoice amount with the VAT of the lines, or 16 % without lines', () => {
+    expect(otherInvoiceAmountCents(116_00, 'total', [])).toBe(100_00);
+    expect(otherInvoiceAmountCents(100_00, 'subtotal', [])).toBe(116_00);
+    // $100 at 16 % and $100 exempt: $200 before VAT and $216 with it.
+    const mixed: ReceivingLine[] = [
+      { ...TAPE_ON_ORDER, quantityMilli: 1_000, unitCostE6: 100_000_000 },
+      { ...TAPE_ON_ORDER, productId: GLUE.productId, taxRate: { factor: 'exempt', rateBp: 0 }, quantityMilli: 1_000, unitCostE6: 100_000_000 },
+    ];
+    expect(otherInvoiceAmountCents(216_00, 'total', mixed)).toBe(200_00);
+    expect(otherInvoiceAmountCents(200_00, 'subtotal', mixed)).toBe(216_00);
+    expect(otherInvoiceAmountCents(1_00, 'total', [])).toBe(86);
+  });
+
+  it('writes a price as the text of its box', () => {
+    expect(priceInputText(899_000)).toBe('89.90');
+    expect(priceInputText(125_000)).toBe('12.50');
+    expect(priceInputText(31_416)).toBe('3.1416');
+    expect(priceInputText(12_345)).toBe('1.2345');
+    expect(priceInputText(10_000)).toBe('1.00');
   });
 });
 
@@ -245,7 +292,8 @@ describe('the fast receiving panel (E1-77)', { timeout: 20_000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: /Pegamento blanco 1 litro/ }));
 
     expect(screen.getByRole('textbox', { name: 'Llega de Pegamento blanco 1 litro' })).toHaveProperty('value', '1');
-    expect(screen.getByRole('textbox', { name: 'Costo sin IVA de Pegamento blanco 1 litro' })).toHaveProperty('value', '75.00');
+    // A new line starts at the cost of F10 ($80.00), not at the list of the supplier (E1-81).
+    expect(screen.getByRole('textbox', { name: 'Costo sin IVA de Pegamento blanco 1 litro' })).toHaveProperty('value', '80.00');
     expect(within(screen.getByRole('row', { name: 'Pegamento blanco 1 litro' })).getByText('No pedido')).toBeTruthy();
   });
 
@@ -275,6 +323,52 @@ describe('the fast receiving panel (E1-77)', { timeout: 20_000 }, () => {
     fireEvent.change(screen.getByLabelText('PIN del dueño'), { target: { value: '0000' } });
     fireEvent.keyDown(window, { key: 'F2' });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('PIN del dueño incorrecto. Quedan 2 intentos.'));
+  });
+
+  it('shows the stock and the sale price of each line, and the owner changes the price there (E1-81)', async () => {
+    const changePrice = vi.fn((): Promise<ChangePriceResult> => Promise.resolve({ status: 'changed', previousUnitPriceE4: 899_000, product: { unitPriceE4: 950_000 } as never }));
+    const pricingApi = { changePrice } as unknown as PricingApi;
+    await openPanel(apiWith(), true, pricingApi);
+
+    expect(screen.getByLabelText('Existencia de Cinta métrica 5 m').textContent).toContain('3');
+    const price = screen.getByRole('textbox', { name: 'Precio de venta de Cinta métrica 5 m' });
+    expect(price).toHaveProperty('value', '89.90');
+    fireEvent.change(price, { target: { value: '95' } });
+    fireEvent.keyDown(price, { key: 'Enter' });
+
+    await waitFor(() => expect(changePrice).toHaveBeenCalledWith({ productId: TAPE.productId, previousUnitPriceE4: 899_000, newUnitPriceE4: 950_000 }));
+    expect(await screen.findByText('Precio de Cinta métrica 5 m: $89.90 → $95.00.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Precio de venta de Cinta métrica 5 m' })).toHaveProperty('value', '95.00');
+  });
+
+  it('sends the PIN of the owner when a cashier changes a price, and keeps what was typed when it is refused (E1-81)', async () => {
+    const changePrice = vi.fn((): Promise<ChangePriceResult> => Promise.resolve({ status: 'wrong_pin', attemptsLeft: 2 }));
+    await openPanel(apiWith(), false, { changePrice } as unknown as PricingApi);
+
+    fireEvent.change(screen.getByLabelText('PIN del dueño'), { target: { value: '1234' } });
+    const price = screen.getByRole('textbox', { name: 'Precio de venta de Cinta métrica 5 m' });
+    fireEvent.change(price, { target: { value: '95' } });
+    fireEvent.blur(price);
+
+    await waitFor(() => expect(changePrice).toHaveBeenCalledWith({ productId: TAPE.productId, previousUnitPriceE4: 899_000, newUnitPriceE4: 950_000, ownerPin: '1234' }));
+    expect(await screen.findByText(/PIN del dueño incorrecto\. Quedan 2 intentos/)).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Precio de venta de Cinta métrica 5 m' })).toHaveProperty('value', '95');
+  });
+
+  it('writes the subtotal from the total of the invoice and the total from the subtotal (E1-81)', async () => {
+    await openPanel(apiWith());
+    scanCode('2*7501000000011');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Llega de Cinta métrica 5 m' })).toHaveProperty('value', '2'));
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total de la factura c/IVA' }), { target: { value: '116' } });
+    expect(screen.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' })).toHaveProperty('value', '100.00');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' }), { target: { value: '50' } });
+    expect(screen.getByRole('textbox', { name: 'Total de la factura c/IVA' })).toHaveProperty('value', '58.00');
+    // A new scan does not write over what was typed: only editing the other box does.
+    scanCode('7501000000011');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Llega de Cinta métrica 5 m' })).toHaveProperty('value', '3'));
+    expect(screen.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' })).toHaveProperty('value', '50');
+    expect(screen.getByRole('textbox', { name: 'Total de la factura c/IVA' })).toHaveProperty('value', '58.00');
   });
 
   it('lists the receipts in progress to resume or discard', async () => {
