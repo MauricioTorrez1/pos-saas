@@ -19,6 +19,7 @@ import { CaptureDays } from './cash/capture-days';
 import { SaleDayMoves } from './tools/sale-day-move';
 import { CashSessionStore } from './cash/cash-session-store';
 import { CutReportReader } from './cash/cut-report-reader';
+import { CutRevisions } from './cash/cut-revisions';
 import { CutTicketPrintLog } from './cash/cut-ticket-ipc';
 import { UserStore } from './auth/user-store';
 import { PendingSales } from './checkout/pending-sales';
@@ -375,6 +376,8 @@ async function start(): Promise<void> {
     // The ticket of each cash cut reads its sales through «Resumen», so both always agree (E1-69, ADR 0099).
     cutTicket: {
       reader: new CutReportReader(store, LOCAL_TENANT_ID, dashboard),
+      // Corrections to a cut are new rows; the cut and its session never change (E1-78, ADR 0112).
+      revisions: new CutRevisions(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)), new AuditLog(store, LOCAL_TENANT_ID)),
       settings: tools,
       printer,
       printLog: new CutTicketPrintLog(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID)),

@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react';
 
 import { captureDayLabel } from '../../shared/capture-day';
 import type { UserSummary } from '../../shared/auth';
-import { countCash, DENOMINATIONS_CENTS } from '../../shared/cash';
+import { compareCut } from '../../shared/cash';
 import type { AmendedCut, CashCut, CashMovementKind, CashStatus, CutComparisonView } from '../../shared/cash-api';
 import type { CutTicketApi } from '../../shared/cut-ticket';
 import type { PosApi } from '../../shared/pos-api';
@@ -12,6 +12,8 @@ import { formatSignedCents } from '../sale/format';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
+import { CountConfirmation, CountStep, EMPTY_COUNT, readCount, type CountDraft, type ReadCount } from './CashCount';
+import { Differences } from './cut-differences';
 import { CutHistoryView } from './CutHistoryView';
 import { CutTicketActions, windowCutTicketApi } from './CutTicketActions';
 
@@ -110,7 +112,7 @@ export function CashDialog({ posApi, user, status, onStatusChange, onClose, mode
       {view.kind === 'cut' && (
         <CutView cut={view.cut} onDone={mode === 'exit_cut' && onCutDone !== undefined ? onCutDone : onClose} {...(ticketApi === undefined ? {} : { cutTicketApi: ticketApi })} />
       )}
-      {view.kind === 'history' && ticketApi !== undefined && <CutHistoryView cutTicketApi={ticketApi} onBack={back} />}
+      {view.kind === 'history' && ticketApi !== undefined && <CutHistoryView cutTicketApi={ticketApi} onBack={back} isOwner={user.role === 'owner'} />}
       {view.kind === 'limit' && <LimitView posApi={posApi} onStatusChange={onStatusChange} onBack={back} current={status.withdrawalLimitCents} />}
     </ModalDialog>
   );
@@ -367,36 +369,41 @@ function closeTitle(captureDay: string | null, isSupplementary: boolean): string
 }
 
 function CloseView({ posApi, captureDay, isSupplementary, onStatusChange, onBack, onCut }: CloseViewProps): ReactElement {
-  const [counts, setCounts] = useState<Record<number, string>>({});
-  const [cardText, setCardText] = useState('');
-  const [transferText, setTransferText] = useState('');
+  const [draft, setDraft] = useState<CountDraft>(EMPTY_COUNT);
+  const [checking, setChecking] = useState<{ readonly count: ReadCount; readonly comparison: CutComparisonView } | null>(null);
   const [reason, setReason] = useState('');
-  const [comparison, setComparison] = useState<CutComparisonView | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
+  const title = closeTitle(captureDay, isSupplementary);
 
-  const submit = (): void => {
-    const card = readTypedCents(cardText);
-    const transfer = readTypedCents(transferText);
-    const numbers: Record<number, number> = {};
-    for (const [denomination, text] of Object.entries(counts)) {
-      const count = text.trim() === '' ? 0 : Number(text);
-      if (!Number.isSafeInteger(count) || count < 0) {
-        setMessage('Cuenta los billetes y las monedas con números enteros.');
-        return;
-      }
-      numbers[Number(denomination)] = count;
-    }
-    if (card === null || transfer === null) {
-      setMessage(INVALID_AMOUNT);
+  const review = (): void => {
+    const read = readCount(draft);
+    if ('problem' in read) {
+      setMessage(read.problem);
       return;
     }
     run(async () => {
-      const result = await posApi.closeCashSession({ counts: numbers, cardCountedCents: card, transferCountedCents: transfer, reason: reason.trim() });
+      const { expected } = await posApi.getCashStatus();
+      if (expected === null) {
+        setMessage('La caja ya estaba cerrada.');
+        return;
+      }
+      const { count } = read;
+      setChecking({ count, comparison: compareCut(expected, { cashCents: count.cashCents, cardCents: count.cardCents, transferCents: count.transferCents }) });
+    });
+  };
+
+  const close = (count: ReadCount, comparison: CutComparisonView): void => {
+    if (!comparison.isBalanced && reason.trim() === '') {
+      setMessage('No cuadra. Vuelve a contar o escribe el motivo de la diferencia.');
+      return;
+    }
+    run(async () => {
+      const result = await posApi.closeCashSession({ counts: count.counts, cardCountedCents: count.cardCents, transferCountedCents: count.transferCents, reason: reason.trim() });
       if (result.status === 'closed') {
         onStatusChange(await posApi.getCashStatus());
         onCut(result.cut);
       } else if (result.status === 'reason_required') {
-        setComparison(result.comparison);
+        setChecking({ count, comparison: result.comparison });
         setMessage('No cuadra. Escribe el motivo de la diferencia y vuelve a oprimir F2.');
       } else if (result.status === 'pending_sales') {
         setMessage(`Todavía hay ${result.count} venta(s) sin resolver. Respóndelas antes de hacer el corte.`);
@@ -406,77 +413,26 @@ function CloseView({ posApi, captureDay, isSupplementary, onStatusChange, onBack
     });
   };
 
-  useWindowKeys({ F2: submit, Escape: onBack }, isBusy);
-
-  const countedCash = (() => {
-    try {
-      return countCash(Object.fromEntries(Object.entries(counts).map(([denomination, text]) => [denomination, text.trim() === '' ? 0 : Number(text)])));
-    } catch {
-      return null;
-    }
-  })();
-
-  return (
-    <>
-      <h2 id="cash-title">{closeTitle(captureDay, isSupplementary)}</h2>
-      <p>Cuenta lo que hay en el cajón, billete por billete, y lo que marcan los vouchers.</p>
-      <div className="cash-counts">
-        {DENOMINATIONS_CENTS.map((denomination) => (
-          <Field
-            key={denomination}
-            label={`${denomination >= 2000 ? 'Billetes de' : 'Monedas de'} ${formatCents(denomination).replace('.00', '')}`}
-            value={counts[denomination] ?? ''}
-            onChange={(value) => setCounts((current) => ({ ...current, [denomination]: value.replace(/\D/g, '') }))}
-            autoFocus={denomination === DENOMINATIONS_CENTS[0]}
-          />
-        ))}
-      </div>
-      <p className="payment-folio">Efectivo contado: {countedCash === null ? '—' : formatCents(countedCash)}</p>
-      <Field label="Total de vouchers de tarjeta" value={cardText} onChange={setCardText} />
-      <Field label="Total de transferencias recibidas" numeric="decimal" value={transferText} onChange={setTransferText} />
-      {comparison !== null && <Differences comparison={comparison} />}
-      <Field label="Motivo de la diferencia" value={reason} onChange={setReason} maxLength={200} hint="Solo si no cuadra" />
-      <Message text={message} />
-      <div className="payment-actions">
-        <button type="button" className="button" tabIndex={-1} onClick={onBack}>
-          Volver <kbd>Esc</kbd>
-        </button>
-        <button type="button" className="button button-primary" tabIndex={-1} disabled={isBusy} onClick={submit}>
-          Hacer el corte <kbd>F2</kbd>
-        </button>
-      </div>
-    </>
-  );
-}
-
-function Differences({ comparison }: { readonly comparison: CutComparisonView }): ReactElement {
-  const rows = [
-    ['Efectivo', comparison.cash],
-    ['Tarjeta', comparison.card],
-    ['Transferencias', comparison.transfer],
-  ] as const;
-  return (
-    <table className="cash-differences" aria-label="Diferencias del corte">
-      <thead>
-        <tr>
-          <th scope="col">Forma de pago</th>
-          <th scope="col">Esperado</th>
-          <th scope="col">Contado</th>
-          <th scope="col">Diferencia</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([name, line]) => (
-          <tr key={name}>
-            <th scope="row">{name}</th>
-            <td>{formatSignedCents(line.expectedCents)}</td>
-            <td>{formatSignedCents(line.countedCents)}</td>
-            <td data-off={line.differenceCents !== 0}>{formatDifference(line.differenceCents)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  if (checking !== null) {
+    return (
+      <CountConfirmation
+        title={title}
+        comparison={checking.comparison}
+        reason={reason}
+        onReasonChange={setReason}
+        reasonLabel="Motivo de la diferencia"
+        confirmLabel="Sí, cerrar"
+        onConfirm={() => close(checking.count, checking.comparison)}
+        onRecount={() => {
+          setMessage(null);
+          setChecking(null);
+        }}
+        isBusy={isBusy}
+        message={message}
+      />
+    );
+  }
+  return <CountStep title={title} draft={draft} onChange={setDraft} onReview={review} onBack={onBack} isBusy={isBusy} message={message} />;
 }
 
 /** The cut of the day that a supplementary one amends, untouched, and the day added up (E1-61, ADR 0078). */
@@ -513,13 +469,6 @@ function AmendedReport({ amends }: { readonly amends: AmendedCut }): ReactElemen
       </table>
     </section>
   );
-}
-
-function formatDifference(differenceCents: number): string {
-  if (differenceCents === 0) {
-    return 'Cuadra';
-  }
-  return `${differenceCents < 0 ? 'Faltan' : 'Sobran'} ${formatCents(Math.abs(differenceCents))}`;
 }
 
 function CutView({ cut, onDone, cutTicketApi }: { readonly cut: CashCut; readonly onDone: () => void; readonly cutTicketApi?: CutTicketApi }): ReactElement {

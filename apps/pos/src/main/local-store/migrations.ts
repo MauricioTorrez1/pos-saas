@@ -1885,4 +1885,51 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT, WITHOUT ROWID;
     `,
   },
+  {
+    version: 41,
+    name: 'create_cash_cut_revisions',
+    // Correcting a cut, or voiding it and counting again (E1-78, ADR 0112). The cut and its session never change: each
+    // revision is a new row with the new count, the count it replaces, who, who approved and why, and the latest one wins.
+    // A redo keeps the bills and coins of its new count; a correction of the totals keeps none, because the old ones no
+    // longer add up. What a cut expected never changes, since its session is closed. cash_cut_current is the cut as it
+    // stands now, read by the list, the ticket and the reports; the rowid of a revision is the order it was written in.
+    sql: `
+      CREATE TABLE cash_cut_revision (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        cut_id TEXT NOT NULL REFERENCES cash_cut (id),
+        kind TEXT NOT NULL CHECK (kind IN ('correction', 'redo')),
+        counted_cash_cents INTEGER NOT NULL CHECK (counted_cash_cents >= 0),
+        counted_card_cents INTEGER NOT NULL CHECK (counted_card_cents >= 0),
+        counted_transfer_cents INTEGER NOT NULL CHECK (counted_transfer_cents >= 0),
+        previous_cash_cents INTEGER NOT NULL,
+        previous_card_cents INTEGER NOT NULL,
+        previous_transfer_cents INTEGER NOT NULL,
+        denominations TEXT,
+        reason TEXT NOT NULL CHECK (length(trim(reason)) BETWEEN 1 AND 200),
+        revised_by TEXT NOT NULL,
+        authorized_by TEXT NOT NULL,
+        revised_at TEXT NOT NULL,
+        CHECK ((kind = 'redo') = (denominations IS NOT NULL))
+      ) STRICT;
+
+      CREATE INDEX cash_cut_revision_by_cut ON cash_cut_revision (cut_id);
+
+      CREATE TRIGGER cash_cut_revision_never_changes BEFORE UPDATE ON cash_cut_revision
+      BEGIN SELECT RAISE(ABORT, 'a revision of a cash cut never changes'); END;
+      CREATE TRIGGER cash_cut_revision_is_never_deleted BEFORE DELETE ON cash_cut_revision
+      BEGIN SELECT RAISE(ABORT, 'a revision of a cash cut is never deleted'); END;
+
+      CREATE VIEW cash_cut_current AS
+      SELECT c.id, c.tenant_id, c.session_id, c.cut_by, c.cut_at, c.expected_cash_cents, c.expected_card_cents,
+             c.expected_transfer_cents, c.reason,
+             coalesce(r.counted_cash_cents, c.counted_cash_cents) AS counted_cash_cents,
+             coalesce(r.counted_card_cents, c.counted_card_cents) AS counted_card_cents,
+             coalesce(r.counted_transfer_cents, c.counted_transfer_cents) AS counted_transfer_cents,
+             CASE WHEN r.id IS NULL THEN c.denominations ELSE coalesce(r.denominations, '{}') END AS denominations,
+             r.id AS revision_id, r.kind AS revision_kind, r.revised_at, r.revised_by, r.reason AS revision_reason
+      FROM cash_cut c
+      LEFT JOIN cash_cut_revision r ON r.rowid = (SELECT max(x.rowid) FROM cash_cut_revision x WHERE x.cut_id = c.id);
+    `,
+  },
 ];

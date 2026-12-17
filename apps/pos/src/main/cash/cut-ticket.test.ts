@@ -94,6 +94,7 @@ const REPORT: CutReport = {
     { name: 'Martillo de uña 16 oz mango de fibra', quantityMilli: 7000, unit: 'piece', amountCents: 79_240 },
     { name: 'Cable calibre 12', quantityMilli: 2500, unit: 'meter', amountCents: 5800 },
   ],
+  revision: null,
 };
 
 const SUPPLEMENTARY: CutReport = {
@@ -171,6 +172,24 @@ describe('composeCutTicket', () => {
 
   it('says when a cut kept no bills and coins', () => {
     expect(lines({ ...REPORT, denominations: [] }, PAPER_58)).toContain('Sin desglose de billetes');
+  });
+
+  it('notes a corrected cut under its title, with who, why and what the original counted (E1-78)', () => {
+    const revision = {
+      kind: 'correction' as const,
+      revisedAt: '2026-12-16T18:00:00.000Z',
+      revisedBy: 'Mauricio',
+      reason: 'Faltó un billete',
+      originalCounted: { cashCents: 73_440, cardCents: 0, transferCents: 0 },
+    };
+    const corrected = lines({ ...REPORT, revision }, PAPER_80).join('\n');
+    expect(corrected).toContain('CORREGIDO');
+    expect(corrected).toContain('CORRECCIÓN DEL CORTE');
+    expect(corrected).toContain('Motivo: Faltó un billete');
+    expect(corrected).toMatch(/Efectivo\s+\$734\.40/u);
+    const redone = lines({ ...REPORT, revision: { ...revision, kind: 'redo' } }, PAPER_80).join('\n');
+    expect(redone).toContain('ANULADO Y REHECHO');
+    expect(lines(REPORT, PAPER_80).join('\n')).not.toContain('CORREGIDO');
   });
 
   it('turns into one ESC/POS job with one cut, in the font and size of the design', () => {
@@ -259,6 +278,7 @@ describe('registerCutTicketHandlers', () => {
       (message) => new Error(message),
       {
         reader: { read: (cutId) => (cutId === REPORT.cutId ? REPORT : null), list: () => [] },
+        revisions: { detail: () => null, revise: () => ({ status: 'not_found' }) },
         settings: {
           cutTicketSettings: () => settings,
           saveCutTicketSettings: (next) => {

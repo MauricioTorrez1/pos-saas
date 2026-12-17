@@ -132,6 +132,8 @@ test('resumes the cash yesterday left without a cut, leaves it again, and then c
   await page.getByRole('textbox', { name: 'Monedas de $5', exact: true }).fill('1');
   await page.getByRole('textbox', { name: 'Monedas de $1', exact: true }).fill('1');
   await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
+  await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Estado de la caja')).toHaveText('Caja cerrada');

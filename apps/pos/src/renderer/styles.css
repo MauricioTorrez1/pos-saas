@@ -2867,6 +2867,52 @@ kbd {
   background: var(--accent-soft);
 }
 
+/* Checking the count before the cut, and the corrections of a past cut (E1-78). */
+.cut-confirm-question {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.cut-confirm-alert {
+  font-size: 1.05rem;
+  font-weight: 600;
+  border: 2px solid var(--alert);
+}
+
+.cut-version-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warn);
+  background: var(--warn-surface);
+  border-radius: var(--radius-sm);
+}
+
+.cut-version-badge.cut-version-current {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.cut-versions ol {
+  max-height: 10rem;
+  margin: 0;
+  padding-left: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cut-versions li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.cut-versions li[data-current='false'] {
+  color: var(--ink-soft);
+}
+
 .cut-ticket-preview {
   position: static;
 }
