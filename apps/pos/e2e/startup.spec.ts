@@ -108,6 +108,7 @@ test('exposes only the agreed functions through the bridge', async ({ appWindow 
     'listPackagings',
     'savePackaging',
     'removePackaging',
+    'listMissingCosts',
     'getDashboard',
     'exportDashboard',
     'getIncomeStatement',
