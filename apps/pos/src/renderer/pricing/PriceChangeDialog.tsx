@@ -12,7 +12,7 @@ import { formatBasisPoints, readNewPrice } from './price-input';
 const MAX_CHOICES = 20;
 
 /** What to tell the person for each way a change can be refused. The `changed` case is not here: it closes the dialog. */
-function describeRefusal(result: Exclude<ChangePriceResult, { status: 'changed' }>): string {
+export function describeRefusal(result: Exclude<ChangePriceResult, { status: 'changed' }>): string {
   switch (result.status) {
     case 'unchanged':
       return 'Ese ya es el precio del producto. No se cambió nada.';

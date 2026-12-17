@@ -501,7 +501,7 @@ export function OrderEditor({ api, isOwner, suppliers, orderId, onManageSupplier
               <th scope="col">Código del proveedor</th>
               <th scope="col">Producto</th>
               <th scope="col">Cantidad</th>
-              <th scope="col">Costo estimado</th>
+              <th scope="col">Costo estimado s/IVA</th>
               <th scope="col">Importe</th>
               {!isSent && <th scope="col">Acciones</th>}
             </tr>

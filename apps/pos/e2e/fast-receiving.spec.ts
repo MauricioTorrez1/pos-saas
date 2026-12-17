@@ -161,3 +161,79 @@ test('receiving without an order by scanning, comparing with the invoice, resumi
   expect(await readRows(register, databasePath, "SELECT supplier_code FROM supplier_product_code ORDER BY supplier_code")).toEqual([{ supplier_code: 'MAR-16' }, { supplier_code: 'ZZZ-1' }]);
   expect(await readRows(register, databasePath, 'SELECT count(*) AS drafts FROM receiving_draft')).toEqual([{ drafts: 0 }]);
 });
+
+test('an order typed with the cost with VAT shows the right costs, the stock and the price, and the invoice amounts fill each other (E1-81)', async ({ userDataDir, launch }) => {
+  // The cost in F10, a supplier, an order sent and the panel: more steps than the default half minute allows on a slow runner.
+  test.setTimeout(90_000);
+  const register = await launch();
+  const page = await signInWindow(register);
+  const { databasePath } = testSalePaths(userDataDir);
+  const missingCosts = page.locator('dialog[aria-labelledby="missing-costs-title"]');
+  const orderDialog = page.locator('dialog[aria-labelledby="order-title"]');
+
+  await addSupplierWithCode(page);
+
+  // F10 keeps the hammer at $50.00 without VAT, which it shows as $58.00 with VAT.
+  await page.keyboard.press('Shift+F1');
+  await missingCosts.getByRole('button', { name: `Colocar costo a ${HAMMER_NAME}` }).click();
+  await expect(missingCosts.getByRole('textbox', { name: 'Costo c/IVA' })).toBeFocused();
+  await page.keyboard.type('58');
+  await page.keyboard.press('Enter');
+  await expect(missingCosts.getByRole('note')).toHaveText(`Guardé el costo de «${HAMMER_NAME}»: $50.00 sin IVA.`);
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(missingCosts).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // The owner orders two hammers and types in the order the cost as it is read, with VAT.
+  await expect(async () => {
+    if ((await orderDialog.count()) === 0) {
+      await page.keyboard.press('Shift+F11');
+    }
+    await expect(page.getByRole('button', { name: /Pedido nuevo/ })).toBeEnabled({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole('button', { name: /Pedido nuevo/ }).click();
+  await expect(page.getByRole('heading', { name: 'Pedido nuevo' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Buscar producto para el pedido' }).fill('mar-16');
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: `Cantidad de ${HAMMER_NAME}` }).fill('2');
+  await page.getByRole('textbox', { name: `Costo estimado de ${HAMMER_NAME}` }).fill('58');
+  await expect(page.getByRole('columnheader', { name: 'Costo estimado s/IVA' })).toBeVisible();
+  await page.keyboard.press('F2');
+  await expect(orderDialog).toContainText('Borrador guardado: PED-0001');
+  await page.keyboard.press('F4');
+  await expect(orderDialog).toContainText('¿Marcar como enviado?');
+  await page.keyboard.press('F4');
+  await expect(orderDialog).toContainText('PED-0001 quedó como enviado');
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(orderDialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  // Receiving the order shows the cost of F10 in each box, not the cost with VAT as if it had none.
+  await chooseFromMenu(page, 'Inventario', 'Recibir mercancía');
+  await page.getByRole('combobox', { name: 'Proveedor' }).selectOption({ label: 'Ferretera del Centro' });
+  await page.getByRole('button', { name: /PED-0001/ }).click();
+  await expect(page.getByRole('heading', { name: 'Recibir PED-0001 · Ferretera del Centro' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: `Costo sin IVA de ${HAMMER_NAME}` })).toHaveValue('50.00');
+  await expect(page.getByRole('textbox', { name: `Costo con IVA de ${HAMMER_NAME}` })).toHaveValue('58.00');
+  await expect(page.getByRole('row', { name: HAMMER_NAME })).toContainText('Pedido a $50.00');
+
+  // Each line shows the stock and the sale price, and the owner changes the price there as F10 does.
+  await page.keyboard.press('F4');
+  await expect(page.getByLabel(`Existencia de ${HAMMER_NAME}`)).toContainText('Quedará en');
+  const price = page.getByRole('textbox', { name: `Precio de venta de ${HAMMER_NAME}` });
+  await expect(price).toHaveValue('116.00');
+  await price.fill('120');
+  await price.press('Enter');
+  await expect(page.getByText(`Precio de ${HAMMER_NAME}: $116.00 → $120.00.`)).toBeVisible();
+  expect(await readRows(register, databasePath, `SELECT unit_price_e4 AS price FROM product WHERE name = '${HAMMER_NAME}'`)).toEqual([{ price: 1_200_000 }]);
+  expect(await readRows(register, databasePath, 'SELECT count(*) AS changes FROM product_price_change')).toEqual([{ changes: 1 }]);
+
+  // The total of the invoice with VAT writes the subtotal without it, and the other way round.
+  await page.getByRole('textbox', { name: 'Total de la factura c/IVA' }).fill('116');
+  await expect(page.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' })).toHaveValue('100.00');
+  await expect(page.getByRole('status', { name: 'Comparación del subtotal' })).toHaveText('Coincide con la factura.');
+  await page.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' }).fill('50');
+  await expect(page.getByRole('textbox', { name: 'Total de la factura c/IVA' })).toHaveValue('58.00');
+});
