@@ -69,6 +69,7 @@ import { printPagedPdf } from './reports/paged-pdf';
 import { OrderExporter } from './purchasing/order-exporter';
 import { CycleCountService } from './inventory/cycle-count-service';
 import { PayableBook } from './purchasing/payable-book';
+import { FastReceivingService } from './purchasing/fast-receiving-service';
 import { PurchaseReceiptService } from './purchasing/purchase-receipt-service';
 import { PurchaseOrderService } from './purchasing/purchase-order-service';
 import { OrderReviewService } from './purchasing/order-review-service';
@@ -257,6 +258,7 @@ async function start(): Promise<void> {
     electronExportPorts(() => appearance.read().businessName || UNNAMED_BUSINESS),
   );
   registerIpcHandlers(rendererEntry, {
+    receiving: new FastReceivingService(store, LOCAL_TENANT_ID, auth, suppliers, orders, receipts, productReader, catalog),
     purchasing: { suppliers, orders, receipts, payables, counts, exporter, reviews: new OrderReviewService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), orders, suppliers, productReader) },
     auth,
     dashboard,

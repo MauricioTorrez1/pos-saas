@@ -19,6 +19,7 @@ import { EQUIVALENCE_CHANNELS, type EquivalenceApi } from '../shared/catalog-equ
 import { LINK_REVIEW_CHANNELS, type CatalogLinkReviewApi } from '../shared/catalog-link-review';
 import { SUPPLIER_CATALOG_CHANNELS, type SupplierCatalogApi } from '../shared/supplier-catalog';
 import { PURCHASING_CHANNELS, type PurchasingApi } from '../shared/supplier-order';
+import { RECEIVING_CHANNELS, type ReceivingApi } from '../shared/fast-receiving';
 import { ORDER_REVIEW_CHANNELS, type OrderReviewApi } from '../shared/order-review';
 
 const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
@@ -126,6 +127,18 @@ const purchasingApi: PurchasingApi = {
 };
 
 /** The log of what customers ask for and the store does not carry (E1-49). */
+const receivingApi: ReceivingApi = {
+  openOrders: (supplierId) => ipcRenderer.invoke(RECEIVING_CHANNELS.openOrders, supplierId),
+  listDrafts: () => ipcRenderer.invoke(RECEIVING_CHANNELS.listDrafts),
+  getDraft: (draftId) => ipcRenderer.invoke(RECEIVING_CHANNELS.getDraft, draftId),
+  start: (request) => ipcRenderer.invoke(RECEIVING_CHANNELS.start, request),
+  lookup: (request) => ipcRenderer.invoke(RECEIVING_CHANNELS.lookup, request),
+  saveDraft: (request) => ipcRenderer.invoke(RECEIVING_CHANNELS.saveDraft, request),
+  discardDraft: (draftId) => ipcRenderer.invoke(RECEIVING_CHANNELS.discardDraft, draftId),
+  linkCode: (request) => ipcRenderer.invoke(RECEIVING_CHANNELS.linkCode, request),
+  finish: (request) => ipcRenderer.invoke(RECEIVING_CHANNELS.finish, request),
+};
+
 const missingApi: MissingItemsApi = {
   record: (request) => ipcRenderer.invoke(MISSING_CHANNELS.record, request),
   report: (period) => ipcRenderer.invoke(MISSING_CHANNELS.report, period),
@@ -285,6 +298,7 @@ contextBridge.exposeInMainWorld('supplierCatalog', supplierCatalogApi);
 contextBridge.exposeInMainWorld('exit', exitApi);
 contextBridge.exposeInMainWorld('tools', toolsApi);
 contextBridge.exposeInMainWorld('purchasing', purchasingApi);
+contextBridge.exposeInMainWorld('receiving', receivingApi);
 contextBridge.exposeInMainWorld('orderReview', orderReviewApi);
 contextBridge.exposeInMainWorld('missing', missingApi);
 contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
