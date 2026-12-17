@@ -2825,6 +2825,18 @@ kbd {
   align-items: center;
 }
 
+/* E1-79: the review of the products that already exist against the price lists. */
+.link-review td {
+  vertical-align: top;
+}
+
+.link-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 /* Reorder report (F2-12): one section per supplier, and the products at or below the minimum stand out. */
 .reorder-group {
   margin-block: 0.75rem 1.25rem;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import type { PosApi } from '../../shared/pos-api';
 import type { CreateProductResult, ProductAdminApi, ProductDetail } from '../../shared/product-admin';
@@ -10,6 +10,7 @@ import { CatalogMatchDialog } from './CatalogMatchDialog';
 import { formPatchForCatalogItem, listDateText } from './catalog-match';
 import { ProductFields } from './ProductFields';
 import { readNewProductForm, taxRateOfKey, type ProductFormProblems, type ProductFormValues } from './product-form';
+import { useCatalogOffer } from './use-catalog-offer';
 
 /** What to tell the person for each way adding a product can be refused. The `created` case is not here: it closes the dialog. */
 function describeRefusal(result: Exclude<CreateProductResult, { status: 'created' }>): string {
@@ -25,12 +26,6 @@ function describeRefusal(result: Exclude<CreateProductResult, { status: 'created
     case 'catalog_item_gone':
       return 'La lista de ese proveedor cambió y ya no se puede vincular. Quita el vínculo y guarda, o vuelve a escanear el código.';
   }
-}
-
-/** A code of the new product that the price lists have, waiting for the owner's answer. */
-interface CatalogOffer {
-  readonly code: string;
-  readonly items: readonly CatalogItem[];
 }
 
 interface NewProductDialogProps {
@@ -66,33 +61,11 @@ export function NewProductDialog({ posApi, productApi, isOwner, initialValues, o
   const [problems, setProblems] = useState<ProductFormProblems>({});
   const [pin, setPin] = useState('');
   const { isBusy, message, setMessage, run } = useAction();
-  const [offer, setOffer] = useState<CatalogOffer | null>(null);
   const [link, setLink] = useState<CatalogItem | null>(null);
   // The cost box keeps what it shows, so it starts again when a link fills the cost.
   const [fieldsKey, setFieldsKey] = useState(0);
-  const askedCodes = useRef(new Set<string>());
-
   // Each code of the product is looked up once in the lists, the scanned one too, until one is linked (E1-66).
-  useEffect(() => {
-    if (catalogApi === undefined || link !== null || offer !== null) {
-      return;
-    }
-    const code = values.barcodes.find((candidate) => !askedCodes.current.has(candidate));
-    if (code === undefined) {
-      return;
-    }
-    askedCodes.current.add(code);
-    catalogApi
-      .findCodeMatches(code)
-      .then((items) => {
-        if (items.length > 0) {
-          setOffer({ code, items });
-        }
-      })
-      // The offer is a help: when the lists cannot be read, the product is still added by hand.
-      .catch(() => undefined);
-  }, [catalogApi, values.barcodes, link, offer]);
-
+  const { offer, close: closeOffer } = useCatalogOffer(catalogApi, values.barcodes, link !== null);
 
   const change = (patch: Partial<ProductFormValues>): void => {
     setValues((previous) => ({ ...previous, ...patch }));
@@ -105,7 +78,7 @@ export function NewProductDialog({ posApi, productApi, isOwner, initialValues, o
   const acceptOffer = (item: CatalogItem): void => {
     change(formPatchForCatalogItem(values, item));
     setLink(item);
-    setOffer(null);
+    closeOffer();
     setFieldsKey((key) => key + 1);
   };
 
@@ -161,7 +134,7 @@ export function NewProductDialog({ posApi, productApi, isOwner, initialValues, o
         </button>
       </div>
       {offer !== null && (
-        <CatalogMatchDialog code={offer.code} items={offer.items} taxRate={taxRateOfKey(values.taxKey)} onLink={acceptOffer} onDecline={() => setOffer(null)} />
+        <CatalogMatchDialog code={offer.code} items={offer.items} taxRate={taxRateOfKey(values.taxKey)} onLink={acceptOffer} onDecline={closeOffer} />
       )}
     </ModalDialog>
   );

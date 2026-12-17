@@ -265,9 +265,14 @@ export class SupplierCatalogService {
       SELECT code.product_id FROM supplier_product_code AS code JOIN product ON product.id = code.product_id AND product.is_active = 1
       WHERE code.tenant_id = ? AND code.supplier_id = ? AND code.supplier_code = ? ORDER BY product.name LIMIT 1
     `);
+    // A pair the owner declined in the review of E1-79 is not linked again by its code when the list comes back (ADR 0113).
     this.#barcodeLinkOf = store.prepare(`
       SELECT barcode.product_id FROM product_barcode AS barcode JOIN product ON product.id = barcode.product_id AND product.is_active = 1
-      WHERE barcode.tenant_id = ? AND barcode.code = ?
+      WHERE barcode.tenant_id = ?1 AND barcode.code = ?2
+        AND NOT EXISTS (
+          SELECT 1 FROM supplier_catalog_link_dismissal AS dismissal
+          WHERE dismissal.tenant_id = ?1 AND dismissal.product_id = barcode.product_id AND dismissal.supplier_id = ?3 AND dismissal.supplier_code = ?4
+        )
     `);
     this.#summaryOf = store.prepare(`
       SELECT count(*) AS item_count, count(product_id) AS linked_count, max(list_date) AS list_date, max(source) AS source,
@@ -331,7 +336,7 @@ export class SupplierCatalogService {
   }
 
   /**
-   * Reads an item a new product may still be linked to: it exists, its supplier is active and no product for sale has it.
+   * Reads an item a product may still be linked to: it exists, its supplier is active and no product for sale has it.
    *
    * @param itemId the item the owner chose
    * @returns the item, or null when the list changed or another product took it since it was offered
@@ -342,16 +347,16 @@ export class SupplierCatalogService {
   }
 
   /**
-   * Links a product being created to an item of a list (E1-66), inside the transaction that creates it: the item points at
-   * the product, as an import links by supplier code, and the product gets the supplier code with the cost of one base unit
-   * before VAT, as the supplier screen (E1-50, E1-58) keeps it. Because the code is the supplier's, the next list of the same
-   * supplier links it again by itself. It goes in the audit log.
+   * Links a product to an item of a list, inside the transaction that creates it (E1-66) or changes it (E1-79): the item
+   * points at the product, as an import links by supplier code, and the product gets the supplier code with the cost of one
+   * base unit before VAT, as the supplier screen (E1-50, E1-58) keeps it. Because the code is the supplier's, the next list
+   * of the same supplier links it again by itself. It goes in the audit log.
    *
    * @param item the item, as `offerableItem` read it
-   * @param product the new product
-   * @param userId who creates it
+   * @param product the product, and whether it is being created
+   * @param userId who does it
    */
-  linkNewProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string }, userId: string): void {
+  linkProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string; readonly isNew: boolean }, userId: string): void {
     this.#setLink.run(product.id, 'supplier_code', this.#tenantId, item.id);
     this.#insertSupplierCode.run(this.#tenantId, item.supplierId, product.id, item.supplierCode, item.baseUnitCostE6, item.purchaseUnit);
     this.#audit.record({
@@ -359,7 +364,7 @@ export class SupplierCatalogService {
       action: 'supplier_catalog.link',
       entity: 'supplier',
       entityId: item.supplierId,
-      detail: `${item.supplierName} ${item.supplierCode} (${item.description}) of the list of ${item.listDate} tied to the new product ${product.name}, cost ${item.baseUnitCostE6}e6 per base unit before VAT`,
+      detail: `${item.supplierName} ${item.supplierCode} (${item.description}) of the list of ${item.listDate} tied to the ${product.isNew ? 'new ' : ''}product ${product.name}, cost ${item.baseUnitCostE6}e6 per base unit before VAT`,
     });
   }
 
@@ -658,7 +663,7 @@ export class SupplierCatalogService {
       if (candidate === null) {
         continue;
       }
-      const byBarcode = this.#barcodeLinkOf.get(this.#tenantId, candidate) as unknown as { product_id: string } | undefined;
+      const byBarcode = this.#barcodeLinkOf.get(this.#tenantId, candidate, supplierId, supplierCode) as unknown as { product_id: string } | undefined;
       if (byBarcode !== undefined) {
         return { productId: byBarcode.product_id, origin: 'barcode' };
       }

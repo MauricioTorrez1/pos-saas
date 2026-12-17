@@ -14,6 +14,9 @@ import { Field, Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 import type { PurchasingApi } from '../../shared/supplier-order';
+import type { CatalogItem, SupplierCatalogApi } from '../../shared/supplier-catalog';
+import { CatalogMatchDialog } from './CatalogMatchDialog';
+import { formPatchForCatalogItem, listDateText } from './catalog-match';
 import { GivenUpProductsDialog } from './GivenUpProductsDialog';
 import { ProductFields } from './ProductFields';
 import { ProductReorderLevel } from './ProductReorderLevel';
@@ -21,7 +24,8 @@ import { ProductSuppliers } from './ProductSuppliers';
 import { ProductPackagings } from './ProductPackagings';
 import { ReactivateProductDialog } from './ReactivateProductDialog';
 import { StockAdjustDialog } from './StockAdjustDialog';
-import { formValuesOf, readEditForm, type ProductFormProblems, type ProductFormValues } from './product-form';
+import { formValuesOf, readEditForm, taxRateOfKey, type ProductFormProblems, type ProductFormValues } from './product-form';
+import { useCatalogOffer } from './use-catalog-offer';
 
 /** How many movements the panel lists. */
 const SHOWN_MOVEMENTS = 5;
@@ -47,6 +51,8 @@ function describeResult(result: Exclude<UpdateProductResult, { status: 'updated'
       return `PIN del dueño incorrecto. Quedan ${result.attemptsLeft} intentos. Quedó anotado en la bitácora.`;
     case 'locked':
       return 'Demasiados intentos con el PIN del dueño. Espera unos minutos. Quedó anotado en la bitácora.';
+    case 'catalog_item_gone':
+      return 'La lista de ese proveedor cambió y ya no se puede vincular. Quita el vínculo y guarda, o vuelve a escribir el código.';
   }
 }
 
@@ -76,6 +82,8 @@ interface ProductPanelDialogProps {
   /** The product to open. Without it, the panel asks to find one first. */
   readonly initialProduct: { readonly id: string } | null;
   readonly onClose: () => void;
+  /** The price lists of the suppliers, to offer linking a code added here (E1-79). Only the owner gets them. */
+  readonly catalogApi?: Pick<SupplierCatalogApi, 'findCodeMatches'>;
 }
 
 /**
@@ -91,9 +99,10 @@ interface ProductPanelDialogProps {
  * @param props.isOwner whether the person at the register is the owner
  * @param props.initialProduct the product to open, if the screen already knows it
  * @param props.onClose called when the person closes the panel
+ * @param props.catalogApi the price lists, to offer linking a code added here
  * @returns the dialog
  */
-export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingApi, isOwner, initialProduct, onClose }: ProductPanelDialogProps): ReactElement {
+export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingApi, isOwner, initialProduct, onClose, catalogApi }: ProductPanelDialogProps): ReactElement {
   const [product, setProduct] = useState<ProductPanelDetail | null>(null);
   const [values, setValues] = useState<ProductFormValues | null>(null);
   const [problems, setProblems] = useState<ProductFormProblems>({});
@@ -107,8 +116,17 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
   const [isReactivating, setIsReactivating] = useState(false);
   const [isListingGivenUp, setIsListingGivenUp] = useState(false);
   const { isBusy, message, setMessage, run } = useAction();
+  const [link, setLink] = useState<CatalogItem | null>(null);
+  // The cost box keeps what it shows, so it starts again when a link fills the cost.
+  const [fieldsKey, setFieldsKey] = useState(0);
+  // The suppliers of the product are read again after each save, which may have linked one.
+  const [saveCount, setSaveCount] = useState(0);
+  // A code added in the panel is looked up once in the lists, as a new product's (E1-79). The codes it had are not.
+  const catalogOffer = useCatalogOffer(catalogApi, values?.barcodes ?? [], product === null || !product.isActive || link !== null);
 
   const show = (loaded: ProductPanelDetail): void => {
+    catalogOffer.skip(loaded.barcodes);
+    setLink(null);
     setProduct(loaded);
     setValues(formValuesOf(loaded));
     setProblems({});
@@ -192,13 +210,17 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
         expectedRevision: product.revision,
         ...reading.changes,
         ...(isOwner ? {} : { ownerPin: pin }),
+        ...(link === null || isActive === false ? {} : { catalogItemId: link.id }),
       });
       if (result.status === 'updated') {
         show(result.product);
+        setSaveCount((count) => count + 1);
         setNote(
           isActive === false
             ? 'Producto dado de baja. Ya no sale en la venta y sus códigos quedaron libres para otro producto; sus ventas y movimientos se conservan y puedes reactivarlo cuando quieras.'
-            : 'Listo. Los cambios quedaron guardados con tu nombre y el valor anterior.',
+            : link === null
+              ? 'Listo. Los cambios quedaron guardados con tu nombre y el valor anterior.'
+              : `Listo. Quedó vinculado con «${link.description}» de ${link.supplierName}, y los cambios quedaron guardados con tu nombre y el valor anterior.`,
         );
         return;
       }
@@ -233,8 +255,17 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
   // While a dialog opened from here is open it has the keyboard, so these keys wait.
   useWindowKeys(
     { F2: product === null ? undefined : () => save(), F6: openGivenUp, F8: openPriceChange, F9: openAdjust, Escape: onClose },
-    isBusy || isChangingPrice || isAdjusting || isConfirmingRemoval || isReactivating || isListingGivenUp,
+    isBusy || isChangingPrice || isAdjusting || isConfirmingRemoval || isReactivating || isListingGivenUp || catalogOffer.offer !== null,
   );
+
+  const acceptOffer = (item: CatalogItem): void => {
+    if (values !== null) {
+      change(formPatchForCatalogItem(values, item));
+    }
+    setLink(item);
+    catalogOffer.close();
+    setFieldsKey((key) => key + 1);
+  };
 
   return (
     <ModalDialog titleId="product-panel-title" className="cash">
@@ -314,7 +345,7 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             </table>
           )}
           <ProductFields
-            key={`${product.id}-${product.revision}`}
+            key={`${product.id}-${product.revision}-${fieldsKey}`}
             values={values}
             problems={problems}
             onChange={change}
@@ -326,6 +357,14 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             currentTaxRate={product.taxRate}
             currentPrice={unitCostText(product.unitPriceE4 * 100)}
           />
+          {link !== null && (
+            <p className="catalog-link">
+              Vinculado con «{link.description}» de {link.supplierName} (código {link.supplierCode}, lista del {listDateText(link.listDate)}). Se guarda con F2.{' '}
+              <button type="button" className="button" tabIndex={-1} onClick={() => setLink(null)}>
+                Quitar vínculo
+              </button>
+            </p>
+          )}
           {!isOwner && <Field label="PIN del dueño" numeric="integer" value={pin} onChange={setPin} type="password" maxLength={8} />}
           {productApi.listPackagings !== undefined && productApi.savePackaging !== undefined && productApi.removePackaging !== undefined && product.isActive && (
             <ProductPackagings
@@ -339,7 +378,7 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             />
           )}
           {purchasingApi !== undefined && (
-            <ProductSuppliers key={product.id} api={purchasingApi} productId={product.id} unit={product.unit} barcode={product.barcodes[0] ?? null} isOwner={isOwner} ownerPin={pin} />
+            <ProductSuppliers key={`${product.id}-${saveCount}`} api={purchasingApi} productId={product.id} unit={product.unit} barcode={product.barcodes[0] ?? null} isOwner={isOwner} ownerPin={pin} />
           )}
           {purchasingApi !== undefined && product.isActive && (
             <ProductReorderLevel key={`level-${product.id}`} api={purchasingApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} />
@@ -394,6 +433,15 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             );
           }}
           onCancel={() => setIsReactivating(false)}
+        />
+      )}
+      {catalogOffer.offer !== null && values !== null && (
+        <CatalogMatchDialog
+          code={catalogOffer.offer.code}
+          items={catalogOffer.offer.items}
+          taxRate={taxRateOfKey(values.taxKey)}
+          onLink={acceptOffer}
+          onDecline={catalogOffer.close}
         />
       )}
       {isListingGivenUp && <GivenUpProductsDialog productApi={productApi} isOwner={isOwner} onClose={() => setIsListingGivenUp(false)} />}

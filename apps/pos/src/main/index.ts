@@ -73,6 +73,7 @@ import { PurchaseOrderService } from './purchasing/purchase-order-service';
 import { OrderReviewService } from './purchasing/order-review-service';
 import { equivalenceAssistantFromEnvironment } from './purchasing/analytics-equivalence-assistant';
 import { CatalogEquivalenceService } from './purchasing/catalog-equivalence-service';
+import { CatalogLinkReviewService } from './purchasing/catalog-link-review-service';
 import { SupplierCatalogService } from './purchasing/supplier-catalog-service';
 import { SupplierService } from './purchasing/supplier-service';
 import { ProductService } from './products/product-service';
@@ -239,7 +240,7 @@ async function start(): Promise<void> {
   const inventory = new InventoryService(store, LOCAL_TENANT_ID, auth, new StockStore(store, LOCAL_TENANT_ID), new AuditLog(store, LOCAL_TENANT_ID), catalog, (productId) => layaways.reservedMilli(productId));
   const suppliers = new SupplierService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
   const supplierCatalog = new SupplierCatalogService(store, LOCAL_TENANT_ID, new AuditLog(store, LOCAL_TENANT_ID), suppliers);
-  // A new product whose code is in a supplier's list can be linked to that item as it is created (E1-66).
+  // A product whose code is in a supplier's list can be linked to that item as it is created (E1-66) or edited (E1-79).
   const products = new ProductService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), new ProductReader(store, LOCAL_TENANT_ID), catalog, inventory, supplierCatalog);
   const dashboard = new DashboardService(store, LOCAL_TENANT_ID, new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)));
   const productReader = new ProductReader(store, LOCAL_TENANT_ID);
@@ -330,6 +331,8 @@ async function start(): Promise<void> {
         new AuditLog(store, LOCAL_TENANT_ID),
         equivalenceAssistantFromEnvironment(process.env.POS_ANALYTICS_URL, process.env.POS_ANALYTICS_TOKEN),
       ),
+      // The products that already existed when the lists were imported, linked once the owner approves each cost (E1-79).
+      linkReview: new CatalogLinkReviewService(store, LOCAL_TENANT_ID, supplierCatalog, products),
       orders,
       pickSavePath,
       renderPdf: printHtmlToPdf,

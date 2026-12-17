@@ -13,6 +13,7 @@ import type { QuotesApi } from '../shared/quotes';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
 import { shouldOfferReview, type OrderReviewApi, type OrderReviewStatus } from '../shared/order-review';
+import { LinkReviewOffer } from './purchasing/LinkReviewOffer';
 import { OrderReviewDialog } from './purchasing/OrderReviewDialog';
 import { applyAppearance } from './appearance/apply-appearance';
 import { AppearanceDialog } from './appearance/AppearanceDialog';
@@ -463,6 +464,8 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const openReceivables = useCallback(() => setIsViewingReceivables(accountsApi !== undefined && isOwner), [accountsApi, isOwner]);
   const openClub = useCallback(() => setIsViewingClub(clubApi !== undefined), [clubApi]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The review of the products to link to the price lists, opened from its notice after the upgrade (E1-79).
+  const [isReviewingLinks, setIsReviewingLinks] = useState(false);
   // The suggestion to withdraw cash can be closed, and comes back the next time the drawer is too full.
   const [isWithdrawDismissed, setIsWithdrawDismissed] = useState(false);
   const dismissWithdraw = useCallback(() => setIsWithdrawDismissed(true), []);
@@ -573,6 +576,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
             secondaryAction={{ label: 'Recordarme más tarde', onClick: review.snooze }}
           />
         )}
+        {isOwner && catalogApi?.linkReview !== undefined && <LinkReviewOffer api={catalogApi.linkReview} onOpenChange={setIsReviewingLinks} />}
         {shouldWithdraw && !isWithdrawDismissed && (
           <CompactNotice
             tone="warning"
@@ -587,7 +591,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}

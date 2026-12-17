@@ -6,6 +6,7 @@ import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
 import { CheckField, Field, Message, useAction } from '../ui/form-parts';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { describeRefusal, isOwnerRefusal } from './order-form';
+import { CatalogLinkReview } from './CatalogLinkReview';
 import { EquivalentProducts } from './EquivalentProducts';
 import { PriceComparator } from './PriceComparator';
 import { PriceListScreen } from './PriceListScreen';
@@ -28,7 +29,7 @@ interface SupplierManagerProps {
   readonly onBack: () => void;
 }
 
-type View = { readonly kind: 'suppliers' } | { readonly kind: 'codes'; readonly supplier: Supplier } | { readonly kind: 'prices'; readonly supplier: Supplier } | { readonly kind: 'compare' } | { readonly kind: 'equivalents' };
+type View = { readonly kind: 'suppliers' } | { readonly kind: 'codes'; readonly supplier: Supplier } | { readonly kind: 'prices'; readonly supplier: Supplier } | { readonly kind: 'compare' } | { readonly kind: 'equivalents' } | { readonly kind: 'link_review' };
 
 /**
  * The suppliers of the business and the codes they give to the products (E1-44): add, edit and give up a supplier (it is
@@ -50,6 +51,9 @@ export function SupplierManager({ api, catalogApi, isOwner, onChanged, onBack }:
   if (view.kind === 'equivalents' && catalogApi?.equivalences !== undefined) {
     return <EquivalentProducts api={catalogApi.equivalences} onBack={() => setView({ kind: 'suppliers' })} />;
   }
+  if (view.kind === 'link_review' && catalogApi?.linkReview !== undefined) {
+    return <CatalogLinkReview api={catalogApi.linkReview} titleId="order-title" onBack={() => setView({ kind: 'suppliers' })} />;
+  }
   if (view.kind === 'prices' && catalogApi !== undefined) {
     return <PriceListScreen api={api} catalogApi={catalogApi} supplier={view.supplier} onBack={() => setView({ kind: 'suppliers' })} />;
   }
@@ -65,6 +69,7 @@ export function SupplierManager({ api, catalogApi, isOwner, onChanged, onBack }:
       onCodes={(supplier) => setView({ kind: 'codes', supplier })}
       {...(isOwner && catalogApi !== undefined ? { onPrices: (supplier: Supplier) => setView({ kind: 'prices', supplier }), onCompare: () => setView({ kind: 'compare' }) } : {})}
       {...(isOwner && catalogApi?.equivalences !== undefined ? { onEquivalents: () => setView({ kind: 'equivalents' }) } : {})}
+      {...(isOwner && catalogApi?.linkReview !== undefined ? { onLinkReview: () => setView({ kind: 'link_review' }) } : {})}
     />
   );
 }
@@ -92,9 +97,11 @@ interface SupplierListProps extends SupplierManagerProps {
   readonly onCompare?: () => void;
   /** Opens the equivalent products across catalogs (E1-63); absent for a cashier. */
   readonly onEquivalents?: () => void;
+  /** Opens the review of the products that already exist against the lists (E1-79); absent for a cashier. */
+  readonly onLinkReview?: () => void;
 }
 
-function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCompare, onEquivalents }: SupplierListProps): ReactElement {
+function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCompare, onEquivalents, onLinkReview }: SupplierListProps): ReactElement {
   const [suppliers, setSuppliers] = useState<readonly Supplier[] | null>(null);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [name, setName] = useState('');
@@ -172,7 +179,7 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
     });
   };
 
-  useWindowKeys({ F2: save, F3: () => fill(null), F4: editing === null ? undefined : () => onCodes(editing), F5: editing === null || onPrices === undefined ? undefined : () => onPrices(editing), F6: onCompare, F7: onEquivalents, Escape: onBack }, isBusy);
+  useWindowKeys({ F2: save, F3: () => fill(null), F4: editing === null ? undefined : () => onCodes(editing), F5: editing === null || onPrices === undefined ? undefined : () => onPrices(editing), F6: onCompare, F7: onEquivalents, F8: onLinkReview, Escape: onBack }, isBusy);
 
   return (
     <>
@@ -225,6 +232,11 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
         {onEquivalents !== undefined && (
           <button type="button" className="button" tabIndex={-1} disabled={isBusy} onClick={onEquivalents}>
             Productos equivalentes <kbd>F7</kbd>
+          </button>
+        )}
+        {onLinkReview !== undefined && (
+          <button type="button" className="button" tabIndex={-1} disabled={isBusy} onClick={onLinkReview}>
+            Vincular productos <kbd>F8</kbd>
           </button>
         )}
         {editing !== null && onPrices !== undefined && (

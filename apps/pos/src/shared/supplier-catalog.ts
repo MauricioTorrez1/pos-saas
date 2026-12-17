@@ -1,6 +1,7 @@
 import type { TaxRate, Unit } from '@pos-saas/money';
 
 import type { EquivalenceApi } from './catalog-equivalence';
+import type { CatalogLinkReviewApi } from './catalog-link-review';
 import { costWithTaxE6, costWithoutTaxE6, marginBasisPoints } from './pricing';
 import { readUnitCost } from './product-admin';
 import type { OwnerRefusalResult } from './supplier-order';
@@ -278,6 +279,8 @@ export interface SupplierCatalogApi {
   findCodeMatches(code: string): Promise<CatalogItem[]>;
   /** The equivalent products across catalogs (E1-63), when the register offers them. */
   readonly equivalences?: EquivalenceApi;
+  /** The review of the products that already exist against the lists (E1-79), when the register offers it. */
+  readonly linkReview?: CatalogLinkReviewApi;
 }
 
 export const SUPPLIER_CATALOG_CHANNELS = {

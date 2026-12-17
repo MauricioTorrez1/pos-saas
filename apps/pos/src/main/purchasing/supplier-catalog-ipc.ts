@@ -26,6 +26,8 @@ import { readXlsxTable, WorkbookError } from '../import/xlsx-reader';
 import { parseProductId } from '../inventory/inventory-request';
 import { registerEquivalenceHandlers } from './catalog-equivalence-ipc';
 import type { CatalogEquivalenceService } from './catalog-equivalence-service';
+import { registerLinkReviewHandlers } from './catalog-link-review-ipc';
+import type { CatalogLinkReviewService } from './catalog-link-review-service';
 import { confirmCart, exportCartPdf, type CartDependencies } from './comparator-cart';
 import { parseUuid } from './purchasing-request';
 import type { SupplierCatalogService } from './supplier-catalog-service';
@@ -43,6 +45,8 @@ export interface SupplierCatalogServices extends Omit<CartDependencies, 'catalog
   readonly pickFile: (title: string) => Promise<string | null>;
   /** The equivalent products across catalogs (E1-63). */
   readonly equivalences?: CatalogEquivalenceService;
+  /** The review of the products that already exist against the lists (E1-79). */
+  readonly linkReview?: CatalogLinkReviewService;
 }
 
 export type AnswerSignedInWithUser = <Result>(channel: string, respond: (argument: unknown, user: UserSummary) => Result) => void;
@@ -238,5 +242,8 @@ export function registerSupplierCatalogHandlers(answerSignedIn: AnswerSignedInWi
   answerOwner(SUPPLIER_CATALOG_CHANNELS.findCodeMatches, (value): CatalogItem[] => catalog.codeMatches(requireCode(value)));
   if (services.equivalences !== undefined) {
     registerEquivalenceHandlers(answerSignedIn, refuse, services.equivalences);
+  }
+  if (services.linkReview !== undefined) {
+    registerLinkReviewHandlers(answerSignedIn, refuse, services.linkReview);
   }
 }

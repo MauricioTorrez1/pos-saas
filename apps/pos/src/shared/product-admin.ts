@@ -122,6 +122,11 @@ export interface UpdateProductRequest {
   readonly barcodes: readonly string[];
   /** The PIN of an owner, when a cashier asks. The owner who is signed in needs none. */
   readonly ownerPin?: string;
+  /**
+   * The item of a supplier's price list the owner chose to link the product to, because a code added in the panel is in
+   * it (E1-79). The link is written with the changes, in the same transaction.
+   */
+  readonly catalogItemId?: string;
 }
 
 /** How saving the changes of a product ended. */
@@ -138,7 +143,9 @@ export type UpdateProductResult =
   | { readonly status: 'unit_locked'; readonly movementCount: number }
   | { readonly status: 'authorization_required' }
   | { readonly status: 'wrong_pin'; readonly attemptsLeft: number }
-  | { readonly status: 'locked'; readonly until: string };
+  | { readonly status: 'locked'; readonly until: string }
+  /** The item of the price list to link is gone, or another product took it, since it was offered (E1-79). Nothing was written. */
+  | { readonly status: 'catalog_item_gone' };
 
 /** A product that was given up, as the screen of the given-up products lists it (E1-62, ADR 0084). */
 export interface GivenUpProduct {
