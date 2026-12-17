@@ -381,6 +381,40 @@ class SyncPushTest {
     }
 
     @Test
+    void aRevisionOfACutIsStoredOnceAndAuditedAndTheCutNeverChanges() throws Exception {
+        UUID sessionId = Uuid7.next();
+        UUID cutId = Uuid7.next();
+        ObjectNode correction = SyncFixtures.cashCutRevised(Uuid7.next(), Uuid7.next(), cutId, sessionId, "correction");
+        ObjectNode redo = SyncFixtures.cashCutRevised(Uuid7.next(), Uuid7.next(), cutId, sessionId, "redo");
+
+        assertThat(statuses(push(tenant, batch(register,
+                SyncFixtures.cashSessionOpened(Uuid7.next(), sessionId),
+                SyncFixtures.cashCut(Uuid7.next(), sessionId, cutId, Uuid7.next()),
+                correction, redo, correction))))
+                .containsExactly("accepted", "accepted", "accepted", "accepted", "duplicate");
+
+        assertThat(count("cash_cut_revision", tenant)).isEqualTo(2);
+        assertThat(admin.queryForObject("SELECT counted_cash_cents FROM cash_cut WHERE id = ?", Long.class, cutId))
+                .as("the cut keeps its original count").isEqualTo(41500L);
+        assertThat(admin.queryForList("SELECT action FROM audit_log WHERE tenant_id = ? AND entity_id = ?",
+                String.class, tenant, cutId))
+                .containsExactlyInAnyOrder("cash_session.closed", "cash_cut.corrected", "cash_cut.voided_and_redone");
+    }
+
+    @Test
+    void aRevisionOfAnUnknownCutOrOfAnotherSessionIsQuarantined() throws Exception {
+        UUID sessionId = Uuid7.next();
+        UUID cutId = Uuid7.next();
+        assertThat(statuses(push(tenant, batch(register,
+                SyncFixtures.cashSessionOpened(Uuid7.next(), sessionId),
+                SyncFixtures.cashCut(Uuid7.next(), sessionId, cutId, Uuid7.next()),
+                SyncFixtures.cashCutRevised(Uuid7.next(), Uuid7.next(), Uuid7.next(), sessionId, "correction"),
+                SyncFixtures.cashCutRevised(Uuid7.next(), Uuid7.next(), cutId, Uuid7.next(), "correction")))))
+                .containsExactly("accepted", "accepted", "quarantined", "quarantined");
+        assertThat(count("cash_cut_revision", tenant)).isZero();
+    }
+
+    @Test
     void anOperationThatFailsLeavesNothingOfItselfBehind() {
         // The recorder fails after it wrote the movement and its audit entry: all of it must be undone.
         ObjectNode adjustment = SyncFixtures.stockAdjusted(Uuid7.next(), Uuid7.next(), Uuid7.next());

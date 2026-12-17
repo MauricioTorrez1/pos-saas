@@ -151,6 +151,27 @@ final class SyncFixtures {
         return operation(opId, "cash_session.closed", payload);
     }
 
+    /** The owner corrects a cut from $415.00 to $416.00 counted, or voids it and counts it again (E1-78, ADR 0112). */
+    static ObjectNode cashCutRevised(UUID opId, UUID revisionId, UUID cutId, UUID sessionId, String kind) {
+        ObjectNode payload = JSON.createObjectNode();
+        UUID owner = Uuid7.next();
+        payload.put("revisionId", revisionId.toString());
+        payload.put("cutId", cutId.toString());
+        payload.put("sessionId", sessionId.toString());
+        payload.put("kind", kind);
+        payload.putObject("counted").put("cashCents", 41600).put("cardCents", 0).put("transferCents", 0);
+        payload.putObject("previousCounted").put("cashCents", 41500).put("cardCents", 0).put("transferCents", 0);
+        if ("redo".equals(kind)) {
+            payload.putObject("denominations").put("10000", 4).put("100", 16);
+        } else {
+            payload.putNull("denominations");
+        }
+        payload.put("reason", "Faltaba contar una moneda");
+        payload.put("revisedBy", owner.toString());
+        payload.put("authorizedBy", owner.toString());
+        return operation(opId, "cash_cut.revised", payload);
+    }
+
     static ObjectNode stockAdjusted(UUID opId, UUID movementId, UUID userId) {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("movementId", movementId.toString());
