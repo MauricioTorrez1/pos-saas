@@ -13,6 +13,8 @@ import { UserStore } from '../auth/user-store';
 import { CashService } from '../cash/cash-service';
 import { CashSessionStore } from '../cash/cash-session-store';
 import { PendingSales } from '../checkout/pending-sales';
+import { ReturnService } from '../returns/return-service';
+import { ReturnStore } from '../returns/return-store';
 import { toTicketData } from '../checkout/ticket/ticket-data';
 import { InventoryService } from '../inventory/inventory-service';
 import { StockStore } from '../inventory/stock-store';
@@ -38,12 +40,13 @@ let sales: SaleStore;
 let owner: UserSummary;
 let cashier: UserSummary;
 let screwsId: string;
+let cash: CashService;
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'packaging-'));
   store = LocalStore.open({ path: join(directory, 'pos.db'), appVersion: '1.0.0' });
   auth = new AuthService(new UserStore(store, TENANT));
-  const cash = new CashService(new CashSessionStore(store, TENANT), auth);
+  cash = new CashService(new CashSessionStore(store, TENANT), auth);
   catalog = new ProductCatalog(store, TENANT);
   reader = new ProductReader(store, TENANT);
   const audit = new AuditLog(store, TENANT);
@@ -209,5 +212,61 @@ describe('selling a package (E1-71)', () => {
     packagings.remove({ packagingId });
 
     expect(result.status === 'saved' ? pending.list()[0]?.lines[0]?.packaging : null).toEqual({ name: 'Paquete de 100', unitsMilli: 100_000 });
+  });
+});
+
+describe('selling by the kilo or by the piece (E1-75)', () => {
+  /** Concrete nails at $60.00 the kilo with 10 kg in stock, and a piece of 0.012 kg at $1.00. */
+  function nailsWithPiece(): { nailsId: string; pieceId: string } {
+    const created = products.create(screws({ name: 'Clavo concreto 2"', unit: 'kilogram', unitPriceE4: 600_000, barcodes: ['7500000000075'], initialStockMilli: 10_000 }));
+    const nailsId = created.status === 'created' ? created.product.id : '';
+    const saved = packagings.save({ productId: nailsId, name: 'Pieza', unitsMilli: 12, barcode: null, packagePriceCents: 100 });
+    const pieceId = saved.status === 'saved' ? saved.packagings[0]!.id : '';
+    return { nailsId, pieceId };
+  }
+
+  function stockOf(productId: string): number {
+    return (store.prepare('SELECT coalesce(sum(quantity_milli), 0) AS total FROM stock_movement WHERE product_id = ?').get(productId) as unknown as { total: number }).total;
+  }
+
+  it('saves a piece that is a part of the kilo', () => {
+    const { pieceId } = nailsWithPiece();
+
+    expect(pieceId).not.toBe('');
+  });
+
+  it('charges 25 pieces at $1.00, moves 0.300 kg of stock, prints the count and takes pieces back by their weight', () => {
+    const { nailsId, pieceId } = nailsWithPiece();
+
+    const result = pending.save({ idempotencyKey: uuidV7(), lines: [{ productId: nailsId, quantityMilli: 300, packagingId: pieceId }], expectedTotalCents: 2_500 });
+
+    expect(result.status).toBe('saved');
+    if (result.status !== 'saved') {
+      return;
+    }
+    expect(result.sale.lines[0]).toMatchObject({ quantity: { milli: 300, unit: 'kilogram' }, unitPriceE4: 833_333, totalCents: 2_500, packaging: { name: 'Pieza', unitsMilli: 12 } });
+    sales.markCompleted(result.sale.id, [{ method: 'cash', amountCents: 2_500, reference: null }]);
+    expect(stockOf(nailsId)).toBe(9_700);
+
+    const ticket = toTicketData('Tlapalería', sales.findCompletedSale(result.sale.id)!.sale, {
+      folio: 1,
+      completedAt: new Date().toISOString(),
+      payments: [],
+      changeCents: 0,
+      isReprint: false,
+    } as unknown as Parameters<typeof toTicketData>[2]);
+    expect(ticket.lines[0]).toMatchObject({ name: 'Clavo concreto 2"', countedAs: { text: '25 × Pieza', priceEachE4: 10_000 }, totalCents: 2_500 });
+
+    const lineId = (store.prepare('SELECT id FROM sale_line WHERE sale_id = ?').get(result.sale.id) as unknown as { id: string }).id;
+    const returns = new ReturnService(new ReturnStore(store, TENANT), auth, cash);
+    const returned = returns.create({ saleId: result.sale.id, lines: [{ saleLineId: lineId, quantityMilli: 120 }], reason: 'Sobraron 10 clavos', override: true });
+    expect(returned).toMatchObject({ status: 'returned', totalCents: 1_000 });
+    expect(stockOf(nailsId)).toBe(9_820);
+  });
+
+  it('refuses part of a piece', () => {
+    const { nailsId, pieceId } = nailsWithPiece();
+
+    expect(pending.save({ idempotencyKey: uuidV7(), lines: [{ productId: nailsId, quantityMilli: 18, packagingId: pieceId }], expectedTotalCents: 150 }).status).toBe('catalog_changed');
   });
 });

@@ -25,7 +25,7 @@ import { LinePriceDialog } from './LinePriceDialog';
 import { MiscItemDialog, type MiscItem } from './MiscItemDialog';
 import { QuantityDialog } from './QuantityDialog';
 import { PackagingPicker } from './PackagingPicker';
-import { packagingUnitPriceE4, type ProductPackaging } from '../../shared/packaging';
+import { isFractionalPackaging, packagingUnitPriceE4, priceEachE4, type ProductPackaging } from '../../shared/packaging';
 import { needsMeasuring } from './quantity-entry';
 import { formatMultiplier, multipliedQuantity, MULTIPLIER_KEY, readMultiplier } from './quantity-multiplier';
 import { formatQuantity } from './format';
@@ -195,6 +195,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const multiplier = useRef<number | null>(null);
   /** A product with packagings waiting for the cashier to say how it is sold (E1-71), with its multiplier. */
   const [choosingPackaging, setChoosingPackaging] = useState<{ readonly product: CatalogProduct & { readonly packagings: readonly ProductPackaging[] }; readonly multiplierMilli: number | null } | null>(null);
+  /** A piece of a product stocked by the kilo, waiting for the cashier to say how many (E1-75). */
+  const [countingPieces, setCountingPieces] = useState<{ readonly product: CatalogProduct; readonly packaging: ProductPackaging } | null>(null);
   /** Whether the quantity of the selected line is being changed (E1-72). */
   const [isChangingQuantity, setIsChangingQuantity] = useState(false);
   const [isAddingMisc, setIsAddingMisc] = useState(false);
@@ -277,10 +279,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const search = useProductSearch(posApi, showCatalogFailure);
 
   useEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, countingPieces, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
 
   const setMultiplier = (milli: number | null): void => {
     multiplier.current = milli;
@@ -335,7 +337,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setNotice(EMPTY_SALE_MESSAGE);
       return;
     }
-    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || choosingPackaging !== null || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
+    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || choosingPackaging !== null || countingPieces !== null || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
       return;
     }
     if (!isCashOpen) {
@@ -550,7 +552,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const addPricedProduct = (product: CatalogProduct, submittedText: string, multiplierForProduct: number | null): void => {
     setNotice(null);
     const scanned = product.packagings?.find((packaging) => packaging.id === product.scannedPackagingId);
-    if (scanned !== undefined) {
+    if (scanned !== undefined && multiplierForProduct === null && isFractionalPackaging(scanned, product.unit)) {
+      setCountingPieces({ product, packaging: scanned });
+    } else if (scanned !== undefined) {
       // The code of a package adds the package, without asking (E1-71).
       addPackaging(product, scanned, multiplierForProduct);
     } else if (product.packagings !== undefined && product.packagings.length > 0) {
@@ -606,6 +610,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     setChoosingPackaging(null);
     if (packaging === null) {
       addInBaseUnit(product, chosenMultiplier);
+    } else if (chosenMultiplier === null && isFractionalPackaging(packaging, product.unit)) {
+      // One nail is rarely what is asked for: the cashier says how many, and the line moves their weight (E1-75).
+      setCountingPieces({ product, packaging });
     } else {
       addPackaging(product, packaging, chosenMultiplier);
     }
@@ -1042,6 +1049,17 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           onCancel={() => setChoosingPackaging(null)}
         />
       )}
+      {countingPieces !== null && (
+        <QuantityDialog
+          product={piecesProduct(countingPieces.product, countingPieces.packaging)}
+          title={`¿Cuántas de ${countingPieces.product.name}? (${countingPieces.packaging.name.trim()})`}
+          onConfirm={(countMilli) => {
+            setCountingPieces(null);
+            addPackaging(countingPieces.product, countingPieces.packaging, countMilli);
+          }}
+          onCancel={() => setCountingPieces(null)}
+        />
+      )}
       {isChangingQuantity && sale.lines.some((line) => lineKeyOf(line) === sale.selectedLineKey) && (
         <LineQuantityDialog line={sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey)!} onConfirm={finishLineQuantity} onCancel={() => setIsChangingQuantity(false)} />
       )}
@@ -1066,7 +1084,9 @@ function LineQuantityDialog({ line, onConfirm, onCancel }: { readonly line: Sale
     return (
       <QuantityDialog
         product={{ ...line.product, unit: 'piece', unitPriceE4: Math.round(line.totals.totalCents / packages) * 100 }}
-        title={`Paquetes de ${line.product.name}: ${packaging.name}`}
+        title={
+          isFractionalPackaging(packaging, line.product.unit) ? `¿Cuántas de ${line.product.name}? (${packaging.name})` : `Paquetes de ${line.product.name}: ${packaging.name}`
+        }
         initialText={String(packages)}
         confirmLabel="Cambiar"
         onConfirm={(packagesMilli) => onConfirm((packagesMilli / 1000) * packaging.unitsMilli)}
@@ -1084,6 +1104,19 @@ function LineQuantityDialog({ line, onConfirm, onCancel }: { readonly line: Sale
       onCancel={onCancel}
     />
   );
+}
+
+/**
+ * The product as the dialog that counts its pieces sees it (E1-75, ADR 0109): whole pieces at what one is charged. Its id
+ * is its own, so the way pieces are typed is remembered apart from the way kilos are.
+ *
+ * @param product the product stocked by a measured unit
+ * @param packaging its presentation that is a part of that unit
+ * @returns a product counted in pieces at the price of one
+ */
+function piecesProduct(product: CatalogProduct, packaging: ProductPackaging): CatalogProduct {
+  const eachE4 = priceEachE4(packagingUnitPriceE4(packaging, product.unit, product.unitPriceE4), packaging.unitsMilli);
+  return { ...product, id: `${product.id}#${packaging.id}`, unit: 'piece', unitPriceE4: eachE4 };
 }
 
 /**

@@ -29,6 +29,11 @@ export interface TicketLine {
   readonly unitPriceE4: number;
   /** What the customer paid for the line, in cents. */
   readonly totalCents: number;
+  /**
+   * How the cashier counted a line sold by the piece of a product stocked by the kilo (E1-75, ADR 0109), such as
+   * «25 × Pieza» at $1.00 each, printed instead of the price per kilo. Absent for any other line.
+   */
+  readonly countedAs?: { readonly text: string; readonly priceEachE4: number };
 }
 
 /** Everything a ticket shows. It does not know where it came from, so a sale and its reprint look the same. */
@@ -116,11 +121,19 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
   }
   parts.push(left(rule(width)));
   for (const line of ticket.lines) {
+    const { countedAs } = line;
     if (design.showUnitPrice) {
       parts.push(left(twoColumns(line.name, money(line.totalCents), width)));
-      parts.push(left(`  ${formatQuantity(line.quantity)} x ${withCurrency(formatUnitPriceE4(line.unitPriceE4), design.currency)}`));
+      parts.push(
+        left(
+          countedAs === undefined
+            ? `  ${formatQuantity(line.quantity)} x ${withCurrency(formatUnitPriceE4(line.unitPriceE4), design.currency)}`
+            : `  ${countedAs.text} a ${withCurrency(formatUnitPriceE4(countedAs.priceEachE4), design.currency)} (${formatQuantity(line.quantity)})`,
+        ),
+      );
     } else {
-      parts.push(left(twoColumns(`${formatQuantity(line.quantity)} ${line.name}`, money(line.totalCents), width)));
+      const counted = countedAs === undefined ? formatQuantity(line.quantity) : `${countedAs.text} (${formatQuantity(line.quantity)})`;
+      parts.push(left(twoColumns(`${counted} ${line.name}`, money(line.totalCents), width)));
     }
   }
   parts.push(left(rule(width)));

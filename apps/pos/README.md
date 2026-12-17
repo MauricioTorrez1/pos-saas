@@ -200,6 +200,7 @@ The panel of a product (**F10**) has "Presentaciones": up to 10 ways to sell it 
 | Price | Without its own price, its units at the product price. With one, `packageUnitPriceE4` spreads it per piece, rounded half up in e4, and the main process prices the line from `packagingId` |
 | Not for packages | The club price lists and the one-sale price (F7) do not apply to a package with its own price, and a sale with packages cannot be put on layaway |
 | Ticket | The line keeps the package name and size, so the ticket says "Pija 1x1 (1 paquete de 100)" even if the packaging changes later |
+| By kilo or by piece | A product stocked by the kilo, meter or liter can have a presentation smaller than one unit, such as "Pieza" of 0.012 kg (E1-75, [ADR 0109](../../docs/adr/0109-venta-por-kilo-o-por-pieza.md)). "Calibrar" weighs several pieces to work out one. Choosing it asks how many whole pieces; the line stays in kilos and the ticket says "25 × Pieza a $1.00 (0.300 kg)" |
 
 ## Settings, sales list and price for one sale
 Since [ADR 0061](../../docs/adr/0061-rediseno-de-la-caja-y-herramientas-del-dueno.md) the register has three more things on the sale screen. The keys below are the defaults; the owner changes them in the settings.

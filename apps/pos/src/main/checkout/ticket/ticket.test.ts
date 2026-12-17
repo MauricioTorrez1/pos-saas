@@ -141,6 +141,29 @@ describe('layoutTicket', () => {
   });
 });
 
+describe('a line counted in pieces of a product stocked by the kilo (E1-75)', () => {
+  const nails: TicketData['lines'][number] = {
+    name: 'Clavo 2"',
+    quantity: quantityOf(300, 'kilogram'),
+    unitPriceE4: 833_333,
+    totalCents: 2_500,
+    countedAs: { text: '25 × Pieza', priceEachE4: 10_000 },
+  };
+
+  it('prints how many pieces at the price of one, with the weight that left the stock', () => {
+    const lines = layoutTicket(aTicket({ lines: [nails] }), { ...DEFAULT_TICKET_DESIGN, showUnitPrice: true });
+
+    expect(lines.some((line) => line.includes('Clavo 2"') && line.includes('$25.00'))).toBe(true);
+    expect(lines).toContain('  25 × Pieza a $1.00 (0.300 kg)');
+  });
+
+  it('prints the count before the name when the ticket hides unit prices', () => {
+    const lines = layoutTicket(aTicket({ lines: [nails] }), { ...DEFAULT_TICKET_DESIGN, showUnitPrice: false });
+
+    expect(lines.some((line) => line.startsWith('25 × Pieza (0.300 kg) Clavo 2"'))).toBe(true);
+  });
+});
+
 describe('renderTicket', () => {
   it('starts with a reset, ends with a cut, and has the text of the layout between them', () => {
     const bytes = renderTicket(aTicket());

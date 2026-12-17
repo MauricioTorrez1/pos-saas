@@ -2,7 +2,7 @@ import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { memo, useEffect, useRef, type ReactElement } from 'react';
 
 import { formatQuantity } from './format';
-import { packagingCountLabel } from '../../shared/packaging';
+import { isFractionalPackaging, packagingCountLabel, priceEachE4 } from '../../shared/packaging';
 import { lineKeyOf, type SaleLine } from './sale-state';
 
 interface SaleLineRowProps {
@@ -35,6 +35,9 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
       </td>
       <td className="line-number">
         {formatUnitPriceE4(line.product.unitPriceE4)}
+        {line.packaging !== undefined && isFractionalPackaging(line.packaging, line.quantity.unit) && (
+          <small className="line-list-price">c/u {formatUnitPriceE4(priceEachE4(line.product.unitPriceE4, line.packaging.unitsMilli))}</small>
+        )}
         {line.catalogPriceE4 !== undefined && (
           <small className="line-override" title={`Precio del catálogo: ${formatUnitPriceE4(line.catalogPriceE4)}`}>
             solo esta venta
