@@ -16,6 +16,7 @@ import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
 import { TOOLS_CHANNELS, type ToolsApi } from '../shared/register-tools';
 import { EQUIVALENCE_CHANNELS, type EquivalenceApi } from '../shared/catalog-equivalence';
+import { LINK_REVIEW_CHANNELS, type CatalogLinkReviewApi } from '../shared/catalog-link-review';
 import { SUPPLIER_CATALOG_CHANNELS, type SupplierCatalogApi } from '../shared/supplier-catalog';
 import { PURCHASING_CHANNELS, type PurchasingApi } from '../shared/supplier-order';
 import { ORDER_REVIEW_CHANNELS, type OrderReviewApi } from '../shared/order-review';
@@ -242,6 +243,15 @@ const equivalenceApi: EquivalenceApi = {
   removeSynonym: (term) => ipcRenderer.invoke(EQUIVALENCE_CHANNELS.removeSynonym, term),
 };
 
+/** The review of the products that already exist against the price lists (E1-79), inside the bridge of the price lists. */
+const linkReviewApi: CatalogLinkReviewApi = {
+  listLinkCandidates: () => ipcRenderer.invoke(LINK_REVIEW_CHANNELS.listLinkCandidates),
+  applyLinks: (request) => ipcRenderer.invoke(LINK_REVIEW_CHANNELS.applyLinks, request),
+  dismissLinkCandidates: (request) => ipcRenderer.invoke(LINK_REVIEW_CHANNELS.dismissLinkCandidates, request),
+  linkReviewNotice: () => ipcRenderer.invoke(LINK_REVIEW_CHANNELS.linkReviewNotice),
+  markLinkReviewOffered: () => ipcRenderer.invoke(LINK_REVIEW_CHANNELS.markLinkReviewOffered),
+};
+
 const supplierCatalogApi: SupplierCatalogApi = {
   pickPriceList: (supplierId) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.pickPriceList, supplierId),
   importPriceList: (request) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.importPriceList, request),
@@ -253,6 +263,7 @@ const supplierCatalogApi: SupplierCatalogApi = {
   exportCartPdf: (request) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.exportCartPdf, request),
   findCodeMatches: (code) => ipcRenderer.invoke(SUPPLIER_CATALOG_CHANNELS.findCodeMatches, code),
   equivalences: equivalenceApi,
+  linkReview: linkReviewApi,
 };
 
 /** Closing the register with the cash still open (E1-54). The screen only hears about it and answers; main decides. */

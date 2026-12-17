@@ -58,6 +58,7 @@ function describeRefusal(result: Exclude<UpdateProductResult, { status: 'updated
     case 'unchanged':
     case 'duplicate_code':
     case 'unit_locked':
+    case 'catalog_item_gone':
       return 'No se guardó nada. Abre el producto con F10 para revisarlo.';
   }
 }

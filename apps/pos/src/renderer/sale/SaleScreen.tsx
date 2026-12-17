@@ -1027,6 +1027,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           {...(pricingApi === undefined ? {} : { pricingApi })}
           {...(purchasingApi === undefined ? {} : { purchasingApi })}
           isOwner={isOwner}
+          {...(catalogApi === undefined || !isOwner ? {} : { catalogApi })}
           initialProduct={productPanel.product}
           onClose={() => {
             setProductPanel(null);

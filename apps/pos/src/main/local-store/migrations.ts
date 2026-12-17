@@ -1867,4 +1867,22 @@ export const MIGRATIONS: readonly Migration[] = [
       END;
     `,
   },
+  {
+    version: 40,
+    name: 'remember_declined_catalog_links',
+    // The pairs of a product and a supplier code the owner said «No vincular» to in the review of E1-79 (ADR 0113), so
+    // they are not offered again. Keyed by the supplier code, not the item, because every import replaces the items. The
+    // table starts empty: no migration links a product, since linking changes costs and the owner confirms it.
+    sql: `
+      CREATE TABLE supplier_catalog_link_dismissal (
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL REFERENCES product (id),
+        supplier_id TEXT NOT NULL REFERENCES supplier (id),
+        supplier_code TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(supplier_code)) BETWEEN 1 AND 64),
+        dismissed_by TEXT NOT NULL,
+        dismissed_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, product_id, supplier_id, supplier_code)
+      ) STRICT, WITHOUT ROWID;
+    `,
+  },
 ];

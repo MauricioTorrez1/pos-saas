@@ -65,7 +65,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 75 de 75 tareas hechas
+✅ 76 de 76 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -142,6 +142,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-74 · Mover una venta a otro día** (5 h) _(En revisión)_: en «Ventas» una venta cobrada en el día equivocado se pasa a hoy o a un día de la captura atrasada sin tocar su dinero ni ningún corte, y una venta cancelada dentro de una captura atrasada ya no deja el neto de hoy en negativo.
 - ✅ **E1-75 · Venta por kilo o por pieza** (4 h) _(En revisión)_: un producto en kilos, como los clavos, tiene una presentación «Pieza» con su peso (calibrado pesando varias) y su precio; al venderlo se elige kilo o se cuentan piezas, y el inventario baja su peso.
 - ✅ **E1-76 · Colocar costo a los productos sin costo** (3 h) _(En revisión)_: desde cada aviso de productos sin costo o desde Inventario → «Productos sin costo» se recorren uno por uno, con costo con y sin IVA y la lista del proveedor como sugerencia, y se guardan igual que en F10.
+- ✅ **E1-79 · Vincular los productos que ya existen con las listas** (5 h) _(En revisión)_: en F10 un código agregado que está en una lista pregunta «¿Vincularlo?», y una revisión (con aviso único al actualizar) vincula los productos que ya existían viendo el costo de hoy contra el de la lista.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 

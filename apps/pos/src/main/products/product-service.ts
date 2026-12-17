@@ -39,15 +39,23 @@ const PANEL_SEARCH_LIMIT = 20;
 const PANEL_MOVEMENTS = 10;
 
 /**
- * The price lists of the suppliers, as a new product links to an item with its code (E1-66, ADR 0088). `SupplierCatalogService`
- * is the one the register uses.
+ * The price lists of the suppliers, as a product links to an item with its code: a new one (E1-66, ADR 0088) or one that
+ * already exists (E1-79, ADR 0113). `SupplierCatalogService` is the one the register uses.
  */
-export interface NewProductCatalogLinks {
+export interface ProductCatalogLinks {
   /** The item, while it can still be linked, or null. */
   offerableItem(itemId: string): CatalogItem | null;
-  /** Writes the link, inside the transaction that creates the product. */
-  linkNewProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string }, userId: string): void;
+  /** Writes the link, inside the transaction that creates or changes the product. */
+  linkProductWithinTransaction(item: CatalogItem, product: { readonly id: string; readonly name: string; readonly isNew: boolean }, userId: string): void;
 }
+
+/** How linking a product that already exists to an item of a list ended (E1-79). */
+export type LinkToCatalogResult =
+  | { readonly status: 'linked'; readonly costChanged: boolean }
+  /** The item is gone, its supplier was given up or another product for sale took it. Nothing was written. */
+  | { readonly status: 'catalog_item_gone' }
+  /** The product is gone or was given up. Nothing was written. */
+  | { readonly status: 'not_found' };
 
 /** The source of the opening balance a new product starts with, so a product never posts it twice. */
 export const NEW_PRODUCT_STOCK_SOURCE = 'product_creation';
@@ -70,7 +78,7 @@ export class ProductService {
   readonly #reader: ProductReader;
   readonly #catalog: ProductCatalog;
   readonly #movements: Pick<InventoryService, 'kardex'>;
-  readonly #catalogLinks: NewProductCatalogLinks | null;
+  readonly #catalogLinks: ProductCatalogLinks | null;
   readonly #insertProduct: StatementSync;
   readonly #insertBarcode: StatementSync;
   readonly #deleteBarcode: StatementSync;
@@ -87,7 +95,7 @@ export class ProductService {
    * @param reader reads the products whole
    * @param catalog finds products, the given up ones too when asked
    * @param movements reads the latest movements of a product
-   * @param catalogLinks the price lists a new product can be linked to, when the register has them
+   * @param catalogLinks the price lists a product can be linked to, when the register has them
    */
   constructor(
     store: LocalStore,
@@ -97,7 +105,7 @@ export class ProductService {
     reader: ProductReader,
     catalog: ProductCatalog,
     movements: Pick<InventoryService, 'kardex'>,
-    catalogLinks: NewProductCatalogLinks | null = null,
+    catalogLinks: ProductCatalogLinks | null = null,
   ) {
     this.#store = store;
     this.#tenantId = tenantId;
@@ -245,7 +253,7 @@ export class ProductService {
         detail: describeNewProduct(name, request, codes, approval.ownerId),
       });
       if (catalogItem !== null) {
-        this.#catalogLinks?.linkNewProductWithinTransaction(catalogItem, { id: productId, name }, user.id);
+        this.#catalogLinks?.linkProductWithinTransaction(catalogItem, { id: productId, name, isNew: true }, user.id);
       }
       this.#outbox.enqueue(
         'product.created',
@@ -301,16 +309,23 @@ export class ProductService {
     if (!request.isActive && asked.some((code) => !current.barcodes.includes(code))) {
       throw new RangeError('A product that is given up cannot get new barcodes');
     }
+    if (!request.isActive && request.catalogItemId !== undefined) {
+      throw new RangeError('A product that is given up cannot be linked to a price list');
+    }
     const givingUp = current.isActive && !request.isActive;
     const codes = givingUp ? [] : asked;
     const changes = diffProduct(current, { name, unit: request.unit, taxRate: request.taxRate, unitCostE6: request.unitCostE6, isActive: request.isActive, codes });
-    if (changes === null) {
+    const catalogItem = request.catalogItemId === undefined ? null : (this.#catalogLinks?.offerableItem(request.catalogItemId) ?? null);
+    if (request.catalogItemId !== undefined && catalogItem === null) {
+      return { status: 'catalog_item_gone' };
+    }
+    if (changes === null && catalogItem === null) {
       return { status: 'unchanged', product: this.panelDetail(request.productId)! };
     }
-    if (changes.unit !== undefined && current.movementCount > 0) {
+    if (changes?.unit !== undefined && current.movementCount > 0) {
       return { status: 'unit_locked', movementCount: current.movementCount };
     }
-    for (const code of changes.barcodesAdded ?? []) {
+    for (const code of changes?.barcodesAdded ?? []) {
       const owner = this.#reader.codeOwner(code);
       if (owner !== null && owner.productId !== current.id) {
         return { status: 'duplicate_code', code, ...owner };
@@ -322,7 +337,7 @@ export class ProductService {
       deniedAction: 'product.update_denied',
       entity: 'product',
       entityId: current.id,
-      deniedDetail: `tried to edit ${current.name}: ${describeChanges(changes)}`,
+      deniedDetail: `tried to edit ${current.name}: ${describeEdit(changes, catalogItem)}`,
     });
     if (isRefusal(approval)) {
       return approval;
@@ -330,6 +345,13 @@ export class ProductService {
 
     const occurredAt = new Date().toISOString();
     this.#store.transaction(() => {
+      if (catalogItem !== null) {
+        this.#catalogLinks?.linkProductWithinTransaction(catalogItem, { id: current.id, name, isNew: false }, user.id);
+      }
+      // Linking alone changes nothing of the product itself, so it keeps its revision and the core gets nothing.
+      if (changes === null) {
+        return;
+      }
       const written = this.#updateProduct.run(
         name,
         request.unit,
@@ -374,6 +396,68 @@ export class ProductService {
       );
     });
     return { status: 'updated', product: this.panelDetail(current.id)! };
+  }
+
+  /**
+   * Links a product for sale to an item of a supplier's list with one of its codes, from the review of E1-79 (ADR 0113).
+   * The owner is signed in: the review is only theirs. In one transaction, the cost of the list replaces the product's
+   * when asked and it differs, as an edit of the panel would (audit log, revision and operation for the core), and the
+   * item is linked as an alta of E1-66 links it.
+   *
+   * @param productId the product
+   * @param itemId the item the owner chose
+   * @param takeCost whether the cost of one base unit of the item, before VAT, becomes the cost of the product
+   * @returns `linked`, saying whether the cost changed, or why nothing was written
+   * @throws Error if nobody is signed in
+   */
+  linkToCatalogItem(productId: string, itemId: string, takeCost: boolean): LinkToCatalogResult {
+    const user = this.#auth.currentUser();
+    if (user === null) {
+      throw new Error('Linking a product needs a person signed in');
+    }
+    const current = this.#reader.detail(productId);
+    if (current === null || !current.isActive) {
+      return { status: 'not_found' };
+    }
+    const item = this.#catalogLinks?.offerableItem(itemId) ?? null;
+    if (item === null) {
+      return { status: 'catalog_item_gone' };
+    }
+    const cost: Change<number | null> = { previous: current.unitCostE6, new: takeCost ? item.baseUnitCostE6 : current.unitCostE6 };
+    const costChanged = cost.previous !== cost.new;
+    const occurredAt = new Date().toISOString();
+    this.#store.transaction(() => {
+      if (costChanged) {
+        const written = this.#updateProduct.run(
+          current.name,
+          current.unit,
+          current.taxRate.factor,
+          current.taxRate.rateBp,
+          cost.new,
+          1,
+          this.#tenantId,
+          current.id,
+          current.revision,
+        );
+        if (Number(written.changes) !== 1) {
+          throw new Error('The product changed while it was being linked');
+        }
+        this.#audit.record({
+          userId: user.id,
+          action: 'product.update',
+          entity: 'product',
+          entityId: current.id,
+          detail: `${current.name}: ${describeChanges({ unitCostE6: cost })} from the list of ${item.supplierName} of ${item.listDate}; approved by ${user.id}`,
+        });
+        this.#outbox.enqueue(
+          'product.updated',
+          { changeId: uuidV7(), productId: current.id, changes: toWireChanges({ unitCostE6: cost }), changedBy: user.id, authorizedBy: user.id },
+          occurredAt,
+        );
+      }
+      this.#catalogLinks?.linkProductWithinTransaction(item, { id: current.id, name: current.name, isNew: false }, user.id);
+    });
+    return { status: 'linked', costChanged };
   }
 
   /**
@@ -480,6 +564,8 @@ export class ProductService {
         return { status: 'already_active', product: result.product };
       case 'unit_locked':
         throw new Error('Reactivating a product never changes its unit');
+      case 'catalog_item_gone':
+        throw new Error('Reactivating a product never links it to a price list');
       default:
         return result;
     }
@@ -553,6 +639,12 @@ function describeTax({ factor, rateBp }: TaxRate): string {
 
 function describeCost(unitCostE6: number | null): string {
   return unitCostE6 === null ? 'no cost' : formatUnitCost(unitCostE6);
+}
+
+/** What an edit of the panel asks for, the link to a list included, for the audit entry of a refused attempt. */
+function describeEdit(changes: ProductChanges | null, catalogItem: CatalogItem | null): string {
+  const link = catalogItem === null ? [] : [`link to ${catalogItem.supplierName} ${catalogItem.supplierCode}`];
+  return [...(changes === null ? [] : [describeChanges(changes)]), ...link].join('; ');
 }
 
 /** The old and new value of every field that changed, in plain text, so a person can read the audit log later. */

@@ -96,6 +96,7 @@ export function parseUpdateProductRequest(value: unknown): UpdateProductRequest 
     isActive: request.isActive,
     barcodes: parseBarcodeList(request.barcodes),
     ...(ownerPin === undefined ? {} : { ownerPin }),
+    ...(request.catalogItemId === undefined ? {} : { catalogItemId: parseUuid(request.catalogItemId, 'an item of a price list') }),
   };
 }
 

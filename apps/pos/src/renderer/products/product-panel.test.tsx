@@ -8,6 +8,7 @@ import type { AdjustStockResult } from '../../shared/inventory-api';
 import type { CatalogProduct, PosApi } from '../../shared/pos-api';
 import type { PricingApi } from '../../shared/pricing';
 import { unitCostText, type ProductAdminApi, type ProductPanelDetail, type UpdateProductResult } from '../../shared/product-admin';
+import type { CatalogItem, SupplierCatalogApi } from '../../shared/supplier-catalog';
 import { App } from '../App';
 import { EMPTY_PRODUCT_FORM, formValuesOf, readEditForm } from './product-form';
 
@@ -89,8 +90,8 @@ const PRICING: PricingApi = {
   changePrice: () => Promise.resolve({ status: 'changed', product: { ...HAMMER, unitPriceE4: 1_392_000 }, previousUnitPriceE4: HAMMER.unitPriceE4 }),
 };
 
-async function renderApp(posApi: PosApi, productApi: ProductAdminApi, pricingApi: PricingApi = PRICING): Promise<void> {
-  render(<App posApi={posApi} productApi={productApi} pricingApi={pricingApi} />);
+async function renderApp(posApi: PosApi, productApi: ProductAdminApi, pricingApi: PricingApi = PRICING, catalogApi?: SupplierCatalogApi): Promise<void> {
+  render(<App posApi={posApi} productApi={productApi} pricingApi={pricingApi} {...(catalogApi === undefined ? {} : { catalogApi })} />);
   await screen.findByRole('combobox', { name: 'Buscar producto' });
 }
 
@@ -411,5 +412,104 @@ describe('the product panel (E1-43)', () => {
     fireEvent.keyDown(lookupBox(), { key: 'F10' });
 
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  });
+});
+
+describe('a code added in the panel that a supplier list has (E1-79)', () => {
+  const LIST_ITEM: CatalogItem = {
+    id: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d01',
+    supplierId: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d02',
+    supplierName: 'Ferretera del Centro',
+    supplierCode: 'MAR-16',
+    description: 'MARTILLO UÑA 16 OZ',
+    purchaseUnit: null,
+    piecesPerUnitMilli: 1000,
+    listCostE6: 70_000_000,
+    baseUnitCostE6: 70_000_000,
+    baseUnitCostWithVatE6: 81_200_000,
+    costsIncludeVat: false,
+    taxRate: { factor: 'rate', rateBp: 1600 },
+    productUnitPriceE4: null,
+    productCostE6: null,
+    productId: null,
+    productName: null,
+    productUnit: null,
+    productBarcode: null,
+    linkOrigin: null,
+    listDate: '2026-12-01',
+    source: 'file',
+    barcode: '7501206612345',
+  };
+
+  function catalogWith(findCodeMatches: SupplierCatalogApi['findCodeMatches']): SupplierCatalogApi {
+    return { findCodeMatches } as unknown as SupplierCatalogApi;
+  }
+
+  async function addCode(code: string): Promise<void> {
+    type('Código de barras', code);
+    fireEvent.keyDown(box('Código de barras'), { key: 'Enter' });
+    await waitFor(() => expect(screen.getByText(code, { selector: 'code' })).toBeDefined());
+  }
+
+  it('asks «¿Vincularlo?» only for the code added, and «Sí» fills the cost and saves the link with F2', async () => {
+    const findCodeMatches = vi.fn((code: string) => Promise.resolve(code === '7501206612345' ? [LIST_ITEM] : []));
+    const updateProduct = vi.fn<ProductAdminApi['updateProduct']>(() => Promise.resolve<UpdateProductResult>({ status: 'updated', product: { ...DETAIL, revision: 4 } }));
+    await renderApp(posApiWith(OWNER), productApiWith({ updateProduct }), PRICING, catalogWith(findCodeMatches));
+    await openPanel();
+    expect(findCodeMatches).not.toHaveBeenCalled();
+
+    await addCode('7501206612345');
+
+    const question = await screen.findByRole('dialog', { name: '¿Vincular con el catálogo?', hidden: true });
+    expect(question.textContent).toContain('Este código pertenece a «MARTILLO UÑA 16 OZ» del catálogo de Ferretera del Centro (lista del 01/12/2026), costo $81.20 con IVA. ¿Vincularlo?');
+    expect(findCodeMatches).toHaveBeenCalledExactlyOnceWith('7501206612345');
+    fireEvent.click(within(question).getByRole('button', { name: /Sí/, hidden: true }));
+
+    expect(await screen.findByText(/Vinculado con «MARTILLO UÑA 16 OZ» de Ferretera del Centro \(código MAR-16/)).toBeDefined();
+    expect(box('Costo con IVA (opcional)').value).toBe('81.20');
+    expect(box('Nombre').value).toBe('Martillo');
+    pressF2();
+
+    await waitFor(() =>
+      expect(updateProduct).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ unitCostE6: 70_000_000, barcodes: [HAMMER_CODE, '7501206612345'], catalogItemId: LIST_ITEM.id })),
+    );
+    expect(await screen.findByText(/Quedó vinculado con «MARTILLO UÑA 16 OZ» de Ferretera del Centro/)).toBeDefined();
+  });
+
+  it('changes nothing with «No», and saves without a link', async () => {
+    const updateProduct = vi.fn<ProductAdminApi['updateProduct']>(() => Promise.resolve<UpdateProductResult>({ status: 'updated', product: DETAIL }));
+    await renderApp(posApiWith(OWNER), productApiWith({ updateProduct }), PRICING, catalogWith(() => Promise.resolve([LIST_ITEM])));
+    await openPanel();
+
+    await addCode('7501206612345');
+    const question = await screen.findByRole('dialog', { name: '¿Vincular con el catálogo?', hidden: true });
+    fireEvent.click(within(question).getByRole('button', { name: /No/, hidden: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '¿Vincular con el catálogo?', hidden: true })).toBeNull());
+    expect(box('Costo con IVA (opcional)').value).toBe('69.60');
+    pressF2();
+
+    await waitFor(() => expect(updateProduct).toHaveBeenCalledOnce());
+    expect(updateProduct.mock.calls[0]?.[0]).not.toHaveProperty('catalogItemId');
+  });
+
+  it('tells the owner when the list changed before the save', async () => {
+    const updateProduct = vi.fn<ProductAdminApi['updateProduct']>(() => Promise.resolve<UpdateProductResult>({ status: 'catalog_item_gone' }));
+    await renderApp(posApiWith(OWNER), productApiWith({ updateProduct }), PRICING, catalogWith(() => Promise.resolve([LIST_ITEM])));
+    await openPanel();
+    await addCode('7501206612345');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: '¿Vincular con el catálogo?', hidden: true })).getByRole('button', { name: /Sí/, hidden: true }));
+    await screen.findByText(/Vinculado con/);
+    pressF2();
+
+    expect(await screen.findByText(/La lista de ese proveedor cambió y ya no se puede vincular/)).toBeDefined();
+  });
+
+  it('does not ask a cashier, who does not see the costs of the lists', async () => {
+    const findCodeMatches = vi.fn(() => Promise.resolve([LIST_ITEM]));
+    await renderApp(posApiWith(CASHIER), productApiWith(), PRICING, catalogWith(findCodeMatches));
+    await openPanel();
+    await addCode('7501206612345');
+
+    expect(findCodeMatches).not.toHaveBeenCalled();
   });
 });
