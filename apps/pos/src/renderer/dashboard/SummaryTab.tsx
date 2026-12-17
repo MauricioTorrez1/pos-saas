@@ -9,6 +9,7 @@ import {
   pesosLabel,
 } from '../../shared/dashboard-format';
 import { SalesCharts } from './SalesCharts';
+import { MissingCostsButton } from '../products/MissingCostsButton';
 
 interface KpiProps {
   readonly label: string;
@@ -159,7 +160,7 @@ function DrawerGroup({ summary }: { readonly summary: DashboardSummary }): React
  * @param props.summary what the dashboard read
  * @returns the tab
  */
-export function SummaryTab({ summary }: { readonly summary: DashboardSummary }): ReactElement {
+export function SummaryTab({ summary, onReviewMissingCosts }: { readonly summary: DashboardSummary; readonly onReviewMissingCosts?: () => void }): ReactElement {
   const { totals, previousTotals: before, includesCosts } = summary;
   const money = (value: number): string => pesosLabel(value);
   return (
@@ -231,6 +232,7 @@ export function SummaryTab({ summary }: { readonly summary: DashboardSummary }):
               <p className="notice" role="note">
                 {totals.productsWithoutCostSold} producto(s) que se vendieron no tienen costo y no cuentan en la utilidad ni en el margen. Se marcan como «sin costo»
                 en Más vendidos.
+                <MissingCostsButton onReview={onReviewMissingCosts} />
               </p>
             )}
           </Group>

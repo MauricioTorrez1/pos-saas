@@ -57,6 +57,7 @@ const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
   listPackagings: (productId) => ipcRenderer.invoke(IPC_CHANNELS.listPackagings, productId),
   savePackaging: (request) => ipcRenderer.invoke(IPC_CHANNELS.savePackaging, request),
   removePackaging: (request) => ipcRenderer.invoke(IPC_CHANNELS.removePackaging, request),
+  listMissingCosts: () => ipcRenderer.invoke(IPC_CHANNELS.listMissingCosts),
   getDashboard: (request) => ipcRenderer.invoke(DASHBOARD_CHANNELS.getDashboard, request),
   exportDashboard: (request, format) => ipcRenderer.invoke(DASHBOARD_CHANNELS.exportDashboard, { request, format }),
   getIncomeStatement: (request) => ipcRenderer.invoke(DASHBOARD_CHANNELS.getIncomeStatement, request),

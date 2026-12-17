@@ -12,6 +12,7 @@ import { ModalDialog } from '../ui/ModalDialog';
 import { CatalogExportView } from './CatalogExportView';
 import { InventoryView } from './InventoryView';
 import { ReportView } from './ReportView';
+import { missingCostsApiOf } from '../products/MissingCostsDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 
 const MOMENT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
@@ -56,6 +57,7 @@ interface AdminDialogProps {
  */
 export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, onOpenSupplierOrder, catalogExportApi, onClose }: AdminDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'summary' });
+  const missingCostsApi = missingCostsApiOf(productApi);
   const [backup, setBackup] = useState<BackupStatus | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
@@ -176,7 +178,7 @@ export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, o
       ) : view.kind === 'catalog-export' && catalogExportApi !== undefined ? (
         <CatalogExportView catalogExportApi={catalogExportApi} onBack={() => setView({ kind: 'summary' })} />
       ) : view.kind === 'report' ? (
-        <ReportView posApi={posApi} onBack={() => setView({ kind: 'summary' })} />
+        <ReportView posApi={posApi} onBack={() => setView({ kind: 'summary' })} {...(missingCostsApi === undefined ? {} : { missingCostsApi })} />
       ) : view.kind === 'passphrase' ? (
         <PassphraseView
           posApi={posApi}

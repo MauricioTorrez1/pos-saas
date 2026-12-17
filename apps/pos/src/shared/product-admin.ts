@@ -1,6 +1,7 @@
 import type { TaxRate, Unit } from '@pos-saas/money';
 
 import type { KardexRow } from './inventory-api';
+import type { MissingCostProduct } from './missing-costs';
 import type { ProductPackaging, RemovePackagingResult, SavePackagingRequest, SavePackagingResult } from './packaging';
 
 /** The longest name of a product. It is the limit of the contract with the core. */
@@ -300,6 +301,15 @@ export interface ProductAdminApi {
    * @returns the packagings of the product afterwards, or why nothing was removed
    */
   removePackaging?(request: { readonly packagingId: string; readonly ownerPin?: string }): Promise<RemovePackagingResult>;
+
+  /**
+   * Lists the active products without cost, for the walk-through that fills it (E1-76): the ones sold lately first, then
+   * the ones with stock, then by name. Anyone signed in may read it; the cost is saved with `updateProduct`. Absent on a
+   * bridge without it.
+   *
+   * @returns the products, in the order the walk-through visits them
+   */
+  listMissingCosts?(): Promise<readonly MissingCostProduct[]>;
 }
 
 /**

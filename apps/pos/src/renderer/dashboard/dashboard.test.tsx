@@ -14,6 +14,9 @@ import type {
 } from '../../shared/expenses';
 import type { DaySale, DaySalesList, DaySalesRequest, DaySalesResult } from '../../shared/day-sales';
 import type { IncomeStatement, StatementResult } from '../../shared/income-statement';
+import type { MissingCostProduct } from '../../shared/missing-costs';
+import type { ProductPanelDetail, UpdateProductRequest } from '../../shared/product-admin';
+import type { MissingCostsProductApi } from '../products/MissingCostsDialog';
 import { DashboardDialog } from './DashboardDialog';
 
 const OWNER: UserSummary = { id: 'owner-id', name: 'Mauricio', role: 'owner' };
@@ -574,6 +577,80 @@ describe('the groups of «Resumen» (E1-56)', () => {
     await screen.findByLabelText('Indicadores del periodo');
 
     expect(within(screen.getByRole('region', { name: 'Ventas' })).getByText('+100.0 % · antes $252.47')).toBeTruthy();
+  });
+});
+
+const UNCOSTED: MissingCostProduct = {
+  productId: '019a5f2e-7c40-7b1a-9d2e-3f4a5b6c7d90',
+  name: 'Cinta de aislar negra',
+  unit: 'piece',
+  taxRate: { factor: 'rate', rateBp: 1600 },
+  stockMilli: 4_000,
+  recentSaleCount: 1,
+  suggestion: null,
+};
+
+function missingCostsApi(): MissingCostsProductApi & { updateProduct: ReturnType<typeof vi.fn> } {
+  const detail: ProductPanelDetail = {
+    id: UNCOSTED.productId,
+    name: UNCOSTED.name,
+    unit: 'piece',
+    unitPriceE4: 250_000,
+    taxRate: UNCOSTED.taxRate,
+    unitCostE6: null,
+    effectiveCostE6: null,
+    isActive: true,
+    revision: 2,
+    barcodes: [],
+    releasedCodes: [],
+    stockMilli: 4_000,
+    movementCount: 1,
+    recentMovements: [],
+  };
+  return {
+    listMissingCosts: () => Promise.resolve([UNCOSTED]),
+    getProductDetail: () => Promise.resolve(detail),
+    updateProduct: vi.fn((request: UpdateProductRequest) => Promise.resolve({ status: 'updated' as const, product: { ...detail, unitCostE6: request.unitCostE6, effectiveCostE6: request.unitCostE6 } })),
+  };
+}
+
+describe('the notices about products without cost (E1-76)', () => {
+  it('opens the walk-through from the notice of the income statement and reads the figures again after saving', async () => {
+    const { api, getIncomeStatement } = apiWith(() => ok(summaryOf()));
+    const products = missingCostsApi();
+    render(<DashboardDialog api={api} user={OWNER} onClose={() => undefined} missingCostsApi={products} />);
+    await screen.findByLabelText('Indicadores del periodo');
+    fireEvent.click(screen.getByRole('tab', { name: 'Estado de resultados' }));
+    await screen.findByRole('table', { name: 'Estado de resultados, vista general' });
+    const readsBefore = getIncomeStatement.mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Colocar costo' }));
+    await screen.findByRole('heading', { name: 'Cinta de aislar negra' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Costo s/IVA' }), { target: { value: '20' } });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    await screen.findByRole('region', { name: 'Fin del recorrido' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Productos sin costo' })).toBeNull());
+    expect(products.updateProduct).toHaveBeenCalledWith(expect.objectContaining({ unitCostE6: 20_000_000 }));
+    await waitFor(() => expect(getIncomeStatement.mock.calls.length).toBeGreaterThan(readsBefore));
+    expect(screen.getByRole('tab', { name: 'Estado de resultados' })).toBeTruthy();
+  });
+
+  it('puts the button on the notices of «Resumen» and «Inventario», and leaves it out without the bridge', async () => {
+    const { api } = apiWith(() => ok(summaryOf()));
+    const { unmount } = render(<DashboardDialog api={api} user={OWNER} onClose={() => undefined} missingCostsApi={missingCostsApi()} />);
+    await screen.findByLabelText('Indicadores del periodo');
+
+    expect(within(screen.getByRole('region', { name: 'Rentabilidad' })).getByRole('button', { name: 'Colocar costo' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Inventario' }));
+    expect(await screen.findByText(/con existencia y sin costo no están incluidos/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Colocar costo' })).toBeTruthy();
+    unmount();
+
+    render(<DashboardDialog api={api} user={OWNER} onClose={() => undefined} />);
+    await screen.findByLabelText('Indicadores del periodo');
+    expect(screen.queryByRole('button', { name: 'Colocar costo' })).toBeNull();
   });
 });
 

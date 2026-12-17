@@ -903,6 +903,23 @@ kbd {
   border-color: transparent;
 }
 
+/* Orange for what stops and keeps the rest for later: «Terminar luego» (E1-76). Dark text on orange reads in both themes. */
+.button-later {
+  color: var(--paint-orange-on);
+  background: var(--paint-orange);
+  border-color: transparent;
+}
+
+.button-later:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--paint-orange) 86%, #000000);
+}
+
+.button-later kbd {
+  color: inherit;
+  background: rgb(0 0 0 / 12%);
+  border-color: transparent;
+}
+
 /* Green for what adds: «Pedir más». */
 .button-good {
   color: #ffffff;
@@ -2890,4 +2907,36 @@ kbd {
 .product-packagings-form {
   display: grid;
   gap: 0.5rem;
+}
+
+/* The products without cost and their walk-through (E1-76). */
+.missing-costs {
+  width: min(60rem, 96vw);
+}
+
+.missing-costs-table {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.missing-cost-progress {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.missing-cost-name {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.missing-cost-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.notice-action {
+  margin-left: 0.5rem;
 }

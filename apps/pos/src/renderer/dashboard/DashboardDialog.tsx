@@ -30,6 +30,7 @@ import { isDayText, movePeriod, todayInRegisterZone } from './period-input';
 import { SaleSearch } from './SaleSearch';
 import { SummaryTab } from './SummaryTab';
 import { TopSellersTab } from './TopSellersTab';
+import { MissingCostsDialog, type MissingCostsProductApi } from '../products/MissingCostsDialog';
 
 const PERIOD_NAMES: Readonly<Record<PeriodKind, string>> = {
   day: 'Día',
@@ -62,6 +63,8 @@ interface DashboardDialogProps {
   readonly printTicket?: (saleId: string) => Promise<PrintTicketResult>;
   /** Opens the dialog that cancels or returns a sale of «Ventas del día», with its folio. */
   readonly onOpenSale?: (folio: string, action: DaySaleAction) => void;
+  /** The products without cost (E1-76). Without it, the notices about them carry no button. */
+  readonly missingCostsApi?: MissingCostsProductApi;
 }
 
 function refusalText(result: Exclude<DashboardResult, { status: 'ok' }> | Extract<ExportResult, { status: 'wrong_pin' | 'locked' }>): string {
@@ -85,7 +88,7 @@ function refusalText(result: Exclude<DashboardResult, { status: 'ok' }> | Extrac
  * @param props.onOpenSale opens the dialog that cancels or returns a sale of «Ventas del día»
  * @returns the dialog
  */
-export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, printTicket, onOpenSale }: DashboardDialogProps): ReactElement {
+export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, printTicket, onOpenSale, missingCostsApi }: DashboardDialogProps): ReactElement {
   const isOwner = user.role === 'owner';
   const [period, setPeriod] = useState<PeriodKind>('day');
   const [date, setDate] = useState(() => todayInRegisterZone());
@@ -107,6 +110,8 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, 
   const [sinceStart, setSinceStart] = useState(false);
   /** Changes to make the statement read again: F2, or an expense recorded or voided. */
   const [refreshKey, setRefreshKey] = useState(0);
+  /** The walk-through of the products without cost, opened from a notice over the summary (E1-76). */
+  const [isReviewingCosts, setIsReviewingCosts] = useState(false);
   const latest = useRef(0);
   /** The day or the open session of «Ventas del día» (E1-68). */
   const [daySalesScope, setDaySalesScope] = useState<DaySalesScope>(() => ({ kind: 'day', day: todayInRegisterZone() }));
@@ -275,8 +280,17 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, 
       F5: exportReport,
       Escape: isAskingPin ? () => setIsAskingPin(false) : onClose,
     },
-    isExporting,
+    isExporting || isReviewingCosts,
   );
+
+  const reviewMissingCosts = missingCostsApi === undefined ? undefined : (): void => setIsReviewingCosts(true);
+  // The figures behind read again once costs were saved, so the notice shrinks at once.
+  const closeMissingCosts = (savedCount: number): void => {
+    setIsReviewingCosts(false);
+    if (savedCount > 0) {
+      reload();
+    }
+  };
 
   const isShift = summary?.scope === 'shift';
 
@@ -370,7 +384,7 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, 
         ) : activeTab === 'summary' ? (
           <>
             {hasFullAccess && searchSales !== undefined && <SaleSearch search={searchSales} />}
-            <SummaryTab summary={summary} />
+            <SummaryTab summary={summary} {...(reviewMissingCosts === undefined ? {} : { onReviewMissingCosts: reviewMissingCosts })} />
           </>
         ) : activeTab === 'daySales' ? (
           <DaySalesTab
@@ -388,11 +402,11 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, 
         ) : activeTab === 'top' ? (
           <TopSellersTab summary={summary} metric={topMetric} limit={topLimit} onMetricChange={setTopMetric} onLimitChange={setTopLimit} />
         ) : activeTab === 'statement' ? (
-          <IncomeStatementTab api={api} request={buildStatementRequest()} sinceStart={sinceStart} onSinceStartChange={setSinceStart} refreshKey={refreshKey} />
+          <IncomeStatementTab api={api} request={buildStatementRequest()} sinceStart={sinceStart} onSinceStartChange={setSinceStart} refreshKey={refreshKey} {...(reviewMissingCosts === undefined ? {} : { onReviewMissingCosts: reviewMissingCosts })} />
         ) : activeTab === 'expenses' && expensesApi !== undefined ? (
           <ExpensesTab api={expensesApi} fromDay={summary.period.fromDay} toDay={summary.period.toDay} ownerPin={ownerPin} onChanged={reload} />
         ) : summary.inventory !== null ? (
-          <InventoryTab inventory={summary.inventory} />
+          <InventoryTab inventory={summary.inventory} {...(reviewMissingCosts === undefined ? {} : { onReviewMissingCosts: reviewMissingCosts })} />
         ) : null}
       </div>
       <div className="payment-actions">
@@ -414,6 +428,7 @@ export function DashboardDialog({ api, user, onClose, searchSales, expensesApi, 
           </button>
         )}
       </div>
+      {isReviewingCosts && missingCostsApi !== undefined && <MissingCostsDialog productApi={missingCostsApi} isOwner={isOwner} startWalking onClose={closeMissingCosts} />}
     </ModalDialog>
   );
 }

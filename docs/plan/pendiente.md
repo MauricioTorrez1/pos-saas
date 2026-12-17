@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-14 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-16 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -65,7 +65,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 74 de 74 tareas hechas
+✅ 75 de 75 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -141,6 +141,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-71 · Venta por paquete, caja o bolsa** (8 h) _(En revisión)_: en F10 cada producto puede tener presentaciones con unidades, código y precio propios; al venderlo se elige «Pieza» o el paquete y el inventario baja en piezas.
 - ✅ **E1-74 · Mover una venta a otro día** (5 h) _(En revisión)_: en «Ventas» una venta cobrada en el día equivocado se pasa a hoy o a un día de la captura atrasada sin tocar su dinero ni ningún corte, y una venta cancelada dentro de una captura atrasada ya no deja el neto de hoy en negativo.
 - ✅ **E1-75 · Venta por kilo o por pieza** (4 h) _(En revisión)_: un producto en kilos, como los clavos, tiene una presentación «Pieza» con su peso (calibrado pesando varias) y su precio; al venderlo se elige kilo o se cuentan piezas, y el inventario baja su peso.
+- ✅ **E1-76 · Colocar costo a los productos sin costo** (3 h) _(En revisión)_: desde cada aviso de productos sin costo o desde Inventario → «Productos sin costo» se recorren uno por uno, con costo con y sin IVA y la lista del proveedor como sugerencia, y se guardan igual que en F10.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -259,4 +260,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 116 de 181 tareas hechas (502 h de 810 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 117 de 182 tareas hechas (505 h de 813 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import type { InventorySection, LimitedList, StockLine } from '../../shared/dashboard-api';
 import { pesosLabel, quantityText } from '../../shared/dashboard-format';
+import { MissingCostsButton } from '../products/MissingCostsButton';
 
 interface StockListProps {
   readonly title: string;
@@ -46,7 +47,7 @@ function StockList({ title, hint, list }: StockListProps): ReactElement {
 }
 
 /** What the stock is worth and what needs a look. Only for the owner. */
-export function InventoryTab({ inventory }: { readonly inventory: InventorySection }): ReactElement {
+export function InventoryTab({ inventory, onReviewMissingCosts }: { readonly inventory: InventorySection; readonly onReviewMissingCosts?: () => void }): ReactElement {
   return (
     <>
       <dl className="kpi-grid" aria-label="Inventario">
@@ -55,7 +56,12 @@ export function InventoryTab({ inventory }: { readonly inventory: InventorySecti
           <dd>
             <span className="kpi-value">{pesosLabel(inventory.valueWithVatCents)}</span>
             <span className="kpi-detail">Sin IVA {pesosLabel(inventory.valueCents)}</span>
-            {inventory.stockedWithoutCost > 0 && <span className="kpi-detail">{inventory.stockedWithoutCost} producto(s) con existencia y sin costo no están incluidos</span>}
+            {inventory.stockedWithoutCost > 0 && (
+              <span className="kpi-detail">
+                {inventory.stockedWithoutCost} producto(s) con existencia y sin costo no están incluidos
+                <MissingCostsButton onReview={onReviewMissingCosts} />
+              </span>
+            )}
           </dd>
         </div>
       </dl>

@@ -64,6 +64,8 @@ import type { AppearanceStore } from './local-store/appearance-store';
 import type { ProductCatalog } from './local-store/product-catalog';
 import { registerCatalogExportHandlers } from './catalog-export/catalog-export-ipc';
 import type { CatalogExporter } from './catalog-export/catalog-exporter';
+import type { MissingCostProduct } from '../shared/missing-costs';
+import type { MissingCostReader } from './products/missing-cost-reader';
 import { registerMissingItemsHandlers, type MissingItemsServices } from './missing/missing-items-ipc';
 import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
 import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
@@ -96,6 +98,8 @@ export interface IpcServices {
   readonly products: ProductService;
   /** The packagings of the products (E1-71). Without it, the register offers none. */
   readonly packagings?: PackagingService;
+  /** The products without cost, for the walk-through that fills it (E1-76). Without it, the register offers none. */
+  readonly missingCosts?: MissingCostReader;
   readonly appearance: AppearanceStore;
   readonly pendingSales: PendingSales;
   readonly salePayments: SalePayments;
@@ -151,7 +155,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -257,6 +261,10 @@ export function registerIpcHandlers(
   answerSignedIn(IPC_CHANNELS.listGivenUpProducts, (ownerPin): GivenUpListResult => products.listGivenUp(parseOwnerPin(ownerPin)));
   answerSignedIn(IPC_CHANNELS.previewReactivation, (productId): ReactivationPreview | null => products.previewReactivation(parseProductId(productId)));
   answerSignedIn(IPC_CHANNELS.reactivateProduct, (request): ReactivateProductResult => products.reactivate(parseReactivateProductRequest(request)));
+  if (missingCosts !== undefined) {
+    // Reading is open to anyone signed in, as the panel of a product is; the cost is saved by updateProduct, with its PIN.
+    answerSignedIn(IPC_CHANNELS.listMissingCosts, (): MissingCostProduct[] => missingCosts.list());
+  }
   if (packagings !== undefined) {
     answerSignedIn(IPC_CHANNELS.listPackagings, (productId): ProductPackaging[] => packagings.list(parseProductId(productId)));
     answerSignedIn(IPC_CHANNELS.savePackaging, (request): SavePackagingResult => packagings.save(parseSavePackagingRequest(request)));
