@@ -48,7 +48,7 @@ Reabrir la sesión para seguir vendiendo en ella obligaría a:
 - **Correo del corte (E1-24):** el corte original se sigue enviando igual. El reporte que aún no salió lee el contado vigente del núcleo; uno que ya salió **no se reenvía**: quien corrige es el dueño, que es quien recibe el correo. Un aviso por correo de cada corrección queda como pendiente.
 
 ## Consecuencias
-- Caja con la migración local 40 y núcleo con V30. Nada existente se reescribe: la actualización solo agrega una tabla, sus triggers y una vista (ADR 0105).
+- Caja con la migración local 41 y núcleo con V30. Nada existente se reescribe: la actualización solo agrega una tabla, sus triggers y una vista (ADR 0105).
 - Un corte equivocado se arregla sin perder el original ni lo que pasó después.
 - Rehacer no deja agregar ventas a la sesión vieja; para eso sigue la captura suplementaria.
 
