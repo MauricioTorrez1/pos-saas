@@ -32,6 +32,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { action: 'missingItems', group: 'inventory', label: 'Faltantes' },
   { action: 'supplierOrder', group: 'inventory', label: 'Pedido a proveedor' },
   { action: 'missingCosts', group: 'inventory', label: 'Productos sin costo' },
+  { action: 'receiveGoods', group: 'inventory', label: 'Recibir mercancía' },
   { action: 'cash', group: 'cash', label: 'Caja' },
   { action: 'admin', group: 'owner', label: 'Administración' },
   { action: 'dashboard', group: 'owner', label: 'Resumen' },

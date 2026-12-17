@@ -92,6 +92,8 @@ interface SaleScreenProps {
   readonly onOpenDashboard?: () => void;
   /** Opens the orders to suppliers (E1-44) with Shift+F11. Without it, Shift+F11 does nothing. */
   readonly onOpenSupplierOrder?: () => void;
+  /** Opens the fast receiving panel (E1-77). */
+  readonly onOpenReceiving?: () => void;
   /** The suppliers and their orders, for «Pedir más» in the product panel (E1-50). */
   readonly purchasingApi?: PurchasingApi;
   /** The price lists of the suppliers: a new product whose code is in one is offered the link (E1-66). */
@@ -174,6 +176,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.onOpenAdmin called when the owner asks for the administration
  * @param props.onOpenDashboard called when the person asks for the summary of the business
  * @param props.onOpenSupplierOrder called when the person asks for the orders to suppliers (Shift+F11)
+ * @param props.onOpenReceiving called when the person asks to receive goods (Shift+F10)
  * @param props.onOpenCustomers called when the person asks for the customers
  * @param props.onOpenLayaways called when the person asks for the layaways
  * @param props.onOpenReceivables called when the owner asks for what customers owe
@@ -182,7 +185,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -776,6 +779,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         return;
       case 'supplierOrder':
         onOpenSupplierOrder?.();
+        return;
+      case 'receiveGoods':
+        onOpenReceiving?.();
         return;
       case 'admin':
         onOpenAdmin();

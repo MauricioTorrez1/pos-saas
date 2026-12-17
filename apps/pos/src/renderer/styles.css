@@ -2998,3 +2998,97 @@ kbd {
 .notice-action {
   margin-left: 0.5rem;
 }
+
+/* Fast receiving (E1-77): the box of the code on top, the lines below with the one just scanned marked, and the costs that
+   went up or down against the last one in the colors of an alert and of good news. */
+.receiving-dialog {
+  width: min(90rem, calc(100vw - 2rem));
+}
+
+.receiving-scan {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.receiving-scan input {
+  font-size: 1.25rem;
+}
+
+.receiving-save {
+  margin: 0 0 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.receiving-table {
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.receiving-table tbody tr {
+  cursor: pointer;
+}
+
+.receiving-line-selected {
+  background: var(--accent-soft);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.receiving-flash-0 {
+  animation: receiving-flash-a 0.6s ease-out;
+}
+
+.receiving-flash-1 {
+  animation: receiving-flash-b 0.6s ease-out;
+}
+
+@keyframes receiving-flash-a {
+  from {
+    background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  }
+}
+
+@keyframes receiving-flash-b {
+  from {
+    background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  }
+}
+
+.receiving-cost-up,
+.order-lines small.receiving-cost-up {
+  color: var(--alert);
+  font-weight: 600;
+}
+
+.receiving-cost-down,
+.order-lines small.receiving-cost-down,
+.receiving-match {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.order-lines small.receiving-difference {
+  color: var(--warn);
+}
+
+.receiving-choice {
+  margin: 0.5rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--warn-surface);
+}
+
+.receiving-totals {
+  margin: 0.5rem 0;
+  font-size: 1.05rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receiving-flash-0,
+  .receiving-flash-1 {
+    animation: none;
+  }
+}
