@@ -1,7 +1,8 @@
 import type { StatementSync } from 'node:sqlite';
 
 import { DENOMINATIONS_CENTS, type ExpectedCut } from '../../shared/cash';
-import type { CountAndAmount, CutReport, CutSummary, DenominationLine } from '../../shared/cut-ticket';
+import { isWithinRevisionWindow, type CutRevisionKind } from '../../shared/cut-revision';
+import type { CountAndAmount, CutReport, CutReportRevision, CutSummary, DenominationLine } from '../../shared/cut-ticket';
 import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
 import { PROVISIONAL_REGISTER_CODE } from '../checkout/ticket/ticket';
 import type { LocalStore } from '../local-store/local-store';
@@ -38,6 +39,13 @@ interface CutRowSql {
   readonly session_day: string | null;
   readonly amends_cut_id: string | null;
   readonly number: number;
+  readonly revision_kind: CutRevisionKind | null;
+  readonly revised_at: string | null;
+  readonly revised_by_name: string | null;
+  readonly revision_reason: string | null;
+  readonly original_cash_cents: number;
+  readonly original_card_cents: number;
+  readonly original_transfer_cents: number;
 }
 
 interface MethodRowSql {
@@ -49,11 +57,16 @@ const CUT_SQL = `
   SELECT c.id, c.session_id, c.cut_at, cu.name AS cut_by_name, c.expected_cash_cents, c.counted_cash_cents, c.expected_card_cents,
          c.counted_card_cents, c.expected_transfer_cents, c.counted_transfer_cents, c.denominations, c.reason,
          s.opened_at, s.opening_float_cents, ou.name AS opened_by_name, s.business_day, s.session_day, s.amends_cut_id,
-         (SELECT count(*) FROM cash_cut c2 WHERE c2.tenant_id = c.tenant_id AND (c2.cut_at < c.cut_at OR (c2.cut_at = c.cut_at AND c2.id <= c.id))) AS number
-  FROM cash_cut c
+         (SELECT count(*) FROM cash_cut c2 WHERE c2.tenant_id = c.tenant_id AND (c2.cut_at < c.cut_at OR (c2.cut_at = c.cut_at AND c2.id <= c.id))) AS number,
+         c.revision_kind, c.revised_at, ru.name AS revised_by_name, c.revision_reason,
+         o.counted_cash_cents AS original_cash_cents, o.counted_card_cents AS original_card_cents,
+         o.counted_transfer_cents AS original_transfer_cents
+  FROM cash_cut_current c
+  JOIN cash_cut o ON o.id = c.id
   JOIN cash_session s ON s.id = c.session_id
   JOIN app_user cu ON cu.id = c.cut_by
   JOIN app_user ou ON ou.id = s.opened_by
+  LEFT JOIN app_user ru ON ru.id = c.revised_by
   WHERE c.tenant_id = ?`;
 
 /**
@@ -118,6 +131,20 @@ function expectedOf(row: CutRowSql, kind: 'expected' | 'counted'): ExpectedCut {
     : { cashCents: row.counted_cash_cents, cardCents: row.counted_card_cents, transferCents: row.counted_transfer_cents };
 }
 
+/** The latest revision of a cut as the ticket notes it, or null when the cut was never revised. */
+function revisionOf(row: CutRowSql): CutReportRevision | null {
+  if (row.revision_kind === null || row.revised_at === null) {
+    return null;
+  }
+  return {
+    kind: row.revision_kind,
+    revisedAt: row.revised_at,
+    revisedBy: row.revised_by_name ?? '',
+    reason: row.revision_reason ?? '',
+    originalCounted: { cashCents: row.original_cash_cents, cardCents: row.original_card_cents, transferCents: row.original_transfer_cents },
+  };
+}
+
 function addCuts(first: ExpectedCut, second: ExpectedCut): ExpectedCut {
   return {
     cashCents: first.cashCents + second.cashCents,
@@ -137,22 +164,26 @@ export class CutReportReader {
   readonly #figures: Pick<DashboardService, 'sessionFigures'>;
   readonly #findCut: StatementSync;
   readonly #listCuts: StatementSync;
+  readonly #now: () => Date;
 
   /**
    * @param store the open local database
    * @param tenantId the business
    * @param figures the sales of a session as «Resumen» counts them
+   * @param now the clock that says whether a cut may still be revised, so a test can move it
    */
-  constructor(store: LocalStore, tenantId: string, figures: Pick<DashboardService, 'sessionFigures'>) {
+  constructor(store: LocalStore, tenantId: string, figures: Pick<DashboardService, 'sessionFigures'>, now: () => Date = () => new Date()) {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#figures = figures;
+    this.#now = now;
     this.#findCut = store.prepare(`${CUT_SQL} AND c.id = ?`);
     this.#listCuts = store.prepare(`${CUT_SQL} ORDER BY c.cut_at DESC, c.id DESC LIMIT ?`);
   }
 
-  /** @returns the latest cuts of the register, newest first */
+  /** @returns the latest cuts of the register, newest first, each with the count of its latest version */
   list(): CutSummary[] {
+    const today = localDayOf(this.#now().getTime());
     return (this.#listCuts.all(this.#tenantId, CUT_LIST_LIMIT) as unknown as CutRowSql[]).map((row) => ({
       cutId: row.id,
       folio: formatCutFolio(row.number),
@@ -161,6 +192,8 @@ export class CutReportReader {
       businessDay: this.#dayOf(row),
       isSupplementary: row.business_day !== null && row.amends_cut_id !== null,
       cashDifferenceCents: row.counted_cash_cents - row.expected_cash_cents,
+      revision: row.revision_kind,
+      canRevise: isWithinRevisionWindow(this.#dayOf(row), today),
     }));
   }
 
@@ -297,6 +330,7 @@ export class CutReportReader {
         productsWithoutCost: totals.productsWithoutCostSold,
       },
       topProducts: figures.topSellers.map((seller) => ({ name: seller.name, quantityMilli: seller.quantityMilli, unit: seller.unit, amountCents: seller.amountCents })),
+      revision: revisionOf(row),
     };
   }
 

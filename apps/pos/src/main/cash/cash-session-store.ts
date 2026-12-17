@@ -185,7 +185,7 @@ export class CashSessionStore {
       ORDER BY c.cut_at
     `);
     this.#findCut = store.prepare(`
-      SELECT ${CUT_COLUMNS} FROM cash_cut c JOIN app_user u ON u.id = c.cut_by WHERE c.tenant_id = ? AND c.id = ?
+      SELECT ${CUT_COLUMNS} FROM cash_cut_current c JOIN app_user u ON u.id = c.cut_by WHERE c.tenant_id = ? AND c.id = ?
     `);
     this.#insertSession = store.prepare(`
       INSERT INTO cash_session (id, tenant_id, opened_by, opened_at, opening_float_cents, business_day, session_day, amends_cut_id)

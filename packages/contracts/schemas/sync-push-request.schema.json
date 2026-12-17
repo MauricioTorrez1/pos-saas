@@ -52,7 +52,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -78,7 +78,8 @@
         { "if": { "properties": { "type": { "const": "supplier_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/supplier_payment_recorded" } } } },
         { "if": { "properties": { "type": { "const": "account_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/account_payment_recorded" } } } },
         { "if": { "properties": { "type": { "const": "loyalty_entry.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry_recorded" } } } },
-        { "if": { "properties": { "type": { "const": "sale.day_moved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sale_day_moved" } } } }
+        { "if": { "properties": { "type": { "const": "sale.day_moved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sale_day_moved" } } } },
+        { "if": { "properties": { "type": { "const": "cash_cut.revised" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cash_cut_revised" } } } }
       ]
     },
 
@@ -645,6 +646,44 @@
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" },
         "reason": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
+    },
+    "counted_totals": {
+      "description": "What a cut counted by way of payment. It is never negative.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cashCents", "cardCents", "transferCents"],
+      "properties": {
+        "cashCents": { "$ref": "#/$defs/cents" },
+        "cardCents": { "$ref": "#/$defs/cents" },
+        "transferCents": { "$ref": "#/$defs/cents" }
+      }
+    },
+    "cash_cut_revised": {
+      "description": "A cut corrected by the owner, or voided and counted again (E1-78, ADR 0112). The cut never changes: the revision is its own record and the latest one wins. What the cut expected, its sales and its cash movements never change. A correction carries no bills and coins (null); a redo carries its new count. The core stores it once, by revisionId.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revisionId", "cutId", "sessionId", "kind", "counted", "previousCounted", "denominations", "reason", "revisedBy", "authorizedBy"],
+      "properties": {
+        "revisionId": { "$ref": "#/$defs/uuid_v7" },
+        "cutId": { "$ref": "#/$defs/uuid_v7" },
+        "sessionId": { "$ref": "#/$defs/uuid_v7" },
+        "kind": { "enum": ["correction", "redo"] },
+        "counted": { "$ref": "#/$defs/counted_totals" },
+        "previousCounted": { "$ref": "#/$defs/counted_totals" },
+        "denominations": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object", "propertyNames": { "pattern": "^[1-9][0-9]*$" }, "additionalProperties": { "$ref": "#/$defs/cents" } }
+          ]
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "revisedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "redo" } } }, "then": { "properties": { "denominations": { "type": "object" } } } },
+        { "if": { "properties": { "kind": { "const": "correction" } } }, "then": { "properties": { "denominations": { "type": "null" } } } }
+      ]
     }
   }
 }

@@ -20,6 +20,7 @@ export const SYNC_OPERATION_TYPES = [
   'account_payment.recorded',
   'loyalty_entry.recorded',
   'sale.day_moved',
+  'cash_cut.revised',
 ] as const;
 
 /** One of the kinds of operation. */

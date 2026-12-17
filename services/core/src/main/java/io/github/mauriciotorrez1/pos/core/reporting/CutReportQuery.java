@@ -42,9 +42,14 @@ class CutReportQuery {
         return jdbc.query("""
                 SELECT c.session_id, c.closed_at, c.reason, s.opening_float_cents,
                        c.expected_cash_cents, c.expected_card_cents, c.expected_transfer_cents,
-                       c.counted_cash_cents, c.counted_card_cents, c.counted_transfer_cents,
+                       COALESCE(r.counted_cash_cents, c.counted_cash_cents) AS counted_cash_cents,
+                       COALESCE(r.counted_card_cents, c.counted_card_cents) AS counted_card_cents,
+                       COALESCE(r.counted_transfer_cents, c.counted_transfer_cents) AS counted_transfer_cents,
                        COALESCE((SELECT name FROM tenant LIMIT 1), 'su negocio') AS business_name
                 FROM cash_cut c JOIN cash_session s ON s.id = c.session_id
+                -- A report not sent yet carries the latest count of the cut (E1-78, ADR 0112).
+                LEFT JOIN LATERAL (SELECT counted_cash_cents, counted_card_cents, counted_transfer_cents FROM cash_cut_revision
+                                   WHERE cut_id = c.id ORDER BY revised_at DESC, id DESC LIMIT 1) r ON true
                 WHERE c.id = ?
                 """, (row, number) -> {
             UUID sessionId = row.getObject("session_id", UUID.class);

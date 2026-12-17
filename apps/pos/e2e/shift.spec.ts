@@ -143,6 +143,8 @@ test('makes the cut from the question and then closes', async ({ launch }) => {
   await page.getByRole('button', { name: /Hacer corte de caja/ }).click();
   await expect(page.getByRole('heading', { name: 'Corte de caja' })).toBeVisible();
   await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
+  await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
   await page.keyboard.press('Enter').catch(() => undefined);
   await closed;

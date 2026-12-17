@@ -118,6 +118,24 @@ async function renderApp(posApi: PosApi): Promise<void> {
   await screen.findByRole('combobox', { name: 'Buscar producto' });
 }
 
+/**
+ * Answers the question the cut asks before it closes (E1-78): writes the reason of a difference when there is one,
+ * then confirms the count with F2.
+ */
+async function confirmTheCount(reason?: string): Promise<void> {
+  await screen.findByText('¿El conteo es correcto?');
+  if (reason !== undefined) {
+    fireEvent.change(screen.getByLabelText('Motivo de la diferencia'), { target: { value: reason } });
+  }
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'F2' });
+}
+
+/** A cash status that stays open until the fake register closes it, as the cut reads it again before confirming. */
+function cashThatCloses(open: CashStatus): { getCashStatus: PosApi['getCashStatus']; close: () => void } {
+  let isClosed = false;
+  return { getCashStatus: () => Promise.resolve(isClosed ? CLOSED_CASH : open), close: () => (isClosed = true) };
+}
+
 function lookupBox(): HTMLInputElement {
   return screen.getByRole<HTMLInputElement>('combobox', { name: 'Buscar producto' });
 }
@@ -1771,11 +1789,12 @@ describe('the cash of the register (E1-21, E1-22, E1-23)', () => {
   it('asks for a reason when the cut does not balance, and shows the difference of each form of payment (RF-027)', async () => {
     const line = (expectedCents: number, countedCents: number) => ({ expectedCents, countedCents, differenceCents: countedCents - expectedCents });
     const comparison = { cash: line(60000, 54000), card: line(0, 0), transfer: line(0, 0), isBalanced: false };
-    const closeCashSession = vi
-      .fn<PosApi['closeCashSession']>()
-      .mockResolvedValueOnce({ status: 'reason_required', comparison })
-      .mockResolvedValueOnce({ status: 'closed', cut: { ...comparison, id: 'cut', cutAt: '2026-11-08T22:00:00.000Z', cutBy: 'Mauricio', reason: 'Se me cayó una moneda' } });
-    await renderApp(fakePosApi({ closeCashSession, getCashStatus: vi.fn().mockResolvedValueOnce(OPEN_CASH).mockResolvedValue(CLOSED_CASH) }));
+    const cash = cashThatCloses(OPEN_CASH);
+    const closeCashSession = vi.fn<PosApi['closeCashSession']>(() => {
+      cash.close();
+      return Promise.resolve({ status: 'closed', cut: { ...comparison, id: 'cut', cutAt: '2026-11-08T22:00:00.000Z', cutBy: 'Mauricio', reason: 'Se me cayó una moneda' } });
+    });
+    await renderApp(fakePosApi({ closeCashSession, getCashStatus: cash.getCashStatus }));
     const dialog = await openCashDialog('Caja abierta');
 
     pressKey('F7');
@@ -1784,10 +1803,17 @@ describe('the cash of the register (E1-21, E1-22, E1-23)', () => {
     typeInto('Billetes de $20', '2');
     pressKey('F2');
 
-    expect((await within(dialog).findByRole('table', { name: 'Diferencias del corte', hidden: true })).textContent).toContain('Faltan $60.00');
-    expect(closeCashSession).toHaveBeenCalledWith({ counts: { 50000: 1, 2000: 2 }, cardCountedCents: 0, transferCountedCents: 0, reason: '' });
+    expect((await within(dialog).findByRole('table', { name: 'Conteo contra lo esperado', hidden: true })).textContent).toContain('Faltan $60.00');
+    expect(closeCashSession).not.toHaveBeenCalled();
+    pressKey('F2');
+    expect((await within(dialog).findByText(/No cuadra\. Vuelve a contar o escribe el motivo/)).textContent).toBeTruthy();
+    expect(closeCashSession).not.toHaveBeenCalled();
     typeInto('Motivo de la diferencia', 'Se me cayó una moneda');
     pressKey('F2');
+
+    await waitFor(() =>
+      expect(closeCashSession).toHaveBeenCalledExactlyOnceWith({ counts: { 50000: 1, 2000: 2 }, cardCountedCents: 0, transferCountedCents: 0, reason: 'Se me cayó una moneda' }),
+    );
 
     expect((await screen.findByRole('status', { name: 'Resultado del corte', hidden: true })).textContent).toBe('El corte quedó con diferencia');
   });
@@ -1799,8 +1825,9 @@ describe('the cash of the register (E1-21, E1-22, E1-23)', () => {
     pressKey('F7');
     await screen.findByRole('heading', { name: 'Corte de caja', hidden: true });
     pressKey('F2');
+    await confirmTheCount('Prueba');
 
-    expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('2 venta(s) sin resolver');
+    expect(await screen.findByText(/2 venta\(s\) sin resolver/)).toBeTruthy();
   });
 
   it('lets only the owner change the withdrawal limit', async () => {
@@ -2341,8 +2368,10 @@ describe('opening the shift and closing the register (E1-54)', () => {
     exit.request();
     fireEvent.click(within(await screen.findByRole('dialog', { name: '¿Cerrar la caja?', hidden: true })).getByRole('button', { name: /Hacer corte de caja/, hidden: true }));
     await screen.findByRole('heading', { name: 'Corte de caja', hidden: true });
-    getCashStatus.mockResolvedValue(CLOSED_CASH);
     pressKey('F2');
+    await screen.findByText('¿El conteo es correcto?');
+    getCashStatus.mockResolvedValue(CLOSED_CASH);
+    await confirmTheCount('Prueba');
     await screen.findByRole('status', { name: 'Resultado del corte', hidden: true });
     pressKey('Enter');
 
@@ -2552,7 +2581,7 @@ describe('resuming a past day left without its cut (E1-61)', () => {
       <App
         posApi={fakePosApi({
           getAuthState: () => Promise.resolve({ needsSetup: false, users: [OWNER], current: OWNER, captureDay: '2026-11-16', captureDays: DAYS }),
-          getCashStatus: vi.fn().mockResolvedValueOnce(supplementary).mockResolvedValue(CLOSED_CASH),
+          getCashStatus: vi.fn().mockResolvedValue(supplementary),
           closeCashSession,
         })}
       />,
@@ -2563,6 +2592,7 @@ describe('resuming a past day left without its cut (E1-61)', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'F7' });
     await screen.findByRole('heading', { name: 'Corte suplementario del lunes 16 de noviembre', hidden: true });
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'F2' });
+    await confirmTheCount('Prueba');
 
     const report = await screen.findByRole('region', { name: 'Corte corregido del día', hidden: true });
     expect(report.textContent).toContain('Complementa el corte de Ana');

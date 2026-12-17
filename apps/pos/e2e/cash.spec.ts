@@ -81,6 +81,8 @@ test('closes the register with a cut that balances, bill by bill (RF-027)', asyn
   await page.getByRole('textbox', { name: 'Monedas de $5', exact: true }).fill('1');
   await page.getByRole('textbox', { name: 'Monedas de $1', exact: true }).fill('1');
   await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
+  await page.keyboard.press('F2');
 
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
   await page.keyboard.press('Enter');
@@ -103,9 +105,17 @@ test('asks for the reason of a difference, and keeps the register open until it 
 
   await page.keyboard.press('F2');
 
-  await expect(page.getByRole('table', { name: 'Diferencias del corte' })).toContainText('Faltan $16.00');
-  await expect(page.getByRole('alert')).toContainText('Escribe el motivo');
+  // «¿El conteo es correcto?» warns in red before anything is saved (E1-78).
+  await expect(page.getByRole('table', { name: 'Conteo contra lo esperado' })).toContainText('Faltan $16.00');
+  await expect(page.getByRole('alert', { name: 'Revisión del conteo' })).toContainText('faltan $16.00 en efectivo');
+  await page.keyboard.press('F2');
+  await expect(page.getByText('No cuadra. Vuelve a contar o escribe el motivo de la diferencia.')).toBeVisible();
   expect(await readCuts(register, testSalePaths(userDataDir).databasePath)).toMatchObject({ cuts: [], openSessions: { total: 1 } });
+
+  // «Volver a contar» keeps what was typed.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Billetes de $100', exact: true })).toHaveValue('1');
+  await page.keyboard.press('F2');
   await page.getByRole('textbox', { name: 'Motivo de la diferencia' }).fill('Dejé el cambio en la bolsa');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte quedó con diferencia');
@@ -117,6 +127,8 @@ test('does not sell with the register closed, and sells again after opening it w
   await expect(page.getByRole('heading', { name: 'Caja abierta' })).toBeVisible();
   await page.keyboard.press('F7');
   await expect(page.getByRole('heading', { name: 'Corte de caja' })).toBeVisible();
+  await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
   await page.keyboard.press('Enter');
@@ -165,6 +177,8 @@ test('prints the cut ticket with the bills and coins, shows it without a printer
   await page.getByRole('textbox', { name: 'Monedas de $5', exact: true }).fill('1');
   await page.getByRole('textbox', { name: 'Monedas de $1', exact: true }).fill('1');
   await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
+  await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte cuadra');
 
   // Out of the box the register asks before printing the cut ticket.
@@ -193,4 +207,77 @@ test('prints the cut ticket with the bills and coins, shows it without a printer
   await expect(page.getByRole('table', { name: 'Cortes anteriores' })).toContainText('Cuadra');
   await page.keyboard.press('F4');
   await expect(page.getByLabel('Vista previa del ticket del corte')).toContainText('CORTE DE CAJA');
+});
+
+test('corrects a past cut, then voids it and counts it again, keeping the original (E1-78)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const page = await signInWindow(register);
+  await sellHammerInCash(page);
+  await page.keyboard.press('F3');
+  await expect(page.getByRole('heading', { name: 'Caja abierta' })).toBeVisible();
+  await page.keyboard.press('F7');
+  await page.getByRole('textbox', { name: 'Billetes de $100', exact: true }).fill('1');
+  await page.keyboard.press('F2');
+  await page.getByRole('textbox', { name: 'Motivo de la diferencia' }).fill('No encontré el cambio');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('status', { name: 'Resultado del corte' })).toHaveText('El corte quedó con diferencia');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Estado de la caja')).toHaveText('Caja cerrada');
+
+  await expect(page.getByRole('combobox', { name: 'Buscar producto' })).toBeFocused();
+  await page.keyboard.press('F3');
+  await expect(page.getByRole('dialog', { name: 'Abrir la caja' })).toBeVisible();
+  await page.keyboard.press('F9');
+  const cuts = page.getByRole('table', { name: 'Cortes anteriores' });
+  await expect(cuts).toContainText('Faltan $16.00');
+
+  // The owner corrects the cash that was counted.
+  await expect(page.getByRole('button', { name: /Corregir corte/ })).toBeVisible();
+  await page.keyboard.press('F6');
+  await expect(page.getByRole('heading', { name: 'Corregir el corte C-000001' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Efectivo contado' }).fill('116');
+  await page.getByRole('textbox', { name: 'Motivo de la corrección' }).fill('El cambio estaba en la bolsa');
+  await page.keyboard.press('F2');
+  await expect(page.getByText('Corte C-000001 corregido.')).toBeVisible();
+  await expect(cuts).toContainText('Corregido');
+  await expect(cuts).toContainText('Cuadra');
+  await expect(page.getByRole('region', { name: 'Versiones del corte' })).toContainText('Corregido en la versión 2');
+
+  // Then voids it and counts it again, bill by bill, with the same question as a new cut.
+  await page.keyboard.press('F7');
+  await expect(page.getByRole('heading', { name: 'Anular y rehacer el corte C-000001' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Billetes de $100', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $10', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $5', exact: true }).fill('1');
+  await page.getByRole('textbox', { name: 'Monedas de $1', exact: true }).fill('1');
+  await page.keyboard.press('F2');
+  await expect(page.getByText('¿El conteo es correcto?')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Motivo de la anulación' }).fill('Se volvió a contar todo');
+  await page.keyboard.press('F2');
+  await expect(page.getByText('Corte C-000001 anulado y rehecho.')).toBeVisible();
+  await expect(cuts).toContainText('Anulado y rehecho');
+  await page.keyboard.press('F4');
+  await expect(page.getByLabel('Vista previa del ticket del corte')).toContainText('ANULADO Y REHECHO');
+
+  const stored = await register.evaluate((_electron, path) => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const database = new DatabaseSync(path, { readOnly: true });
+    try {
+      return {
+        original: database.prepare('SELECT counted_cash_cents, reason FROM cash_cut').all(),
+        revisions: database.prepare('SELECT kind, counted_cash_cents, previous_cash_cents FROM cash_cut_revision ORDER BY rowid').all(),
+        events: database.prepare("SELECT count(*) AS total FROM sync_outbox WHERE type = 'cash_cut.revised'").get(),
+      };
+    } finally {
+      database.close();
+    }
+  }, testSalePaths(userDataDir).databasePath);
+  expect(stored).toEqual({
+    original: [{ counted_cash_cents: 10000, reason: 'No encontré el cambio' }],
+    revisions: [
+      { kind: 'correction', counted_cash_cents: 11600, previous_cash_cents: 10000 },
+      { kind: 'redo', counted_cash_cents: 11600, previous_cash_cents: 11600 },
+    ],
+    events: { total: 2 },
+  });
 });

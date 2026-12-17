@@ -27,19 +27,21 @@ function fakeCutTicketApi(settings: CutTicketSettings = DEFAULT_CUT_TICKET_SETTI
     saveSettings: vi.fn(() => Promise.resolve()),
     listCuts: vi.fn(() =>
       Promise.resolve([
-        { cutId: 'cut-2', folio: 'C-000002', cutAt: '2026-12-08T02:00:00.000Z', cutBy: 'Ana', businessDay: '2026-12-07', isSupplementary: true, cashDifferenceCents: -40 },
-        { cutId: 'cut-1', folio: 'C-000001', cutAt: '2026-12-07T02:00:00.000Z', cutBy: 'Mauricio', businessDay: '2026-12-06', isSupplementary: false, cashDifferenceCents: 0 },
+        { cutId: 'cut-2', folio: 'C-000002', cutAt: '2026-12-08T02:00:00.000Z', cutBy: 'Ana', businessDay: '2026-12-07', isSupplementary: true, cashDifferenceCents: -40, revision: null, canRevise: true },
+        { cutId: 'cut-1', folio: 'C-000001', cutAt: '2026-12-07T02:00:00.000Z', cutBy: 'Mauricio', businessDay: '2026-12-06', isSupplementary: false, cashDifferenceCents: 0, revision: null, canRevise: true },
       ]),
     ),
     preview: vi.fn((cutId: string) => Promise.resolve({ lines: ['   CORTE DE CAJA', `Corte ${cutId}`], columns: 32, isFull: true, showsProfit: false })),
     print: vi.fn(() => Promise.resolve({ status: 'printed' as const })),
     savePdf: vi.fn(() => Promise.resolve({ status: 'saved' as const, path: 'C:\\corte.pdf' })),
+    detail: vi.fn(() => Promise.resolve(null)),
+    revise: vi.fn(() => Promise.resolve({ status: 'not_found' as const })),
   };
 }
 
 function fakePosApi(): PosApi {
   return {
-    getCashStatus: () => Promise.resolve({ ...OPEN_CASH, session: null }),
+    getCashStatus: () => Promise.resolve({ ...OPEN_CASH, expected: { cashCents: 10_000, cardCents: 10_000, transferCents: 10_000 } }),
     closeCashSession: () => Promise.resolve({ status: 'closed', cut: CUT }),
   } as unknown as PosApi;
 }
@@ -49,6 +51,8 @@ async function makeTheCut(cutTicketApi: CutTicketApi): Promise<void> {
   fireEvent.change(screen.getByLabelText('Billetes de $100'), { target: { value: '1' } });
   fireEvent.change(screen.getByLabelText('Total de vouchers de tarjeta'), { target: { value: '100' } });
   fireEvent.change(screen.getByLabelText('Total de transferencias recibidas'), { target: { value: '100' } });
+  fireEvent.keyDown(window, { key: 'F2' });
+  await screen.findByText('¿El conteo es correcto?');
   fireEvent.keyDown(window, { key: 'F2' });
   await screen.findByText('Caja cerrada');
 }

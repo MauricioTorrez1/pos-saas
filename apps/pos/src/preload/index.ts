@@ -198,6 +198,8 @@ const cutTicketApi: CutTicketApi = {
   preview: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.preview, cutId),
   print: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.print, cutId),
   savePdf: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.savePdf, cutId),
+  detail: (cutId) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.detail, cutId),
+  revise: (request) => ipcRenderer.invoke(CUT_TICKET_CHANNELS.revise, request),
 };
 
 /** The operating expenses of the business (E1-56). */

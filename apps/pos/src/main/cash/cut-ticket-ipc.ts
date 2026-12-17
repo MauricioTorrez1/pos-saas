@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import type { StatementSync } from 'node:sqlite';
 
 import type { UserSummary } from '../../shared/auth';
+import type { CutDetail, ReviseCutRequest, ReviseCutResult } from '../../shared/cut-revision';
 import {
   CUT_TICKET_CHANNELS,
   cutTicketView,
@@ -21,6 +22,7 @@ import type { PrinterProvider } from '../hardware/printer-provider';
 import type { LocalStore } from '../local-store/local-store';
 import type { AnswerSignedInWithUser } from '../missing/missing-items-ipc';
 import type { CutReportReader } from './cut-report-reader';
+import type { CutRevisions } from './cut-revisions';
 import { composeCutTicket } from './cut-ticket';
 
 const MAX_ID_LENGTH = 64;
@@ -72,6 +74,8 @@ export class CutTicketPrintLog {
 /** What the cut ticket needs. */
 export interface CutTicketServices {
   readonly reader: Pick<CutReportReader, 'read' | 'list'>;
+  /** Corrects a cut or voids it and counts again (E1-78). */
+  readonly revisions: Pick<CutRevisions, 'detail' | 'revise'>;
   readonly settings: {
     cutTicketSettings(): CutTicketSettings;
     saveCutTicketSettings(settings: CutTicketSettings): void;
@@ -91,6 +95,38 @@ function requireCutId(value: unknown): string {
     throw new TypeError('Expected the id of a cut');
   }
   return value;
+}
+
+function requireReviseRequest(value: unknown): ReviseCutRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError('Expected a revision of a cut');
+  }
+  const { cutId, kind, cashCountedCents, counts, cardCountedCents, transferCountedCents, reason, ownerPin } = value as Record<string, unknown>;
+  if (kind !== 'correction' && kind !== 'redo') {
+    throw new TypeError('Expected a correction or a redo');
+  }
+  if (typeof reason !== 'string' || typeof cardCountedCents !== 'number' || typeof transferCountedCents !== 'number') {
+    throw new TypeError('Expected the card and transfer totals and a reason');
+  }
+  if (ownerPin !== undefined && typeof ownerPin !== 'string') {
+    throw new TypeError('Expected the PIN as text');
+  }
+  if (counts !== undefined && (typeof counts !== 'object' || counts === null || Array.isArray(counts))) {
+    throw new TypeError('Expected the bills and coins keyed by their value');
+  }
+  if (cashCountedCents !== undefined && typeof cashCountedCents !== 'number') {
+    throw new TypeError('Expected the cash total as a number');
+  }
+  return {
+    cutId: requireCutId(cutId),
+    kind,
+    cardCountedCents,
+    transferCountedCents,
+    reason,
+    ...(cashCountedCents === undefined ? {} : { cashCountedCents }),
+    ...(counts === undefined ? {} : { counts: counts as Readonly<Record<number, number>> }),
+    ...(ownerPin === undefined ? {} : { ownerPin }),
+  };
 }
 
 function center(text: string, width: number): string {
@@ -157,6 +193,8 @@ export function registerCutTicketHandlers(answerSignedIn: AnswerSignedInWithUser
     settings.saveCutTicketSettings({ printPolicy: value.printPolicy, version: value.version, cashierSeesProfit: value.cashierSeesProfit });
   });
   answerSignedIn(CUT_TICKET_CHANNELS.listCuts, (): CutSummary[] => reader.list());
+  answerSignedIn(CUT_TICKET_CHANNELS.detail, (value): CutDetail | null => services.revisions.detail(requireCutId(value)));
+  answerSignedIn(CUT_TICKET_CHANNELS.revise, (value, user): ReviseCutResult => services.revisions.revise(requireReviseRequest(value), user));
   answerSignedIn(CUT_TICKET_CHANNELS.preview, (value, user): CutTicketPreview | null => {
     const report = reader.read(requireCutId(value));
     if (report === null) {

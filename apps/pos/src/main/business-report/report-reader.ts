@@ -95,7 +95,7 @@ export class ReportReader {
                           OR k.counted_transfer_cents <> k.expected_transfer_cents THEN 1 ELSE 0 END) AS withDifference,
                 sum(k.counted_cash_cents - k.expected_cash_cents) AS cashDifference,
                 sum(k.counted_card_cents - k.expected_card_cents + k.counted_transfer_cents - k.expected_transfer_cents) AS otherDifference
-         FROM cash_cut k JOIN cash_session c ON c.id = k.session_id LEFT JOIN app_user u ON u.id = c.opened_by
+         FROM cash_cut_current k JOIN cash_session c ON c.id = k.session_id LEFT JOIN app_user u ON u.id = c.opened_by
          WHERE k.tenant_id = ? AND k.cut_at >= ? AND k.cut_at < ?
          GROUP BY c.opened_by`,
       )

@@ -4,6 +4,7 @@
  */
 
 import type { ExpectedCut } from './cash';
+import type { CutDetail, CutRevisionKind, ReviseCutRequest, ReviseCutResult } from './cut-revision';
 
 /** What the register does with the cut ticket once a cut is made. */
 export const CUT_TICKET_PRINT_POLICIES = ['ask', 'always', 'never'] as const;
@@ -189,6 +190,17 @@ export interface CutReport {
   readonly layaways: { readonly paidCents: number; readonly refundedCents: number };
   readonly profit: CutProfit;
   readonly topProducts: readonly CutTopProduct[];
+  /** The latest revision of the cut, whose count this report shows, or null when it was never revised (E1-78). */
+  readonly revision: CutReportRevision | null;
+}
+
+/** How the ticket says that a cut was revised: when, by whom, why, and what the original counted. */
+export interface CutReportRevision {
+  readonly kind: CutRevisionKind;
+  readonly revisedAt: string;
+  readonly revisedBy: string;
+  readonly reason: string;
+  readonly originalCounted: ExpectedCut;
 }
 
 /** One past cut of the list. */
@@ -200,6 +212,10 @@ export interface CutSummary {
   readonly businessDay: string;
   readonly isSupplementary: boolean;
   readonly cashDifferenceCents: number;
+  /** The kind of its latest revision, or null when it stands as it was made (E1-78). */
+  readonly revision: CutRevisionKind | null;
+  /** True while the owner may still correct it or void it and count again. */
+  readonly canRevise: boolean;
 }
 
 /** The cut ticket as the screen shows it, line by line at the width of the paper. */
@@ -229,6 +245,8 @@ export const CUT_TICKET_CHANNELS = {
   preview: 'cut-ticket:preview',
   print: 'cut-ticket:print',
   savePdf: 'cut-ticket:save-pdf',
+  detail: 'cut-ticket:detail',
+  revise: 'cut-ticket:revise',
 } as const;
 
 /** The bridge of the cut ticket. */
@@ -255,4 +273,15 @@ export interface CutTicketApi {
 
   /** Saves the ticket of a cut as a PDF, to check it or keep it without a printer. */
   savePdf(cutId: string): Promise<SaveCutTicketPdfResult>;
+
+  /**
+   * Reads a cut with every version of it (E1-78).
+   *
+   * @param cutId the cut
+   * @returns it, or null when there is no such cut
+   */
+  detail(cutId: string): Promise<CutDetail | null>;
+
+  /** Corrects a cut, or voids it and counts again. Only an owner, or a cashier with an owner's PIN. */
+  revise(request: ReviseCutRequest): Promise<ReviseCutResult>;
 }

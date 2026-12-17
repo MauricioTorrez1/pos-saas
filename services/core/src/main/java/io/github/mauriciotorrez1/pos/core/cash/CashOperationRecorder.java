@@ -31,6 +31,7 @@ class CashOperationRecorder implements OperationRecorder {
     private static final String SESSION_OPENED = "cash_session.opened";
     private static final String MOVEMENT_RECORDED = "cash_movement.recorded";
     private static final String SESSION_CLOSED = "cash_session.closed";
+    private static final String CUT_REVISED = "cash_cut.revised";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final JdbcTemplate jdbc;
@@ -45,7 +46,7 @@ class CashOperationRecorder implements OperationRecorder {
 
     @Override
     public Set<String> types() {
-        return Set.of(SESSION_OPENED, MOVEMENT_RECORDED, SESSION_CLOSED);
+        return Set.of(SESSION_OPENED, MOVEMENT_RECORDED, SESSION_CLOSED, CUT_REVISED);
     }
 
     @Override
@@ -54,6 +55,7 @@ class CashOperationRecorder implements OperationRecorder {
         switch (operation.type()) {
             case SESSION_OPENED -> recordOpening(operation);
             case MOVEMENT_RECORDED -> recordMovement(operation);
+            case CUT_REVISED -> recordRevision(operation);
             default -> recordCut(operation);
         }
     }
@@ -105,6 +107,53 @@ class CashOperationRecorder implements OperationRecorder {
         // Saved with the cut or not at all: the report of the cut is sent later, by whoever listens (ADR 0052).
         UUID tenant = TenantContext.current().orElseThrow(() -> new IllegalStateException("A cut needs the business of the transaction"));
         events.publishEvent(CashCutRecorded.of(Uuid7.next(), tenant, cutId, sessionId));
+    }
+
+    /**
+     * Stores a cut corrected by the owner, or voided and counted again (E1-78, ADR 0112). The cut never changes: the
+     * revision is its own row, the latest one wins, and it goes to the audit log in the same transaction. A revision of a
+     * cut the core does not have, or of another session than the cut's, is quarantined; one sent twice is stored once.
+     */
+    private void recordRevision(RegisterOperation operation) {
+        JsonNode payload = operation.payload();
+        UUID revisionId = Payload.uuid(payload, "revisionId");
+        UUID cutId = Payload.uuid(payload, "cutId");
+        UUID sessionId = Payload.uuid(payload, "sessionId");
+        Integer known = jdbc.queryForObject("SELECT count(*) FROM cash_cut WHERE id = ? AND session_id = ?", Integer.class, cutId, sessionId);
+        if (known == null || known == 0) {
+            throw new OperationRejectedException("The revised cut is not known to the core");
+        }
+        String kind = Payload.text(payload, "kind");
+        JsonNode denominations = payload.get("denominations");
+        if (("redo".equals(kind)) == (denominations == null || denominations.isNull())) {
+            throw new OperationRejectedException("Only a redo carries bills and coins");
+        }
+        JsonNode counted = payload.get("counted");
+        JsonNode previous = payload.get("previousCounted");
+        UUID revisedBy = Payload.uuid(payload, "revisedBy");
+        int inserted = jdbc.update("""
+                INSERT INTO cash_cut_revision (id, op_id, cut_id, kind, counted_cash_cents, counted_card_cents,
+                                               counted_transfer_cents, previous_cash_cents, previous_card_cents,
+                                               previous_transfer_cents, denominations, reason, revised_by, authorized_by, revised_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """,
+                revisionId, operation.opId(), cutId, kind,
+                Payload.number(counted, "cashCents"), Payload.number(counted, "cardCents"), Payload.number(counted, "transferCents"),
+                Payload.number(previous, "cashCents"), Payload.number(previous, "cardCents"), Payload.number(previous, "transferCents"),
+                denominations == null || denominations.isNull() ? null : denominations.toString(), Payload.text(payload, "reason"),
+                revisedBy, Payload.uuid(payload, "authorizedBy"), Payload.at(operation.occurredAt()));
+        if (inserted == 1) {
+            ObjectNode before = JSON.createObjectNode();
+            before.set("counted", previous);
+            ObjectNode after = JSON.createObjectNode();
+            after.put("revisionId", revisionId.toString());
+            after.put("kind", kind);
+            after.set("counted", counted);
+            after.put("reason", Payload.text(payload, "reason"));
+            String action = "redo".equals(kind) ? "cash_cut.voided_and_redone" : "cash_cut.corrected";
+            auditLog.record(new AuditEntry(revisedBy, action, "cash_cut", cutId, before.toString(), after.toString()));
+        }
     }
 
     /** Ids and amounts of the cut; the denominations stay in the cut itself. */

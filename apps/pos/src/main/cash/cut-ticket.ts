@@ -9,6 +9,8 @@ const MOMENT_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', ti
 const SESSION_ID_SHOWN = 8;
 const BASIS_POINTS_PER_PERCENT = 100;
 const SIGNATURE_GAP_LINES = 2;
+/** The line under the title of a cut that was revised (E1-78, ADR 0112). */
+const REVISION_TITLES = { correction: 'CORREGIDO', redo: 'ANULADO Y REHECHO' } as const;
 
 /** How a cut ticket is laid out besides the owner's design. */
 export interface CutTicketOptions {
@@ -81,6 +83,9 @@ export function composeCutTicket(report: CutReport, design: TicketDesign, option
   const parts: TicketPart[] = [centered(name, true)];
   design.headerLines.filter((line) => line.trim() !== '').forEach((line) => parts.push(centered(line)));
   parts.push(centered(report.isSupplementary ? 'CORTE SUPLEMENTARIO' : 'CORTE DE CAJA', true), centered(`Caja ${report.registerCode} · ${report.folio}`));
+  if (report.revision !== null) {
+    parts.push(centered(REVISION_TITLES[report.revision.kind], true));
+  }
   if (options.isReprint) {
     parts.push(centered('REIMPRESIÓN'));
   }
@@ -131,6 +136,19 @@ export function composeCutTicket(report: CutReport, design: TicketDesign, option
   );
   if (report.reason !== null) {
     wrap(`Motivo: ${report.reason}`, width).forEach((text) => parts.push(left(text)));
+  }
+
+  if (report.revision !== null) {
+    const { revision } = report;
+    parts.push(...heading(revision.kind === 'redo' ? 'CORTE ANULADO Y REHECHO' : 'CORRECCIÓN DEL CORTE'));
+    parts.push(left(`Por: ${revision.revisedBy}`), left(`  ${moment(revision.revisedAt)}`));
+    wrap(`Motivo: ${revision.reason}`, width).forEach((text) => parts.push(left(text)));
+    parts.push(
+      left('Conteo original:'),
+      row('  Efectivo', revision.originalCounted.cashCents),
+      row('  Tarjeta', revision.originalCounted.cardCents),
+      row('  Transferencia', revision.originalCounted.transferCents),
+    );
   }
 
   if (report.amends !== null) {
