@@ -65,7 +65,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 75 de 75 tareas hechas
+✅ 76 de 76 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
