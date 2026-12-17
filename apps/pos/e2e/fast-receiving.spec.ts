@@ -81,8 +81,11 @@ async function addSupplierWithCode(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /Ferretera del Centro/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  // The order list may still be loading when it comes back, so Esc is pressed again until the dialog closes.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Scans a code into the panel the way the scanner does: the code and Enter. */
