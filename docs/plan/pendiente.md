@@ -145,6 +145,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-79 · Vincular los productos que ya existen con las listas** (5 h) _(En revisión)_: en F10 un código agregado que está en una lista pregunta «¿Vincularlo?», y una revisión (con aviso único al actualizar) vincula los productos que ya existían viendo el costo de hoy contra el de la lista.
 - ✅ **E1-78 · Confirmar el conteo y corregir cortes** (6 h) _(En revisión)_: antes de cerrar la caja pregunta si el conteo es correcto y deja volver a contar; el dueño corrige un corte de hasta 7 días o lo anula y lo vuelve a contar, sin perder el original.
 - ✅ **E1-77 · Recepción rápida de pedidos con escáner** (6 h) _(En revisión)_: en Inventario → «Recibir mercancía» se escanea lo que llega con o sin pedido, se comparan los costos con y sin IVA y el total contra la factura, se guarda a medias y se termina como una recepción de F2-13; «Recibir todo lo pedido» e importar la factura XML lo hacen más rápido.
+- ✅ **E1-81 · Ajustes de la recepción rápida tras la prueba del dueño** (3 h) _(En revisión)_: el costo sin IVA del panel ya no muestra el costo con IVA tecleado en el pedido, cada renglón muestra existencia y precio de venta editable (PIN del dueño para la cajera), y el subtotal y el total de la factura se calculan uno del otro.
 - ⚠️ **E1-80 · Aviso por correo de un corte corregido** (2 h): cuando el dueño corrige un corte cuyo reporte ya salió, el correo avisa la corrección con antes y después.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
@@ -264,4 +265,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 120 de 186 tareas hechas (522 h de 832 h) · ⚠️ 66 faltan (310 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 121 de 187 tareas hechas (525 h de 835 h) · ⚠️ 66 faltan (310 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
