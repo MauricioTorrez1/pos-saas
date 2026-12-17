@@ -50,6 +50,7 @@ import { createFakeHardware } from './hardware/fakes/fake-hardware';
 import { RecordingPrinter } from './hardware/fakes/recording-printer';
 import { PrinterCashDrawer } from './hardware/printer-cash-drawer';
 import { registerIpcHandlers } from './ipc-handlers';
+import { MissingCostReader } from './products/missing-cost-reader';
 import { PackagingService } from './products/packaging-service';
 import { AppearanceStore } from './local-store/appearance-store';
 import { LocalStore } from './local-store/local-store';
@@ -271,6 +272,7 @@ async function start(): Promise<void> {
     prices,
     products,
     packagings,
+    missingCosts: new MissingCostReader(store, LOCAL_TENANT_ID),
     // A return happens today, so its refund always leaves today's drawer, even during a backdated capture (E1-60).
     returns: new ReturnService(returnStore, auth, {
       openSessionId: () => cashStore.findOpen(auth.captureDay() === null ? auth.workDay() : null)?.id ?? null,

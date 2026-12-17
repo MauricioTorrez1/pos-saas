@@ -122,7 +122,7 @@ export class ReportService {
     return { count: row.count, total: row.total };
   }
 
-  /** The margin is what was sold before tax minus what it cost at the last known cost of each product. */
+  /** The margin is what was sold before tax minus what it cost: the cost the owner typed, or else the last one of the ledger. */
   #margin(start: string, end: string): { marginCents: number; linesWithoutCost: number } {
     const lines = this.#store
       .prepare(
@@ -136,11 +136,18 @@ export class ReportService {
       (
         this.#store
           .prepare(
-            `SELECT product_id, unit_cost_e6 FROM stock_movement
-             WHERE rowid IN (SELECT max(rowid) FROM stock_movement WHERE tenant_id = ? AND unit_cost_e6 IS NOT NULL GROUP BY product_id)`,
+            // The cost the owner typed wins; without one, the last known cost of the ledger, as in the product panel (E1-76).
+            `SELECT product.id AS product_id, coalesce(
+               product.unit_cost_e6,
+               (SELECT unit_cost_e6 FROM stock_movement
+                WHERE tenant_id = product.tenant_id AND product_id = product.id AND unit_cost_e6 IS NOT NULL ORDER BY rowid DESC LIMIT 1)
+             ) AS unit_cost_e6
+             FROM product WHERE product.tenant_id = ?`,
           )
-          .all(this.#tenantId) as unknown as CostRow[]
-      ).map((row) => [row.product_id, row.unit_cost_e6]),
+          .all(this.#tenantId) as unknown as (Omit<CostRow, 'unit_cost_e6'> & { unit_cost_e6: number | null })[]
+      )
+        .filter((row): row is CostRow => row.unit_cost_e6 !== null)
+        .map((row) => [row.product_id, row.unit_cost_e6]),
     );
     let marginCents = 0;
     let linesWithoutCost = 0;

@@ -58,6 +58,7 @@ export const IPC_CHANNELS = {
   listPackagings: 'catalog:list-packagings',
   savePackaging: 'catalog:save-packaging',
   removePackaging: 'catalog:remove-packaging',
+  listMissingCosts: 'catalog:list-missing-costs',
   getAppearance: 'appearance:get',
   saveAppearance: 'appearance:save',
   savePendingSale: 'sales:save-pending',

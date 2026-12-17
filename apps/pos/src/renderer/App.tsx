@@ -30,6 +30,7 @@ import { ReturnDialog } from './returns/ReturnDialog';
 import { PendingSaleDialog } from './recovery/PendingSaleDialog';
 import { usePendingSales } from './recovery/use-pending-sales';
 import { MissingItemsDialog } from './missing/MissingItemsDialog';
+import { MissingCostsDialog, missingCostsApiOf } from './products/MissingCostsDialog';
 import { QuotesDialog, type ReadyQuote } from './quotes/QuotesDialog';
 import { CustomersDialog } from './customers/CustomersDialog';
 import type { CustomersApi } from '../shared/customers';
@@ -328,6 +329,9 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [isViewingQuotes, setIsViewingQuotes] = useState(false);
   // The quote taken to the register, until the sale screen rings it up.
   const [incomingQuote, setIncomingQuote] = useState<ReadyQuote | null>(null);
+  // The products without cost and their walk-through (E1-76), opened from «Inventario» or its key.
+  const [isReviewingCosts, setIsReviewingCosts] = useState(false);
+  const missingCostsApi = missingCostsApiOf(productApi);
   const pendingSales = usePendingSales(posApi);
   const hasPendingSales = pendingSales.sales.length > 0;
   const isOwner = user.role === 'owner';
@@ -415,6 +419,8 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   }, []);
   const openMissing = useCallback((text: string) => setMissingFor(missingApi === undefined ? null : text), [missingApi]);
   const closeMissing = useCallback(() => setMissingFor(null), []);
+  const openMissingCosts = useCallback(() => setIsReviewingCosts(missingCostsApi !== undefined), [missingCostsApi]);
+  const closeMissingCosts = useCallback(() => setIsReviewingCosts(false), []);
   const openQuotes = useCallback(() => setIsViewingQuotes(quotesApi !== undefined), [quotesApi]);
   const [isViewingCustomers, setIsViewingCustomers] = useState(false);
   const [isViewingLayaways, setIsViewingLayaways] = useState(false);
@@ -477,6 +483,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       receivables: accountsApi !== undefined && isOwner,
       club: clubApi !== undefined,
       missingItems: missingApi !== undefined,
+      missingCosts: missingCostsApi !== undefined,
       supplierOrder: purchasingApi !== undefined,
       cash: true,
       admin: isOwner,
@@ -486,7 +493,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       signOut: true,
     };
     return buildMenuSlots((action) => offered[action] === true);
-  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, purchasingApi, dashboardApi, isOwner]);
+  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
@@ -501,6 +508,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     receivables: openReceivables,
     club: openClub,
     missingItems: () => openMissing(''),
+    missingCosts: openMissingCosts,
     supplierOrder: openOrders,
     cash: openCash,
     admin: openAdmin,
@@ -579,7 +587,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -590,6 +598,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrders, purchasingApi })}
         {...(catalogApi === undefined ? {} : { catalogApi })}
         {...(missingApi === undefined ? {} : { onOpenMissingItems: openMissing })}
+        {...(missingCostsApi === undefined ? {} : { onOpenMissingCosts: openMissingCosts })}
         {...(quotesApi === undefined ? {} : { onOpenQuotes: openQuotes, incomingQuote, onIncomingQuoteTaken: takeIncomingQuote, onQuoteSold: markQuoteSold })}
         {...(customersApi === undefined ? {} : { customersApi, user, onOpenCustomers: openCustomers })}
         {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
@@ -628,7 +637,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       {isAdministering && !hasPendingSales && (
         <AdminDialog posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboardFromAdmin })} {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrdersFromAdmin })} {...(catalogExportApi === undefined ? {} : { catalogExportApi })} onClose={closeAdmin} />
       )}
-      {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} printTicket={(saleId: string) => posApi.printSaleTicket(saleId)} onOpenSale={openSaleFromDashboard} />}
+      {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} printTicket={(saleId: string) => posApi.printSaleTicket(saleId)} onOpenSale={openSaleFromDashboard} {...(missingCostsApi === undefined ? {} : { missingCostsApi })} />}
       {ordering !== null && !hasPendingSales && purchasingApi !== undefined && (
         <SupplierOrderDialog
           api={purchasingApi}
@@ -648,6 +657,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       {isViewingSales && !hasPendingSales && toolsApi !== undefined && (
         <SalesHistoryDialog posApi={posApi} toolsApi={toolsApi} isOwner={isOwner} onCancelled={refreshCash} onClose={closeSales} initialSearch={saleFolio} />
       )}
+      {isReviewingCosts && !hasPendingSales && missingCostsApi !== undefined && <MissingCostsDialog productApi={missingCostsApi} isOwner={isOwner} onClose={closeMissingCosts} />}
       {missingFor !== null && !hasPendingSales && missingApi !== undefined && (
         <MissingItemsDialog api={missingApi} isOwner={isOwner} initialDescription={missingFor} onClose={closeMissing} />
       )}

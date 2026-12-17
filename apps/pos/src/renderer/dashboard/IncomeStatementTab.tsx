@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { DashboardApi } from '../../shared/dashboard-api';
 import { percentLabel, periodLabel, pesosLabel } from '../../shared/dashboard-format';
 import { GENERAL_LINES, taxRateLabel, type IncomeStatement, type StatementLine, type StatementRequest } from '../../shared/income-statement';
+import { MissingCostsButton } from '../products/MissingCostsButton';
 
 type View = 'general' | 'detail';
 
@@ -15,6 +16,8 @@ interface IncomeStatementTabProps {
   readonly onSinceStartChange: (sinceStart: boolean) => void;
   /** Changes when the dialog asks to read everything again, such as after F2 or a new expense. */
   readonly refreshKey: number;
+  /** Opens the walk-through of the products without cost (E1-76). Without it, the notice has no button. */
+  readonly onReviewMissingCosts?: () => void;
 }
 
 const shareText = (line: StatementLine): string => (line.shareBp === null ? 'sin datos' : percentLabel(line.shareBp));
@@ -162,7 +165,7 @@ function DetailView({ statement }: { readonly statement: IncomeStatement }): Rea
  * @param props.refreshKey changes to read it again
  * @returns the tab
  */
-export function IncomeStatementTab({ api, request, sinceStart, onSinceStartChange, refreshKey }: IncomeStatementTabProps): ReactElement {
+export function IncomeStatementTab({ api, request, sinceStart, onSinceStartChange, refreshKey, onReviewMissingCosts }: IncomeStatementTabProps): ReactElement {
   const [view, setView] = useState<View>('general');
   const [statement, setStatement] = useState<IncomeStatement | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -234,6 +237,7 @@ export function IncomeStatementTab({ api, request, sinceStart, onSinceStartChang
             <p className="notice" role="note">
               {statement.uncosted.productCount} producto(s) se vendieron sin costo por {pesosLabel(statement.uncosted.netSalesCents)} sin IVA. Su venta sí cuenta,
               pero su costo no, así que la utilidad sale más alta de lo real. Captura su costo en el producto.
+              <MissingCostsButton onReview={onReviewMissingCosts} />
             </p>
           )}
           <ul className="statement-notes">

@@ -804,3 +804,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-71, E1-72 · **Estimación:** 4 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué pesar 100 piezas da un peso por pieza más confiable que pesar una? (2) ¿Qué ganas y qué pierdes al deducir «es una fracción» del tamaño en lugar de guardar una columna?
+
+### E1-76 · Colocar costo a los productos sin costo
+- **Objetivo:** desde cada aviso de productos sin costo («Colocar costo») y desde Inventario → «Productos sin costo», el dueño recorre uno por uno los productos activos sin costo y lo captura con o sin IVA, con la lista del proveedor como sugerencia; guardar es lo mismo que editar el costo en F10.
+- **Conceptos:** [Reutilizar un camino de escritura], [Bloqueo optimista por revisión], [Dos campos que se calculan entre sí], [Diálogo encima de otro y dueño del teclado], [Ordenar por impacto]
+- **Claude / tú:** Claude escribe el lector de productos sin costo, el puente, el recorrido, los botones de los avisos, el menú y la tecla, el ADR y las pruebas. Tú abres el estado de resultados en la tienda, oprimes «Colocar costo» y capturas los costos de lo más vendido.
+- **Pruebas:** Vitest del lector con SQLite (regla de «sin costo», orden, sugerencia más barata), de las cajas de costo, del recorrido (Enter, F3, F4, Esc, PIN, lista vacía), de los avisos de F11 y del reporte del día; Playwright del aviso del estado de resultados al guardado en la base y la bitácora, y del menú y `Mayús F1`.
+- **Criterios:** ADR 0110; dinero en enteros; costo guardado sin IVA en e6 por la misma petición de F10; sin migración.
+- **Depende de:** E1-43, E1-51, E1-56, E1-66, E1-67 · **Estimación:** 3 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué guardar con la misma petición de F10 en lugar de un endpoint nuevo «setCost»? (2) Si dos cajas editan el mismo producto a la vez, ¿qué evita que una borre el cambio de la otra?

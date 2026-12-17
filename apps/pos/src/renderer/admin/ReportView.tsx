@@ -6,10 +6,14 @@ import type { DailyReport, StockAlert } from '../../shared/report-api';
 import { formatQuantity } from '../sale/format';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { useWindowKeys } from '../ui/use-window-keys';
+import { MissingCostsButton } from '../products/MissingCostsButton';
+import { MissingCostsDialog, type MissingCostsProductApi } from '../products/MissingCostsDialog';
 
 interface ReportViewProps {
   readonly posApi: PosApi;
   readonly onBack: () => void;
+  /** The products without cost (E1-76). Without it, the notice about them carries no button. */
+  readonly missingCostsApi?: MissingCostsProductApi;
 }
 
 /** Today in the time zone of the register, as `YYYY-MM-DD`. */
@@ -24,10 +28,12 @@ function today(): string {
  *
  * @param props.posApi bridge to the main process
  * @param props.onBack called to go back to the administration summary
+ * @param props.missingCostsApi the products without cost, for the button of the notice about them
  * @returns the view
  */
-export function ReportView({ posApi, onBack }: ReportViewProps): ReactElement {
+export function ReportView({ posApi, onBack, missingCostsApi }: ReportViewProps): ReactElement {
   const [day, setDay] = useState(today);
+  const [isReviewingCosts, setIsReviewingCosts] = useState(false);
   const [report, setReport] = useState<DailyReport | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
 
@@ -46,14 +52,23 @@ export function ReportView({ posApi, onBack }: ReportViewProps): ReactElement {
 
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps -- only the first load is automatic
 
-  useWindowKeys({ F2: load, Escape: onBack }, isBusy);
+  useWindowKeys({ F2: load, Escape: onBack }, isBusy || isReviewingCosts);
+
+  const reviewMissingCosts = missingCostsApi === undefined ? undefined : (): void => setIsReviewingCosts(true);
+  // The day is read again once costs were saved, so the notice shrinks at once.
+  const closeMissingCosts = (savedCount: number): void => {
+    setIsReviewingCosts(false);
+    if (savedCount > 0) {
+      load();
+    }
+  };
 
   return (
     <>
       <h2 id="admin-title">Reporte del día</h2>
       <Field label="Día" value={day} onChange={setDay} autoFocus maxLength={10} hint="Año-mes-día. F2 para ver otro día." />
       <Message text={message} />
-      {report !== null && <ReportBody report={report} />}
+      {report !== null && <ReportBody report={report} onReviewMissingCosts={reviewMissingCosts} />}
       <div className="payment-actions">
         <button type="button" className="button" tabIndex={-1} onClick={onBack}>
           Volver <kbd>Esc</kbd>
@@ -62,11 +77,12 @@ export function ReportView({ posApi, onBack }: ReportViewProps): ReactElement {
           Ver el día <kbd>F2</kbd>
         </button>
       </div>
+      {isReviewingCosts && missingCostsApi !== undefined && <MissingCostsDialog productApi={missingCostsApi} isOwner startWalking onClose={closeMissingCosts} />}
     </>
   );
 }
 
-function ReportBody({ report }: { readonly report: DailyReport }): ReactElement {
+function ReportBody({ report, onReviewMissingCosts }: { readonly report: DailyReport; readonly onReviewMissingCosts: (() => void) | undefined }): ReactElement {
   return (
     <>
       <dl className="summary-rows" aria-label="Resumen del día">
@@ -93,7 +109,8 @@ function ReportBody({ report }: { readonly report: DailyReport }): ReactElement 
       </dl>
       {report.linesWithoutCost > 0 && (
         <p className="notice" role="note">
-          {report.linesWithoutCost} partida(s) no tienen costo conocido y no cuentan en la ganancia. Carga el catálogo de Eleventa con sus costos.
+          {report.linesWithoutCost} partida(s) no tienen costo conocido y no cuentan en la ganancia. Colócales costo aquí o en el producto (F10).
+          <MissingCostsButton onReview={onReviewMissingCosts} />
         </p>
       )}
       {report.byHour.length > 0 && (

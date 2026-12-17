@@ -148,6 +148,20 @@ describe('the daily report', () => {
     expect(report.linesWithoutCost).toBe(1);
   });
 
+  it('takes the cost the owner typed on the product before the one of the ledger, so filling it clears the notice (E1-76)', () => {
+    const cableSale = sell(cableId, 1000);
+    const tube = addProduct('Tubo', 'meter');
+    const tubeSale = sell(tube, 1000);
+    // $8.00 typed on the tube, and $6.00 typed on the cable over the $5.00 of its opening balance.
+    store.prepare('UPDATE product SET unit_cost_e6 = ? WHERE tenant_id = ? AND id = ?').run(8_000_000, TENANT, tube);
+    store.prepare('UPDATE product SET unit_cost_e6 = ? WHERE tenant_id = ? AND id = ?').run(6_000_000, TENANT, cableId);
+
+    const report = reports.daily(TODAY);
+
+    expect(report.linesWithoutCost).toBe(0);
+    expect(report.marginCents).toBe(cableSale.subtotalCents - 600 + tubeSale.subtotalCents - 800);
+  });
+
   it('lists what ran out and what has stock but is not selling', () => {
     const empty = addProduct('Clavos', 'meter');
     stock.post([{ productId: empty, type: 'opening_balance', quantityMilli: 1000, source: 'import', sourceId: 'C2' }]);
