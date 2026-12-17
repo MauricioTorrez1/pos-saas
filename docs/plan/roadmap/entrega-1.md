@@ -794,3 +794,13 @@ Duración estimada: 170 horas. Reparto: Claude escribe y explica; tú revisas, p
 - **Depende de:** E1-60, E1-61, E1-68 · **Estimación:** 5 h
 - **Autoevaluación:** (modo automático: no aplica)
 - **Entrevista:** (1) ¿Por qué el dinero de una venta movida se queda en el corte que la cobró? (2) ¿Por qué una subconsulta `IN` no correlacionada es más barata que buscar el último movimiento en cada fila?
+
+### E1-75 · Venta por kilo o por pieza
+- **Objetivo:** que un producto que el proveedor vende por kilo, como los clavos de concreto o de madera, se cobre en el mostrador por kilo o por pieza sin duplicar el catálogo ni la existencia.
+- **Conceptos:** [Unidad base contra presentación], [Calibración por muestreo], [Redondeo a la mitad hacia arriba], [Error de redondeo acumulado], [Derivar en lugar de guardar]
+- **Claude / tú:** Claude escribe la regla de la pieza, la calibración en F10, el diálogo para contar piezas, el ticket, el ADR y las pruebas. Tú calibras un clavo real en la báscula y vendes y devuelves piezas en la tienda.
+- **Pruebas:** Vitest de la regla y la calibración, del ticket, del servicio (venta, existencia, devolución, parte de pieza rechazada) y de la pantalla (kilo, pieza contada y `25*`); Playwright de calibrar, vender 25 piezas y revisar la base.
+- **Criterios:** ADR 0109; la línea sigue en kilos; dinero y cantidades en enteros; sin migración nueva.
+- **Depende de:** E1-71, E1-72 · **Estimación:** 4 h
+- **Autoevaluación:** (modo automático: no aplica)
+- **Entrevista:** (1) ¿Por qué pesar 100 piezas da un peso por pieza más confiable que pesar una? (2) ¿Qué ganas y qué pierdes al deducir «es una fracción» del tamaño en lugar de guardar una columna?

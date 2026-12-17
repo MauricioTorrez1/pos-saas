@@ -690,6 +690,67 @@ describe('selling by the package (E1-71)', () => {
   });
 });
 
+describe('selling by the kilo or by the piece (E1-75)', () => {
+  const NAILS: CatalogProduct = {
+    id: '019a5f2e-7c40-7b1a-9d2e-000000000075',
+    name: 'Clavo 2"',
+    unit: 'kilogram',
+    unitPriceE4: 600_000,
+    taxRate: { factor: 'rate', rateBp: 1600 },
+    packagings: [{ id: '019a5f2e-7c40-7b1a-9d2e-0000000000b1', productId: '019a5f2e-7c40-7b1a-9d2e-000000000075', name: 'Pieza', unitsMilli: 12, barcode: null, packagePriceCents: 100 }],
+  };
+
+  function nailsApi(overrides: Partial<PosApi> = {}): PosApi {
+    return fakePosApi({ findProductByCode: (code) => Promise.resolve(code === '7500000000075' ? NAILS : null), ...overrides });
+  }
+
+  it('offers the kilo and the piece, and counts the pieces whose weight the line moves', async () => {
+    const savePendingSale = vi.fn<PosApi['savePendingSale']>(() => Promise.resolve({ status: 'catalog_changed' }));
+    await renderApp(nailsApi({ savePendingSale }));
+    scan('7500000000075');
+
+    expect(await screen.findByRole('dialog', { name: '¿Cómo se vende Clavo 2"?', hidden: true })).toBeDefined();
+    expect(screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent)).toEqual(['1 Kilo · $60.00 por kg', '2 Pieza (0.012 kg) · $1.00']);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: '2' });
+
+    expect(await screen.findByRole('dialog', { name: '¿Cuántas de Clavo 2"? (Pieza)', hidden: true })).toBeDefined();
+    await confirmQuantity('25');
+
+    await waitFor(() => expect(linesShown()).toHaveLength(1));
+    const [line] = linesShown();
+    expect(line).toContain('25 × Pieza (0.300 kg)');
+    expect(line).toContain('c/u $1.00');
+    expect(totalShown()).toBe('$25.00');
+
+    press('F12');
+    await waitFor(() => expect(savePendingSale).toHaveBeenCalled());
+    expect(savePendingSale.mock.calls[0]![0].lines).toEqual([{ productId: NAILS.id, quantityMilli: 300, packagingId: NAILS.packagings![0]!.id }]);
+  });
+
+  it('still weighs the kilo when the kilo is chosen', async () => {
+    await renderApp(nailsApi());
+    scan('7500000000075');
+    await screen.findByRole('dialog', { name: '¿Cómo se vende Clavo 2"?', hidden: true });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: '1' });
+
+    await confirmQuantity('0.5');
+
+    await waitFor(() => expect(totalShown()).toBe('$30.00'));
+  });
+
+  it('adds 25 pieces at once with 25*', async () => {
+    await renderApp(nailsApi());
+    typeText('25');
+    press('*');
+    scan('7500000000075');
+    await screen.findByRole('dialog', { name: '¿Cómo se vende Clavo 2"?', hidden: true });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: '2' });
+
+    await waitFor(() => expect(totalShown()).toBe('$25.00'));
+    expect(linesShown()[0]).toContain('25 × Pieza (0.300 kg)');
+  });
+});
+
 describe('pending sales', () => {
   const OLDER: PendingSale = {
     id: 'older-sale',

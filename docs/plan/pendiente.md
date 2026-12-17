@@ -65,7 +65,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 73 de 73 tareas hechas
+✅ 74 de 74 tareas hechas
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -140,6 +140,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-73 · Costos con IVA en «Resumen»** (3 h) _(En revisión)_: en F11 el costo de lo vendido, la utilidad, el costo de «Más vendidos» y el inventario salen con el IVA de cada producto y sin IVA debajo; el margen compara con IVA contra con IVA.
 - ✅ **E1-71 · Venta por paquete, caja o bolsa** (8 h) _(En revisión)_: en F10 cada producto puede tener presentaciones con unidades, código y precio propios; al venderlo se elige «Pieza» o el paquete y el inventario baja en piezas.
 - ✅ **E1-74 · Mover una venta a otro día** (5 h) _(En revisión)_: en «Ventas» una venta cobrada en el día equivocado se pasa a hoy o a un día de la captura atrasada sin tocar su dinero ni ningún corte, y una venta cancelada dentro de una captura atrasada ya no deja el neto de hoy en negativo.
+- ✅ **E1-75 · Venta por kilo o por pieza** (4 h) _(En revisión)_: un producto en kilos, como los clavos, tiene una presentación «Pieza» con su peso (calibrado pesando varias) y su precio; al venderlo se elige kilo o se cuentan piezas, y el inventario baja su peso.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 
@@ -258,4 +259,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 115 de 180 tareas hechas (498 h de 806 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 116 de 181 tareas hechas (502 h de 810 h) · ⚠️ 65 faltan (308 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

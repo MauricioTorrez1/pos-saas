@@ -13,6 +13,8 @@ import {
 
 const HAMMER_CODE = '2000000000107';
 const NEW_CODE = '7509990000001';
+/** «Clavo estándar 2 1/2"» of the sample catalog, sold by the kilo. */
+const NAILS_CODE = '2000000001104';
 
 const test = base.extend<{
   userDataDir: string;
@@ -286,4 +288,52 @@ test('adds a box of 100 to a product from its panel, sells one box, and the stoc
     { quantity_milli: 100_000, packaging_name: 'Paquete de 100', packaging_units_milli: 100_000 },
   ]);
   expect(await readRows(register, databasePath, "SELECT quantity_milli FROM stock_movement WHERE type = 'sale'")).toEqual([{ quantity_milli: -100_000 }]);
+});
+
+test('calibrates a piece of nails stocked by the kilo, sells 25 pieces and the stock drops their weight (E1-75)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const page = await signInWindow(register);
+  const { databasePath } = testSalePaths(userDataDir);
+  const nailsName = 'Clavo estándar 2 1/2"';
+
+  await page.keyboard.press('F10');
+  await page.getByRole('textbox', { name: 'Producto', exact: true }).fill(NAILS_CODE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: nailsName })).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar presentación' }).click();
+  // 100 nails weigh 1.2 kg on the scale, so one weighs 0.012 kg.
+  await page.getByRole('textbox', { name: 'Piezas que pesaste' }).fill('100');
+  await page.getByRole('textbox', { name: 'Lo que pesaron (kg)' }).fill('1.2');
+  await page.getByRole('button', { name: 'Calcular una pieza' }).click();
+  await expect(page.getByRole('textbox', { name: 'Unidades que trae (kg)' })).toHaveValue('0.012');
+  await expect(page.getByRole('textbox', { name: 'Nombre de la presentación' })).toHaveValue('Pieza');
+  await page.getByRole('textbox', { name: 'Precio del paquete con IVA (opcional)' }).fill('1');
+  await page.getByRole('button', { name: 'Guardar presentación' }).click();
+  await expect(page.getByRole('list', { name: 'Presentaciones' })).toContainText('Pieza (0.012 kg) · $1.00');
+  expect(await readRows(register, databasePath, 'SELECT name, units_milli, package_price_cents FROM product_packaging')).toEqual([{ name: 'Pieza', units_milli: 12, package_price_cents: 100 }]);
+  await page.keyboard.press('Escape');
+
+  // The code asks how it is sold: 1 weighs kilos, 2 counts pieces.
+  await expect(lookupBox(page)).toBeFocused();
+  await page.keyboard.type(NAILS_CODE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: `¿Cómo se vende ${nailsName}?` })).toContainText('Kilo');
+  await page.keyboard.press('2');
+  await expect(page.getByRole('dialog', { name: `¿Cuántas de ${nailsName}? (Pieza)` })).toBeVisible();
+  await page.keyboard.type('25');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('table')).toContainText('25 × Pieza (0.300 kg)');
+  await expect(total(page)).toHaveText('$25.00');
+
+  await page.keyboard.press('F12');
+  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await page.keyboard.type('25');
+  await page.keyboard.press('F2');
+  await expect(page.getByRole('dialog', { name: /^(Venta registrada|Venta cobrada)$/ })).toContainText('Folio T1-000001');
+  await page.keyboard.press('Enter');
+
+  expect(await readRows(register, databasePath, 'SELECT quantity_milli, packaging_name, packaging_units_milli, line_total_cents FROM sale_line')).toEqual([
+    { quantity_milli: 300, packaging_name: 'Pieza', packaging_units_milli: 12, line_total_cents: 2_500 },
+  ]);
+  expect(await readRows(register, databasePath, "SELECT quantity_milli FROM stock_movement WHERE type = 'sale'")).toEqual([{ quantity_milli: -300 }]);
 });

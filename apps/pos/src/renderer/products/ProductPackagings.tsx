@@ -13,6 +13,7 @@ import {
 import type { ProductAdminApi } from '../../shared/product-admin';
 import { unitLabel } from '../sale/format';
 import { Field, Message, useAction } from '../ui/form-parts';
+import { PieceCalibration } from './PieceCalibration';
 
 interface ProductPackagingsProps {
   readonly api: Required<Pick<ProductAdminApi, 'listPackagings' | 'savePackaging' | 'removePackaging'>>;
@@ -165,7 +166,10 @@ export function ProductPackagings({ api, productId, unit, unitPriceE4, isOwner, 
     <section className="product-packagings" aria-label="Presentaciones del producto">
       <h3>Presentaciones</h3>
       {packagings.length === 0 && draft === null && (
-        <p className="dialog-hint">Se vende solo por {unitLabel(unit)}. Agrega un paquete, caja o bolsa para venderlo completo con un solo paso.</p>
+        <p className="dialog-hint">
+          Se vende solo por {unitLabel(unit)}. Agrega un paquete, caja o bolsa para venderlo completo con un solo paso.
+          {unit !== 'piece' && ` Para cobrarlo también por pieza, agrega «Pieza» con lo que pesa una (${unitLabel(unit)} menos de 1).`}
+        </p>
       )}
       {packagings.length > 0 && (
         <ul className="product-packagings-list" aria-label="Presentaciones">
@@ -210,7 +214,22 @@ export function ProductPackagings({ api, productId, unit, unitPriceE4, isOwner, 
       ) : (
         <div className="product-packagings-form">
           <Field label="Nombre de la presentación" value={draft.name} onChange={change('name')} maxLength={MAX_PACKAGING_NAME_LENGTH} hint="Por ejemplo «Paquete de 100» o «Caja»" />
-          <Field label={`Unidades que trae (${unitLabel(unit)})`} numeric={unit === 'piece' ? 'integer' : 'decimal'} value={draft.units} onChange={change('units')} />
+          <Field
+            label={`Unidades que trae (${unitLabel(unit)})`}
+            numeric={unit === 'piece' ? 'integer' : 'decimal'}
+            value={draft.units}
+            onChange={change('units')}
+            {...(unit === 'piece' ? {} : { hint: `Una pieza pesa menos de 1 ${unitLabel(unit)}, por ejemplo 0.012` })}
+          />
+          {unit !== 'piece' && (
+            <PieceCalibration
+              unit={unit}
+              onCalibrated={(piece) => {
+                setDraft((current) => (current === null ? current : { ...current, units: formatUnits(piece.unitsMilli), name: current.name.trim() === '' ? 'Pieza' : current.name }));
+                setMessage(piece.message);
+              }}
+            />
+          )}
           <Field label="Código de barras del paquete (opcional)" value={draft.barcode} onChange={change('barcode')} />
           <Field
             label="Precio del paquete con IVA (opcional)"

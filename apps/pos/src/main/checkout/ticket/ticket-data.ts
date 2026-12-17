@@ -2,7 +2,7 @@ import { saleTotals } from '@pos-saas/money';
 
 import type { SalePayment, SaleToSave } from '../sale-recorder';
 import { selfInvoiceCode } from '../../../shared/self-invoice-code';
-import { packagingCountLabel } from '../../../shared/packaging';
+import { isFractionalPackaging, packagingCountLabel, priceEachE4 } from '../../../shared/packaging';
 import { formatFolio, type TicketClub, type TicketData } from './ticket';
 
 /** What turns a saved sale into a ticket. */
@@ -36,12 +36,19 @@ export function toTicketData(businessName: string, sale: SaleToSave, source: Tic
     businessName,
     folio: formatFolio(source.folio),
     completedAt: source.completedAt,
-    lines: sale.lines.map((line) => ({
-      name: line.packaging === undefined ? line.productName : `${line.productName} (${packagingCountLabel(line.packaging, line.quantity.milli)})`,
-      quantity: line.quantity,
-      unitPriceE4: line.unitPriceE4,
-      totalCents: line.totals.totalCents,
-    })),
+    lines: sale.lines.map((line) => {
+      const base = { quantity: line.quantity, unitPriceE4: line.unitPriceE4, totalCents: line.totals.totalCents };
+      const { packaging } = line;
+      if (packaging === undefined) {
+        return { ...base, name: line.productName };
+      }
+      if (isFractionalPackaging(packaging, line.quantity.unit)) {
+        // Pieces of a product stocked by the kilo print as counted, at the price of one piece (E1-75, ADR 0109).
+        const count = line.quantity.milli / packaging.unitsMilli;
+        return { ...base, name: line.productName, countedAs: { text: `${count} × ${packaging.name.trim()}`, priceEachE4: priceEachE4(line.unitPriceE4, packaging.unitsMilli) } };
+      }
+      return { ...base, name: `${line.productName} (${packagingCountLabel(packaging, line.quantity.milli)})` };
+    }),
     subtotalCents,
     taxGroups,
     totalCents,
