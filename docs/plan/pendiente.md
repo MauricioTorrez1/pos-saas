@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-16 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-19 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -245,7 +245,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 0 de 15 tareas hechas · ⚠️ 15 faltan (72 h)
+✅ 1 de 15 tareas hechas · ⚠️ 14 faltan (66 h)
 
 - ⚠️ **F5-01 · Consumidor de eventos** (5 h): las ventas llegan de Redpanda a DuckDB.
 - ⚠️ **F5-02 · Modelos dbt** (6 h): existen tablas limpias de ventas por producto, día y negocio.
@@ -256,7 +256,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F5-07 · Explicación con Claude** (5 h): cada sugerencia tiene explicación y texto de publicación.
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
 - ⚠️ **F5-09 · Medición de resultados** (5 h): se compara lo esperado contra lo ocurrido.
-- ⚠️ **F5-10 · Pronóstico de demanda** (6 h): se estima la demanda con su margen de error.
+- ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
 - ⚠️ **F5-11 · ABC y rotación** (4 h): se clasifican productos por su aporte.
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
 - ⚠️ **F5-13 · Balanza y estado de resultados** (6 h): el sistema emite balanza y estado de resultados.
@@ -265,4 +265,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 121 de 187 tareas hechas (525 h de 835 h) · ⚠️ 66 faltan (310 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 122 de 187 tareas hechas (531 h de 835 h) · ⚠️ 65 faltan (304 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

@@ -4,7 +4,8 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read` and `POST /catalog-matching/group` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast` |
+| `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
 | `Dockerfile` | The API and dbt images of the `analytics` Compose profile |
@@ -36,6 +37,27 @@ The tests use a fake client and never reach the network. [ADR 0069](../../docs/a
 | `CATALOG_MATCHER_MODEL` | Model id, `claude-opus-5-5` by default |
 
 [ADR 0079](../../docs/adr/0079-productos-equivalentes-entre-catalogos.md) explains the rules, the veto and what never leaves the register.
+
+## Demand forecast (F5-10)
+One model per business, trained with the same versioned code on **that business's sales only**. Baselines are always computed (moving averages and seasonal naive for steady products, Croston and TSB for intermittent ones); a scikit-learn `HistGradientBoostingRegressor` per tenant, with lag and calendar features, replaces the baseline of a demand segment only when its rolling-origin backtest WAPE is at least 5 % lower. Under 12 complete weeks of history only baselines are used, and the metadata says so.
+
+Train from a copy of the register database (read-only, through DuckDB's sqlite extension), then forecast again with the published model:
+
+```bash
+uv run pos-forecast train --tenant <tenant-id> --source /path/to/pos.db --artifacts ./artifacts
+uv run pos-forecast predict --tenant <tenant-id> --source /path/to/pos.db --artifacts ./artifacts
+```
+
+Each run writes `artifacts/tenants/<tenant-id>/<model-version>/` with `metadata.json` (tenant, model and pipeline version, git sha, training window, features, seed, backtest WAPE per segment and method, and the method chosen per segment with its reason), `forecast.json` (per product and week, in thousandths of its unit, with a range from the backtest error) and `challenger.joblib` when some segment uses it. `latest.json` names the published version. Artifacts hold business data and are ignored by Git.
+
+`GET /demand-forecast` returns the published forecast of the caller's own business: the tenant comes from the core's answer about the owner token, never from the request. Quantities come as `quantity_milli` and as text with three decimals.
+
+| Variable | Purpose |
+| --- | --- |
+| `ANALYTICS_FORECAST_DIR` | Artifact root, read by the endpoint and the default of `--artifacts`. Without it the endpoint answers 503 |
+| `GIT_SHA` | Commit recorded in the metadata; `git rev-parse HEAD` is used when it is missing |
+
+The tests use invented sales of several tenants. [ADR 0114](../../docs/adr/0114-pronostico-de-demanda-por-negocio.md) explains the isolation, the gate, the metrics and the cross-tenant model left for later, with consent.
 
 ## dbt project
 `seeds/sample_sales.csv` holds invented sales. `stg_sales` prepares them, and `daily_sales` adds them up by tenant and day. Money stays in integer cents, and every row has a `tenant_id`.
