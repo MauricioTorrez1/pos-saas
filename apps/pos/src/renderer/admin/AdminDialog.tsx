@@ -4,12 +4,14 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import type { BackupOutcome, BackupStatus, ImportOutcome, ImportReportView } from '../../shared/admin-api';
 import type { CatalogExportApi } from '../../shared/catalog-export';
+import type { CloudApi } from '../../shared/cloud-link';
 import type { PosApi } from '../../shared/pos-api';
 import type { PricingApi } from '../../shared/pricing';
 import type { ProductAdminApi } from '../../shared/product-admin';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { CatalogExportView } from './CatalogExportView';
+import { CloudLinkView } from './CloudLinkView';
 import { InventoryView } from './InventoryView';
 import { ReportView } from './ReportView';
 import { missingCostsApiOf } from '../products/MissingCostsDialog';
@@ -25,7 +27,8 @@ type View =
   | { readonly kind: 'inventory' }
   | { readonly kind: 'report' }
   | { readonly kind: 'import-guide' }
-  | { readonly kind: 'catalog-export' };
+  | { readonly kind: 'catalog-export' }
+  | { readonly kind: 'cloud' };
 
 interface AdminDialogProps {
   readonly posApi: PosApi;
@@ -39,6 +42,8 @@ interface AdminDialogProps {
   readonly onOpenSupplierOrder?: () => void;
   /** Saves the whole catalog as a file (E1-55). Without it, the administration does not offer it. */
   readonly catalogExportApi?: CatalogExportApi;
+  /** Joins the register to the core (E1-82). Without it, the administration does not offer it. */
+  readonly cloudApi?: CloudApi;
   readonly onClose: () => void;
 }
 
@@ -52,10 +57,11 @@ interface AdminDialogProps {
  * @param props.onOpenDashboard called to open the summary of the business, when the register offers it
  * @param props.onOpenSupplierOrder opens the orders to suppliers, when the register offers them
  * @param props.catalogExportApi bridge to export the whole catalog, when the register offers it
+ * @param props.cloudApi bridge to connect the register to the cloud, when the register offers it
  * @param props.onClose called when the dialog is done
  * @returns the dialog
  */
-export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, onOpenSupplierOrder, catalogExportApi, onClose }: AdminDialogProps): ReactElement {
+export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, onOpenSupplierOrder, catalogExportApi, cloudApi, onClose }: AdminDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'summary' });
   const missingCostsApi = missingCostsApiOf(productApi);
   const [backup, setBackup] = useState<BackupStatus | null>(null);
@@ -121,6 +127,7 @@ export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, o
           F7: backupNow,
           F8: () => setView({ kind: 'passphrase', purpose: 'restore' }),
           F9: onOpenDashboard,
+          F10: cloudApi === undefined ? undefined : () => setView({ kind: 'cloud' }),
           F11: onOpenSupplierOrder,
           F12: catalogExportApi === undefined ? undefined : () => setView({ kind: 'catalog-export' }),
           Escape: onClose,
@@ -175,6 +182,8 @@ export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, o
         </>
       ) : view.kind === 'inventory' ? (
         <InventoryView posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(onOpenSupplierOrder === undefined ? {} : { onOpenSupplierOrder })} onBack={() => setView({ kind: 'summary' })} />
+      ) : view.kind === 'cloud' && cloudApi !== undefined ? (
+        <CloudLinkView cloudApi={cloudApi} onBack={() => setView({ kind: 'summary' })} />
       ) : view.kind === 'catalog-export' && catalogExportApi !== undefined ? (
         <CatalogExportView catalogExportApi={catalogExportApi} onBack={() => setView({ kind: 'summary' })} />
       ) : view.kind === 'report' ? (
@@ -232,6 +241,11 @@ export function AdminDialog({ posApi, pricingApi, productApi, onOpenDashboard, o
             <li>
               <kbd>F8</kbd> Restaurar un respaldo
             </li>
+            {cloudApi !== undefined && (
+              <li>
+                <kbd>F10</kbd> Conectar a la nube: unir esta caja al núcleo con el QR o la clave, y ver cuántas ventas faltan por subir
+              </li>
+            )}
             {onOpenSupplierOrder !== undefined && (
               <li>
                 <kbd>F11</kbd> Pedido al proveedor: armarlo, guardarlo y sacarlo en Excel o PDF

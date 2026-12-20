@@ -85,6 +85,8 @@ import { openMainWindow } from './main-window';
 import { ExitGuard } from './exit/exit-guard';
 import { guardWindowClose } from './exit/exit-ipc';
 import { EXIT_CHANNELS } from '../shared/exit-api';
+import { CloudCredentialStore } from './sync/cloud-credential-store';
+import { CloudLink } from './sync/cloud-link';
 import { startSyncIfConfigured } from './sync/start-sync';
 
 const PRELOAD_PATH = join(import.meta.dirname, '../preload/index.cjs');
@@ -183,9 +185,18 @@ async function start(): Promise<void> {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
   const customers = new CustomerBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
-  // Without POS_SYNC_URL the register sells as usual and keeps its operations until a core is configured.
-  const sync = startSyncIfConfigured(store, LOCAL_TENANT_ID, process.env.POS_SYNC_URL, process.env.POS_DEVICE_TOKEN, customers);
-  app.once('will-quit', () => sync?.stop());
+  // The owner connects the register from Administración (E1-82, ADR 0117); POS_SYNC_URL still wins for development and
+  // tests. Without either the register sells as usual and keeps its operations until it is connected.
+  const cloud = new CloudLink({
+    store,
+    tenantId: LOCAL_TENANT_ID,
+    credentials: new CloudCredentialStore(app.getPath('userData'), safeStorage),
+    environment: { syncUrl: process.env.POS_SYNC_URL, deviceToken: process.env.POS_DEVICE_TOKEN },
+    startSync: (coreUrl, deviceToken, observer) => startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer),
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+  });
+  cloud.start();
+  app.once('will-quit', () => cloud.stop());
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
@@ -203,7 +214,7 @@ async function start(): Promise<void> {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
     openSessionId: () => cash.openSessionId(),
-    coreConfigured: Boolean(process.env.POS_SYNC_URL?.trim()),
+    coreConfigured: () => cloud.isConnected(),
     onPayment: (customerId, paymentId, amountCents, occurredAt) => club.onAccountPayment(customerId, paymentId, amountCents, occurredAt),
   });
   const layaways = new LayawayBook(store, LOCAL_TENANT_ID, {
@@ -261,6 +272,7 @@ async function start(): Promise<void> {
     receiving: new FastReceivingService(store, LOCAL_TENANT_ID, auth, suppliers, orders, receipts, productReader, catalog),
     purchasing: { suppliers, orders, receipts, payables, counts, exporter, reviews: new OrderReviewService(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID), orders, suppliers, productReader) },
     auth,
+    cloud,
     dashboard,
     dashboardExporter: new DashboardExporter(dashboard, {
       pickSavePath,

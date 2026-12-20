@@ -2,7 +2,9 @@ package io.github.mauriciotorrez1.pos.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.mauriciotorrez1.pos.core.identity.DeviceToken;
 import io.github.mauriciotorrez1.pos.core.identity.Role;
+import io.github.mauriciotorrez1.pos.id.Uuid7;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -11,12 +13,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Register enrollment (F0-15): a code that works once, expires, and trades for a device token. */
+/**
+ * Register enrollment (F0-15, E1-82): a short key that works once, expires, is limited against guessing, carries no
+ * business, and trades for a device token.
+ */
 class RegisterEnrollmentTest extends SecuredApiTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
@@ -42,8 +48,18 @@ class RegisterEnrollmentTest extends SecuredApiTest {
         return json.readTree(reply.body());
     }
 
-    private Reply enroll(UUID tenantId, String code) {
-        return call(null, HttpMethod.POST, "/registers/enroll", "{\"tenantId\": \"" + tenantId + "\", \"code\": \"" + code + "\"}");
+    private Reply enroll(String code) {
+        return call(null, HttpMethod.POST, "/registers/enroll", "{\"code\": \"" + code + "\"}");
+    }
+
+    private Reply enroll(String code, UUID requestId) {
+        return call(null, HttpMethod.POST, "/registers/enroll", "{\"code\": \"" + code + "\", \"requestId\": \"" + requestId + "\"}");
+    }
+
+    /** Each test starts in a fresh window of the attempt limit, so the failures of one test never refuse the next. */
+    @BeforeEach
+    void openANewAttemptWindow() {
+        clock.advance(Duration.ofMinutes(16));
     }
 
     private String uniqueCode() {
@@ -55,9 +71,9 @@ class RegisterEnrollmentTest extends SecuredApiTest {
         String registerCode = uniqueCode();
         JsonNode issued = issue(owner, registerCode);
         String code = issued.get("code").asString();
-        assertThat(code).matches("[0-9A-Z]{4}(-[0-9A-Z]{4}){3}");
+        assertThat(code).matches("[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}");
 
-        Reply reply = enroll(tenant, code);
+        Reply reply = enroll(code);
 
         assertThat(reply.status()).isEqualTo(201);
         assertThat(reply.headers().getFirst("Cache-Control")).contains("no-store");
@@ -76,7 +92,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     void onlyHashesOfTheCodeAndTheTokenAreStored() {
         JsonNode issued = issue(owner, uniqueCode());
         String code = issued.get("code").asString();
-        String token = json.readTree(enroll(tenant, code).body()).get("deviceToken").asString();
+        String token = json.readTree(enroll(code).body()).get("deviceToken").asString();
 
         String storedCodeHash = admin.queryForObject("SELECT code_hash FROM enrollment_code WHERE id = ?", String.class,
                 UUID.fromString(issued.get("id").asString()));
@@ -92,8 +108,8 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     void aCodeWorksOnlyOnce() {
         String code = issue(manager, uniqueCode()).get("code").asString();
 
-        assertThat(enroll(tenant, code).status()).isEqualTo(201);
-        assertThat(enroll(tenant, code).status()).isEqualTo(400);
+        assertThat(enroll(code).status()).isEqualTo(201);
+        assertThat(enroll(code).status()).isEqualTo(400);
     }
 
     @Test
@@ -101,7 +117,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
         String code = issue(owner, uniqueCode()).get("code").asString();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Callable<Integer> attempt = () -> enroll(tenant, code).status();
+            Callable<Integer> attempt = () -> enroll(code).status();
             Future<Integer> first = pool.submit(attempt);
             Future<Integer> second = pool.submit(attempt);
 
@@ -118,7 +134,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
 
         clock.advance(Duration.ofMinutes(16));
 
-        assertThat(enroll(tenant, code).status()).isEqualTo(400);
+        assertThat(enroll(code).status()).isEqualTo(400);
         assertThat(admin.queryForObject("SELECT count(*) FROM register WHERE code = ?", Long.class, registerCode)).isZero();
     }
 
@@ -126,13 +142,71 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     void wrongOrMalformedCodesAreAllRejectedTheSameWay() {
         String code = issue(owner, uniqueCode()).get("code").asString();
 
-        assertThat(enroll(tenant, "AAAA-AAAA-AAAA-AAAA").status()).isEqualTo(400);
-        assertThat(enroll(tenant, "short").status()).isEqualTo(400);
-        assertThat(enroll(tenant, "").status()).isEqualTo(400);
-        // The code of a business does not work with the id of another one.
-        assertThat(enroll(seedTenant(), code).status()).isEqualTo(400);
-        assertThat(call(null, HttpMethod.POST, "/registers/enroll", "{\"code\": \"" + code + "\"}").status()).isEqualTo(400);
-        assertThat(enroll(tenant, code).status()).as("the code is still good for its own business").isEqualTo(201);
+        assertThat(enroll("AAAA-AAAA").status()).isEqualTo(400);
+        assertThat(enroll("short").status()).isEqualTo(400);
+        assertThat(enroll("").status()).isEqualTo(400);
+        assertThat(call(null, HttpMethod.POST, "/registers/enroll", "{}").status()).isEqualTo(400);
+        assertThat(enroll(code).status()).as("the key is still good").isEqualTo(201);
+    }
+
+    @Test
+    void theKeyNeedsNoBusinessAndIsReadWithoutTheDashInAnyCase() {
+        String registerCode = uniqueCode();
+        String code = issue(owner, registerCode).get("code").asString();
+
+        Reply reply = enroll(" " + code.replace("-", "").toLowerCase() + " ");
+
+        assertThat(reply.status()).isEqualTo(201);
+        String token = json.readTree(reply.body()).get("deviceToken").asString();
+        assertThat(DeviceToken.tenantOf(token)).contains(tenant);
+        assertThat(admin.queryForObject("SELECT tenant_id FROM register WHERE code = ?", UUID.class, registerCode)).isEqualTo(tenant);
+    }
+
+    @Test
+    void tenWrongKeysFromOneAddressCloseTheDoorEvenToARightKeyUntilTheWindowEnds() {
+        String code = issue(owner, uniqueCode()).get("code").asString();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertThat(enroll("ZZZZ-ZZZ" + (attempt % 10)).status()).isEqualTo(400);
+        }
+
+        Reply refused = enroll(code);
+
+        assertThat(refused.status()).isEqualTo(429);
+        assertThat(refused.headers().getFirst("Retry-After")).isEqualTo("900");
+        assertThat(refused.body()).doesNotContain(code);
+        clock.advance(Duration.ofMinutes(16));
+        String fresh = issue(owner, uniqueCode()).get("code").asString();
+        assertThat(enroll(fresh).status()).as("a new window opens the door again").isEqualTo(201);
+    }
+
+    @Test
+    void aRegisterThatLostTheAnswerRetriesWithTheSameRequestIdAndGetsAWorkingTokenForTheSameRegister() {
+        String code = issue(owner, uniqueCode()).get("code").asString();
+        UUID requestId = Uuid7.next();
+        JsonNode first = json.readTree(enroll(code, requestId).body());
+
+        Reply retried = enroll(code, requestId);
+
+        assertThat(retried.status()).isEqualTo(201);
+        JsonNode second = json.readTree(retried.body());
+        assertThat(second.get("registerId").asString()).isEqualTo(first.get("registerId").asString());
+        String token = second.get("deviceToken").asString();
+        assertThat(token).isNotEqualTo(first.get("deviceToken").asString());
+        assertThat(admin.queryForObject("SELECT token_hash FROM register_device WHERE register_id = ?", String.class,
+                UUID.fromString(second.get("registerId").asString()))).isEqualTo(DeviceToken.hash(token));
+        assertThat(enroll(code, Uuid7.next()).status()).as("another attempt cannot reuse the spent key").isEqualTo(400);
+        assertThat(enroll(code).status()).isEqualTo(400);
+    }
+
+    @Test
+    void aRetryAfterTheLifeOfTheKeyFails() {
+        String code = issue(owner, uniqueCode()).get("code").asString();
+        UUID requestId = Uuid7.next();
+        assertThat(enroll(code, requestId).status()).isEqualTo(201);
+
+        clock.advance(Duration.ofMinutes(16));
+
+        assertThat(enroll(code, requestId).status()).isEqualTo(400);
     }
 
     @Test
@@ -150,7 +224,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     @Test
     void aRegisterCodeAlreadyInUseIs409AndAnUnknownBranchIs404() {
         String registerCode = uniqueCode();
-        enroll(tenant, issue(owner, registerCode).get("code").asString());
+        enroll(issue(owner, registerCode).get("code").asString());
 
         assertThat(call(owner, HttpMethod.POST, "/registers/enrollment-codes",
                 "{\"branchId\": \"" + branch + "\", \"registerCode\": \"" + registerCode + "\", \"registerName\": \"Again\"}").status()).isEqualTo(409);
@@ -166,8 +240,8 @@ class RegisterEnrollmentTest extends SecuredApiTest {
         JsonNode first = issue(owner, registerCode);
         JsonNode second = issue(owner, registerCode);
 
-        assertThat(enroll(tenant, first.get("code").asString()).status()).isEqualTo(201);
-        assertThat(enroll(tenant, second.get("code").asString()).status()).isEqualTo(409);
+        assertThat(enroll(first.get("code").asString()).status()).isEqualTo(201);
+        assertThat(enroll(second.get("code").asString()).status()).isEqualTo(409);
         assertThat(admin.queryForObject("SELECT redeemed_at IS NULL FROM enrollment_code WHERE id = ?", Boolean.class,
                 UUID.fromString(second.get("id").asString()))).isTrue();
     }
@@ -180,7 +254,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
         assertThat(status(owner, HttpMethod.PUT, "/users/" + withPin.id() + "/pin", "{\"pin\": \"2468\"}")).isEqualTo(204);
         admin.update("INSERT INTO user_pin (user_id, tenant_id, pin_hash) VALUES (?, ?, '$argon2id$v=19$m=19456,t=2,p=1$x$y')", inactive.id(), tenant);
 
-        JsonNode body = json.readTree(enroll(tenant, issue(owner, uniqueCode()).get("code").asString()).body());
+        JsonNode body = json.readTree(enroll(issue(owner, uniqueCode()).get("code").asString()).body());
 
         List<String> ids = body.get("users").valueStream().map(user -> user.get("id").asString()).toList();
         assertThat(ids).contains(withPin.id().toString()).doesNotContain(withoutPin.id().toString(), inactive.id().toString());
@@ -190,7 +264,7 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     @Test
     void enrollingIsAuditedWithoutSecrets() {
         String registerCode = uniqueCode();
-        enroll(tenant, issue(owner, registerCode).get("code").asString());
+        enroll(issue(owner, registerCode).get("code").asString());
 
         assertThat(admin.queryForObject("SELECT count(*) FROM audit_log WHERE tenant_id = ? AND action = 'register.enrolled' AND new_value->>'code' = ?",
                 Long.class, tenant, registerCode)).isEqualTo(1);

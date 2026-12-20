@@ -33,6 +33,8 @@ import {
 import { parseCreateUserRequest, parseLoginRequest, parseSetupRequest } from './auth/auth-request';
 import { parsePassphraseRequest } from './admin/admin-request';
 import type { AdminActions } from './admin/admin-actions';
+import type { CloudLink } from './sync/cloud-link';
+import { registerCloudHandlers } from './sync/cloud-ipc';
 import type { AuthService } from './auth/auth-service';
 import { parseCloseRequest, parseLimitRequest, parseMovementRequest, parseOpenRequest } from './cash/cash-request';
 import type { CashService } from './cash/cash-service';
@@ -130,6 +132,8 @@ export interface IpcServices {
   readonly reportExporter: Pick<ReportExporter, 'export'>;
   /** The ticket of each cash cut (E1-69); absent in tests that do not use it. */
   readonly cutTicket?: CutTicketServices;
+  /** «Conectar a la nube» (E1-82); absent in tests that do not use it. */
+  readonly cloud?: CloudLink;
 }
 
 /** Nobody is signed in, or the person signed in may not do this. The screen should have shown the sign-in first. */
@@ -159,7 +163,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -301,5 +305,8 @@ export function registerIpcHandlers(
   registerCatalogExportHandlers(answerSignedIn, catalogExporter);
   if (cutTicket !== undefined) {
     registerCutTicketHandlers(answerSignedIn, (message) => new NotAllowedError(message), cutTicket);
+  }
+  if (cloud !== undefined) {
+    registerCloudHandlers(answerSignedIn, (message) => new NotAllowedError(message), cloud);
   }
 }

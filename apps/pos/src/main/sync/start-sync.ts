@@ -3,10 +3,18 @@ import type { LocalStore } from '../local-store/local-store';
 import { ChangeApplier } from './change-applier';
 import { ChangePuller } from './change-puller';
 import { HttpSyncTransport } from './http-sync-transport';
-import { OutboxSynchronizer } from './outbox-synchronizer';
+import { OutboxSynchronizer, type PushOutcome } from './outbox-synchronizer';
 import { registerIdOf } from './register-identity';
 import { SyncOutbox } from './sync-outbox';
 import { DEFAULT_PULL_INTERVAL_MS, SyncScheduler } from './sync-scheduler';
+
+/** Hears how each run of the loops ended, so the screen can show when the register last talked to the core. */
+export interface SyncObserver {
+  /** After each push: what was sent, what is left, and why it stopped if it failed. */
+  readonly onPush?: (outcome: PushOutcome) => void;
+  /** After each pull: why it stopped if it failed. */
+  readonly onPull?: (outcome: { readonly failure: Error | null }) => void;
+}
 
 /** The two loops that keep the register and the core in step, stopped together. */
 export interface SyncLoops {
@@ -27,6 +35,7 @@ export interface SyncLoops {
  * @param coreUrl the address of the core, such as `https://core.example.com`, or undefined to stay offline
  * @param deviceToken the device credential received when the register enrolled, or undefined if it is not enrolled yet
  * @param customers where the customers that come from the core are written (F2-04)
+ * @param observer hears the end of each run, for the connection status (E1-82)
  * @returns the running loops, or null when no address was given
  */
 export function startSyncIfConfigured(
@@ -35,6 +44,7 @@ export function startSyncIfConfigured(
   coreUrl: string | undefined,
   deviceToken?: string,
   customers: Pick<CustomerBook, 'applyFromCore'> | null = null,
+  observer: SyncObserver = {},
 ): SyncLoops | null {
   if (coreUrl === undefined || coreUrl.trim() === '') {
     return null;
@@ -46,20 +56,22 @@ export function startSyncIfConfigured(
       transport,
       registerId: registerIdOf(store, tenantId),
     }),
-    onRun: ({ failure, remaining }) => {
-      if (failure !== null) {
-        console.warn(`Sync is waiting: ${failure.message} (${remaining} operations pending)`);
+    onRun: (outcome) => {
+      if (outcome.failure !== null) {
+        console.warn(`Sync is waiting: ${outcome.failure.message} (${outcome.remaining} operations pending)`);
       }
+      observer.onPush?.(outcome);
     },
   });
   const puller = new ChangePuller({ applier: new ChangeApplier(store, tenantId, customers), transport });
   const pullLoop = new SyncScheduler({
     synchronizer: { pushPending: () => puller.pullAll() },
     intervalMs: DEFAULT_PULL_INTERVAL_MS,
-    onRun: ({ failure }) => {
-      if (failure !== null) {
-        console.warn(`Catalog updates are waiting: ${failure.message}`);
+    onRun: (outcome) => {
+      if (outcome.failure !== null) {
+        console.warn(`Catalog updates are waiting: ${outcome.failure.message}`);
       }
+      observer.onPull?.(outcome);
     },
   });
   pusher.start();

@@ -11,6 +11,7 @@ import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
 import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CLUB_CHANNELS, type ClubApi } from '../shared/club';
+import { CLOUD_CHANNELS, type CloudApi } from '../shared/cloud-link';
 import { CUSTOMER_CHANNELS, type CustomersApi } from '../shared/customers';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
@@ -281,6 +282,13 @@ const supplierCatalogApi: SupplierCatalogApi = {
   linkReview: linkReviewApi,
 };
 
+/** «Conectar a la nube» (E1-82): only the status and the key cross; the credential stays in main. */
+const cloudApi: CloudApi = {
+  cloudStatus: () => ipcRenderer.invoke(CLOUD_CHANNELS.cloudStatus),
+  connectCloud: (request) => ipcRenderer.invoke(CLOUD_CHANNELS.connectCloud, request),
+  disconnectCloud: () => ipcRenderer.invoke(CLOUD_CHANNELS.disconnectCloud),
+};
+
 /** Closing the register with the cash still open (E1-54). The screen only hears about it and answers; main decides. */
 const exitApi: ExitApi = {
   onExitRequested: (listener) => {
@@ -309,3 +317,4 @@ contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);
 contextBridge.exposeInMainWorld('layaways', layawaysApi);
 contextBridge.exposeInMainWorld('club', clubApi);
+contextBridge.exposeInMainWorld('cloud', cloudApi);

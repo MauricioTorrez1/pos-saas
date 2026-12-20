@@ -3,6 +3,7 @@ package io.github.mauriciotorrez1.pos.core.invoicing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.mauriciotorrez1.pos.ratelimit.AttemptLimiter;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

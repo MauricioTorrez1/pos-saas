@@ -10,6 +10,7 @@ import io.github.mauriciotorrez1.pos.core.invoicing.SelfInvoiceFailures.TooManyA
 import io.github.mauriciotorrez1.pos.core.invoicing.SelfInvoiceTicket.State;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.ratelimit.AttemptLimiter;
 import io.github.mauriciotorrez1.pos.tenant.TenantContext;
 import java.time.Clock;
 import java.time.Duration;
