@@ -83,8 +83,23 @@ test('when Keycloak refuses the renewal the user is asked to sign in again', asy
   await expect(page.getByText('Tu sesión terminó.')).toBeVisible();
 });
 
+/**
+ * Makes Next's router prefetches fail before they reach the panel.
+ *
+ * The dashboard links to role-gated routes, and Next prefetches them in the background once the page is shown.
+ * The proxy asks the core about each one, and a 401 clears the session cookie. A prefetch that lands after a test
+ * switches the fake core to 401 would sign the browser out before the reload the test is about.
+ */
+async function blockRouterPrefetches(page: Page): Promise<void> {
+  await page.route('**/*', (route) =>
+    route.request().headers()['next-router-prefetch'] ? route.abort() : route.fallback(),
+  );
+}
+
 test('a token the core rejects offers to sign in again', async ({ page }) => {
+  await blockRouterPrefetches(page);
   await signIn(page);
+  await expect(page.getByText('Conectado')).toBeVisible();
   await control(page, { coreStatus: 401 });
 
   await page.reload();
