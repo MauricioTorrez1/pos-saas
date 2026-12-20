@@ -2,6 +2,8 @@
 
 Estado: Aceptada · Fecha: 2026-11-10 · Concreta F0-13. Aplica los ADR 0006, 0016 y 0035.
 
+> Reemplazada por ADR 0115 en el proveedor (realm, clientes y mapeadores); la validación por JWKS y el filtro de tenant siguen vigentes.
+
 ## Contexto
 El ADR 0006 decidió Keycloak con un solo realm y `tenant_id` como claim, y el ADR 0035 dejó `TenantContext` como el punto donde F0-13 pondría el negocio. Falta decidir cómo se exporta el realm sin secretos, cómo valida el núcleo el token y cómo llega el negocio hasta RLS y los logs.
 

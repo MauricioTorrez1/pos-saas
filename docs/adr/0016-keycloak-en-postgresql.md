@@ -2,6 +2,8 @@
 
 Estado: Aceptada · Fecha: 2026-11-02.
 
+> Reemplazada por ADR 0115 en la parte de Keycloak (la prueba del stack en cada PR sigue vigente).
+
 ## Contexto
 F0-04 levanta PostgreSQL 16, Keycloak, Redis y Redpanda con Docker Compose. Ningún documento decía dónde guarda Keycloak sus datos ni cuándo se prueba este stack en CI. El ADR 0006 pide respaldar Keycloak como cualquier servicio.
 

@@ -2,6 +2,8 @@
 
 Estado: Aceptada · Fecha: 2026-11-10 · Concreta F0-20 y F0-26 (el rol sale de `GET /me`). Aplica los ADR 0006 y 0039.
 
+> Reemplazada por ADR 0115 en el proveedor y la biblioteca de login; la cookie sellada, la renovación en `proxy.ts` y el rol desde `GET /me` siguen vigentes.
+
 ## Contexto
 El dueño debe entrar al panel por Keycloak. El ADR 0039 ya dejó el cliente público `pos-panel` (código de autorización con PKCE, sin secreto), el claim `tenant_id` y la audiencia `pos-core`. Falta decidir qué biblioteca hace el login, dónde viven los tokens, quién renueva el token vencido y cómo se prueba el flujo en CI sin un Keycloak de un minuto de arranque.
 
