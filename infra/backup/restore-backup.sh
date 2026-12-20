@@ -40,6 +40,25 @@ END
 $$;
 SQL
 
+# Supabase grants schema public to its own roles (anon, authenticated, service_role), which a plain
+# PostgreSQL lacks, and pg_restore stops at the first grant to a missing role. Every other role the
+# grants name is created without login, so the restore needs no knowledge of the platform.
+create_granted_roles() {
+  local role
+  pg_restore --no-owner --file=- "$PLAIN" \
+    | grep -E '^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES) ' \
+    | grep -oE '( TO | FROM | FOR ROLE )"?[A-Za-z_][A-Za-z0-9_$]*"?' \
+    | awk '{print $NF}' | tr -d '"' | sort -u \
+    | while read -r role; do
+        case "$role" in PUBLIC | postgres | pos_app) continue ;; esac
+        psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --set=role="$role" <<'SQL'
+SELECT format('CREATE ROLE %I NOLOGIN', :'role')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \gexec
+SQL
+      done
+}
+create_granted_roles
+
 # A dump of one schema carries its CREATE SCHEMA, but every PostgreSQL database already has public.
 pg_restore --list "$PLAIN" | grep -v ' SCHEMA - public ' >"$WORK_DIR/restore.list"
 

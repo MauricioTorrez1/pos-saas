@@ -48,7 +48,7 @@ Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`,
 
 Pendiente de operación (tú, sin código):
 
-- ⚠️ **Simulacro de restauración** (paso 13): con tu llave de la USB y el respaldo real, en tu PC. Programado para el 2026-12-15; después, cada trimestre.
+- ✅ **Simulacro de restauración** (paso 13): aprobado el 2026-12-19 con el respaldo real (52 tablas, 51 políticas, 30 migraciones). El siguiente toca en marzo de 2027.
 - ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
 - ⚠️ **Caja 0.2.35 en la tienda**: abrirla una sola vez (ADR 0108) y recorrer la lista de pruebas de `progreso.md`.
 - ⚠️ **Revisión con el contador** de la factura global (E1-32) y los motivos de cancelación (E1-33).

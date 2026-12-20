@@ -251,10 +251,10 @@ docker network create drill; docker run -d --name drill-db --network drill -e PO
 docker run --rm --network drill -v C:\respaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
 ```
 
-4. Debe imprimir algo como `tables: 32, policies: 30, migrations: 16`. Revisa a mano que estén tus productos y las ventas de ayer:
+4. Debe imprimir algo como `tables: 52, policies: 51, migrations: 30` (el primer simulacro, el 2026-12-19, dio eso). Los roles propios de Supabase (`anon`, `authenticated`, `service_role`) se crean solos y sin acceso. Revisa a mano la última migración y, cuando la caja ya sincronice, que estén tus productos y las ventas de ayer (mientras no sincronice, 0 productos es lo esperado):
 
 ```powershell
-docker exec drill-db psql -U postgres -c "select count(*) from product"
+docker exec drill-db psql -U postgres -c "select max(version::int) as migracion, (select count(*) from product) as productos from flyway_schema_history"
 ```
 
 5. Borra todo al terminar (cierra antes cualquier programa conectado a `drill-db`):

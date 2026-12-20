@@ -94,6 +94,13 @@ sql "$SOURCE" "
   insert into branch (tenant_id, code, name) values ('019a0000-0000-7000-8000-000000000001', 'MATRIZ', 'Matriz');" \
   >/dev/null
 
+# Supabase grants schema public to roles of its own. The target lacks them, as a drill on a plain
+# PostgreSQL does, so the restore must create them.
+sql "$SOURCE" "
+  create role anon nologin; create role authenticated nologin; create role service_role nologin;
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public grant select on tables to authenticated;" >/dev/null
+
 tools "$SOURCE" age-keygen --output=/work/identity.key 2>/dev/null
 tools "$SOURCE" sh -c 'age-keygen -y /work/identity.key > /work/recipients.txt'
 tools "$SOURCE" create-backup.sh /work/backup.dump.age
