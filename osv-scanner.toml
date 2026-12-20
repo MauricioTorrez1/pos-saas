@@ -2,6 +2,6 @@
 # Each one says why and when it stops being ignored, so it fails again if nobody fixed it.
 
 [[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-ignoreUntil = 2026-12-17T00:00:00Z
-reason = "picomatch 4.0.7 has no fixed version yet. Only vite and vitest use it to build and test; it does not ship in the register or the core. Update when a fix exists."
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-19T00:00:00Z
+reason = "glob 7.2.3 has no fix in its major (the fix is glob 14). Only build and test tools pull it (@electron/asar, rimraf 2 and archiver via exceljs), and none passes an absolute ignore pattern, the only case affected. electron-builder packs the asar from streams, without glob. Revisit when electron-builder and exceljs move to a newer glob."

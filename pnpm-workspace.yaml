@@ -6,10 +6,23 @@ packages:
 allowBuilds:
   electron-winstaller: false
 
-# minimatch 9 and 10 have GHSA-g3hv-75wg-m249 (fixed in 11.0.1). Only electron-builder pulls them, to pack the installer, and they never ship in the register.
+# Everything below is pulled only by build and test tools (electron-builder, node-gyp, exceljs in the tests); none of it ships in the register.
 overrides:
-  minimatch@9: 11.0.1
-  minimatch@10: 11.0.1
+  # minimatch 9, 10 and 11.0.1 have GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (all fixed in 11.0.8).
+  minimatch@9: 11.0.8
+  minimatch@10: 11.0.8
+  minimatch@11: 11.0.8
+  # cross-spawn 7.0.6 has three Windows command and argument injection advisories (fixed in 7.1.1); electron-builder spawns with it.
+  cross-spawn@7: 7.1.1
+  # tar 7 has the node-tar extraction advisories (all fixed by 8.0.2). tar 8 is a rewrite: extract() without a file returns a promise
+  # instead of a stream. app-builder-lib only uses create() and extract({ file }), which still work. node-gyp 12 streams into extract(),
+  # so it moves to node-gyp 13, built on tar 8. The register never runs node-gyp (npmRebuild: false in electron-builder.yml).
+  tar@7: 8.0.2
+  node-gyp@12: 13.2.0
+  # semver 7.7.4 has GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing (fixed in 7.8.6).
+  semver@7: 7.8.6
+  # exceljs pulls unzipper 0.10, which has GHSA-2756-j7rr-9464, a Zip Slip (fixed in 0.12.5).
+  unzipper@0.10: 0.12.5
   # exceljs (only the tests read the spreadsheets back with it, E1-44 and E1-47) pulls uuid 8, which has GHSA-w5hq-g745-h8pq (fixed in 11.1.1). It only
   # calls v4(), which was never affected, but the scan reads the lockfile, so the register uses the patched major.
   uuid@8: 11.1.1
