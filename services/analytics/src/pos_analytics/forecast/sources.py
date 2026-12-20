@@ -4,6 +4,7 @@ Every adapter answers the same question, the demand of one tenant per product an
 `tenant_id` itself: a caller never receives rows of another business, even from a file that holds several.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final, Protocol
 
@@ -17,6 +18,25 @@ DEMAND_SCHEMA: Final = {
     "day": pl.Date,
     "quantity_milli": pl.Int64,
 }
+
+PRODUCT_SCHEMA: Final = {
+    "tenant_id": pl.String,
+    "product_id": pl.String,
+    "unit": pl.String,
+    "unit_cost_e6": pl.Int64,
+    "is_active": pl.Boolean,
+    "is_sample": pl.Boolean,
+    "created_day": pl.Date,
+}
+
+MOVEMENT_SCHEMA: Final = {
+    "tenant_id": pl.String,
+    "product_id": pl.String,
+    "day": pl.Date,
+    "quantity_milli": pl.Int64,
+}
+
+SOLD_SCHEMA: Final = {**DEMAND_SCHEMA, "revenue_cents": pl.Int64}
 
 # Mexico City has kept UTC-6 all year since 2022, the same fixed offset the register uses for its business days.
 MEXICO_CITY_UTC_OFFSET_HOURS: Final = -6
@@ -99,7 +119,7 @@ SELECT
     sl.product_id,
     sl.unit,
     CAST(strptime(substr(cs.moment, 1, 19), '%Y-%m-%dT%H:%M:%S') + to_hours(CAST($offset AS BIGINT)) AS DATE) AS day,
-    CAST(sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) AS BIGINT) AS quantity_milli
+    CAST(sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) AS BIGINT) AS quantity_milli{revenue}
 FROM reg.sale_line sl
 JOIN counted_sale cs ON cs.id = sl.sale_id
 LEFT JOIN returned rt ON rt.sale_line_id = sl.id
@@ -142,6 +162,66 @@ class RegisterSqliteSource:
         Raises:
             SourceError: When the file is missing or is not a register database.
         """
+        rows = self._fetch(
+            tenant_id, _SALES_TABLES, lambda tables: _demand_sql(has_moves="sale_day_current" in tables)
+        )
+        return pl.DataFrame(rows, schema=DEMAND_SCHEMA, orient="row")
+
+    def products(self, tenant_id: str) -> pl.DataFrame:
+        """Read the catalog of one tenant with the cost the register would use today.
+
+        The cost the owner typed wins; without one, the last cost the ledger recorded, as the register's margin report
+        does (E1-76). A product with neither keeps a null cost: it is never valued at zero.
+
+        Args:
+            tenant_id: The business whose products are read.
+
+        Returns:
+            One row per product with the columns of `PRODUCT_SCHEMA`.
+
+        Raises:
+            SourceError: When the file is missing or is not a register database.
+        """
+        rows = self._fetch(tenant_id, {"product", "stock_movement"}, lambda tables: _products_sql(has_audit="audit_log" in tables))
+        return pl.DataFrame(rows, schema=PRODUCT_SCHEMA, orient="row")
+
+    def stock_movements(self, tenant_id: str) -> pl.DataFrame:
+        """Read the inventory ledger of one tenant, added up per product and local day.
+
+        Args:
+            tenant_id: The business whose ledger is read.
+
+        Returns:
+            One row per product and day with the columns of `MOVEMENT_SCHEMA`; the stock is their running sum.
+
+        Raises:
+            SourceError: When the file is missing or is not a register database.
+        """
+        rows = self._fetch(tenant_id, {"stock_movement"}, lambda _tables: _MOVEMENTS_SQL)
+        return pl.DataFrame(rows, schema=MOVEMENT_SCHEMA, orient="row")
+
+    def sold_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Read what one tenant sold per product and local day, with its revenue before VAT.
+
+        The same sales count as in `daily_demand`. A partial return subtracts its quantity and the matching share of
+        the line's subtotal.
+
+        Args:
+            tenant_id: The business whose sales are read.
+
+        Returns:
+            One row per product, unit and day with the columns of `SOLD_SCHEMA`.
+
+        Raises:
+            SourceError: When the file is missing or is not a register database.
+        """
+        rows = self._fetch(
+            tenant_id, _SALES_TABLES, lambda tables: _sold_sql(has_moves="sale_day_current" in tables)
+        )
+        return pl.DataFrame(rows, schema=SOLD_SCHEMA, orient="row")
+
+    def _fetch(self, tenant_id: str, required: set[str], build_sql: Callable[[set[str]], str]) -> list[tuple[object, ...]]:
+        """Run one query of one tenant against the register database, read-only."""
         if not self._path.is_file():
             raise SourceError(f"the register database does not exist: {self._path.name}")
         with duckdb.connect() as connection:
@@ -150,14 +230,72 @@ class RegisterSqliteSource:
                 tables = _register_tables(connection)
             except duckdb.Error as error:
                 raise SourceError("the file is not a readable SQLite database") from error
-            missing = {"sale", "sale_line", "sale_return", "sale_return_line"} - tables
+            missing = required - tables
             if missing:
                 raise SourceError(f"not a register database, missing tables: {', '.join(sorted(missing))}")
-            rows = connection.execute(
-                _demand_sql(has_moves="sale_day_current" in tables),
-                {"tenant": tenant_id, "offset": self._utc_offset_hours},
+            return connection.execute(
+                build_sql(tables), {"tenant": tenant_id, "offset": self._utc_offset_hours}
             ).fetchall()
-        return pl.DataFrame(rows, schema=DEMAND_SCHEMA, orient="row")
+
+
+_SALES_TABLES: Final = frozenset({"sale", "sale_line", "sale_return", "sale_return_line"})
+
+
+def _local_day(moment: str) -> str:
+    """SQL that turns an ISO-8601 UTC moment into the business's local day."""
+    return f"CAST(strptime(substr({moment}, 1, 19), '%Y-%m-%dT%H:%M:%S') + to_hours(CAST($offset AS BIGINT)) AS DATE)"
+
+
+_PRODUCTS_SQL = """
+WITH last_cost AS (
+    SELECT m.product_id, arg_max(m.unit_cost_e6, m.rowid) AS unit_cost_e6
+    FROM reg.stock_movement m
+    WHERE m.tenant_id = $tenant AND m.unit_cost_e6 IS NOT NULL
+    GROUP BY m.product_id
+){created_cte}
+SELECT
+    p.tenant_id,
+    p.id AS product_id,
+    p.base_unit AS unit,
+    coalesce(p.unit_cost_e6, lc.unit_cost_e6) AS unit_cost_e6,
+    p.is_active = 1 AS is_active,
+    p.is_sample = 1 AS is_sample,
+    {created_day} AS created_day
+FROM reg.product p
+LEFT JOIN last_cost lc ON lc.product_id = p.id
+{created_join}
+WHERE p.tenant_id = $tenant
+ORDER BY p.id
+"""
+
+# The register writes `product.create` to the audit log when a product is born in it (E1-42); imported products are
+# born with their opening balance instead, so the first movement of the ledger covers them.
+_CREATED_CTE = """, created AS (
+    SELECT a.entity_id AS product_id, min(a.occurred_at) AS occurred_at
+    FROM reg.audit_log a
+    WHERE a.tenant_id = $tenant AND a.entity = 'product' AND a.action = 'product.create'
+    GROUP BY a.entity_id
+)"""
+
+
+def _products_sql(*, has_audit: bool) -> str:
+    """Build the catalog query, with the creation day from the audit log when the schema has one (migration 11)."""
+    if has_audit:
+        return _PRODUCTS_SQL.format(
+            created_cte=_CREATED_CTE,
+            created_day=_local_day("c.occurred_at"),
+            created_join="LEFT JOIN created c ON c.product_id = p.id",
+        )
+    return _PRODUCTS_SQL.format(created_cte="", created_day="CAST(NULL AS DATE)", created_join="")
+
+
+_MOVEMENTS_SQL = f"""
+SELECT m.tenant_id, m.product_id, {_local_day("m.occurred_at")} AS day, CAST(sum(m.quantity_milli) AS BIGINT) AS quantity_milli
+FROM reg.stock_movement m
+WHERE m.tenant_id = $tenant
+GROUP BY ALL
+ORDER BY day, m.product_id
+"""
 
 
 def _register_tables(connection: duckdb.DuckDBPyConnection) -> set[str]:
@@ -166,10 +304,21 @@ def _register_tables(connection: duckdb.DuckDBPyConnection) -> set[str]:
     return {row[0] for row in rows}
 
 
-def _demand_sql(*, has_moves: bool) -> str:
+# The returned share of a line's subtotal, rounded half up in integers: subtotal x returned / sold.
+_REVENUE_COLUMN = """,
+    CAST(sum(sl.subtotal_cents - (2 * sl.subtotal_cents * coalesce(rt.quantity_milli, 0) + sl.quantity_milli)
+             // (2 * sl.quantity_milli)) AS BIGINT) AS revenue_cents"""
+
+
+def _demand_sql(*, has_moves: bool, revenue: str = "") -> str:
     """Build the demand query, with the moves of sales between days when the schema has them (migration 39)."""
     if has_moves:
         return _DEMAND_SQL.format(
-            moment=_MOMENT_WITH_MOVES, moves_join="LEFT JOIN reg.sale_day_current dc ON dc.sale_id = s.id"
+            moment=_MOMENT_WITH_MOVES, moves_join="LEFT JOIN reg.sale_day_current dc ON dc.sale_id = s.id", revenue=revenue
         )
-    return _DEMAND_SQL.format(moment=_MOMENT_WITHOUT_MOVES, moves_join="")
+    return _DEMAND_SQL.format(moment=_MOMENT_WITHOUT_MOVES, moves_join="", revenue=revenue)
+
+
+def _sold_sql(*, has_moves: bool) -> str:
+    """Build the query of sold quantities with their revenue before VAT."""
+    return _demand_sql(has_moves=has_moves, revenue=_REVENUE_COLUMN)

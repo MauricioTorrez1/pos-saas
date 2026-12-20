@@ -4,8 +4,9 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /abc-classification` and `GET /slow-movers` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
+| `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
 | `Dockerfile` | The API and dbt images of the `analytics` Compose profile |
@@ -58,6 +59,25 @@ Each run writes `artifacts/tenants/<tenant-id>/<model-version>/` with `metadata.
 | `GIT_SHA` | Commit recorded in the metadata; `git rev-parse HEAD` is used when it is missing |
 
 The tests use invented sales of several tenants. [ADR 0114](../../docs/adr/0114-pronostico-de-demanda-por-negocio.md) explains the isolation, the gate, the metrics and the cross-tenant model left for later, with consent.
+
+## ABC, turnover and slow movers (F5-11, F5-03)
+Both read one business only, from the same copy of the register database as the forecast: the catalog with the cost the register uses (typed by the owner, else the last cost of the ledger), the inventory ledger and the net sales. Stock is the running sum of the ledger, never a stored column. A product without cost is flagged `missing_cost`, never valued at zero.
+
+- **ABC** ranks products by gross profit (revenue before VAT minus cost of goods sold), or by revenue. A product is A while the share accumulated before it is under 80 %, B up to 95 %, C the rest; ties share a class. **XYZ** uses the coefficient of variation of complete weekly sales (X up to 0.5, Y up to 1.0), from 4 complete weeks. **Turnover** is cost of goods sold over the average daily inventory value, with days of inventory. The window never starts before the business's history.
+- **Slow movers** hold stock and did not sell in 60, 90 or 180 days, ranked by money tied up (stock × unit cost). Discontinued products and products known for less than the shortest window are left out and counted. Each row carries a `reason_code` (`never_sold`, `no_sale_in_window`) and the figures behind it.
+
+```bash
+uv run pos-analytics abc --tenant <tenant-id> --source /path/to/pos.db --metric gross_profit --days 90
+uv run pos-analytics slow-movers --tenant <tenant-id> --source /path/to/pos.db --windows 60,90,180
+```
+
+`GET /abc-classification?metric=revenue&days=90` and `GET /slow-movers?windows=60&windows=90` answer only the owner, for the business of their token. Money comes in integer cents, unit costs in millionths of a peso (`unit_cost_e6`), and quantities in thousandths with their text with three decimals.
+
+| Variable | Purpose |
+| --- | --- |
+| `ANALYTICS_REGISTER_DB` | Copy of the register database the endpoints read. Without it they answer 503 |
+
+The tests use invented products of several tenants. [ADR 0116](../../docs/adr/0116-abc-rotacion-y-lento-movimiento.md) explains the boundaries, ties, missing costs and exclusions.
 
 ## dbt project
 `seeds/sample_sales.csv` holds invented sales. `stg_sales` prepares them, and `daily_sales` adds them up by tenant and day. Money stays in integer cents, and every row has a `tenant_id`.
