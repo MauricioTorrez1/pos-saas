@@ -18,6 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
+pos-analytics = "pos_analytics.assortment.cli:main"
 pos-forecast = "pos_analytics.forecast.cli:main"
 
 [dependency-groups]
