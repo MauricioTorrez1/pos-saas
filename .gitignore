@@ -27,6 +27,10 @@ backups/
 *.duckdb
 *.duckdb.wal
 
+# Forecast models and forecasts: they hold business data (ADR 0114)
+artifacts/
+*.joblib
+
 # Node and TypeScript
 node_modules/
 .pnpm-store/

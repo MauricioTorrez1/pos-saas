@@ -23,6 +23,8 @@ WORKDIR /app
 FROM runtime AS api
 COPY --from=api-builder /app/.venv .venv
 USER app
+# The forecast reads register databases with DuckDB's sqlite extension; installing it here keeps it in the image.
+RUN python -c "import duckdb; duckdb.execute('INSTALL sqlite')"
 EXPOSE 8000
 CMD ["uvicorn", "pos_analytics.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
