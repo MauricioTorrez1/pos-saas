@@ -253,11 +253,11 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 1 de 15 tareas hechas · ⚠️ 14 faltan (66 h)
+✅ 3 de 15 tareas hechas · ⚠️ 12 faltan (57 h)
 
 - ⚠️ **F5-01 · Consumidor de eventos** (5 h): las ventas llegan de Redpanda a DuckDB.
 - ⚠️ **F5-02 · Modelos dbt** (6 h): existen tablas limpias de ventas por producto, día y negocio.
-- ⚠️ **F5-03 · Lento movimiento** (5 h): se detectan productos sin rotación con inventario alto.
+- ✅ **F5-03 · Lento movimiento** (5 h) _(En revisión)_: se detectan productos sin rotación con inventario alto.
 - ⚠️ **F5-04 · Se compran juntos** (6 h): se proponen combos por asociación.
 - ⚠️ **F5-05 · Temporadas** (4 h): se anticipan temporadas con historial.
 - ⚠️ **F5-06 · Filtro de margen** (3 h): ninguna sugerencia rompe el margen mínimo.
@@ -265,7 +265,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
 - ⚠️ **F5-09 · Medición de resultados** (5 h): se compara lo esperado contra lo ocurrido.
 - ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
-- ⚠️ **F5-11 · ABC y rotación** (4 h): se clasifican productos por su aporte.
+- ✅ **F5-11 · ABC y rotación** (4 h) _(En revisión)_: se clasifican productos por su aporte.
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
 - ⚠️ **F5-13 · Balanza y estado de resultados** (6 h): el sistema emite balanza y estado de resultados.
 - ⚠️ **F5-14 · IVA y exportación** (4 h): el contador recibe el IVA y un archivo para su sistema.
@@ -273,4 +273,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 122 de 195 tareas hechas (531 h de 866 h) · ⚠️ 73 faltan (335 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 124 de 195 tareas hechas (540 h de 866 h) · ⚠️ 71 faltan (326 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
