@@ -8,10 +8,10 @@ allowBuilds:
 
 # Everything below is pulled only by build and test tools (electron-builder, node-gyp, exceljs in the tests); none of it ships in the register.
 overrides:
-  # minimatch 9, 10 and 11.0.1 have GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (all fixed in 11.0.8).
-  minimatch@9: 11.0.8
-  minimatch@10: 11.0.8
-  minimatch@11: 11.0.8
+  # minimatch 9, 10 and 11.0.1 have GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w (all fixed in 11.0.10).
+  minimatch@9: 11.0.10
+  minimatch@10: 11.0.10
+  minimatch@11: 11.0.10
   # cross-spawn 7.0.6 has three Windows command and argument injection advisories (fixed in 7.1.1); electron-builder spawns with it.
   cross-spawn@7: 7.1.1
   # tar 7 has the node-tar extraction advisories (all fixed by 8.0.2). tar 8 is a rewrite: extract() without a file returns a promise

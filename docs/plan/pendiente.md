@@ -68,7 +68,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **Panel y portal de autofactura en la nube** (F0-20, F2-01): las apps web de Next.js todavía no se despliegan.
 - ⚠️ **Facturapi con llaves reales** por negocio, después de la revisión del contador.
 - ⚠️ **Dominio propio** (opcional, ADR 0081): Cloud Run ya da HTTPS en `*.run.app`; hace falta para el portal de autofactura y la venta en línea (F3).
-- ✅ **30 alertas de Dependabot** en `main` atendidas (2026-12-19): 29 corregidas con `vite` 8.3.8 y `overrides` en `pnpm-workspace.yaml` (`tar` 8.0.2, `node-gyp` 13.2.0, `cross-spawn` 7.1.1, `minimatch` 11.0.8, `semver` 7.8.6, `unzipper` 0.12.5); la de `glob` 7 se descartó porque solo la usan herramientas de empaque y prueba sin el patrón afectado, con aviso en `osv-scanner.toml` hasta 2027-03-19. Electron y las dependencias que viajan en la caja no cambiaron.
+- ✅ **30 alertas de Dependabot** en `main` atendidas (2026-12-19): 29 corregidas con `vite` 8.3.8 y `overrides` en `pnpm-workspace.yaml` (`tar` 8.0.2, `node-gyp` 13.2.0, `cross-spawn` 7.1.1, `minimatch` 11.0.10, `semver` 7.8.6, `unzipper` 0.12.5); la de `glob` 7 se descartó porque solo la usan herramientas de empaque y prueba sin el patrón afectado, con aviso en `osv-scanner.toml` hasta 2027-03-19. Electron y las dependencias que viajan en la caja no cambiaron.
 - ⚠️ **Prueba inestable del panel** (`login · a token the core rejects offers to sign in again`): falla al azar en CI y obliga a repetir el job.
 
 ## Entrega 1 · Reemplazar a Eleventa
