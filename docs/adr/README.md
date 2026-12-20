@@ -9,7 +9,7 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0003](0003-libro-de-movimientos.md) | Inventario como libro de movimientos | Aceptada |
 | [0004](0004-rls-multi-tenant.md) | Una base de datos con Row-Level Security | Aceptada |
 | [0005](0005-outbox-y-kafka.md) | Outbox y Redpanda desde el inicio | Aceptada |
-| [0006](0006-keycloak-y-pin-local.md) | Keycloak en la nube y PIN local en la caja | Aceptada |
+| [0006](0006-keycloak-y-pin-local.md) | Keycloak en la nube y PIN local en la caja | Aceptada; la parte de Keycloak la reemplaza el [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) |
 | [0007](0007-promociones-json-logic.md) | Promociones con JSON Logic y acciones tipadas | Aceptada |
 | [0008](0008-spring-boot-4.md) | Spring Boot 4.1 en lugar de 3 | Aceptada |
 | [0009](0009-logica-local-typescript.md) | Lógica local en TypeScript con casos compartidos | Aceptada |
@@ -19,7 +19,7 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0013](0013-stack-completo.md) | Stack completo desde el inicio | Aceptada, precio por confirmar |
 | [0014](0014-maven-uv-junit.md) | Maven, uv y JUnit 6 | Aceptada |
 | [0015](0015-escaneo-de-seguridad.md) | Gitleaks, OSV-Scanner y Dependabot | Aceptada |
-| [0016](0016-keycloak-en-postgresql.md) | Keycloak con base propia y stack local probado en cada PR | Aceptada |
+| [0016](0016-keycloak-en-postgresql.md) | Keycloak con base propia y stack local probado en cada PR | Aceptada; la parte de Keycloak la reemplaza el [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) |
 | [0017](0017-n8n-y-dbt-locales.md) | n8n con SQLite y dbt v2 OSS bajo pedido | Aceptada |
 | [0018](0018-escaneo-de-java-con-sbom.md) | Escaneo de Java con la lista real de Maven | Aceptada |
 | [0019](0019-caja-primero.md) | Empezar por la caja y conectar el servidor después | Aceptada |
@@ -42,11 +42,11 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0036](0036-outbox-con-modulith-y-redpanda.md) | Outbox con Spring Modulith, tabla por Flyway y eventos con contrato | Aceptada |
 | [0037](0037-observabilidad-del-nucleo.md) | Observabilidad del núcleo con OpenTelemetry, `tenant_id` y Sentry | Aceptada |
 | [0038](0038-bitacora-de-auditoria-solo-agregar.md) | Bitácora de auditoría de solo agregar | Aceptada |
-| [0039](0039-keycloak-oidc-y-tenant-en-el-token.md) | Keycloak con OIDC, `tenant_id` en el token y tenant fijado por petición | Aceptada |
+| [0039](0039-keycloak-oidc-y-tenant-en-el-token.md) | Keycloak con OIDC, `tenant_id` en el token y tenant fijado por petición | Aceptada; el proveedor lo reemplaza el [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) |
 | [0040](0040-envio-desde-la-caja-con-outbox.md) | Envío desde la caja con outbox local, lotes en orden y reintentos con retroceso | Aceptada |
 | [0041](0041-cliente-de-facturapi.md) | Cliente de Facturapi detrás de una interfaz, con reintentos solo en lecturas | Aceptada |
 | [0042](0042-roles-y-permisos-por-endpoint.md) | Roles y permisos por endpoint, con rol leído de la base | Aceptada |
-| [0044](0044-panel-next-con-login-oidc.md) | Panel Next.js con login OIDC del lado del servidor y sesión en cookie cifrada | Aceptada |
+| [0044](0044-panel-next-con-login-oidc.md) | Panel Next.js con login OIDC del lado del servidor y sesión en cookie cifrada | Aceptada; el proveedor lo reemplaza el [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) |
 | [0043](0043-registro-de-caja-y-pin-en-el-servidor.md) | Registro de caja con código de un solo uso y PIN con Argon2id en el servidor | Aceptada |
 | [0046](0046-recepcion-idempotente-en-el-nucleo.md) | Recepción idempotente de lotes en el núcleo, una transacción por operación | Aceptada |
 | [0047](0047-editar-precio-de-un-producto-en-la-caja.md) | Editar el precio de un producto en la caja, con PIN del dueño, bitácora y outbox en una transacción | Aceptada |
@@ -83,7 +83,7 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0078](0078-retomar-la-caja-sin-corte-de-un-dia-atrasado.md) | Retomar la caja sin corte de un día atrasado: cada sesión guarda su día, elegir un día con caja sin corte retoma esa misma sesión (mismo id y fondo), un día ya cortado pide marcar una captura suplementaria ligada a su corte con el corte corregido del día, y la caja de hoy nunca se mezcla | Aceptada |
 | [0079](0079-productos-equivalentes-entre-catalogos.md) | Productos equivalentes entre catálogos: reglas sin internet (sinónimos, medidas en enteros, conflictos y puntaje), decisiones de solo agregar por proveedor y código, IA opcional que nunca recibe costos ni decide, comparador por grupo y PDF de hasta 4 hojas en el lector | Aceptada |
 | [0080](0080-factura-global.md) | Factura global mensual con vista previa: un periodo vivo por global, una venta en una sola global (índice parcial y candado compartido con la individual), ventas tardías a la siguiente y la factura propia posterior marcada para cancelar con motivo 04 | Aceptada |
-| [0081](0081-nucleo-en-cloud-run-y-base-en-supabase.md) | Núcleo en Cloud Run (mínimo 0 instancias), PostgreSQL en Supabase Free por el pooler en modo sesión y respaldos en Cloudflare R2, todo con Terraform y $0 al mes; reemplaza el VPS del ADR 0013 | Aceptada |
+| [0081](0081-nucleo-en-cloud-run-y-base-en-supabase.md) | Núcleo en Cloud Run (mínimo 0 instancias), PostgreSQL en Supabase Free por el pooler en modo sesión y respaldos en Cloudflare R2, todo con Terraform y $0 al mes; reemplaza el VPS del ADR 0013 | Aceptada; «Keycloak sin casa en producción» lo resuelve el [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) |
 | [0082](0082-cancelacion-y-nota-de-credito.md) | Cancelación de CFDI con estado asíncrono y nota de crédito por devolución: estado en la misma fila con consulta bajo demanda, motivos por tipo de CFDI, sustituta timbrada antes del motivo 01, índice parcial de una factura viva por venta, nada se borra y una nota de crédito por devolución ligada a la factura o a la global | Aceptada |
 | [0083](0083-despliegue-automatico-y-respaldos-cifrados.md) | Despliegue automático con Workload Identity Federation, Flyway en el workflow, aprobación manual y regreso a la revisión anterior; respaldo diario cifrado con `age` en R2 con retención por ciclo de vida, prueba de restauración en CI y monitoreo cada hora | Aceptada |
 | [0084](0084-productos-dados-de-baja-liberan-nombre-y-codigos.md) | Un producto dado de baja libera sus códigos a un historial de solo agregar, el nombre sigue sin ser único, reactivar nunca roba un código y pide otro nombre si choca, y la pantalla «Dados de baja» solo para el dueño | Aceptada |
@@ -115,3 +115,4 @@ Un ADR (Architecture Decision Record, registro de decisión de arquitectura) exp
 | [0110](0110-colocar-costo-a-productos-sin-costo.md) | Los productos activos sin costo (sin costo capturado ni en el libro) se listan en Inventario → «Productos sin costo» y se recorren uno por uno: costo con y sin IVA editables, Listo (Enter) guarda con la misma petición de F10 y su PIN y bitácora, Saltar (F3), Terminar luego (Esc) y la lista del proveedor como sugerencia (F4); cada aviso de productos sin costo lleva «Colocar costo»; el reporte del día cuenta el costo capturado; sin migración | Aceptada |
 | [0112](0112-correccion-y-anulacion-de-cortes.md) | Antes de cerrar, «¿El conteo es correcto?» compara lo contado con lo esperado y deja volver a contar; el dueño (o una cajera con su PIN) corrige un corte de hasta 7 días o lo anula y lo vuelve a contar, como revisiones de solo agregar donde gana la última; el corte original, sus ventas y su efectivo nunca cambian, la sesión no se reabre y lo vendido después no entra; `cash_cut.revised` viaja al núcleo (V30) | Aceptada |
 | [0114](0114-pronostico-de-demanda-por-negocio.md) | Pronóstico de demanda con un modelo por negocio: solo sus filas, artefactos en su carpeta con metadata; líneas base siempre (promedio móvil, estacional, Croston y TSB) y un `HistGradientBoostingRegressor` que solo se publica en un segmento si su WAPE de *backtest* con origen móvil es 5 % menor; con menos de 12 semanas, solo línea base con su razón; modelo global entre negocios solo más adelante y con consentimiento | Aceptada |
+| [0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) | Inicio de sesión en producción con Supabase Auth en el mismo proyecto ($0): registro por invitación, TOTP obligatorio para el dueño, Turnstile, ES256 con JWKS, `tenant_id` puesto por un Custom Access Token Hook desde la tabla puente `auth_identity`, y controles propios para lo que Free no trae (contraseñas filtradas con Pwned Passwords y límites de sesión de 12 h y 1 h en el panel); la caja y el portal no cambian | Aceptada |

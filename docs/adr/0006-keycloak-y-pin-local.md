@@ -2,6 +2,8 @@
 
 Estado: Aceptada · Fecha: 2026-11-02
 
+> Reemplazada por ADR 0115 en la parte «Keycloak en la nube» (el PIN local sigue vigente).
+
 ## Contexto
 El panel y la API necesitan identidad y roles. La caja debe poder iniciar sesión sin internet, cuando Keycloak no responde.
 

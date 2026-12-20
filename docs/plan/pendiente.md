@@ -56,7 +56,15 @@ Pendiente de operación (tú, sin código):
 Falta para que la nube sirva a la tienda (por planear como tareas):
 
 - ⚠️ **Conectar la caja con el núcleo:** hoy la caja vende sola; solo sincroniza si arranca con `POS_SYNC_URL` y `POS_DEVICE_TOKEN`. Faltan el negocio, la sucursal y la caja en la base de producción, enrolar el dispositivo (ADR 0054) y una forma sencilla de configurarlo en la PC de la tienda. Sin esto la nube no tiene datos reales y la Fase 5 no tiene qué analizar.
-- ⚠️ **Keycloak en producción** (ADR 0081): sin él nadie inicia sesión en el núcleo, así que el panel, el catálogo web y la facturación desde el panel (E1-30 a E1-33) solo corren en local.
+- ⚠️ **Inicio de sesión en producción** (ADR 0115, Supabase Auth en el mismo proyecto, $0): sin él nadie inicia sesión en el núcleo, así que el panel, el catálogo web y la facturación desde el panel (E1-30 a E1-33) solo corren en local. Tareas, en orden:
+  - ⚠️ **AUTH-01 · Supabase Auth con Terraform** (3 h): registro público apagado, correo confirmado, contraseñas de 12+, TOTP, ES256, token de 10 min, Turnstile, SMTP de Resend y redirecciones permitidas.
+  - ⚠️ **AUTH-02 · Tabla puente y hook del token** (4 h): `auth_identity` con RLS, `custom_access_token_hook` que pone `tenant_id`, `keycloak_subject` → `idp_subject`.
+  - ⚠️ **AUTH-03 · El núcleo valida tokens de Supabase** (5 h): emisor, ES256, audiencia `authenticated`, `aal2` obligatorio para el dueño, emisor de prueba en lugar de Keycloak.
+  - ⚠️ **AUTH-04 · Login del panel con Supabase** (8 h): pantallas de inicio de sesión, TOTP, restablecimiento y cierre; tokens en la cookie sellada; IP real con `Sb-Forwarded-For`; límites de 12 h y 1 h.
+  - ⚠️ **AUTH-05 · Invitaciones y contraseñas seguras** (4 h): el dueño invita y da de baja; contraseñas revisadas contra Pwned Passwords; alta del primer dueño.
+  - ⚠️ **AUTH-06 · Local y CI sin Keycloak** (3 h): `supabase/auth` y Mailpit en el perfil `core` de Compose.
+  - ⚠️ **AUTH-07 · Respaldo y recuperación** (2 h): respaldo con el esquema `auth`, guía de factores perdidos y exportación de usuarios.
+  - ⚠️ **AUTH-08 · Retirar Keycloak** (2 h): realm, imagen, variables y documentos.
 - ⚠️ **Panel y portal de autofactura en la nube** (F0-20, F2-01): las apps web de Next.js todavía no se despliegan.
 - ⚠️ **Facturapi con llaves reales** por negocio, después de la revisión del contador.
 - ⚠️ **Dominio propio** (opcional, ADR 0081): Cloud Run ya da HTTPS en `*.run.app`; hace falta para el portal de autofactura y la venta en línea (F3).
@@ -265,4 +273,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 122 de 187 tareas hechas (531 h de 835 h) · ⚠️ 65 faltan (304 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 122 de 195 tareas hechas (531 h de 866 h) · ⚠️ 73 faltan (335 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

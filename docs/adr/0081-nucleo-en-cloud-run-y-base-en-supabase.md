@@ -2,6 +2,8 @@
 
 Estado: Aceptada · Fecha: 2026-11-25 · Concreta F0-24. Resuelve la condición de revisión del ADR 0013 y reemplaza la parte de servidor de `docs/plan/06-infraestructura.md` (un VPS con el stack completo).
 
+> Reemplazada por ADR 0115 en la consecuencia «Keycloak no tiene casa en producción todavía».
+
 ## Contexto
 El ADR 0013 dejó el precio del servidor sin resolver: un VPS de 16 GB para el stack completo costaba varias veces el presupuesto de $300 a $700 MXN al mes. Mientras tanto la caja ya vende en la tienda, sin internet y sincronizando en segundo plano, así que lo que necesita la nube hoy es el **núcleo** (la API de Spring Boot) y su **PostgreSQL**, no Grafana, Redpanda ni n8n. Un arranque en frío de unos segundos no bloquea ninguna venta.
 
