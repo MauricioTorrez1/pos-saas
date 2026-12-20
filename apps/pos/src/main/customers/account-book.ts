@@ -53,8 +53,11 @@ export interface AccountBookDependencies {
   readonly gate: Pick<OwnerGate, 'authorize'>;
   /** The open cash session of the day, where a payment on account is counted; null when the cash is closed. */
   readonly openSessionId: () => string | null;
-  /** Whether this register talks to a core; without one the local ledger is the whole ledger. */
-  readonly coreConfigured: boolean;
+  /**
+   * Whether this register talks to a core; without one the local ledger is the whole ledger. A function is asked each
+   * time, because the owner can connect the register while it runs (E1-82).
+   */
+  readonly coreConfigured: boolean | (() => boolean);
   readonly now?: () => Date;
   /** What a payment on account does outside the account, such as the points it earns (F2-06); runs in its transaction. */
   readonly onPayment?: (customerId: string, paymentId: string, amountCents: number, occurredAt: string) => void;
@@ -300,7 +303,8 @@ export class AccountBook {
    * @returns true when no other register may have sold on credit unseen
    */
   isBalanceCurrent(): boolean {
-    if (!this.#deps.coreConfigured) {
+    const { coreConfigured } = this.#deps;
+    if (!(typeof coreConfigured === 'function' ? coreConfigured() : coreConfigured)) {
       return true;
     }
     const row = this.#lastPull.get(this.#tenantId) as { updated_at: string } | undefined;

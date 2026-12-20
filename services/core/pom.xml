@@ -135,12 +135,11 @@
       <version>${json-schema-validator.version}</version>
     </dependency>
 
-    <!-- Decodes the bars of a label in a test, as the scanner of the store would. -->
+    <!-- Draws the QR of the operator command that connects a register (ADR 0117); tests also decode labels with it. -->
     <dependency>
       <groupId>com.google.zxing</groupId>
       <artifactId>core</artifactId>
       <version>${zxing.version}</version>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

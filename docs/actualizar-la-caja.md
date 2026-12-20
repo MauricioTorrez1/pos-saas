@@ -19,7 +19,8 @@ Lista para el dueño. Toma unos 10 minutos. Hazla con la tienda cerrada o en un 
 2. **F9 en la caja, «Cortes anteriores»:** abre el último corte; el efectivo esperado, lo contado y el sobrante o faltante deben ser los de ese día.
 3. **Busca tres productos** que conozcas (por nombre y escaneando su código): precio y existencia iguales.
 4. **Imprime un ticket de prueba** (reimprimir la última venta) para ver que la impresora y el diseño del ticket siguen igual.
-5. Revisa que tus teclas de siempre hagan lo mismo. Las pantallas nuevas (Clientes, Apartados, Por cobrar, Club, Cotizaciones) tienen su tecla en Ajustes → Teclas; si alguna chocaba con una tuya, la caja le dio otra libre y la tuya se quedó como estaba.
+5. Si la caja ya estaba conectada a la nube, **F1 → F10 «Conectar a la nube»** debe seguir diciendo «Conectada»: la credencial cifrada vive en la misma carpeta de datos y la actualización no la toca. Si dice «Sin conexión», pide un código nuevo (paso 14 de `docs/despliegue-en-la-nube.md`).
+6. Revisa que tus teclas de siempre hagan lo mismo. Las pantallas nuevas (Clientes, Apartados, Por cobrar, Club, Cotizaciones) tienen su tecla en Ajustes → Teclas; si alguna chocaba con una tuya, la caja le dio otra libre y la tuya se quedó como estaba.
 
 ## Dónde quedó la copia de antes
 En la carpeta de datos de la caja: escribe `%APPDATA%\@pos-saas\pos` en la barra de direcciones del Explorador de archivos. Ahí está `pos.db` (la base) y, al lado, la copia de antes de actualizar:

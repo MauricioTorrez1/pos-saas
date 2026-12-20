@@ -128,6 +128,12 @@ test('exposes only the agreed functions through the bridge', async ({ appWindow 
   ]);
 });
 
+test('exposes only the three functions of «Conectar a la nube», and never the credential (E1-82)', async ({ appWindow }) => {
+  const cloudFunctions = await appWindow.evaluate(() => Object.keys(window.cloud));
+
+  expect(cloudFunctions).toEqual(['cloudStatus', 'connectCloud', 'disconnectCloud']);
+});
+
 test('keeps the window on its own screen when a page tries to leave', async ({ electronApp, appWindow }) => {
   const startUrl = appWindow.url();
   await electronApp.evaluate(({ BrowserWindow }) => {

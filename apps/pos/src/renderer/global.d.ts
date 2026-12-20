@@ -10,6 +10,7 @@ import type { QuotesApi } from '../shared/quotes';
 import type { CutTicketApi } from '../shared/cut-ticket';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
 import type { ClubApi } from '../shared/club';
+import type { CloudApi } from '../shared/cloud-link';
 import type { CustomersApi } from '../shared/customers';
 import type { ToolsApi } from '../shared/register-tools';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
@@ -51,5 +52,7 @@ declare global {
     readonly layaways: LayawaysApi;
     /** Bridge for the tradesmen club (F2-06). */
     readonly club: ClubApi;
+    /** Bridge for «Conectar a la nube» (E1-82), only for the owner. */
+    readonly cloud: CloudApi;
   }
 }

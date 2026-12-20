@@ -41,6 +41,7 @@ import { LayawaysDialog } from './layaways/LayawaysDialog';
 import { ReceivablesDialog } from './layaways/ReceivablesDialog';
 import { ClubDialog } from './club/ClubDialog';
 import type { ClubApi } from '../shared/club';
+import type { CloudApi } from '../shared/cloud-link';
 import { ReceivingDialog } from './purchasing/ReceivingDialog';
 import { SupplierOrderDialog } from './purchasing/SupplierOrderDialog';
 import { SaleScreen } from './sale/SaleScreen';
@@ -144,6 +145,8 @@ interface AppProps {
   readonly layawaysApi?: LayawaysApi;
   /** Bridge for the tradesmen club (F2-06). */
   readonly clubApi?: ClubApi;
+  /** «Conectar a la nube» in Administración (E1-82). Without it, the administration does not offer it. */
+  readonly cloudApi?: CloudApi;
 }
 
 /**
@@ -166,9 +169,10 @@ interface AppProps {
  * @param props.accountsApi bridge for the customer accounts
  * @param props.layawaysApi bridge for the layaways
  * @param props.clubApi bridge for the tradesmen club
+ * @param props.cloudApi bridge to connect the register to the cloud
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -270,6 +274,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(accountsApi === undefined ? {} : { accountsApi })}
       {...(layawaysApi === undefined ? {} : { layawaysApi })}
       {...(clubApi === undefined ? {} : { clubApi })}
+      {...(cloudApi === undefined ? {} : { cloudApi })}
       user={authState.current}
       captureDay={authState.captureDay ?? null}
       appearance={appearance}
@@ -304,6 +309,7 @@ interface RegisterScreenProps {
   readonly layawaysApi?: LayawaysApi;
   /** Bridge for the tradesmen club (F2-06). */
   readonly clubApi?: ClubApi;
+  readonly cloudApi?: CloudApi;
   readonly user: UserSummary;
   /** The past day this session captures, or null when it sells today (E1-60). */
   readonly captureDay: string | null;
@@ -316,7 +322,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -653,7 +659,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         )}
       </footer>
       {isAdministering && !hasPendingSales && (
-        <AdminDialog posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboardFromAdmin })} {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrdersFromAdmin })} {...(catalogExportApi === undefined ? {} : { catalogExportApi })} onClose={closeAdmin} />
+        <AdminDialog posApi={posApi} {...(pricingApi === undefined ? {} : { pricingApi })} {...(productApi === undefined ? {} : { productApi })} {...(dashboardApi === undefined ? {} : { onOpenDashboard: openDashboardFromAdmin })} {...(purchasingApi === undefined ? {} : { onOpenSupplierOrder: openOrdersFromAdmin })} {...(catalogExportApi === undefined ? {} : { catalogExportApi })} {...(cloudApi === undefined ? {} : { cloudApi })} onClose={closeAdmin} />
       )}
       {isViewingDashboard && !hasPendingSales && dashboardApi !== undefined && <DashboardDialog api={dashboardApi} user={user} onClose={closeDashboard} {...(toolsApi === undefined ? {} : { searchSales: (text: string) => toolsApi.listRecentSales(text) })} {...(expensesApi === undefined ? {} : { expensesApi })} printTicket={(saleId: string) => posApi.printSaleTicket(saleId)} onOpenSale={openSaleFromDashboard} {...(missingCostsApi === undefined ? {} : { missingCostsApi })} />}
       {ordering !== null && !hasPendingSales && purchasingApi !== undefined && (

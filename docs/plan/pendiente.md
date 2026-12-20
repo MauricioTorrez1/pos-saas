@@ -55,7 +55,7 @@ Pendiente de operación (tú, sin código):
 
 Falta para que la nube sirva a la tienda (por planear como tareas):
 
-- ⚠️ **Conectar la caja con el núcleo:** hoy la caja vende sola; solo sincroniza si arranca con `POS_SYNC_URL` y `POS_DEVICE_TOKEN`. Faltan el negocio, la sucursal y la caja en la base de producción, enrolar el dispositivo (ADR 0054) y una forma sencilla de configurarlo en la PC de la tienda. Sin esto la nube no tiene datos reales y la Fase 5 no tiene qué analizar.
+- ✅ **E1-82 · Conectar la caja con el núcleo** (6 h) _(En revisión, ADR 0117)_: el dueño corre un comando desde su PC (paso 14 de `docs/despliegue-en-la-nube.md`) que crea el negocio, la sucursal y la caja si faltan y da un QR con una clave corta de un solo uso (15 min); en la caja, F1 → F10 «Conectar a la nube» la acepta escaneada o tecleada, guarda la credencial cifrada con `safeStorage` y empieza a sincronizar sin variables de entorno. Falta correrlo en producción y conectar la PC de la tienda.
 - ⚠️ **Inicio de sesión en producción** (ADR 0115, Supabase Auth en el mismo proyecto, $0): sin él nadie inicia sesión en el núcleo, así que el panel, el catálogo web y la facturación desde el panel (E1-30 a E1-33) solo corren en local. Tareas, en orden:
   - ⚠️ **AUTH-01 · Supabase Auth con Terraform** (3 h): registro público apagado, correo confirmado, contraseñas de 12+, TOTP, ES256, token de 10 min, Turnstile, SMTP de Resend y redirecciones permitidas.
   - ⚠️ **AUTH-02 · Tabla puente y hook del token** (4 h): `auth_identity` con RLS, `custom_access_token_hook` que pone `tenant_id`, `keycloak_subject` → `idp_subject`.

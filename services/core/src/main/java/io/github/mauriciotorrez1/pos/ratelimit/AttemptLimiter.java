@@ -1,4 +1,4 @@
-package io.github.mauriciotorrez1.pos.core.invoicing;
+package io.github.mauriciotorrez1.pos.ratelimit;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -8,10 +8,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Counts attempts per key in fixed windows and says when a key used up its allowance (rate limiting). It lives in the
- * memory of one instance: enough for the single core instance of ADR 0081, and a restart only forgives some attempts.
- * The map is bounded, so a flood of different keys cannot exhaust the memory.
+ * memory of one instance: enough for the small core of ADR 0081, and a restart only forgives some attempts. The map is
+ * bounded, so a flood of different keys cannot exhaust the memory. The self-invoicing portal (ADR 0091) and the
+ * enrollment of registers (ADR 0117) share it.
  */
-final class AttemptLimiter {
+public final class AttemptLimiter {
 
     private static final int MAX_KEYS = 50_000;
 
@@ -30,7 +31,7 @@ final class AttemptLimiter {
      * @param window length of a window
      * @param clock where the time comes from
      */
-    AttemptLimiter(int allowance, Duration window, Clock clock) {
+    public AttemptLimiter(int allowance, Duration window, Clock clock) {
         this.allowance = allowance;
         this.window = window;
         this.clock = clock;
@@ -42,7 +43,7 @@ final class AttemptLimiter {
      * @param key who or what attempts
      * @return whether the attempt is within the allowance
      */
-    boolean tryAcquire(String key) {
+    public boolean tryAcquire(String key) {
         Instant now = clock.instant();
         if (windows.size() >= MAX_KEYS) {
             windows.values().removeIf(open -> !now.isBefore(open.start().plus(window)));
@@ -63,7 +64,7 @@ final class AttemptLimiter {
      * @param key who or what attempts
      * @return whether a new attempt would be refused
      */
-    boolean isExhausted(String key) {
+    public boolean isExhausted(String key) {
         Window current = windows.get(key);
         return current != null && clock.instant().isBefore(current.start().plus(window)) && current.count() >= allowance;
     }

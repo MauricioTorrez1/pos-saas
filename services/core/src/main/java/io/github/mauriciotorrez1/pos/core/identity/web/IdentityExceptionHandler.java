@@ -8,9 +8,12 @@ import io.github.mauriciotorrez1.pos.core.identity.LastOwnerException;
 import io.github.mauriciotorrez1.pos.core.identity.NotAllowedException;
 import io.github.mauriciotorrez1.pos.core.identity.RegisterCodeTakenException;
 import io.github.mauriciotorrez1.pos.core.identity.RegisterNotFoundException;
+import io.github.mauriciotorrez1.pos.core.identity.TooManyEnrollmentAttemptsException;
 import io.github.mauriciotorrez1.pos.core.identity.UserNotFoundException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -59,5 +62,12 @@ class IdentityExceptionHandler {
     @ExceptionHandler(InvalidEnrollmentCodeException.class)
     ProblemDetail invalidEnrollmentCode(InvalidEnrollmentCodeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(TooManyEnrollmentAttemptsException.class)
+    ResponseEntity<ProblemDetail> tooManyEnrollmentAttempts(TooManyEnrollmentAttemptsException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfter().toSeconds()))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage()));
     }
 }

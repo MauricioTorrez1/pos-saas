@@ -265,6 +265,65 @@ docker rm -f drill-db; docker network rm drill
 
 **RPO** (*Recovery Point Objective*, cuánto puedes perder): hasta un día de datos del servidor; la caja conserva sus ventas en SQLite y las vuelve a sincronizar. **RTO** (*Recovery Time Objective*, cuánto tardas en volver): unos 30 minutos siguiendo este simulacro contra un proyecto nuevo de Supabase.
 
+## 14. Conectar la caja (E1-82)
+La caja vende sola sin internet; para que suba sus ventas al núcleo hay que **conectarla una vez** con un código de un solo uso ([ADR 0117](adr/0117-conectar-la-caja-con-qr-y-clave-corta.md)). Mientras no exista el inicio de sesión en producción, el código lo genera un comando que corres desde tu PC con el rol `migrator`; después lo dará el botón «Agregar caja» del panel.
+
+**Antes:** el workflow **Deploy** con E1-82 debe haber terminado (aprobado en `production`), porque crea la migración V31. Ten la PC de la tienda a la mano: el código caduca en **15 minutos** y sirve **una sola vez**.
+
+1. Desde la raíz del repositorio, al día con `main`, construye la imagen del núcleo (la primera vez tarda unos minutos):
+
+```powershell
+git pull
+```
+
+```powershell
+docker build --file services/core/Dockerfile --tag pos-core .
+```
+
+2. Lee los datos de Terraform. La contraseña queda en una variable de entorno de esta ventana, no en un archivo ni en la pantalla:
+
+```powershell
+$pooler = terraform -chdir=infra/terraform output -raw supabase_pooler_host
+```
+
+```powershell
+$migrator = terraform -chdir=infra/terraform output -raw migrator_db_user
+```
+
+```powershell
+$core = terraform -chdir=infra/terraform output -raw core_url
+```
+
+```powershell
+$env:BOOTSTRAP_DB_PASSWORD = terraform -chdir=infra/terraform output -raw migrator_db_password
+```
+
+3. Para que el QR se dibuje bien en la consola:
+
+```powershell
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+```
+
+4. Crea (si faltan) el negocio «Tlapalería», la sucursal `MATRIZ` y la caja `C1`, y pide el código. El comando dibuja el QR, imprime la clave (por ejemplo `K7M4-Q2XP`) con su hora de caducidad y guarda el QR también como `conectar-caja.png` en la carpeta donde estás:
+
+```powershell
+docker run --rm -e BOOTSTRAP_DB_PASSWORD -v "${PWD}:/work" --entrypoint java pos-core -cp core.jar io.github.mauriciotorrez1.pos.core.identity.StoreBootstrapCommand --db-url "jdbc:postgresql://${pooler}:5432/postgres?sslmode=require" --db-user $migrator --core-url $core --png /work/conectar-caja.png
+```
+
+Correrlo otra vez **no duplica nada**: reusa el negocio, la sucursal y la caja, y da un código nuevo para la misma caja (sirve si caducó, si reinstalaste la caja o si la desconectaste). Al conectar con el código nuevo, la caja recibe otra credencial y la anterior deja de servir. Para otros nombres usa `--tenant-name`, `--branch-code`, `--branch-name`, `--register-code` y `--register-name`.
+
+5. Borra la contraseña de la ventana:
+
+```powershell
+Remove-Item Env:BOOTSTRAP_DB_PASSWORD
+```
+
+6. **En la caja:** entra como dueño (o un cajero con tu PIN), **F1 Administración → F10 Conectar a la nube**. Escanea el QR de la pantalla o de `conectar-caja.png` con la pistola, o **teclea la clave** (con o sin guion, en mayúsculas o minúsculas); si tecleas la clave, escribe también la dirección del núcleo (`$core`). Oprime **Enter** o **F2**. Debe decir «Caja conectada» y, en unos segundos, «Operaciones por subir» baja a 0. La primera vez sube todas las ventas guardadas desde que instalaste la caja, así que puede tardar unos minutos.
+
+7. Borra `conectar-caja.png` cuando termines (ya no sirve, pero no lo dejes en el repositorio; `git status` no debe mostrarlo).
+
+Si la caja dice «demasiados intentos», espera 15 minutos: el núcleo frena a quien prueba claves al azar. **F4 Desconectar** solo olvida la credencial en esa PC; la caja sigue vendiendo y guarda las ventas hasta que la conectes otra vez con un código nuevo.
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Supabase pausado:** Dashboard > proyecto > Restore. Pasa si en una semana no hubo respaldo ni peticiones.

@@ -188,7 +188,7 @@ class DeviceCredentialTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String code = JSON.readTree(issued).get("code").asString();
         String enrolled = mvc.perform(post("/registers/enroll").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tenantId\": \"" + tenant + "\", \"code\": \"" + code + "\"}"))
+                        .content("{\"code\": \"" + code + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         JsonNode body = JSON.readTree(enrolled);
         String token = body.get("deviceToken").asString();

@@ -3,8 +3,8 @@ package io.github.mauriciotorrez1.pos.core.identity.web;
 import io.github.mauriciotorrez1.pos.core.identity.DeviceCredentialService;
 import io.github.mauriciotorrez1.pos.core.identity.Enrollment;
 import io.github.mauriciotorrez1.pos.core.identity.EnrollmentService;
-import io.github.mauriciotorrez1.pos.core.identity.InvalidRequestDataException;
 import io.github.mauriciotorrez1.pos.core.identity.IssuedEnrollmentCode;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -60,17 +60,16 @@ class RegistersController {
     }
 
     /**
-     * Enrolls a register with its code. It needs no token: the code is the credential, it works once and it expires.
+     * Enrolls a register with its key. It needs no token: the key is the credential, it works once, it expires, and
+     * wrong keys are limited (ADR 0117). The business is found from the key itself.
      *
-     * @param request the business and the code typed on the register
+     * @param request the key typed or scanned on the register, and the id of this attempt
+     * @param http    the request, for the address of the caller
      * @return 201 with the register, its device token (shown only once) and the PIN hashes
      */
     @PostMapping("/enroll")
-    ResponseEntity<Enrollment> enroll(@RequestBody EnrollRequest request) {
-        if (request.tenantId() == null) {
-            throw new InvalidRequestDataException("tenantId is required");
-        }
-        Enrollment result = enrollment.enroll(request.tenantId(), request.code());
+    ResponseEntity<Enrollment> enroll(@RequestBody EnrollRequest request, HttpServletRequest http) {
+        Enrollment result = enrollment.enroll(request.code(), request.requestId(), http.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(result);
     }
 
@@ -85,16 +84,16 @@ class RegistersController {
     }
 
     /**
-     * Body of {@code POST /registers/enroll}. It hides the code from {@code toString}.
+     * Body of {@code POST /registers/enroll}. It hides the key from {@code toString}.
      *
-     * @param tenantId the business that issued the code
-     * @param code     the enrollment code
+     * @param code      the enrollment key, such as {@code K7M4-Q2XP}
+     * @param requestId the UUIDv7 the register made for this attempt; repeating it after a lost answer is safe
      */
-    record EnrollRequest(UUID tenantId, String code) {
+    record EnrollRequest(String code, UUID requestId) {
 
         @Override
         public String toString() {
-            return "EnrollRequest[tenantId=" + tenantId + ", code=<redacted>]";
+            return "EnrollRequest[code=<redacted>, requestId=" + requestId + "]";
         }
     }
 }
