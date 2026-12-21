@@ -327,6 +327,8 @@ Si la caja dice «demasiados intentos», espera 15 minutos: el núcleo frena a q
 ## 15. Inicio de sesión con Supabase Auth (AUTH-01)
 El panel va a iniciar sesión con Supabase Auth en el mismo proyecto de Supabase ([ADR 0115](adr/0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) y [ADR 0118](adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)). Este paso deja lista la configuración: registro solo por invitación, correo confirmado, contraseñas de 12 caracteres o más con minúsculas, mayúsculas, dígitos y símbolos, TOTP (código de una app autenticadora), tokens de 10 minutos firmados con ES256 y redirecciones solo al panel. Todavía nadie inicia sesión: el panel lo usa desde AUTH-04.
 
+**Antes:** aprueba y deja terminar los workflows **Deploy** pendientes. Desde AUTH-02, Terraform enciende un *hook* que la migración V32 crea (paso 16); si aplicas antes del Deploy, nadie puede iniciar sesión hasta que termine.
+
 1. En una ventana de PowerShell, en la raíz del repositorio al día con `main`, pon el token de Supabase como en el paso 4 (y Google con `gcloud auth application-default login` si caducó). El de Cloudflare también, porque el `plan` lee todos los recursos.
 2. **Opcional, solo si ya tienes el dominio verificado en Resend:** pon el remitente en `infra/terraform/terraform.tfvars` (`auth_email_sender = "no-reply@tu-dominio"`) y la llave de Resend en la ventana, sin mostrarla. Sin esto, Supabase usa su correo integrado, que solo te llega a ti; basta hasta AUTH-05.
 
@@ -373,6 +375,54 @@ Remove-Item Env:TF_VAR_resend_smtp_api_key -ErrorAction SilentlyContinue
 ```
 
 En Supabase > Authentication > Sign In / Providers debe verse **Allow new users to sign up** apagado y **Confirm email** encendido. Turnstile (CAPTCHA) y la dirección del panel (`panel_url`) se agregan cuando el panel esté en la nube (AUTH-04).
+
+## 16. Negocio y rol en el token (AUTH-02)
+Cada vez que Supabase entrega o renueva un token, una función de la base (*hook*) le pone el negocio (`tenant_id`) y el rol, leídos de la tabla `auth_identity`. Una cuenta que no esté vinculada a una persona activa de un negocio **no recibe sesión** ([ADR 0118](adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)).
+
+**El orden importa:** primero el Deploy, que crea la función con la migración V32; después Terraform, que la enciende. Al revés, Supabase no encuentra la función y ningún inicio de sesión funciona hasta que corra el Deploy.
+
+1. Aprueba el workflow **Deploy** de AUTH-02 en el entorno `production` de GitHub y espera a que termine en verde.
+2. Con los tokens del paso 4 en la ventana, revisa el plan. Debe **cambiar en su lugar** (`~ update in-place`) solo `supabase_settings.auth`:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+3. En Supabase > Authentication > Hooks debe verse **Customize Access Token (JWT) Claims** activado con `public.custom_access_token_hook`.
+
+## 17. El núcleo confía en Supabase (AUTH-03)
+Desde AUTH-03 el núcleo en la nube acepta solo tokens de Supabase Auth de tu proyecto, firmados con ES256, y a un dueño le exige el segundo factor (TOTP) en cada petición ([ADR 0118](adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)). La caja no cambia: sigue con su credencial de dispositivo.
+
+1. Aprueba el workflow **Deploy** de AUTH-03 en el entorno `production`. El orden con el punto 2 no importa: sin la dirección del emisor el núcleo arranca y rechaza cualquier token, y la caja sigue sincronizando.
+2. Con los tokens del paso 4 en la ventana, aplica Terraform. Debe **cambiar en su lugar** solo `google_cloud_run_v2_service.core`, con dos variables nuevas, `CORE_AUTH_PROVIDER` y `CORE_OIDC_ISSUER_URI`:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+3. Comprueba que el núcleo pide token y que la caja sigue subiendo ventas (F1 → F10 debe seguir «Conectada»):
+
+```powershell
+(Invoke-WebRequest "$(terraform -chdir=infra/terraform output -raw core_url)/me" -SkipHttpErrorCheck).StatusCode
+```
+
+Debe responder `401`. (En Windows PowerShell 5.1, que no tiene `-SkipHttpErrorCheck`, el comando muestra un error con «401 (Unauthorized)»: también está bien.)
 
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.

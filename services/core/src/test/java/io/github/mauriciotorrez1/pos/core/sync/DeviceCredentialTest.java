@@ -68,7 +68,7 @@ class DeviceCredentialTest {
     private RequestPostProcessor personOf(UUID business, String role) {
         String subject = role + "-" + UUID.randomUUID();
         admin.update("INSERT INTO tenant (id, name) VALUES (?, 'Test business') ON CONFLICT DO NOTHING", business);
-        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, keycloak_subject) VALUES (?, ?, ?, ?, ?)",
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, ?, ?, ?)",
                 Uuid7.next(), business, role, role, subject);
         return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()));
     }

@@ -31,6 +31,15 @@ spring:
         # The outbox table comes from Flyway (V3), never from Modulith, so it is versioned like the rest.
         schema-initialization:
           enabled: false
+core:
+  auth:
+    # The one issuer this deployment trusts (ADR 0118): keycloak in local development and CI until AUTH-06,
+    # supabase in production. With supabase, CORE_OIDC_ISSUER_URI is https://<project ref>.supabase.co/auth/v1,
+    # the keys come from its JWKS, tokens must be ES256 for the audience "authenticated", and an owner needs aal2.
+    provider: ${CORE_AUTH_PROVIDER:keycloak}
+    issuer-uri: ${CORE_OIDC_ISSUER_URI:}
+    # Tolerance on exp and nbf between the clocks of Supabase and the core.
+    clock-skew: 30s
 management:
   tracing:
     sampling:

@@ -97,7 +97,7 @@ public abstract class SecuredApiTest {
         String username = role.value() + "-" + UUID.randomUUID().toString().substring(0, 8);
         String subject = keycloak.createUser(username, tenant);
         UUID userId = Uuid7.next();
-        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, keycloak_subject, active) VALUES (?, ?, ?, ?, ?, ?)",
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject, active) VALUES (?, ?, ?, ?, ?, ?)",
                 userId, tenant, username, role.value(), subject, active);
         return new Actor(username, userId, keycloak);
     }

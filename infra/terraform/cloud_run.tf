@@ -8,8 +8,10 @@ locals {
       SPRING_PROFILES_ACTIVE = "prod"
       CORE_ENVIRONMENT       = "production"
       CORE_DB_USER           = local.core_db_user
+      # The core trusts only Supabase Auth tokens of this project (ADR 0115, AUTH-03).
+      CORE_AUTH_PROVIDER   = "supabase"
+      CORE_OIDC_ISSUER_URI = local.supabase_auth_issuer
     },
-    var.oidc_issuer_uri == "" ? {} : { CORE_OIDC_ISSUER_URI = var.oidc_issuer_uri },
   )
 
   core_secret_env = {
