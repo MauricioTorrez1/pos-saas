@@ -1,4 +1,4 @@
-"""Check that every figure in a text is one the analysis gave: the guard against invented numbers (ADR 0119).
+"""Check that every figure in a text is one the analysis gave: the guard against invented numbers (ADR 0120).
 
 A figure is any run of digits, with its thousands separators and decimals. `$1,234.50`, `1234.5` and `1,234.500` are
 the same figure, and `2.5` and `2.500` too, so the model may drop trailing zeros or the thousands comma but never

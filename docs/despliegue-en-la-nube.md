@@ -160,6 +160,43 @@ Comprueba que `postgres` puede respaldar tablas con RLS forzada (debe responder 
 "select rolbypassrls from pg_roles where rolname = 'postgres';" | docker run --rm -i -e PGPASSWORD=$(terraform -chdir=infra/terraform output -raw migrator_db_password) postgres:17 psql "host=$pooler port=5432 dbname=postgres user=$migrator sslmode=require" -tA
 ```
 
+### Contraseña de `pos_analytics` (desde F5-01)
+La migración V33 crea `pos_analytics`, el rol de **solo lectura** con el que el servicio de analítica lee el núcleo (ADR 0119). Igual que `pos_app`, nace sin contraseña y la fijas **una sola vez**, después de que el despliegue que trae V33 migre. Genera una contraseña larga y guárdala en tu gestor de contraseñas; no la escribas en el repositorio ni en el SQL:
+
+```powershell
+$env:PGPASSWORD = terraform -chdir=infra/terraform output -raw migrator_db_password
+```
+
+```powershell
+$analyticsPassword = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ })
+```
+
+```powershell
+"ALTER ROLE pos_analytics PASSWORD :'pw';" | docker run --rm -i -e PGPASSWORD postgres:17 psql "host=$pooler port=5432 dbname=postgres user=$migrator sslmode=require" -v ON_ERROR_STOP=1 -v pw="$analyticsPassword"
+```
+
+```powershell
+Remove-Item Env:PGPASSWORD
+```
+
+Comprueba que el rol no puede saltarse RLS ni escribir (debe responder `f|t`):
+
+```powershell
+"select rolbypassrls, rolconfig @> '{default_transaction_read_only=on}' from pg_roles where rolname = 'pos_analytics';" | docker run --rm -i -e PGPASSWORD=$(terraform -chdir=infra/terraform output -raw migrator_db_password) postgres:17 psql "host=$pooler port=5432 dbname=postgres user=$migrator sslmode=require" -tA
+```
+
+Para usarlo, la analítica recibe la dirección **sin contraseña** y la contraseña aparte, en `ANALYTICS_DB_PASSWORD`. Con el *pooler* de Supabase el usuario lleva el id del proyecto, como el de `pos_app`:
+
+```powershell
+$env:ANALYTICS_DB_PASSWORD = $analyticsPassword
+```
+
+```powershell
+uv run --directory services/analytics pos-analytics abc --tenant <id-del-negocio> --source "postgres://pos_analytics.<id-del-proyecto>@${pooler}:5432/postgres?sslmode=require"
+```
+
+Para rotarla, repite el `ALTER ROLE` con una contraseña nueva.
+
 ## 9. Comprobaciones finales
 - La consola de Cloud Run muestra `pos-core` sano y con mínimo 0 instancias.
 - Secret Manager muestra `core-db-url` y `core-db-password`, cada uno con una versión.

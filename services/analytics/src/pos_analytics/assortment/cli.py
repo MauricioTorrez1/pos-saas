@@ -8,10 +8,11 @@ from datetime import date
 from pathlib import Path
 
 from pos_analytics.explanations.explainer import build_explainer
-from pos_analytics.explanations.names import RegisterProductNames
+from pos_analytics.explanations.names import NameSource, NoNames, RegisterProductNames
 from pos_analytics.explanations.rows import DEFAULT_EXPLAIN_LIMIT, explain_abc, explain_slow_movers
 from pos_analytics.forecast.series import TenantMismatchError
-from pos_analytics.forecast.sources import RegisterSqliteSource, SourceError
+from pos_analytics.forecast.source_factory import open_source
+from pos_analytics.forecast.sources import SourceError
 
 from .abc import AbcConfig, build_abc_report
 from .output import frame_rows
@@ -28,9 +29,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         0 on success, 2 when the input is wrong.
     """
     options = _parser().parse_args(arguments)
-    source = RegisterSqliteSource(Path(options.source))
     as_of = options.as_of or date.today()
     try:
+        source = open_source(options.source)
         if options.command == "abc":
             config = AbcConfig(
                 metric=options.metric, days=options.days, a_share_bp=_basis_points(options.a_share),
@@ -50,10 +51,17 @@ def main(arguments: Sequence[str] | None = None) -> int:
     return 0
 
 
+def _name_source(spec: str) -> NameSource:
+    """Read product names from a register database; other sources carry no names yet, so none are known."""
+    if "://" in spec or spec.endswith(".duckdb"):
+        return NoNames()
+    return RegisterProductNames(Path(spec))
+
+
 def _explain(options: argparse.Namespace, summary: dict[str, object], rows: list[dict[str, object]]) -> None:
-    """Add an explanation to the first rows, with Claude when `ANTHROPIC_API_KEY` is set (ADR 0119)."""
+    """Add an explanation to the first rows, with Claude when `ANTHROPIC_API_KEY` is set (ADR 0120)."""
     explainer = build_explainer()
-    names = RegisterProductNames(Path(options.source))
+    names = _name_source(options.source)
     if options.command == "abc":
         explain_abc(options.tenant, rows, summary, names, explainer, options.explain_limit)
     else:
@@ -68,7 +76,7 @@ def _parser() -> argparse.ArgumentParser:
     slow = commands.add_parser("slow-movers", help="products with stock and no sale in N days")
     for command in (abc, slow):
         command.add_argument("--tenant", required=True, help="tenant id; only its rows are read")
-        command.add_argument("--source", required=True, help="copy of the register database (pos.db), read-only")
+        command.add_argument("--source", required=True, help="pos.db copy, warehouse .duckdb, or postgres://user@host/db (password in ANALYTICS_DB_PASSWORD)")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD; today by default")
         command.add_argument("--limit", type=int, help="print only the first rows")
         command.add_argument(

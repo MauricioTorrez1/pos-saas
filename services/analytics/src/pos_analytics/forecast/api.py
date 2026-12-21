@@ -102,7 +102,7 @@ def get_forecast_names() -> NameSource:
 
 
 def get_forecast_explainer() -> Explainer:
-    """The explainer of this process (F5-07, ADR 0119); tests replace it."""
+    """The explainer of this process (F5-07, ADR 0120); tests replace it."""
     return default_explainer()
 
 

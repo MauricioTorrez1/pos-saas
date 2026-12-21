@@ -1,4 +1,4 @@
-"""Command line of the forecast: `pos-forecast train --tenant <id> --source <pos.db>` and `pos-forecast predict ...`."""
+"""Command line of the forecast: `pos-forecast train --tenant <id> --source <source>` and `pos-forecast predict ...`."""
 
 import argparse
 import json
@@ -11,7 +11,8 @@ from typing import Final
 
 from .artifacts import InvalidTenantError
 from .series import TenantMismatchError
-from .sources import RegisterSqliteSource, SourceError
+from .source_factory import open_source
+from .sources import SourceError
 from .training import TrainingConfig, predict, train_tenant
 
 ARTIFACTS_VARIABLE: Final = "ANALYTICS_FORECAST_DIR"
@@ -31,8 +32,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     if not artifacts:
         print(f"error: pass --artifacts or set {ARTIFACTS_VARIABLE}", file=sys.stderr)
         return 2
-    source = RegisterSqliteSource(Path(options.source))
     try:
+        source = open_source(options.source)
         if options.command == "train":
             config = TrainingConfig(horizon=options.horizon)
             result = train_tenant(options.tenant, source, Path(artifacts), config, as_of=options.as_of)
@@ -52,7 +53,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, help_text in (("train", "train, gate and publish a model"), ("predict", "forecast with the published model")):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--tenant", required=True, help="tenant id; only its sales are read")
-        command.add_argument("--source", required=True, help="copy of the register database (pos.db), read-only")
+        command.add_argument("--source", required=True, help="pos.db copy, warehouse .duckdb, or postgres://user@host/db (password in ANALYTICS_DB_PASSWORD)")
         command.add_argument("--artifacts", help=f"artifact root; defaults to ${ARTIFACTS_VARIABLE}")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD")
         if name == "train":

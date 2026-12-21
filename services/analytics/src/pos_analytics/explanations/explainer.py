@@ -1,4 +1,4 @@
-"""Ask Claude to phrase a suggestion, check every figure, and fall back to a template on any doubt (F5-07, ADR 0119).
+"""Ask Claude to phrase a suggestion, check every figure, and fall back to a template on any doubt (F5-07, ADR 0120).
 
 The request carries only the product name, the reason code and the figures; never the business, a customer or
 another business. The instructions are fixed and cached (prompt caching), the answer follows a JSON schema

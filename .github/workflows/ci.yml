@@ -106,6 +106,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
       - name: Run tests
+        # The parity test of the core source runs PostgreSQL with Testcontainers; here it must run, never skip.
+        env:
+          REQUIRE_DOCKER: "1"
         run: uv run --locked pytest
 
   compose-core:

@@ -2,6 +2,10 @@ name: pos_analytics
 version: "0.0.0"
 profile: pos_analytics
 
+vars:
+  # Mexico City has kept UTC-6 all year since 2022: the same offset the register and the Python sources use.
+  utc_offset_hours: -6
+
 models:
   pos_analytics:
     staging:
@@ -9,12 +13,19 @@ models:
     marts:
       +materialized: table
 
+# The seeds stand in for the core's tables with synthetic data (ADR 0119): same names without the prefix, the columns
+# analytics reads, and ids as text because dbt unit tests only accept primitive types.
 seeds:
   pos_analytics:
-    sample_sales:
-      +column_types:
-        sale_id: uuid
-        tenant_id: uuid
-        sold_on: date
-        payment_method: varchar
-        total_cents: bigint
+    core_product:
+      +column_types: {tenant_id: varchar, product_id: varchar, name: varchar, unit: varchar, status: varchar, created_at: timestamp}
+    core_sale:
+      +column_types: {tenant_id: varchar, sale_id: varchar, completed_at: timestamp, business_date: date, subtotal_cents: bigint, tax_cents: bigint, total_cents: bigint}
+    core_sale_line:
+      +column_types: {tenant_id: varchar, sale_line_id: varchar, sale_id: varchar, product_id: varchar, unit: varchar, quantity_milli: bigint, subtotal_cents: bigint}
+    core_sale_return:
+      +column_types: {tenant_id: varchar, return_id: varchar, sale_id: varchar, total_cents: bigint, occurred_at: timestamp}
+    core_sale_return_line:
+      +column_types: {tenant_id: varchar, return_line_id: varchar, return_id: varchar, sale_line_id: varchar, quantity_milli: bigint}
+    core_sale_day_move:
+      +column_types: {tenant_id: varchar, move_id: varchar, sale_id: varchar, from_date: date, to_date: date, occurred_at: timestamp}

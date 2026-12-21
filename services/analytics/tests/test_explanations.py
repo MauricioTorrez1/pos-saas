@@ -1,4 +1,4 @@
-"""Tests of the explanations of suggestions (F5-07, ADR 0119). The Claude client is always a fake: no test calls the API."""
+"""Tests of the explanations of suggestions (F5-07, ADR 0120). The Claude client is always a fake: no test calls the API."""
 
 import json
 from collections.abc import Iterator

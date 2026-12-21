@@ -1,4 +1,4 @@
-"""Daily limits of requests and tokens per business, so a bug or a loop can never run up the bill (ADR 0119).
+"""Daily limits of requests and tokens per business, so a bug or a loop can never run up the bill (ADR 0120).
 
 A request is reserved before it is sent and its tokens are added when the answer arrives, so the limit is checked
 before spending. The day is the local day of the store. The counters are kept per process, or in files when a cache
