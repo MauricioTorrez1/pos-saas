@@ -1,19 +1,20 @@
 """HTTP endpoints of the assortment analysis of the caller's own business (F5-11 and F5-03, ADR 0116).
 
-The tenant comes from the core's answer about the owner token, never from the request. Until the register syncs to
-the cloud, the data is a copy of the store's register database named by `ANALYTICS_REGISTER_DB`.
+The tenant comes from the core's answer about the owner token, never from the request. The data comes from
+`ANALYTICS_SOURCE` (the core's PostgreSQL, a dbt warehouse or a register database, ADR 0119), else from the register
+database named by `ANALYTICS_REGISTER_DB`.
 """
 
 import os
 from collections.abc import Callable
 from datetime import date
-from pathlib import Path
 from typing import Annotated, Final, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from pos_analytics.forecast.series import TenantMismatchError
-from pos_analytics.forecast.sources import RegisterSqliteSource, SourceError
+from pos_analytics.forecast.source_factory import open_source
+from pos_analytics.forecast.sources import SourceError
 from pos_analytics.owner_auth import CallerCheck, require_owner
 
 from .abc import AbcConfig, build_abc_report
@@ -21,6 +22,7 @@ from .inputs import InventorySource
 from .output import frame_rows
 from .slow_movers import DEFAULT_WINDOWS, SlowMoverConfig, build_slow_mover_report
 
+SOURCE_VARIABLE: Final = "ANALYTICS_SOURCE"
 REGISTER_DB_VARIABLE: Final = "ANALYTICS_REGISTER_DB"
 MAX_ROWS: Final = 5000
 
@@ -28,18 +30,21 @@ router = APIRouter()
 
 
 def get_inventory_source() -> InventorySource:
-    """Build the source from `ANALYTICS_REGISTER_DB`.
+    """Build the source from `ANALYTICS_SOURCE`, else from `ANALYTICS_REGISTER_DB`.
 
     Returns:
-        A read-only source over the register database.
+        A read-only source; a `postgres://` source reads its password from `ANALYTICS_DB_PASSWORD`.
 
     Raises:
-        HTTPException: 503 when it is not set, so the endpoints fail closed.
+        HTTPException: 503 when neither is set or the source is malformed, so the endpoints fail closed.
     """
-    path = os.environ.get(REGISTER_DB_VARIABLE, "").strip()
-    if not path:
+    spec = os.environ.get(SOURCE_VARIABLE, "").strip() or os.environ.get(REGISTER_DB_VARIABLE, "").strip()
+    if not spec:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="assortment_not_configured")
-    return RegisterSqliteSource(Path(path))
+    try:
+        return open_source(spec)
+    except SourceError as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="assortment_not_configured") from error
 
 
 @router.get("/abc-classification")
