@@ -262,6 +262,11 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CATALOG_READER_MODEL: ${CATALOG_READER_MODEL:-}
       CATALOG_MATCHER_MODEL: ${CATALOG_MATCHER_MODEL:-}
+      # Explanations of suggestions (F5-07, ADR 0119): Spanish templates without the key, Claude Haiku with it.
+      EXPLANATIONS_MODEL: ${EXPLANATIONS_MODEL:-}
+      EXPLANATIONS_MAX_REQUESTS_PER_DAY: ${EXPLANATIONS_MAX_REQUESTS_PER_DAY:-}
+      EXPLANATIONS_MAX_TOKENS_PER_DAY: ${EXPLANATIONS_MAX_TOKENS_PER_DAY:-}
+      EXPLANATIONS_CACHE_DIR: ${EXPLANATIONS_CACHE_DIR:-}
       ANALYTICS_REGISTER_TOKEN: ${ANALYTICS_REGISTER_TOKEN:-}
       # The core runs on the host during development; the reader asks it who the token belongs to.
       ANALYTICS_CORE_API_URL: ${ANALYTICS_CORE_API_URL:-http://host.docker.internal:8080}

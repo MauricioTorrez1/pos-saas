@@ -8,14 +8,21 @@ import os
 from pathlib import Path
 from typing import Annotated, Final, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from pos_analytics.explanations.builders import forecast_suggestion
+from pos_analytics.explanations.explainer import Explainer, default_explainer
+from pos_analytics.explanations.names import NameSource, NoNames, RegisterProductNames
+from pos_analytics.explanations.rows import DEFAULT_EXPLAIN_LIMIT, MAX_EXPLAIN_LIMIT
+from pos_analytics.explanations.suggestion import Explanation
 from pos_analytics.owner_auth import CallerCheck, require_owner
 
 from .artifacts import FORECAST_FILE, METADATA_FILE, InvalidTenantError, latest_version_dir, read_json
+from .sources import SourceError
 
 ARTIFACTS_VARIABLE: Final = "ANALYTICS_FORECAST_DIR"
+REGISTER_DB_VARIABLE: Final = "ANALYTICS_REGISTER_DB"
 
 router = APIRouter()
 
@@ -46,6 +53,7 @@ class ProductForecast(BaseModel):
     segment: str
     method: str
     weeks: list[ForecastWeek]
+    explanation: Explanation | None = None
 
 
 class SegmentChoice(BaseModel):
@@ -87,16 +95,35 @@ def get_artifacts_root() -> Path:
     return Path(root)
 
 
+def get_forecast_names() -> NameSource:
+    """Read product names from `ANALYTICS_REGISTER_DB` when it is set; without it the explanations say "Este producto"."""
+    path = os.environ.get(REGISTER_DB_VARIABLE, "").strip()
+    return RegisterProductNames(Path(path)) if path else NoNames()
+
+
+def get_forecast_explainer() -> Explainer:
+    """The explainer of this process (F5-07, ADR 0120); tests replace it."""
+    return default_explainer()
+
+
 @router.get("/demand-forecast")
 def read_demand_forecast(
     caller: Annotated[CallerCheck, Depends(require_owner)],
     artifacts_root: Annotated[Path, Depends(get_artifacts_root)],
+    names: Annotated[NameSource, Depends(get_forecast_names)],
+    explainer: Annotated[Explainer, Depends(get_forecast_explainer)],
+    explain: bool = False,
+    explain_limit: Annotated[int, Query(ge=1, le=MAX_EXPLAIN_LIMIT)] = DEFAULT_EXPLAIN_LIMIT,
 ) -> DemandForecastResponse:
     """Return the forecast per product of the caller's business, as its latest training published it.
 
     Args:
         caller: Proof that the caller is an owner, with the tenant the core gave.
         artifacts_root: Where the forecasts live.
+        names: Where the product names come from, for the explanations.
+        explainer: Writes the explanations.
+        explain: Add `explanation` about the first forecast week to the first products.
+        explain_limit: How many products to explain, up to 50.
 
     Returns:
         The forecast per product and the choice of method per segment.
@@ -115,6 +142,9 @@ def read_demand_forecast(
     metadata = read_json(version_dir / METADATA_FILE)
     if forecast.get("tenant_id") != tenant_id or metadata.get("tenant_id") != tenant_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no_forecast")
+    products = [_product(product) for product in forecast["products"]]
+    if explain:
+        _explain_products(tenant_id, products, names, explainer, explain_limit)
     return DemandForecastResponse(
         tenant_id=tenant_id,
         model_version=forecast["model_version"],
@@ -123,8 +153,24 @@ def read_demand_forecast(
         horizon_weeks=forecast["horizon_weeks"],
         insufficient_history=metadata["insufficient_history"],
         segments=[SegmentChoice(**segment) for segment in metadata["segments"]],
-        products=[_product(product) for product in forecast["products"]],
+        products=products,
     )
+
+
+def _explain_products(
+    tenant_id: str, products: list[ProductForecast], names: NameSource, explainer: Explainer, limit: int
+) -> None:
+    """Add the explanation of the first forecast week to the first products that have one."""
+    chosen = [product for product in products if product.weeks][:limit]
+    try:
+        known = names.names(tenant_id, [product.product_id for product in chosen])
+    except SourceError:
+        known = {}
+    suggestions = [
+        forecast_suggestion(tenant_id, product.model_dump(), known.get(product.product_id)) for product in chosen
+    ]
+    for product, explanation in zip(chosen, explainer.explain_many(suggestions), strict=True):
+        product.explanation = explanation
 
 
 def _product(product: dict[str, object]) -> ProductForecast:
