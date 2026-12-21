@@ -324,6 +324,56 @@ Remove-Item Env:BOOTSTRAP_DB_PASSWORD
 
 Si la caja dice «demasiados intentos», espera 15 minutos: el núcleo frena a quien prueba claves al azar. **F4 Desconectar** solo olvida la credencial en esa PC; la caja sigue vendiendo y guarda las ventas hasta que la conectes otra vez con un código nuevo.
 
+## 15. Inicio de sesión con Supabase Auth (AUTH-01)
+El panel va a iniciar sesión con Supabase Auth en el mismo proyecto de Supabase ([ADR 0115](adr/0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) y [ADR 0118](adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)). Este paso deja lista la configuración: registro solo por invitación, correo confirmado, contraseñas de 12 caracteres o más con minúsculas, mayúsculas, dígitos y símbolos, TOTP (código de una app autenticadora), tokens de 10 minutos firmados con ES256 y redirecciones solo al panel. Todavía nadie inicia sesión: el panel lo usa desde AUTH-04.
+
+1. En una ventana de PowerShell, en la raíz del repositorio al día con `main`, pon el token de Supabase como en el paso 4 (y Google con `gcloud auth application-default login` si caducó). El de Cloudflare también, porque el `plan` lee todos los recursos.
+2. **Opcional, solo si ya tienes el dominio verificado en Resend:** pon el remitente en `infra/terraform/terraform.tfvars` (`auth_email_sender = "no-reply@tu-dominio"`) y la llave de Resend en la ventana, sin mostrarla. Sin esto, Supabase usa su correo integrado, que solo te llega a ti; basta hasta AUTH-05.
+
+```powershell
+$env:TF_VAR_resend_smtp_api_key = [System.Net.NetworkCredential]::new('', (Read-Host -AsSecureString "Llave de Resend")).Password
+```
+
+3. Revisa el plan:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+Debe **crear** solo `supabase_settings.auth` y no destruir ni reemplazar nada. Si pusiste la llave de Resend, el detalle de `auth` sale como `(sensitive value)`: es normal.
+
+4. Aplica y borra el plan:
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+5. Activa la llave de firma ES256 (el proveedor de Terraform no la maneja). El script no cambia nada si ya está activa; si dice que Supabase frena los cambios, espera 5 minutos y córrelo otra vez:
+
+```powershell
+./infra/terraform/scripts/Enable-SupabaseEs256Key.ps1
+```
+
+Al final muestra una tabla: la llave `ES256` debe quedar `in_use` y la anterior (`HS256`) como `previously_used`.
+
+6. Comprueba que el JWKS (las llaves públicas que usará el núcleo) ya publica la llave; debe mostrar `ES256`:
+
+```powershell
+(Invoke-RestMethod "https://$(terraform -chdir=infra/terraform output -raw supabase_project_ref).supabase.co/auth/v1/.well-known/jwks.json").keys | Select-Object alg, kid
+```
+
+7. Borra la llave de Resend de la ventana si la pusiste:
+
+```powershell
+Remove-Item Env:TF_VAR_resend_smtp_api_key -ErrorAction SilentlyContinue
+```
+
+En Supabase > Authentication > Sign In / Providers debe verse **Allow new users to sign up** apagado y **Confirm email** encendido. Turnstile (CAPTCHA) y la dirección del panel (`panel_url`) se agregan cuando el panel esté en la nube (AUTH-04).
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Supabase pausado:** Dashboard > proyecto > Restore. Pasa si en una semana no hubo respaldo ni peticiones.

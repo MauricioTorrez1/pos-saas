@@ -120,3 +120,40 @@ variable "budget_alert_amount" {
   type        = number
   default     = 1
 }
+
+variable "panel_url" {
+  description = "Address of the panel in production, without a trailing slash (https://...). Empty until the panel is deployed: Supabase Auth then only redirects to http://localhost:3000."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.panel_url == "" || can(regex("^https://[^/]+$", var.panel_url))
+    error_message = "panel_url must be empty or an https:// origin without a path or a trailing slash."
+  }
+}
+
+variable "auth_email_sender" {
+  description = "Sender of the Supabase Auth e-mails (invitation, password reset), on the domain verified in Resend. Empty keeps the built-in mailer."
+  type        = string
+  default     = ""
+}
+
+variable "auth_email_sender_name" {
+  description = "Name shown as the sender of the Supabase Auth e-mails."
+  type        = string
+  default     = "Punto de venta"
+}
+
+variable "resend_smtp_api_key" {
+  description = "Resend API key used as the SMTP password of Supabase Auth. Set it only through TF_VAR_resend_smtp_api_key, never in a file."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "turnstile_secret_key" {
+  description = "Secret key of the Cloudflare Turnstile widget of the panel. Set it only through TF_VAR_turnstile_secret_key, and only once the panel sends captcha tokens (AUTH-04)."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

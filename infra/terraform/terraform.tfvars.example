@@ -16,3 +16,8 @@ cloudflare_account_id    = "your-cloudflare-account-id"
 # supabase_region    = "us-east-1"
 # github_repository  = "MauricioTorrez1/pos-saas"
 # core_max_instances = 2
+
+# Supabase Auth (AUTH-01). The panel address once it is deployed, and the sender on the domain verified in
+# Resend. The Resend key itself goes only in $env:TF_VAR_resend_smtp_api_key, never here.
+# panel_url         = "https://panel.example.com"
+# auth_email_sender = "no-reply@example.com"
