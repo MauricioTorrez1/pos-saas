@@ -111,3 +111,11 @@ La investigación no encontró un bloqueo: lo que le falta a Free se cubre con c
 | **AUTH-08** · Retirar Keycloak | Borrar realm, imagen y variables `*_OIDC_*` que ya no se usan, actualizar `docs/permisos.md`, el README y los diagramas | 2 |
 
 Total: **31 h**. El orden es AUTH-01 → 02 → 03 → 04/05 → 06 → 07 → 08. AUTH-06 puede ir junto con AUTH-03, porque las pruebas locales lo necesitan. El despliegue del panel en la nube sigue siendo su propia tarea (`pendiente.md`, «Panel y portal de autofactura en la nube») y depende de AUTH-04.
+
+## Actualización (2026-12-21, AUTH-02)
+Las dos preguntas abiertas se resolvieron con la documentación actual de Supabase (guías *JWTs*, *JWT fields* y *Custom Access Token Hook*, consultadas el 2026-12-21):
+
+1. **Formato exacto de `iss`:** `https://<project_ref>.supabase.co/auth/v1`, sin diagonal final. Es el mismo valor que `CORE_OIDC_ISSUER_URI` y la base del JWKS (`<iss>/.well-known/jwks.json`). La audiencia de un usuario con sesión es `authenticated` (`anon` para anónimos, que aquí están apagados).
+2. **¿Un claim propio de nivel superior sobrevive?** Sí. La guía dice que el hook puede agregar, quitar o cambiar claims, y Supabase solo revisa después que sigan los obligatorios; no exige que lo propio vaya en `app_metadata`. Por eso `tenant_id` y `user_role` van en el nivel superior, como decidió este ADR. `app_metadata` no se usa para el negocio: lo puede cambiar la API de administración fuera de la tabla puente, y queremos una sola fuente.
+
+Detalle de lo implementado y una decisión más estricta (la cuenta sin vínculo no recibe token) en el [ADR 0118](0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md). Falta confirmarlo con un token real: lo hace la prueba de contrato con `supabase/auth` de AUTH-06.

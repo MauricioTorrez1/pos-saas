@@ -379,7 +379,7 @@ class CancellationAndCreditNoteTest {
 
     private JwtRequestPostProcessor token(UUID business, String role) {
         String subject = role + "-" + business;
-        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, keycloak_subject) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 Uuid7.next(), business, role, role, subject);
         return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()));
     }
