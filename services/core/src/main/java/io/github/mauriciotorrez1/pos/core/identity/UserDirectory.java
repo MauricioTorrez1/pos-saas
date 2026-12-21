@@ -20,7 +20,7 @@ public class UserDirectory {
     }
 
     /**
-     * Finds the active user that a Keycloak token belongs to.
+     * Finds the active user that an identity provider token belongs to.
      *
      * @param subject the {@code sub} claim of the token
      * @return the user, or empty when there is none in the current business or it is deactivated
@@ -29,7 +29,7 @@ public class UserDirectory {
     public Optional<AppUser> findActiveBySubject(String subject) {
         return jdbc.query("""
                         SELECT id, tenant_id, role FROM app_user
-                        WHERE keycloak_subject = ? AND active
+                        WHERE idp_subject = ? AND active
                         """,
                 (rs, row) -> new AppUser(rs.getObject("id", UUID.class), rs.getObject("tenant_id", UUID.class),
                         Role.fromValue(rs.getString("role")).orElseThrow()),

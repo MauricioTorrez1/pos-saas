@@ -21,6 +21,23 @@ El ADR 0115 eligió Supabase Auth y dejó la configuración, el hook y la valida
 5. **Redirecciones:** `http://localhost:3000/**` siempre, y `<panel_url>/**` cuando se ponga la variable `panel_url` (solo `https://` y sin ruta, validado). `site_url` es el panel en la nube o, mientras no exista, el local.
 6. **El hook no se enciende en AUTH-01.** Encenderlo antes de que exista la función haría fallar todo inicio de sesión. Lo enciende AUTH-02, después de que el Deploy cree la función.
 
+## AUTH-02 · Tabla puente y hook del token
+
+### Lo que dice la documentación (consultada el 2026-12-21)
+- El hook recibe `user_id`, `claims` y `authentication_method`, y devuelve `{"claims": ...}` o `{"error": {"http_code", "message"}}`. Supabase revisa después que sigan los claims obligatorios (`iss`, `aud`, `exp`, `iat`, `sub`, `role`, `aal`, `session_id`, `email`, `phone`, `is_anonymous`).
+- Los hooks de PostgreSQL tienen 2 segundos, corren dentro de una transacción y sus errores no se reintentan: se convierten en un error HTTP para la aplicación.
+- Permisos que pide Supabase: `grant usage on schema public`, `grant execute` sobre la función a `supabase_auth_admin` y `revoke execute` a `authenticated` y `anon`. Recomienda no usar `security definer`, y que las tablas con RLS tengan una política para `supabase_auth_admin`.
+
+### Decisiones
+1. **El hook falla cerrado, y más estricto que el ADR 0115.** El ADR decía que una cuenta sin fila recibe un token sin `tenant_id` y el núcleo la rechaza. Ahora la cuenta sin vínculo, o vinculada a una persona inactiva, **no recibe token**: el hook devuelve 403 y Supabase no abre la sesión. Así, dar de baja a alguien también corta la renovación de su sesión en 10 minutos como máximo. Cualquier otro error (un `user_id` que no es UUID, un evento sin `claims`) aborta el token. El núcleo sigue rechazando un token sin `tenant_id` (defensa en profundidad).
+2. **Solo el hook decide `tenant_id` y `user_role`:** si ya vienen en los claims, se quitan y se ponen los de la tabla. Los demás claims pasan sin cambio.
+3. **`user_role` es solo para la pantalla.** El rol que autoriza sigue saliendo de `app_user.role` en cada petición (ADR 0042), así un cambio de rol aplica de inmediato.
+4. **Sin llave foránea a `auth.users`.** Ese esquema es de Supabase y no existe en el PostgreSQL de pruebas ni en el local. Borrar la fila del vínculo al dar de baja una cuenta es parte de AUTH-05.
+5. **`supabase_auth_admin` lee lo mínimo:** `auth_identity` completa y solo las columnas `id`, `tenant_id`, `role` y `active` de `app_user`, con políticas de solo lectura para ese rol. No puede escribir ni leer otra tabla. Las migraciones crean ese rol (sin login) cuando no existe, para que la misma migración corra en local y en CI.
+6. **`search_path` vacío en la función** y nombres con esquema, para que nadie pueda cambiar qué tabla lee con un objeto de otro esquema.
+7. **`keycloak_subject` pasa a `idp_subject`** en la misma migración, como pedía el ADR 0115.
+8. **Pruebas sobre PostgreSQL normal.** La función es SQL puro, así que se prueba con Testcontainers y un `auth.users` de mentira, llamándola con `SET ROLE supabase_auth_admin` como lo hace Supabase. La prueba de contrato con la imagen real `supabase/auth` queda para AUTH-06, cuando esa imagen entre al Compose.
+
 ## Consecuencias
 - Toda la configuración de Auth vive en `supabase_auth.tf`, salvo la llave de firma (script) y las tres cosas que esperan al panel: `panel_url`, el SMTP y Turnstile.
 - Si el proveedor agrega un recurso para las llaves de firma, el script se cambia por ese recurso con un `import`.

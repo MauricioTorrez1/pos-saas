@@ -414,7 +414,7 @@ class ReviewTest {
         admin.update("INSERT INTO tenant (id, name) VALUES (?, 'Test business') ON CONFLICT DO NOTHING", business);
         UUID id = users.computeIfAbsent(role + business, key -> Uuid7.next());
         admin.update("""
-                INSERT INTO app_user (id, tenant_id, display_name, role, keycloak_subject)
+                INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject)
                 VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""", id, business, role, role, subject);
         if (business.equals(tenant)) {
             users.put(role, id);

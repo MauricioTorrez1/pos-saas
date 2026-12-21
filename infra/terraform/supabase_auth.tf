@@ -43,6 +43,11 @@ locals {
     jwt_exp                               = 600
     refresh_token_rotation_enabled        = true
     security_refresh_token_reuse_interval = 10
+
+    # The hook puts tenant_id and user_role in every token (V32, AUTH-02). The function must exist before this is
+    # applied, so the Deploy that runs V32 goes first (docs/despliegue-en-la-nube.md, step 15).
+    hook_custom_access_token_enabled = true
+    hook_custom_access_token_uri     = "pg-functions://postgres/public/custom_access_token_hook"
   }
 
   # Resend over SMTP (ADR 0115), only once the owner gives the key and a sender of the verified domain.
