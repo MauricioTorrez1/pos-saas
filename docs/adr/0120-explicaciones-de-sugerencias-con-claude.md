@@ -1,4 +1,4 @@
-# ADR 0119: Explicaciones de las sugerencias con Claude, sin cifras inventadas
+# ADR 0120: Explicaciones de las sugerencias con Claude, sin cifras inventadas
 
 Estado: Aceptada · Fecha: 2026-12-21 · Concreta F5-07. Se apoya en los ADR 0069 y 0079 (Claude ya se usa en el servicio de analítica), 0114 (pronóstico) y 0116 (ABC y lentos, cuyas filas traen su razón y sus cifras).
 
