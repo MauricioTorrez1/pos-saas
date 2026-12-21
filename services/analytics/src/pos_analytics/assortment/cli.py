@@ -7,6 +7,9 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from pos_analytics.explanations.explainer import build_explainer
+from pos_analytics.explanations.names import RegisterProductNames
+from pos_analytics.explanations.rows import DEFAULT_EXPLAIN_LIMIT, explain_abc, explain_slow_movers
 from pos_analytics.forecast.series import TenantMismatchError
 from pos_analytics.forecast.sources import RegisterSqliteSource, SourceError
 
@@ -36,12 +39,25 @@ def main(arguments: Sequence[str] | None = None) -> int:
             report = build_abc_report(options.tenant, source, as_of, config)
         else:
             report = build_slow_mover_report(options.tenant, source, as_of, SlowMoverConfig(tuple(options.windows)))
+        rows = frame_rows(report.products, options.limit)
+        if options.explain:
+            _explain(options, report.summary, rows)
     except (SourceError, TenantMismatchError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    body = {"summary": report.summary, "products": frame_rows(report.products, options.limit)}
+    body = {"summary": report.summary, "products": rows}
     print(json.dumps(body, ensure_ascii=False, indent=2))
     return 0
+
+
+def _explain(options: argparse.Namespace, summary: dict[str, object], rows: list[dict[str, object]]) -> None:
+    """Add an explanation to the first rows, with Claude when `ANTHROPIC_API_KEY` is set (ADR 0119)."""
+    explainer = build_explainer()
+    names = RegisterProductNames(Path(options.source))
+    if options.command == "abc":
+        explain_abc(options.tenant, rows, summary, names, explainer, options.explain_limit)
+    else:
+        explain_slow_movers(options.tenant, rows, names, explainer, options.explain_limit)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -55,6 +71,12 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--source", required=True, help="copy of the register database (pos.db), read-only")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD; today by default")
         command.add_argument("--limit", type=int, help="print only the first rows")
+        command.add_argument(
+            "--explain", action="store_true", help="explain the first rows in Spanish (Claude with ANTHROPIC_API_KEY, else templates)"
+        )
+        command.add_argument(
+            "--explain-limit", type=int, default=DEFAULT_EXPLAIN_LIMIT, help=f"rows to explain (default {DEFAULT_EXPLAIN_LIMIT}, at most 50)"
+        )
     abc.add_argument("--metric", choices=("gross_profit", "revenue"), default="gross_profit", help="what ranks products")
     abc.add_argument("--days", type=int, default=90, help="days of the window (default 90)")
     abc.add_argument("--a-share", type=float, default=80.0, help="cumulative %% of class A (default 80)")

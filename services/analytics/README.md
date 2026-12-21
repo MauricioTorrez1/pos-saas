@@ -7,6 +7,7 @@ Python service for analytics and AI, with no business rules: the Java core decid
 | `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /abc-classification` and `GET /slow-movers` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
+| `src/pos_analytics/explanations/` | Spanish explanations of each suggestion, by Claude with checked figures or by templates |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
 | `Dockerfile` | The API and dbt images of the `analytics` Compose profile |
@@ -78,6 +79,37 @@ uv run pos-analytics slow-movers --tenant <tenant-id> --source /path/to/pos.db -
 | `ANALYTICS_REGISTER_DB` | Copy of the register database the endpoints read. Without it they answer 503 |
 
 The tests use invented products of several tenants. [ADR 0116](../../docs/adr/0116-abc-rotacion-y-lento-movimiento.md) explains the boundaries, ties, missing costs and exclusions.
+
+## Explanations of suggestions (F5-07)
+Each suggestion of the analyses (a slow mover, an ABC class, a forecast week) can carry two or three sentences in Mexican Spanish for the owner, and slow movers also a short social-media post with no price. `explain(suggestion)` returns the `text`, the `post`, the `source` (`model` or `template`), the `fallback_reason` when the template was used, and the `facts` it was built from.
+
+- **No invented numbers.** Claude receives only the product name, the reason code and the figures already written in Spanish, and answers with structured outputs (a JSON schema). Every figure in its text is compared with those facts; one that does not match, or a number written in words, drops the answer for a deterministic Spanish template. There is a template for every reason code.
+- **Cheap by default.** `claude-haiku-5-5` with `effort: low`; the fixed instructions are cached with prompt caching; answers are cached by a hash of their facts, so running the same analysis again pays nothing; and each business has a daily limit of requests and tokens.
+- **Private.** The business id, customers and other businesses never travel; the product name is the only text about the product.
+- **Works at $0.** Without `ANTHROPIC_API_KEY` no client is created and every explanation comes from the templates.
+
+```bash
+uv run pos-analytics slow-movers --tenant <tenant-id> --source /path/to/pos.db --explain --explain-limit 20
+uv run pos-analytics abc --tenant <tenant-id> --source /path/to/pos.db --explain
+```
+
+`GET /slow-movers`, `GET /abc-classification` and `GET /demand-forecast` add an `explanation` to their first rows with `?explain=true&explain_limit=20` (at most 50). Without `explain` the answers do not change.
+
+To use Claude locally, put the key in the `.env` file at the root of the repository, which Git ignores (never commit it), or export it in your shell before running the command:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "<your key from the Claude Console>"
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | The only place the key is read from. Without it the templates are used and nothing is billed |
+| `EXPLANATIONS_MODEL` | Model id, `claude-haiku-5-5` by default |
+| `EXPLANATIONS_MAX_REQUESTS_PER_DAY` | Requests per business and local day, 100 by default; 0 turns the model off |
+| `EXPLANATIONS_MAX_TOKENS_PER_DAY` | Tokens per business and local day (input, output and cache), 150000 by default |
+| `EXPLANATIONS_CACHE_DIR` | Folder of the cached explanations and the daily counters, `~/.cache/pos-analytics/explanations` by default |
+
+With about 50 suggestions a week the estimate is about $0.04 USD a month, and the daily limits cap it at about $2.25 a month per business. The tests mock the Claude client and never call the API. [ADR 0119](../../docs/adr/0119-explicaciones-de-sugerencias-con-claude.md) explains the figure check, the cache, the limits and the cost.
 
 ## dbt project
 `seeds/sample_sales.csv` holds invented sales. `stg_sales` prepares them, and `daily_sales` adds them up by tenant and day. Money stays in integer cents, and every row has a `tenant_id`.
