@@ -253,10 +253,10 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 3 de 15 tareas hechas · ⚠️ 12 faltan (57 h)
+✅ 5 de 15 tareas hechas · ⚠️ 10 faltan (46 h)
 
-- ⚠️ **F5-01 · Consumidor de eventos** (5 h): las ventas llegan de Redpanda a DuckDB.
-- ⚠️ **F5-02 · Modelos dbt** (6 h): existen tablas limpias de ventas por producto, día y negocio.
+- ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
+- ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
 - ✅ **F5-03 · Lento movimiento** (5 h) _(En revisión)_: se detectan productos sin rotación con inventario alto.
 - ⚠️ **F5-04 · Se compran juntos** (6 h): se proponen combos por asociación.
 - ⚠️ **F5-05 · Temporadas** (4 h): se anticipan temporadas con historial.

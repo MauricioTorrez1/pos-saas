@@ -75,12 +75,40 @@ uv run pos-analytics slow-movers --tenant <tenant-id> --source /path/to/pos.db -
 
 | Variable | Purpose |
 | --- | --- |
-| `ANALYTICS_REGISTER_DB` | Copy of the register database the endpoints read. Without it they answer 503 |
+| `ANALYTICS_SOURCE` | Where the endpoints read: `postgres://...`, a `.duckdb` warehouse or a `pos.db` path (see below) |
+| `ANALYTICS_DB_PASSWORD` | Password of the `pos_analytics` role for a `postgres://` source. Never put it in the URL |
+| `ANALYTICS_REGISTER_DB` | Copy of the register database, used when `ANALYTICS_SOURCE` is not set. Without either the endpoints answer 503 |
 
 The tests use invented products of several tenants. [ADR 0116](../../docs/adr/0116-abc-rotacion-y-lento-movimiento.md) explains the boundaries, ties, missing costs and exclusions.
 
+## Sources (F5-01, F5-02)
+Every command and endpoint reads through the same `SalesSource` interface, and every adapter returns the same frames for one tenant only. `--source` picks the adapter by its shape:
+
+| `--source` | Adapter | Reads |
+| --- | --- | --- |
+| `postgres://pos_analytics@host:5432/postgres` | `PostgresSalesSource` | The core's PostgreSQL, with the read-only role `pos_analytics` and the password in `ANALYTICS_DB_PASSWORD` |
+| `warehouse.duckdb` or `duckdb://<path>` | `DbtMartSource` | The dbt marts. Sales and products only: it has no inventory ledger yet |
+| any other path | `RegisterSqliteSource` | A copy of the register database (`pos.db`) |
+
+```bash
+export ANALYTICS_DB_PASSWORD=...   # never in the URL: a URL with a password is refused
+uv run pos-forecast train --tenant <tenant-id> --source "postgres://pos_analytics@localhost:5432/pos" --artifacts ./artifacts
+```
+
+The core source runs every query in a READ ONLY transaction that pins `app.tenant_id` like the core does, so row-level security shows one business. It applies the register's rules: a sale given back whole is cancelled, partial returns are subtracted, and the day is the latest move, else the business day, else the local day at UTC-6. What the core does not store yet degrades like a missing cost: the cost typed in the register is not projected (the last stock entry stands in, else null), the initial stock of a new product has no ledger entry, and `is_sample` is always false. [ADR 0119](../../docs/adr/0119-analitica-lee-el-nucleo-con-un-rol-de-solo-lectura.md) lists the gaps and the role.
+
+`tests/test_postgres_source.py` writes one synthetic store into a register-shaped SQLite file and into a PostgreSQL with every core migration (Testcontainers), and asserts that both adapters return identical frames. It needs Docker; CI sets `REQUIRE_DOCKER=1` so it never skips there.
+
 ## dbt project
-`seeds/sample_sales.csv` holds invented sales. `stg_sales` prepares them, and `daily_sales` adds them up by tenant and day. Money stays in integer cents, and every row has a `tenant_id`.
+The `core_*` seeds have the shape of the core's tables and hold the same synthetic store as the parity test. Staging (`stg_sales`, `stg_sale_lines`, `stg_products`) applies the same rules as the Python sources, and the marts are:
+
+| Mart | One row per |
+| --- | --- |
+| `fct_product_daily_sales` | tenant, product, unit and local day, with net quantity in thousandths and net revenue before VAT in cents |
+| `dim_product` | tenant and product, with its first and last day of sales |
+| `tenant_daily_summary` | tenant and day, with sales, cancelled sales, products sold and net revenue |
+
+dbt tests cover not null, unique keys, relationships and accepted values, plus unit tests for moves, late captures, midnight, cancellations and rounding. Loading the real core tables into the warehouse is the next step: an extractor will fill the `core_*` tables the seeds fill today, and the models stay as they are.
 
 dbt runs in Docker, so you do not need to install it. The project is mounted into the container, so an edited model takes effect on the next run. Run these commands from the repository root.
 
@@ -93,7 +121,7 @@ docker compose run --rm dbt build
 See the result of a model:
 
 ```bash
-docker compose run --rm dbt show --select daily_sales
+docker compose run --rm dbt show --select fct_product_daily_sales
 ```
 
 Run only the tests against the data already stored:

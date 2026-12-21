@@ -84,6 +84,31 @@ class RowLevelSecurityCoverageTest {
     }
 
     @Test
+    void theAnalyticsRoleIsReadOnlyAndCannotBypassRowLevelSecurity() {
+        List<java.util.Map<String, Object>> role = admin.queryForList("""
+                SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'pos_analytics'
+                """);
+        List<String> writable = admin.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+                  AND has_table_privilege('pos_analytics', c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
+                """, String.class);
+        List<String> readable = admin.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pos_analytics', c.oid, 'SELECT')
+                ORDER BY c.relname
+                """, String.class);
+
+        assertThat(role).hasSize(1);
+        assertThat(role.get(0)).containsEntry("rolsuper", false).containsEntry("rolbypassrls", false)
+                .containsEntry("rolcreaterole", false).containsEntry("rolcreatedb", false);
+        assertThat(writable).isEmpty();
+        // sync_operation is readable only in three columns, so it is not in this list (ADR 0119).
+        assertThat(readable).containsExactly("product", "sale", "sale_day_move", "sale_line", "sale_return",
+                "sale_return_line", "stock_movement", "stock_receipt");
+    }
+
+    @Test
     void theApplicationRoleOwnsNoTable() {
         List<String> owned = admin.queryForList("""
                 SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = 'pos_app'

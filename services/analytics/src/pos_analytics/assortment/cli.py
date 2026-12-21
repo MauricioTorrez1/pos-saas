@@ -5,10 +5,10 @@ import json
 import sys
 from collections.abc import Sequence
 from datetime import date
-from pathlib import Path
 
 from pos_analytics.forecast.series import TenantMismatchError
-from pos_analytics.forecast.sources import RegisterSqliteSource, SourceError
+from pos_analytics.forecast.source_factory import open_source
+from pos_analytics.forecast.sources import SourceError
 
 from .abc import AbcConfig, build_abc_report
 from .output import frame_rows
@@ -25,9 +25,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         0 on success, 2 when the input is wrong.
     """
     options = _parser().parse_args(arguments)
-    source = RegisterSqliteSource(Path(options.source))
     as_of = options.as_of or date.today()
     try:
+        source = open_source(options.source)
         if options.command == "abc":
             config = AbcConfig(
                 metric=options.metric, days=options.days, a_share_bp=_basis_points(options.a_share),
@@ -52,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
     slow = commands.add_parser("slow-movers", help="products with stock and no sale in N days")
     for command in (abc, slow):
         command.add_argument("--tenant", required=True, help="tenant id; only its rows are read")
-        command.add_argument("--source", required=True, help="copy of the register database (pos.db), read-only")
+        command.add_argument("--source", required=True, help="pos.db copy, warehouse .duckdb, or postgres://user@host/db (password in ANALYTICS_DB_PASSWORD)")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD; today by default")
         command.add_argument("--limit", type=int, help="print only the first rows")
     abc.add_argument("--metric", choices=("gross_profit", "revenue"), default="gross_profit", help="what ranks products")

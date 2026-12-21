@@ -119,7 +119,7 @@ docker compose run --rm dbt build
 This one shows the result of a model:
 
 ```bash
-docker compose run --rm dbt show --select daily_sales
+docker compose run --rm dbt show --select fct_product_daily_sales
 ```
 
 [`infra/compose`](infra/compose/README.md) lists the addresses and how to start over with empty data.
@@ -304,7 +304,7 @@ docker compose run --rm dbt build
 Este otro muestra el resultado de un modelo:
 
 ```bash
-docker compose run --rm dbt show --select daily_sales
+docker compose run --rm dbt show --select fct_product_daily_sales
 ```
 
 [`infra/compose`](infra/compose/README.md) indica las direcciones y cómo empezar de nuevo con datos vacíos.
