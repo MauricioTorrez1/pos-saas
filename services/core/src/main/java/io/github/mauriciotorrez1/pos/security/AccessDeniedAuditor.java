@@ -31,7 +31,7 @@ class AccessDeniedAuditor {
      * @param user    who was denied, or {@code null} when the token matches no active user
      * @param method  the HTTP method of the request
      * @param rule    the rule that denied it, or {@code null} when no rule matched the request
-     * @param reason  why it was denied: {@code no_user}, {@code missing_permission} or {@code unlisted_endpoint}
+     * @param reason  why it was denied: {@code no_user}, {@code missing_permission}, {@code unlisted_endpoint} or {@code mfa_required}
      */
     void record(PosAuthentication user, String method, EndpointRule rule, String reason) {
         if (TenantContext.current().isEmpty()) {

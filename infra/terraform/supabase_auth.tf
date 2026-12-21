@@ -5,6 +5,9 @@
 # once with scripts/Enable-SupabaseEs256Key.ps1 (docs/despliegue-en-la-nube.md, step 15).
 
 locals {
+  # The iss claim of every access token and the base of its JWKS (ADR 0115, update of 2026-12-21).
+  supabase_auth_issuer = "https://${supabase_project.main.id}.supabase.co/auth/v1"
+
   # The panel in production, when it exists, plus the panel in local development. Supabase only redirects
   # (invitation, password reset, e-mail change) to an address on this list.
   auth_local_panel_url = "http://localhost:3000"
