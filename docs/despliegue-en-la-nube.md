@@ -398,6 +398,32 @@ Remove-Item infra\terraform\tfplan
 
 3. En Supabase > Authentication > Hooks debe verse **Customize Access Token (JWT) Claims** activado con `public.custom_access_token_hook`.
 
+## 17. El núcleo confía en Supabase (AUTH-03)
+Desde AUTH-03 el núcleo en la nube acepta solo tokens de Supabase Auth de tu proyecto, firmados con ES256, y a un dueño le exige el segundo factor (TOTP) en cada petición ([ADR 0118](adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)). La caja no cambia: sigue con su credencial de dispositivo.
+
+1. Aprueba el workflow **Deploy** de AUTH-03 en el entorno `production`. El orden con el punto 2 no importa: sin la dirección del emisor el núcleo arranca y rechaza cualquier token, y la caja sigue sincronizando.
+2. Con los tokens del paso 4 en la ventana, aplica Terraform. Debe **cambiar en su lugar** solo `google_cloud_run_v2_service.core`, con dos variables nuevas, `CORE_AUTH_PROVIDER` y `CORE_OIDC_ISSUER_URI`:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+3. Comprueba que el núcleo pide token y que la caja sigue subiendo ventas (F1 → F10 debe seguir «Conectada»):
+
+```powershell
+(Invoke-WebRequest "$(terraform -chdir=infra/terraform output -raw core_url)/me" -SkipHttpErrorCheck).StatusCode
+```
+
+Debe responder `401`. (En Windows PowerShell 5.1, que no tiene `-SkipHttpErrorCheck`, el comando muestra un error con «401 (Unauthorized)»: también está bien.)
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Supabase pausado:** Dashboard > proyecto > Restore. Pasa si en una semana no hubo respaldo ni peticiones.

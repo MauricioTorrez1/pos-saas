@@ -21,6 +21,10 @@ spring:
   lifecycle:
     # Cloud Run sends SIGTERM and waits 10 s before killing the instance.
     timeout-per-shutdown-phase: 8s
+core:
+  auth:
+    # Production signs people in with Supabase Auth (ADR 0115); Terraform sets CORE_OIDC_ISSUER_URI.
+    provider: ${CORE_AUTH_PROVIDER:supabase}
 server:
   # Cloud Run tells the container its port through PORT.
   port: ${PORT:8080}

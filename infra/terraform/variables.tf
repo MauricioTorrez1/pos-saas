@@ -57,12 +57,6 @@ variable "core_memory" {
   default     = "1Gi"
 }
 
-variable "oidc_issuer_uri" {
-  description = "Issuer of the Keycloak realm that signs the tokens of the panel. Empty keeps the default of the core until Keycloak has a home in production (ADR 0081)."
-  type        = string
-  default     = ""
-}
-
 variable "supabase_organization_id" {
   description = "Slug of the Supabase organization (Dashboard > Organization settings)."
   type        = string
