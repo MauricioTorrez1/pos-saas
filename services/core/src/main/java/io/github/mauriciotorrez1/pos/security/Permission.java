@@ -34,6 +34,12 @@ public enum Permission {
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */
     USER_ROLE_CHANGE("user.role.change", Role.OWNER),
+    /** See the people of the business and whether they have a panel account (AUTH-05). */
+    USER_READ("user.read", Role.OWNER),
+    /** Invite a person to the panel, with a role (AUTH-05). */
+    USER_INVITE("user.invite", Role.OWNER),
+    /** Deactivate a person and delete its panel account (AUTH-05). */
+    USER_DEACTIVATE("user.deactivate", Role.OWNER),
     /** Set the PIN of a user (a manager only for cashiers and itself). */
     PIN_SET("pin.set", Role.OWNER, Role.MANAGER),
     /** Check a PIN (a cashier only its own). */

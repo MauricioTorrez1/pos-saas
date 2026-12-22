@@ -56,6 +56,7 @@ export default defineConfig({
         PANEL_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e',
         PANEL_SUPABASE_SECRET_KEY: 'sb_secret_e2e',
         PANEL_TRUSTED_PROXY_HOPS: '1',
+        PANEL_PWNED_PASSWORDS_URL: FAKE_URL,
         PANEL_BASE_URL: SUPABASE_PANEL_URL,
         PANEL_CORE_API_URL: FAKE_URL,
         PANEL_ANALYTICS_API_URL: FAKE_URL,

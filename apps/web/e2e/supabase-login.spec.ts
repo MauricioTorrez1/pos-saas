@@ -183,6 +183,16 @@ test('a forgotten password is reset from the e-mail link', async ({ page }) => {
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
   await expect(notice(page)).toContainText('al menos 12 caracteres');
 
+  // A password from a known leak is refused; only five characters of its SHA-1 reached the range API.
+  await page.locator('input[name="password"]').fill('Contrasena-Filtrada-1!');
+  await page.locator('input[name="confirm"]').fill('Contrasena-Filtrada-1!');
+  await page.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await expect(notice(page)).toContainText('filtraciones conocidas');
+  const checked = ((await (await page.request.get(`${FAKE_URL}/__stats`)).json()) as { users: { pwnedPrefixes: string[] } }).users;
+  expect(checked.pwnedPrefixes).toHaveLength(1);
+  expect(checked.pwnedPrefixes[0]).toMatch(/^[0-9A-F]{5}$/);
+  expect((await stats(page)).passwordUpdates).toBe(0);
+
   await page.locator('input[name="password"]').fill('Nueva-Contrasena-2?');
   await page.locator('input[name="confirm"]').fill('Nueva-Contrasena-2?');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();

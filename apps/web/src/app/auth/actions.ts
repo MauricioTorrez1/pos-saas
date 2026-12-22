@@ -6,6 +6,7 @@ import { MFA_PAGES } from '@/lib/auth-session';
 import { authErrorState, invalidInput, type AuthFormState } from '@/lib/auth-messages';
 import { supabaseOf } from '@/lib/config';
 import { PASSWORD_PROBLEM_TEXT, passwordProblem } from '@/lib/password-policy';
+import { checkPwnedPassword } from '@/lib/pwned-passwords';
 import { callContext, getConfig, getPendingSession } from '@/lib/server';
 import type { Session } from '@/lib/session';
 import { writeSession } from '@/lib/session-cookies';
@@ -180,6 +181,14 @@ export async function setPasswordAction(_previous: AuthFormState, data: FormData
   const problem = passwordProblem(password);
   if (problem) {
     return invalidInput(PASSWORD_PROBLEM_TEXT[problem]);
+  }
+  const verdict = await checkPwnedPassword(password, auth.pwnedPasswordsUrl);
+  if (verdict === 'leaked') {
+    return invalidInput('Esa contraseña aparece en filtraciones conocidas de otros sitios. Elige otra que no uses en ningún lado.');
+  }
+  if (verdict === 'unknown') {
+    // Fail open (ADR 0122): the policy still applies; only the fact is logged, never the password or its hash.
+    console.warn('Pwned Passwords did not answer; the new password was accepted without that check');
   }
   try {
     await updatePassword(auth, pending.accessToken, password);

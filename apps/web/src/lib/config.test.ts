@@ -55,6 +55,7 @@ describe('loadConfig', () => {
       expect(auth.secretKey).toBeNull();
       expect(auth.turnstileSiteKey).toBeNull();
       expect(auth.trustedProxyHops).toBe(1);
+      expect(auth.pwnedPasswordsUrl.href).toBe('https://api.pwnedpasswords.com/');
       expect(() => keycloakOf(loadConfig(supabase))).toThrow(ConfigError);
     });
 

@@ -57,6 +57,14 @@ export default async function DashboardPage() {
             <Link className="button button--quiet" href="/customers">
               Clientes
             </Link>
+            {me.role === 'owner' && getConfig().auth.provider === 'supabase' && (
+              <>
+                {' '}
+                <Link className="button button--quiet" href="/users">
+                  Personas
+                </Link>
+              </>
+            )}
           </p>
         )}
         <div className="grid">

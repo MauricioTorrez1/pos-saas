@@ -1,6 +1,9 @@
 package io.github.mauriciotorrez1.pos.core.identity.web;
 
+import io.github.mauriciotorrez1.pos.core.identity.AccountAlreadyExistsException;
 import io.github.mauriciotorrez1.pos.core.identity.BranchNotFoundException;
+import io.github.mauriciotorrez1.pos.core.identity.IdentityProviderNotConfiguredException;
+import io.github.mauriciotorrez1.pos.core.identity.IdentityProviderUnavailableException;
 import io.github.mauriciotorrez1.pos.core.identity.InvalidEnrollmentCodeException;
 import io.github.mauriciotorrez1.pos.core.identity.InvalidPinException;
 import io.github.mauriciotorrez1.pos.core.identity.InvalidRequestDataException;
@@ -47,6 +50,27 @@ class IdentityExceptionHandler {
     @ExceptionHandler(RegisterCodeTakenException.class)
     ProblemDetail registerCodeTaken(RegisterCodeTakenException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A register already uses that code");
+    }
+
+    @ExceptionHandler(AccountAlreadyExistsException.class)
+    ProblemDetail accountExists(AccountAlreadyExistsException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setProperty("error", "account_exists");
+        return problem;
+    }
+
+    @ExceptionHandler(IdentityProviderNotConfiguredException.class)
+    ProblemDetail providerNotConfigured(IdentityProviderNotConfiguredException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+        problem.setProperty("error", "invitations_not_configured");
+        return problem;
+    }
+
+    @ExceptionHandler(IdentityProviderUnavailableException.class)
+    ProblemDetail providerUnavailable(IdentityProviderUnavailableException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
+        problem.setProperty("error", "identity_provider_unavailable");
+        return problem;
     }
 
     @ExceptionHandler(NotAllowedException.class)

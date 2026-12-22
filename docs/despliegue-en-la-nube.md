@@ -566,6 +566,47 @@ gcloud artifacts repositories list --location us-east1 --format "table(name,size
 ```
 
 Si un negocio nuevo empieza a vender, agrega su UUID a `retrain_tenant_ids` y aplica de nuevo. Para una imagen nueva, repite el paso 3 y cambia `analytics_job_image`.
+## 20. Invitaciones y primer dueño (AUTH-05)
+El dueño invita desde el panel (pantalla **Personas**) y el **núcleo** manda la invitación con la API de administración de Supabase. La llave secreta de esa API vive solo en Secret Manager y solo la lee el núcleo: nunca llega al panel ni al navegador ([ADR 0122](adr/0122-login-del-panel-con-supabase-auth.md)). Antes de que alguien pueda invitar, el primer dueño de cada negocio se vincula a mano, una vez.
+
+1. Aprueba el workflow **Deploy** de AUTH-05 y, con los tokens del paso 4 en la ventana, aplica Terraform. Debe **crear** el secreto vacío `core-supabase-secret-key` y su permiso de lectura para el núcleo; el servicio de Cloud Run todavía no cambia:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+2. En Supabase > Settings > API Keys crea una llave secreta nueva solo para el núcleo (nómbrala `core`), distinta de la `panel` del paso 18, para poder revocar una sin tocar la otra. **Tú** la pegas en tu terminal: el comando la lee sin mostrarla y la manda directo a Secret Manager, sin dejarla en un archivo, en el historial ni en el estado de Terraform:
+
+```powershell
+$key = Read-Host -AsSecureString "Llave secreta core de Supabase"
+```
+
+```powershell
+[System.Net.NetworkCredential]::new('', $key).Password | gcloud secrets versions add core-supabase-secret-key --data-file=-
+```
+
+```powershell
+Remove-Variable key
+```
+
+3. Pon `core_invitations_enabled = true` en `infra/terraform/terraform.tfvars` y aplica otra vez (los mismos tres comandos del punto 1). Ahora el plan **cambia** el servicio `pos-core`: agrega `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (este último desde el secreto). Cloud Run rechaza una revisión cuyo secreto no tiene versión, por eso el orden importa.
+
+4. **Vincula al primer dueño** (una vez por negocio; el negocio ya existe desde el paso 14):
+   1. En Supabase > Authentication > Users > **Add user > Send invitation**, escribe el correo del dueño. El correo lleva al panel (`/auth/confirm`), así que debe estar desplegado (F0-20) y `panel_url` puesto (paso 18). Si aún no lo está, puedes hacer este paso después; el enlace dura 24 horas y se puede reenviar.
+   2. En Supabase > **SQL Editor**, abre el contenido de [`infra/supabase/link-first-owner.sql`](../infra/supabase/link-first-owner.sql), cambia solo `CORREO_DEL_DUENO`, `NOMBRE_DEL_DUENO` y, si tu negocio no se llama «Tlapalería», el nombre, y córrelo. Debe decir «Owner linked». Si el dueño ya existía como persona en la caja (con PIN), el script lo reusa para no duplicarlo. Correrlo otra vez no cambia nada.
+   3. El dueño abre el enlace del correo, oprime **Continuar**, registra su TOTP y elige su contraseña. Desde ahí invita a los demás en **Personas**.
+
+**Comprobación:** en **Personas** aparece el dueño con «(tú)». Invita a una cuenta de prueba tuya: debe llegar el correo y la persona debe aparecer «Con cuenta». Después **Dar de baja**: queda «Dada de baja», ya no puede entrar y su cuenta desaparece de Supabase > Authentication > Users.
+
+**Si la llave se filtra:** revócala en Supabase > Settings > API Keys, crea otra y repite el punto 2 (agrega una versión nueva) y después despliega una revisión nueva del núcleo para que la lea. Destruye la versión vieja con `gcloud secrets versions destroy <número> --secret=core-supabase-secret-key`.
 
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.

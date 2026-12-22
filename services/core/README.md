@@ -66,6 +66,16 @@ The core is an OAuth2 resource server of the Keycloak realm `pos` ([ADR 0039](..
 | `CORE_OIDC_ISSUER_URI` | `http://localhost:8180/realms/pos` | Issuer that tokens must come from |
 | `CORE_OIDC_JWK_SET_URI` | issuer + `/protocol/openid-connect/certs` | Where the signing keys are fetched, lazily |
 
+### People and invitations (AUTH-05)
+The owner lists the people of the business (`GET /users`), invites one (`POST /users/invitations` with an `Idempotency-Key` UUIDv7, which becomes the user id) and deactivates one (`POST /users/{id}/deactivate`). The business is always the one of the token: the body carries none, and a user of another business is not found (404). An invitation calls the Supabase Auth administration API outside any transaction (`/auth/v1/invite`, which sends the e-mail), then writes `app_user`, the `auth_identity` link the token hook reads and an audit entry in one transaction; if that fails, the new account is deleted again. A deactivation sets `active = false`, removes the link (the hook then refuses new tokens), audits it and deletes the account after the commit. The core never keeps the e-mail. See [ADR 0122](../../docs/adr/0122-login-del-panel-con-supabase-auth.md).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SUPABASE_URL` | empty | `https://<ref>.supabase.co`. Empty: invitations answer **503** `invitations_not_configured` |
+| `SUPABASE_SECRET_KEY` | empty | Secret key (`sb_secret_...`) from Secret Manager, never in a file. It reaches neither the panel nor the browser |
+
+`UserInvitationTest` covers both businesses, replays, an address that already has an account, deactivation and self-deactivation with an in-memory identity provider.
+
 `KeycloakResourceServerTest` starts a real Keycloak with the realm file of the repository and covers 401, 403, a valid token and the isolation between two businesses.
 
 ## Events and the outbox

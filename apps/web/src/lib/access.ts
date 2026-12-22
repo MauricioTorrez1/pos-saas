@@ -18,6 +18,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // invoice.issue: the owner and the manager (ADR 0080).
   { prefix: '/invoices', roles: ['owner', 'manager'] },
   { prefix: '/settings', roles: ['owner'] },
+  // user.read, user.invite and user.deactivate: only the owner manages who enters the panel (AUTH-05).
+  { prefix: '/users', roles: ['owner'] },
   // customer.private.read: the owner and the manager read and change customers; only the owner erases (ADR 0092).
   { prefix: '/customers', roles: ['owner', 'manager'] },
   // receivables.read: the owner and the manager see what customers owe (ADR 0097).

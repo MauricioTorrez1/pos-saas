@@ -40,6 +40,11 @@ core:
     issuer-uri: ${CORE_OIDC_ISSUER_URI:}
     # Tolerance on exp and nbf between the clocks of Supabase and the core.
     clock-skew: 30s
+    # The administration API of Supabase Auth, which the owner uses to invite people (AUTH-05, ADR 0122). The secret
+    # key comes only from the environment (Secret Manager in production); without it invitations answer 503.
+    supabase-admin:
+      url: ${SUPABASE_URL:}
+      secret-key: ${SUPABASE_SECRET_KEY:}
 management:
   tracing:
     sampling:

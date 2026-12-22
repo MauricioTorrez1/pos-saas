@@ -22,7 +22,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /me` | (authenticated) | Sí | Sí | Sí |
 | `POST /sync/push` | (device) | — | — | — |
 | `GET /sync/pull` | (device) | — | — | — |
+| `GET /users` | `user.read` | Sí | — | — |
+| `POST /users/invitations` | `user.invite` | Sí | — | — |
 | `PUT /users/{id}/role` | `user.role.change` | Sí | — | — |
+| `POST /users/{id}/deactivate` | `user.deactivate` | Sí | — | — |
 | `PUT /users/{id}/pin` | `pin.set` | Sí | Sí | — |
 | `POST /users/{id}/pin/verify` | `pin.verify` | Sí | Sí | Sí |
 | `POST /registers/enrollment-codes` | `register.enrollment.issue` | Sí | Sí | — |
@@ -92,7 +95,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `invoice.cancel` | Cancelar una factura ante el SAT |
 | `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
+| `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
+| `user.invite` | Invitar a una persona al panel por correo, con su rol |
 | `user.role.change` | Cambiar el rol de una persona |
+| `user.deactivate` | Dar de baja a una persona: deja de entrar al panel y su cuenta se borra. La historia de sus ventas se conserva |
 | `pin.set` | Poner o cambiar el PIN de una persona (el encargado solo el de cajeros y el suyo) |
 | `pin.verify` | Comprobar un PIN (el cajero solo el suyo) |
 | `register.enrollment.issue` | Generar el código de un solo uso que registra una caja nueva |

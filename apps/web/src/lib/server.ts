@@ -9,6 +9,7 @@ import { createCustomersApi, type CustomersApi } from './customers/customers-api
 import { readSession } from './session-cookies';
 import { sessionEnd, type Session } from './session';
 import { clientIpFrom, type CallContext } from './supabase-auth';
+import { createUsersApi, type UsersApi } from './users/users-api';
 
 let cachedConfig: PanelConfig | undefined;
 
@@ -107,4 +108,14 @@ export async function getInvoicingApi(): Promise<InvoicingApi> {
 export async function getCustomersApi(): Promise<CustomersApi> {
   const session = await requireSession();
   return createCustomersApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the user endpoints for the current session (AUTH-05).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getUsersApi(): Promise<UsersApi> {
+  const session = await requireSession();
+  return createUsersApi(getConfig(), session.accessToken);
 }
