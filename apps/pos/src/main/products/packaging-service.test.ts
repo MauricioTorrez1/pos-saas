@@ -147,11 +147,66 @@ describe('packagings of a product (E1-71)', () => {
     expect(packagings.save(packageOf100({ name: 'Otra bolsa', barcode: null }))).toMatchObject({ status: 'invalid', message: expect.stringContaining('ya trae') });
   });
 
-  it('refuses a code that a product has, and a product cannot take the code of a package', () => {
-    expect(packagings.save(packageOf100({ barcode: '7500000000011' }))).toEqual({ status: 'duplicate_code', code: '7500000000011', ownerName: 'Pija 1x1' });
+  it('refuses the code of another product, and another product cannot take the code of a package', () => {
+    products.create(screws({ name: 'Taquete', barcodes: ['7500000000028'] }));
+    expect(packagings.save(packageOf100({ barcode: '7500000000028' }))).toEqual({ status: 'duplicate_code', code: '7500000000028', ownerName: 'Taquete' });
     savedPackagingId();
 
     expect(products.create(screws({ name: 'Otra pija', barcodes: ['PAQ-100'] }))).toMatchObject({ status: 'duplicate_code', code: 'PAQ-100', productName: 'Pija 1x1' });
+  });
+});
+
+describe('one barcode for several presentations of a product (E1-85)', () => {
+  it('lets a presentation repeat the code of its own product, and the scan offers both, the base unit first', () => {
+    const packagingId = savedPackagingId(packageOf100({ barcode: '7500000000011' }));
+
+    expect(catalog.findByCode('7500000000011')).toMatchObject({ id: screwsId, scannedChoices: { includesBase: true, packagingIds: [packagingId] } });
+    expect(catalog.findByCode('7500000000011')).not.toHaveProperty('scannedPackagingId');
+  });
+
+  it('lets two presentations share a code without the product, and the scan offers only those two', () => {
+    const smaller = savedPackagingId(packageOf100({ name: 'Bolsa de 50', unitsMilli: 50_000, barcode: 'BOLSA', packagePriceCents: null }));
+    const larger = savedPackagingId(packageOf100({ barcode: 'BOLSA' }));
+
+    expect(catalog.findByCode('BOLSA')).toMatchObject({ id: screwsId, scannedChoices: { includesBase: false, packagingIds: [smaller, larger] } });
+  });
+
+  it('still adds a package directly when its code is only its own', () => {
+    const packagingId = savedPackagingId();
+
+    expect(catalog.findByCode('PAQ-100')).toMatchObject({ scannedPackagingId: packagingId });
+    expect(catalog.findByCode('PAQ-100')).not.toHaveProperty('scannedChoices');
+  });
+
+  it('lets the product take the code its presentation already had', () => {
+    const packagingId = savedPackagingId();
+
+    const current = reader.detail(screwsId)!;
+    const request = {
+      productId: screwsId,
+      expectedRevision: current.revision,
+      name: current.name,
+      unit: current.unit,
+      taxRate: current.taxRate,
+      unitCostE6: current.unitCostE6,
+      isActive: true,
+      barcodes: [...current.barcodes, 'PAQ-100'],
+    };
+    expect(products.update(request)).toMatchObject({ status: 'updated' });
+    expect(catalog.findByCode('PAQ-100')).toMatchObject({ scannedChoices: { includesBase: true, packagingIds: [packagingId] } });
+  });
+
+  it('refuses in the database a packaging code of another product, even if the code skipped the service', () => {
+    const otherId = (products.create(screws({ name: 'Taquete', barcodes: ['7500000000028'] })) as { product: { id: string } }).product.id;
+    const insert = store.prepare(
+      "INSERT INTO product_packaging (id, tenant_id, product_id, name, units_milli, barcode, created_at) VALUES (?, ?, ?, 'Caja', 100000, ?, '2026-12-21T00:00:00.000Z')",
+    );
+
+    expect(() => insert.run('p-1', TENANT, screwsId, '7500000000028')).toThrow(/belongs to one product/);
+    insert.run('p-2', TENANT, otherId, 'CAJA-T');
+    insert.run('p-3', TENANT, screwsId, 'CAJA-P');
+    expect(() => store.prepare("UPDATE product_packaging SET barcode = 'CAJA-T' WHERE id = 'p-3'").run()).toThrow(/belongs to one product/);
+    insert.run('p-4', TENANT, otherId, '7500000000028');
   });
 
   it('asks a cashier for the PIN of the owner, and audits the refusal', () => {

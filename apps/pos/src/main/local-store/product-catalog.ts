@@ -79,7 +79,8 @@ export class ProductCatalog {
     this.#packagingsOf = store.prepare(`
       SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND product_id = ? ORDER BY units_milli, name
     `);
-    this.#packagingByCode = store.prepare(`SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND barcode = ?`);
+    // Since E1-85 several packagings of one product may share a code, smallest first like the picker shows them.
+    this.#packagingByCode = store.prepare(`SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND barcode = ? ORDER BY units_milli, name`);
     this.#updatePrice = store.prepare('UPDATE product SET unit_price_e4 = ? WHERE tenant_id = ? AND id = ? AND unit_price_e4 = ?');
   }
 
@@ -127,8 +128,18 @@ export class ProductCatalog {
    * @returns the packaging, or null if none has it
    */
   packagingByCode(code: string): ProductPackaging | null {
-    const row = this.#packagingByCode.get(this.#tenantId, code.trim()) as unknown as PackagingRow | undefined;
-    return row === undefined ? null : toPackaging(row);
+    return this.packagingsByCode(code)[0] ?? null;
+  }
+
+  /**
+   * Finds every packaging that has exactly this barcode (E1-85). They all belong to one product: a code never crosses
+   * products, but a product may give the same code to several of its presentations.
+   *
+   * @param code the barcode. Spaces around it are ignored.
+   * @returns the packagings, smallest first, or an empty list
+   */
+  packagingsByCode(code: string): ProductPackaging[] {
+    return (this.#packagingByCode.all(this.#tenantId, code.trim()) as unknown as PackagingRow[]).map(toPackaging);
   }
 
   /** A product with its packagings, which only carries the field when it has some. */
@@ -148,13 +159,23 @@ export class ProductCatalog {
   findByCode(code: string, options: LookupOptions = {}): CatalogProduct | null {
     const statement = options.includeInactive === true ? this.#findByCodeAny : this.#findByCode;
     const row = statement.get(this.#tenantId, code.trim()) as unknown as ProductRow | undefined;
+    const packagings = this.packagingsByCode(code);
     if (row !== undefined) {
-      return this.#withPackagings(toCatalogProduct(row));
+      const product = this.#withPackagings(toCatalogProduct(row));
+      const sharing = packagings.filter((packaging) => packaging.productId === product.id);
+      // A packaging with the product's own code makes the scan ask which one, the base unit first (E1-85).
+      return sharing.length === 0 ? product : { ...product, scannedChoices: { includesBase: true, packagingIds: sharing.map(({ id }) => id) } };
     }
-    // The code of a package adds the package itself, without asking which one (E1-71).
-    const packaging = this.packagingByCode(code);
-    const product = packaging === null ? null : this.findById(packaging.productId, options);
-    return product === null || packaging === null ? null : { ...product, scannedPackagingId: packaging.id };
+    const first = packagings[0];
+    const product = first === undefined ? null : this.findById(first.productId, options);
+    if (product === null || first === undefined) {
+      return null;
+    }
+    const ofProduct = packagings.filter((packaging) => packaging.productId === product.id);
+    // The code of a single package adds the package itself, without asking which one (E1-71).
+    return ofProduct.length === 1
+      ? { ...product, scannedPackagingId: first.id }
+      : { ...product, scannedChoices: { includesBase: false, packagingIds: ofProduct.map(({ id }) => id) } };
   }
 
   /**

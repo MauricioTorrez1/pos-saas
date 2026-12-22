@@ -1954,4 +1954,30 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX receiving_draft_by_tenant ON receiving_draft (tenant_id, updated_at);
     `,
   },
+  {
+    version: 43,
+    name: 'share_barcodes_between_packagings_of_one_product',
+    // E1-85 (ADR 0128). A presentation may repeat its own product's barcode, or another presentation's of the same product:
+    // nails by piece with 0002 and their kilo also 0002. Scanning it asks which one, the base unit first. A code still never
+    // crosses products, which the old unique index said too broadly; the triggers say it exactly. No row changes, so a
+    // register with packagings upgrades as it is.
+    sql: `
+      DROP INDEX product_packaging_barcode;
+      CREATE INDEX product_packaging_by_barcode ON product_packaging (tenant_id, barcode) WHERE barcode IS NOT NULL;
+
+      CREATE TRIGGER product_packaging_barcode_stays_in_its_product BEFORE INSERT ON product_packaging
+      WHEN NEW.barcode IS NOT NULL AND (
+        EXISTS (SELECT 1 FROM product_barcode WHERE tenant_id = NEW.tenant_id AND code = NEW.barcode AND product_id <> NEW.product_id)
+        OR EXISTS (SELECT 1 FROM product_packaging WHERE tenant_id = NEW.tenant_id AND barcode = NEW.barcode AND product_id <> NEW.product_id)
+      )
+      BEGIN SELECT RAISE(ABORT, 'a barcode belongs to one product'); END;
+
+      CREATE TRIGGER product_packaging_new_barcode_stays_in_its_product BEFORE UPDATE OF barcode, product_id ON product_packaging
+      WHEN NEW.barcode IS NOT NULL AND (
+        EXISTS (SELECT 1 FROM product_barcode WHERE tenant_id = NEW.tenant_id AND code = NEW.barcode AND product_id <> NEW.product_id)
+        OR EXISTS (SELECT 1 FROM product_packaging WHERE tenant_id = NEW.tenant_id AND barcode = NEW.barcode AND product_id <> NEW.product_id AND id <> NEW.id)
+      )
+      BEGIN SELECT RAISE(ABORT, 'a barcode belongs to one product'); END;
+    `,
+  },
 ];

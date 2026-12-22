@@ -769,6 +769,73 @@ describe('selling by the kilo or by the piece (E1-75)', () => {
   });
 });
 
+describe('one barcode for several presentations of a product (E1-85)', () => {
+  const PIECE_ID = '019a5f2e-7c40-7b1a-9d2e-0000000000c1';
+  const BAG_ID = '019a5f2e-7c40-7b1a-9d2e-0000000000c2';
+  const NAILS: CatalogProduct = {
+    id: '019a5f2e-7c40-7b1a-9d2e-000000000085',
+    name: 'Clavo 2"',
+    unit: 'kilogram',
+    unitPriceE4: 600_000,
+    taxRate: { factor: 'rate', rateBp: 1600 },
+    packagings: [
+      { id: PIECE_ID, productId: '019a5f2e-7c40-7b1a-9d2e-000000000085', name: 'Pieza', unitsMilli: 12, barcode: '0002', packagePriceCents: 100 },
+      { id: BAG_ID, productId: '019a5f2e-7c40-7b1a-9d2e-000000000085', name: 'Bolsa de 1 kg', unitsMilli: 1_000, barcode: 'BOLSA', packagePriceCents: 5_500 },
+    ],
+  };
+
+  function nailsApi(): PosApi {
+    return fakePosApi({
+      findProductByCode: (code) =>
+        Promise.resolve(code === '0002' ? { ...NAILS, scannedChoices: { includesBase: true, packagingIds: [PIECE_ID] } } : null),
+    });
+  }
+
+  function options(): (string | null)[] {
+    return screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent);
+  }
+
+  it('asks «¿Kilo o pieza?» with only the presentations that share the code, the kilo first', async () => {
+    await renderApp(nailsApi());
+    scan('0002');
+
+    expect(await screen.findByRole('dialog', { name: '¿Kilo o pieza?', hidden: true })).toBeDefined();
+    expect(options()).toEqual(['1 Kilo · $60.00 por kg', '2 Pieza (0.012 kg) · $1.00']);
+  });
+
+  it('takes the kilo with Enter', async () => {
+    await renderApp(nailsApi());
+    scan('0002');
+    await screen.findByRole('dialog', { name: '¿Kilo o pieza?', hidden: true });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' });
+
+    await confirmQuantity('0.5');
+    await waitFor(() => expect(totalShown()).toBe('$30.00'));
+  });
+
+  it('takes the piece with the arrow and Enter', async () => {
+    await renderApp(nailsApi());
+    scan('0002');
+    await screen.findByRole('dialog', { name: '¿Kilo o pieza?', hidden: true });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'ArrowDown' });
+    // A person is slower than a scanner: two keys within 50 ms would be taken for a burst and ignored.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' });
+
+    expect(await screen.findByRole('dialog', { name: '¿Cuántas de Clavo 2"? (Pieza)', hidden: true })).toBeDefined();
+  });
+
+  it('offers only the packagings when the product itself does not have the code', async () => {
+    await renderApp(
+      fakePosApi({ findProductByCode: () => Promise.resolve({ ...NAILS, scannedChoices: { includesBase: false, packagingIds: [PIECE_ID, BAG_ID] } }) }),
+    );
+    scan('BOLSA');
+
+    expect(await screen.findByRole('dialog', { name: '¿Pieza o bolsa de 1 kg?', hidden: true })).toBeDefined();
+    expect(options()).toHaveLength(2);
+  });
+});
+
 describe('pending sales', () => {
   const OLDER: PendingSale = {
     id: 'older-sale',
