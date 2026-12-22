@@ -5,6 +5,8 @@ profile: pos_analytics
 vars:
   # Mexico City has kept UTC-6 all year since 2022: the same offset the register and the Python sources use.
   utc_offset_hours: -6
+  # seeds: the synthetic core_* seeds; extracted: the core_raw tables that `pos-analytics extract` loads (ADR 0123).
+  core_data: seeds
 
 models:
   pos_analytics:
@@ -18,7 +20,7 @@ models:
 seeds:
   pos_analytics:
     core_product:
-      +column_types: {tenant_id: varchar, product_id: varchar, name: varchar, unit: varchar, status: varchar, created_at: timestamp}
+      +column_types: {tenant_id: varchar, product_id: varchar, name: varchar, unit: varchar, status: varchar, created_at: timestamp, unit_cost_e6: bigint}
     core_sale:
       +column_types: {tenant_id: varchar, sale_id: varchar, completed_at: timestamp, business_date: date, subtotal_cents: bigint, tax_cents: bigint, total_cents: bigint}
     core_sale_line:

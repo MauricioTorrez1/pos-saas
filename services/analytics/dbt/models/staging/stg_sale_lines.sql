@@ -1,7 +1,7 @@
 -- One row per sale line, net of its partial returns. The returned share of the subtotal is rounded half up in integers.
 with returned as (
     select tenant_id, sale_line_id, cast(sum(quantity_milli) as bigint) as returned_milli
-    from {{ ref('core_sale_return_line') }}
+    from {{ core_table('sale_return_line') }}
     group by tenant_id, sale_line_id
 )
 
@@ -21,5 +21,5 @@ select
         - (2 * cast(l.subtotal_cents as hugeint) * coalesce(r.returned_milli, 0) + l.quantity_milli) // (2 * l.quantity_milli)
         as bigint
     ) as net_revenue_cents
-from {{ ref('core_sale_line') }} as l
+from {{ core_table('sale_line') }} as l
 left join returned as r on r.tenant_id = l.tenant_id and r.sale_line_id = l.sale_line_id

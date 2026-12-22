@@ -7,5 +7,7 @@ select
     unit,
     status,
     status = 'active' as is_active,
+    -- The cost the owner typed, in millionths of a peso (ADR 0121); null when none, never zero.
+    unit_cost_e6,
     {{ local_day('created_at') }} as created_day
-from {{ ref('core_product') }}
+from {{ core_table('product') }}

@@ -140,7 +140,14 @@ The `core_*` seeds have the shape of the core's tables and hold the same synthet
 | `dim_product` | tenant and product, with its first and last day of sales |
 | `tenant_daily_summary` | tenant and day, with sales, cancelled sales, products sold and net revenue |
 
-dbt tests cover not null, unique keys, relationships and accepted values, plus unit tests for moves, late captures, midnight, cancellations and rounding. Loading the real core tables into the warehouse is the next step: an extractor will fill the `core_*` tables the seeds fill today, and the models stay as they are.
+dbt tests cover not null, unique keys, relationships and accepted values, plus unit tests for moves, late captures, midnight, cancellations and rounding. The models read the seeds by default. `pos-analytics extract` loads the real core tables instead ([ADR 0123](../../docs/adr/0123-extractor-del-nucleo-a-la-bodega-de-dbt.md)): each business is read in one READ ONLY snapshot with the role `pos_analytics` and row-level security, and its rows replace the ones it had in the `core_raw` schema of the warehouse in one DuckDB transaction, so running it twice changes nothing. The password comes only from `ANALYTICS_DB_PASSWORD`.
+
+```powershell
+$env:ANALYTICS_DB_PASSWORD = "..."   # the password the owner set for pos_analytics
+uv run pos-analytics extract --tenant <tenant-id> --source postgres://pos_analytics@<host>:5432/postgres --warehouse warehouse.duckdb
+```
+
+Then build the models on it with `--vars '{core_data: extracted}' --exclude resource_type:seed resource_type:unit_test` (the unit tests already run on the seeds). `tests/test_extract.py` does the whole path with Testcontainers: core migrations, extraction, `dbt build`, and the mart equal to reading the core directly; it needs `uv sync --group dbt`.
 
 dbt runs in Docker, so you do not need to install it. The project is mounted into the container, so an edited model takes effect on the next run. Run these commands from the repository root.
 
