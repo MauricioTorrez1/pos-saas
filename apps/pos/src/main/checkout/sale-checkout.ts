@@ -85,6 +85,8 @@ export class SaleCheckout {
       return collected;
     }
     const completed = sales.markCompleted(sale.saleId, collected.payments);
+    // What the store wrote, which adds the local folio of each card (E1-83).
+    const payments = completed.payments ?? collected.payments;
 
     // From here on the sale is completed. Throwing would tell the screen it failed, and the cashier could
     // charge the customer again, so device failures become problems to show instead.
@@ -94,10 +96,10 @@ export class SaleCheckout {
     }
     if (options.printTicket) {
       await this.#tryDevice('printer', problems, () =>
-        this.#dependencies.hardware.printer.print(this.#dependencies.renderTicket(sale, { ...completed, payments: collected.payments, changeCents: collected.changeCents })),
+        this.#dependencies.hardware.printer.print(this.#dependencies.renderTicket(sale, { ...completed, payments, changeCents: collected.changeCents })),
       );
     }
-    return { status: 'completed', payments: collected.payments, folio: completed.folio, changeCents: collected.changeCents, problems };
+    return { status: 'completed', payments, folio: completed.folio, changeCents: collected.changeCents, problems };
   }
 
   async #collect(sale: SaleToCheckout): Promise<Collected> {

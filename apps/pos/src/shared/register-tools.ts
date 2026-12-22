@@ -454,7 +454,19 @@ export type TestPrintResult = { readonly status: 'printed' } | { readonly status
 
 export type SavePrinterResult = { readonly status: 'saved'; readonly share: string } | { readonly status: 'invalid' };
 
+/** The prefix of the local folios of the cards and the folio the next card gets (E1-83, ADR 0126). */
+export interface CardFolioSettings {
+  /** Four letters or digits, such as `TLAP`. */
+  readonly prefix: string;
+  /** The folio of the next card payment, such as `TLAPC10000001`. */
+  readonly next: string;
+}
+
+export type SaveCardFolioPrefixResult = { readonly status: 'saved'; readonly settings: CardFolioSettings } | { readonly status: 'invalid' };
+
 export const TOOLS_CHANNELS = {
+  getCardFolio: 'tools:get-card-folio',
+  saveCardFolioPrefix: 'tools:save-card-folio-prefix',
   getKeymap: 'tools:get-keymap',
   saveKeymap: 'tools:save-keymap',
   getTicketDesign: 'tools:get-ticket-design',
@@ -499,6 +511,17 @@ export interface ToolsApi {
 
   /** Prints a sample ticket with the saved design. */
   testPrint(): Promise<TestPrintResult>;
+
+  /** @returns the prefix of the local folios of the cards and the next folio (E1-83) */
+  getCardFolio(): Promise<CardFolioSettings>;
+
+  /**
+   * Saves the prefix of the local folios. Only the owner can. The counter goes on, so no folio repeats.
+   *
+   * @param prefix four letters or digits; accents and spaces are dropped and letters go to upper case
+   * @returns the saved prefix with the next folio, or `invalid`
+   */
+  saveCardFolioPrefix(prefix: string): Promise<SaveCardFolioPrefixResult>;
 
   /**
    * Lists completed sales, the newest first: by folio, by the name of a product sold, or by its code.

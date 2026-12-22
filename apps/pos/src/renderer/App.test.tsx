@@ -1440,6 +1440,21 @@ describe('checkout', () => {
     expect([amount('Efectivo recibido'), amount('Tarjeta')]).toEqual(['', '100']);
   });
 
+  it('shows the local folio of the card before charging and after the sale (E1-83)', async () => {
+    const checkoutSale = vi.fn<PosApi['checkoutSale']>(() => Promise.resolve({ ...COMPLETED, cardFolios: ['TLAPC10000001'] }));
+    await renderApp(posApiThatSaves({ checkoutSale, peekCardFolio: () => Promise.resolve('TLAPC10000001') }));
+    const dialog = await openCheckout();
+    expect(within(dialog).queryByLabelText('Folio local de la tarjeta')).toBeNull();
+
+    pressKey('T');
+
+    expect((await within(dialog).findByLabelText('Folio local de la tarjeta')).textContent).toContain('TLAPC10000001');
+    typeInto('Folio de la terminal', 'A48291');
+    pressKey('F2');
+    await waitFor(() => expect(within(dialog).getByLabelText('Folio local de la tarjeta').textContent).toBe('Folio de tarjeta TLAPC10000001'));
+    expect(checkoutSale).toHaveBeenCalledOnce();
+  });
+
   it('starts the cash received with a digit typed while the focus is on the methods', async () => {
     await renderApp(posApiThatSaves());
     await openCheckout();

@@ -87,9 +87,11 @@ class SalesOperationRecorder implements OperationRecorder {
                     Payload.number(line, "subtotalCents"), Payload.number(line, "taxCents"), Payload.number(line, "lineTotalCents"));
         }
         for (JsonNode payment : sale.get("payments")) {
-            jdbc.update("INSERT INTO sale_payment (id, sale_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?)",
+            // localFolio is optional in the schema: a register before 0.2.39 does not send it (E1-83, ADR 0126).
+            jdbc.update("INSERT INTO sale_payment (id, sale_id, method, amount_cents, reference, local_folio) VALUES (?, ?, ?, ?, ?, ?)",
                     Payload.uuid(payment, "id"), saleId, Payload.text(payment, "method"),
-                    Payload.number(payment, "amountCents"), Payload.nullableText(payment, "reference"));
+                    Payload.number(payment, "amountCents"), Payload.nullableText(payment, "reference"),
+                    Payload.nullableText(payment, "localFolio"));
             if (ACCOUNT.equals(Payload.text(payment, "method"))) {
                 // The part left on credit becomes a charge in the same transaction (ADR 0097).
                 chargeToAccount(saleId, Payload.nullableUuid(sale, "customerId"), Payload.uuid(payment, "id"),

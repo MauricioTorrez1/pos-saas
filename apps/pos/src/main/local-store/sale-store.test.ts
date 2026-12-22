@@ -10,6 +10,7 @@ import { SaleCheckout } from '../checkout/sale-checkout';
 import { SaleAlreadyCompletedError, type CheckoutPayment, type CompletedSale, type SaleLineToSave, type SaleToSave } from '../checkout/sale-recorder';
 import { InvalidSaleTransitionError } from '../checkout/sale-state-machine';
 import { uuidV7 } from '../uuid-v7';
+import { CardFolioBook } from './card-folio-book';
 import { LocalStore } from './local-store';
 import { SaleNotFoundError, SaleStore } from './sale-store';
 
@@ -317,6 +318,74 @@ describe('completing a sale with several payments (RF-015)', () => {
       amount_cents: sale.totalCents,
       reference: 'A48291',
     });
+  });
+
+  it('gives each card payment the next local folio of the register, and nothing to other payments (E1-83)', () => {
+    sales.useCardFolios(new CardFolioBook(store, TENANT, { businessName: () => 'Tlapalería Torres', registerCode: () => 'C1' }));
+    const first = aSale();
+    const second = aSale();
+    sales.savePendingPayment(first);
+    sales.savePendingPayment(second);
+
+    const completed = sales.markCompleted(first.saleId, [
+      { method: 'cash', amountCents: 5000, reference: null },
+      { method: 'card_manual', amountCents: first.totalCents - 5000, reference: 'A48291' },
+    ]);
+    sales.markCompleted(second.saleId, [{ method: 'card_manual', amountCents: second.totalCents, reference: 'B1' }]);
+
+    expect(completed.payments?.map(({ method, localFolio }) => [method, localFolio ?? null])).toEqual([
+      ['cash', null],
+      ['card_manual', 'TLAPC10000001'],
+    ]);
+    expect(rows('SELECT method, reference, local_folio FROM payment ORDER BY local_folio IS NULL, local_folio')).toEqual([
+      { method: 'card_manual', reference: 'A48291', local_folio: 'TLAPC10000001' },
+      { method: 'card_manual', reference: 'B1', local_folio: 'TLAPC10000002' },
+      { method: 'cash', reference: null, local_folio: null },
+    ]);
+    expect(sales.findCompletedSale(first.saleId)?.payments).toEqual([
+      { method: 'cash', amountCents: 5000, reference: null },
+      { method: 'card_manual', amountCents: first.totalCents - 5000, reference: 'A48291', localFolio: 'TLAPC10000001' },
+    ]);
+  });
+
+  it('sends the local folio to the core only with the card payment (E1-83)', () => {
+    sales.useCardFolios(new CardFolioBook(store, TENANT, { businessName: () => 'Tlapalería', registerCode: () => 'C1' }));
+    const sale = aSale();
+    sales.savePendingPayment(sale);
+
+    sales.markCompleted(sale.saleId, [
+      { method: 'cash', amountCents: 5000, reference: null },
+      { method: 'card_manual', amountCents: sale.totalCents - 5000, reference: 'A48291' },
+    ]);
+
+    const queued = row("SELECT payload FROM sync_outbox WHERE type = 'sale.completed'") as { payload: string };
+    const { payments } = JSON.parse(queued.payload) as { payments: Record<string, unknown>[] };
+    expect(payments.map((payment) => payment.localFolio)).toEqual([undefined, 'TLAPC10000001']);
+  });
+
+  it('makes the prefix once from the business, and a new prefix keeps the counter going (E1-83)', () => {
+    let businessName = 'Tlapalería';
+    const book = new CardFolioBook(store, TENANT, { businessName: () => businessName, registerCode: () => null });
+    sales.useCardFolios(book);
+    const first = aSale();
+    sales.savePendingPayment(first);
+    sales.markCompleted(first.saleId, [{ method: 'card_manual', amountCents: first.totalCents, reference: 'A1' }]);
+
+    businessName = 'Ferretería Torres';
+    expect(book.prefix()).toBe('TLAP');
+    expect(book.peek()).toBe('TLAPT10000002');
+
+    book.setPrefix('TORR');
+    expect(book.peek()).toBe('TORRT10000002');
+  });
+
+  it('starts with the prefix CAJA and the provisional register T1 when nothing is known yet (E1-83)', () => {
+    const sale = aSale();
+    sales.savePendingPayment(sale);
+
+    sales.markCompleted(sale.saleId, [{ method: 'card_manual', amountCents: sale.totalCents, reference: 'A1' }]);
+
+    expect(row('SELECT local_folio FROM payment')).toEqual({ local_folio: 'CAJAT10000001' });
   });
 
   it('refuses a card payment without its folio, in the database too', () => {

@@ -37,13 +37,14 @@ import { windowCutTicketApi } from '../cash/CutTicketActions';
 import { CheckField, Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
 
-type Tab = 'keys' | 'ticket' | 'cutTicket' | 'printer';
+type Tab = 'keys' | 'ticket' | 'cutTicket' | 'printer' | 'cardFolio';
 
 const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
   { id: 'keys', label: 'Atajos de teclado' },
   { id: 'ticket', label: 'Diseño del ticket' },
   { id: 'cutTicket', label: 'Ticket del corte' },
   { id: 'printer', label: 'Impresora' },
+  { id: 'cardFolio', label: 'Folio de tarjeta' },
 ];
 
 const PAPER_LABELS: Readonly<Record<TicketColumns, string>> = {
@@ -122,6 +123,7 @@ export function SettingsDialog({ toolsApi, keymap, onKeymapSaved, onClose, cutTi
         {tab === 'ticket' && <TicketTab toolsApi={toolsApi} />}
         {tab === 'cutTicket' && ticketApi !== undefined && <CutTicketSettingsTab cutTicketApi={ticketApi} />}
         {tab === 'printer' && <PrinterTab toolsApi={toolsApi} />}
+        {tab === 'cardFolio' && <CardFolioTab toolsApi={toolsApi} />}
       </div>
       <div className="payment-actions">
         <button type="button" className="button" tabIndex={-1} onClick={onClose}>
@@ -503,6 +505,78 @@ function PrinterTab({ toolsApi }: { readonly toolsApi: ToolsApi }): ReactElement
         </button>
         <button type="button" className="button button-primary" disabled={isBusy} onClick={save}>
           Guardar impresora
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Where the owner sees and changes the prefix of the local folios of the cards (E1-83, ADR 0126): four letters or digits
+ * made from the name of the business, then the register and a counter that never starts again.
+ *
+ * @param props.toolsApi bridge for the settings
+ * @returns the tab
+ */
+function CardFolioTab({ toolsApi }: { readonly toolsApi: ToolsApi }): ReactElement {
+  const [prefix, setPrefix] = useState('');
+  const [next, setNext] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const { isBusy, message, setMessage, run } = useAction();
+
+  useEffect(() => {
+    toolsApi.getCardFolio().then(
+      (settings) => {
+        setPrefix(settings.prefix);
+        setNext(settings.next);
+      },
+      () => setMessage('No se pudo leer el folio de tarjeta.'),
+    );
+  }, [toolsApi, setMessage]);
+
+  const save = (): void =>
+    run(async () => {
+      const result = await toolsApi.saveCardFolioPrefix(prefix);
+      if (result.status === 'invalid') {
+        setMessage('El prefijo lleva 4 letras o números, por ejemplo TLAP.');
+        return;
+      }
+      setPrefix(result.settings.prefix);
+      setNext(result.settings.next);
+      setInfo(`Prefijo guardado. El siguiente pago con tarjeta será ${result.settings.next}.`);
+    });
+
+  return (
+    <section aria-label="Folio de tarjeta">
+      <p className="settings-help">
+        Cada pago con tarjeta recibe un folio de la caja: el prefijo del negocio, la caja y un número que nunca se repite. Sale en el ticket para teclearlo en la
+        terminal o compararlo con el voucher.
+      </p>
+      <Field
+        label="Prefijo del negocio"
+        value={prefix}
+        onChange={(value) => {
+          setPrefix(value);
+          setInfo(null);
+        }}
+        maxLength={8}
+        onEnter={save}
+        hint="4 letras o números. Sin acentos ni espacios: «Tlapalería» es TLAP."
+      />
+      {next !== null && (
+        <p className="settings-help" aria-label="Siguiente folio de tarjeta">
+          Siguiente folio: <strong>{next}</strong>
+        </p>
+      )}
+      <Message text={message} />
+      {info !== null && (
+        <p className="notice notice-info" role="status">
+          {info}
+        </p>
+      )}
+      <div className="settings-actions">
+        <button type="button" className="button button-primary" disabled={isBusy} onClick={save}>
+          Guardar prefijo
         </button>
       </div>
     </section>

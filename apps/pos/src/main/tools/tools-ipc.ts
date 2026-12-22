@@ -1,6 +1,7 @@
 import { quantityOf, taxRateOf } from '@pos-saas/money';
 
 import type { UserSummary } from '../../shared/auth';
+import { parseCardFolioPrefix } from '../../shared/card-folio';
 import { MOVE_REASON_MAX_LENGTH, type MoveOptionsResult, type MoveSaleDayRequest, type MoveSaleDayResult } from '../../shared/sale-day-move';
 import {
   isKeymap,
@@ -8,8 +9,10 @@ import {
   normalizePrinterShare,
   ticketLineWidth,
   TOOLS_CHANNELS,
+  type CardFolioSettings,
   type Keymap,
   type SaleSummary,
+  type SaveCardFolioPrefixResult,
   type SavePrinterResult,
   type TestPrintResult,
   type TicketDesign,
@@ -17,6 +20,7 @@ import {
 import type { AuditLog } from '../audit/audit-log';
 import { composeTicket, renderTicket, type TicketData } from '../checkout/ticket/ticket';
 import { DeviceError } from '../hardware/device-error';
+import type { CardFolioBook } from '../local-store/card-folio-book';
 import type { SaleDayMoves } from './sale-day-move';
 import type { SalesHistory } from './sales-history';
 import type { SwitchablePrinter } from './switchable-printer';
@@ -39,6 +43,8 @@ export interface ToolsServices {
   readonly printer: SwitchablePrinter;
   readonly audit: Pick<AuditLog, 'record'>;
   readonly businessName: () => string;
+  /** The local folios of the cards (E1-83). */
+  readonly cardFolios: Pick<CardFolioBook, 'prefix' | 'setPrefix' | 'peek'>;
 }
 
 export type AnswerSignedInWithUser = <Result>(channel: string, respond: (argument: unknown, user: UserSummary) => Result) => void;
@@ -79,7 +85,7 @@ export function sampleTicket(businessName: string): TicketData {
 export function registerToolsHandlers(
   answerSignedIn: AnswerSignedInWithUser,
   refuse: (message: string) => Error,
-  { store, history, moves, printer, audit, businessName }: ToolsServices,
+  { store, history, moves, printer, audit, businessName, cardFolios }: ToolsServices,
 ): void {
   const requireOwner = (user: UserSummary): void => {
     if (user.role !== 'owner') {
@@ -135,6 +141,22 @@ export function registerToolsHandlers(
     } catch (error) {
       return { status: 'failed', message: error instanceof DeviceError ? error.message : String(error) };
     }
+  });
+
+  const cardFolioSettings = (): CardFolioSettings => ({ prefix: cardFolios.prefix(), next: cardFolios.peek() });
+  answerSignedIn(TOOLS_CHANNELS.getCardFolio, (): CardFolioSettings => cardFolioSettings());
+  answerSignedIn(TOOLS_CHANNELS.saveCardFolioPrefix, (value, user): SaveCardFolioPrefixResult => {
+    requireOwner(user);
+    const prefix = typeof value === 'string' && value.length <= 40 ? parseCardFolioPrefix(value) : null;
+    if (prefix === null) {
+      return { status: 'invalid' };
+    }
+    const previous = cardFolios.prefix();
+    if (prefix !== previous) {
+      cardFolios.setPrefix(prefix);
+      audit.record({ userId: user.id, action: 'settings.card_folio_prefix', entity: 'register', entityId: 'card_folio_prefix', detail: `${previous} -> ${prefix}` });
+    }
+    return { status: 'saved', settings: cardFolioSettings() };
   });
 
   answerSignedIn(TOOLS_CHANNELS.listRecentSales, (text): SaleSummary[] => {

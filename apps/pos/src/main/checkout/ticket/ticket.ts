@@ -151,6 +151,10 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
   );
   for (const payment of ticket.payments) {
     parts.push(left(twoColumns(paymentLabel(payment), money(payment.amountCents), width)));
+    // The folio of the register, which the cashier typed in the terminal or matches with its voucher (E1-83).
+    if (payment.localFolio !== undefined && payment.localFolio !== null) {
+      parts.push(left(fit(`  Folio local ${payment.localFolio}`, width)));
+    }
   }
   if (ticket.changeCents !== null && ticket.changeCents > 0) {
     parts.push(left(twoColumns('Cambio', money(ticket.changeCents), width)));

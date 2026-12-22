@@ -128,6 +128,15 @@ export class CloudLink {
     return this.#loops !== null;
   }
 
+  /**
+   * Reads the code the core gave this register, which the local folios of the cards carry (E1-83, ADR 0126).
+   *
+   * @returns the code, such as `C1`, or null while the register was not connected from Administración
+   */
+  registerCode(): string | null {
+    return this.#source === 'enrolled' ? (this.#credentials.read()?.registerCode ?? null) : null;
+  }
+
   /** @returns how the connection stands, for the screen. The credential is never part of it. */
   status(): CloudLinkStatus {
     const saved = this.#source === 'enrolled' ? this.#credentials.read() : null;
