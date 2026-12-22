@@ -59,6 +59,20 @@ Each run writes `artifacts/tenants/<tenant-id>/<model-version>/` with `metadata.
 | `ANALYTICS_FORECAST_DIR` | Artifact root, read by the endpoint and the default of `--artifacts`. Without it the endpoint answers 503 |
 | `GIT_SHA` | Commit recorded in the metadata; `git rev-parse HEAD` is used when it is missing |
 
+### Weekly retraining (F5-18)
+`pos-forecast retrain` trains every listed business in one run and prints one JSON line per business, which Cloud Logging reads as a structured entry: status (`trained`, `no_sales` or `failed`), `insufficient_history`, and the WAPE and champion or challenger of each segment. A failing business does not stop the others; the exit code is 1 when any failed.
+
+```bash
+ANALYTICS_DB_PASSWORD=... uv run pos-forecast retrain --tenants <id>,<id> --source "postgres://pos_analytics@localhost:5432/pos" --artifacts ./artifacts
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `RETRAIN_TENANTS` | Default of `--tenants`: ids separated by commas or spaces |
+| `ANALYTICS_SOURCE` | Default of `--source`, without the password |
+
+In production a Cloud Run Job runs it every Sunday with the same image and writes to a Cloud Storage bucket mounted at `ANALYTICS_FORECAST_DIR`, inside the free tier ([ADR 0124](../../docs/adr/0124-reentrenamiento-semanal-en-cloud-run-job.md), step 19 of `docs/despliegue-en-la-nube.md`).
+
 The tests use invented sales of several tenants. [ADR 0114](../../docs/adr/0114-pronostico-de-demanda-por-negocio.md) explains the isolation, the gate, the metrics and the cross-tenant model left for later, with consent.
 
 ## ABC, turnover and slow movers (F5-11, F5-03)

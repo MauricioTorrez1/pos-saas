@@ -67,3 +67,18 @@ output "backup_bucket" {
   description = "R2 bucket of the backups (repository variable R2_BUCKET)."
   value       = cloudflare_r2_bucket.backups.name
 }
+
+output "analytics_artifact_registry_repository" {
+  description = "Docker repository of the analytics images the retraining job runs."
+  value       = "${var.gcp_region}-docker.pkg.dev/${var.gcp_project_id}/${google_artifact_registry_repository.analytics.repository_id}"
+}
+
+output "forecast_artifacts_bucket" {
+  description = "Bucket where each weekly retraining writes the models and metadata.json of every tenant."
+  value       = google_storage_bucket.forecast_artifacts.name
+}
+
+output "forecast_retrain_job" {
+  description = "Cloud Run Job of the weekly retraining; empty until retrain_enabled is true."
+  value       = var.retrain_enabled ? google_cloud_run_v2_job.forecast_retrain[0].name : ""
+}
