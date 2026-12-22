@@ -186,6 +186,63 @@ test('records a card typed on the standalone terminal with its folio, and refuse
   });
 });
 
+test('gives the card its local folio, shows it before and after collecting, and the owner changes the prefix (E1-83)', async ({ userDataDir, launch }) => {
+  const { register, page } = await startCheckout(launch);
+  const { databasePath } = testSalePaths(userDataDir);
+
+  // A register without a business name and not connected yet: CAJA, the provisional register T1 and the first number.
+  await page.keyboard.press('t');
+  await expect(page.getByLabel('Folio local de la tarjeta')).toContainText('CAJAT10000001');
+  await page.getByRole('textbox', { name: 'Folio de la terminal' }).fill('A48291');
+  await page.keyboard.press('F2');
+  await expect(page.getByLabel('Folio local de la tarjeta')).toHaveText('Folio de tarjeta CAJAT10000001');
+  await closeDone(page);
+
+  const readFolios = (): Promise<unknown> =>
+    register.evaluate((_electron, path) => {
+      const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+      const database = new DatabaseSync(path, { readOnly: true });
+      try {
+        return database.prepare('SELECT method, local_folio FROM payment ORDER BY rowid').all();
+      } finally {
+        database.close();
+      }
+    }, databasePath);
+  expect(await readFolios()).toEqual([{ method: 'card_manual', local_folio: 'CAJAT10000001' }]);
+
+  // The owner sets the prefix of the business; the number goes on.
+  await page.keyboard.press('Shift+F9');
+  await page.getByRole('tab', { name: 'Folio de tarjeta' }).click();
+  await expect(page.getByLabel('Siguiente folio de tarjeta')).toHaveText('Siguiente folio: CAJAT10000002');
+  await page.getByRole('textbox', { name: 'Prefijo del negocio' }).fill('1234');
+  await page.getByRole('button', { name: 'Guardar prefijo' }).click();
+  await expect(page.getByText('con al menos una letra, por ejemplo TLAP')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Prefijo del negocio' }).fill('tlap');
+  await page.getByRole('button', { name: 'Guardar prefijo' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Prefijo guardado' })).toContainText('TLAPT10000002');
+  await page.keyboard.press('Escape');
+
+  // Half in cash and half by card: only the card gets a folio.
+  await expect(lookupBox(page)).toBeFocused();
+  await scan(page, HAMMER_CODE);
+  await expect(total(page)).toHaveText('$116.00');
+  await page.keyboard.press('F12');
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
+  await page.keyboard.type('16');
+  await page.keyboard.press('Enter');
+  await page.getByRole('radio', { name: 'Tarjeta' }).click();
+  await expect(page.getByRole('textbox', { name: 'Tarjeta', exact: true })).toHaveValue('100');
+  await page.getByRole('textbox', { name: 'Folio de la terminal' }).fill('B77');
+  await page.keyboard.press('F2');
+  await expect(page.getByLabel('Folio local de la tarjeta')).toHaveText('Folio de tarjeta TLAPT10000002');
+  await closeDone(page);
+  expect(await readFolios()).toEqual([
+    { method: 'card_manual', local_folio: 'CAJAT10000001' },
+    { method: 'cash', local_folio: null },
+    { method: 'card_manual', local_folio: 'TLAPT10000002' },
+  ]);
+});
+
 test('chooses the method with E, T and S, and ignores those letters inside a box (E1-84)', async ({ userDataDir, launch }) => {
   const { register, page } = await startCheckout(launch);
   const method = (name: string): Locator => page.getByRole('radio', { name });

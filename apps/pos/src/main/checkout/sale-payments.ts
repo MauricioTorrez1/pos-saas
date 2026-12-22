@@ -115,7 +115,7 @@ export class SalePayments {
     }
     const printerFailed = result.problems.some(({ device }) => device === 'printer');
     const ticket = this.#afterCheckout(sale.saleId, policy, result.changeCents, printerFailed);
-    return { status: 'completed', folio: formatFolio(result.folio), changeCents: result.changeCents, problems: result.problems, ticket };
+    return { status: 'completed', folio: formatFolio(result.folio), changeCents: result.changeCents, problems: result.problems, ticket, ...cardFoliosOf(result.payments) };
   }
 
   #afterCheckout(saleId: string, policy: TicketDesign['printPolicy'], changeCents: number, printerFailed: boolean): SaleTicketState {
@@ -156,9 +156,9 @@ export class SalePayments {
     if (refusal !== null) {
       return refusal;
     }
-    const { folio } = this.#sales.markCompleted(sale.saleId, plan.payments.map(toSalePayment));
+    const { folio, payments } = this.#sales.markCompleted(sale.saleId, plan.payments.map(toSalePayment));
     this.#reprint.printLog?.recordNotPrinted(sale.saleId, 'recovered_sale');
-    return { status: 'completed', folio: formatFolio(folio), changeCents: plan.changeCents, problems: [], ticket: 'not_printed' };
+    return { status: 'completed', folio: formatFolio(folio), changeCents: plan.changeCents, problems: [], ticket: 'not_printed', ...cardFoliosOf(payments ?? []) };
   }
 
   /**
@@ -268,4 +268,15 @@ function toSalePayment(payment: PlannedPayment): SalePayment {
     amountCents: payment.amountCents,
     reference: payment.method === 'cash' || payment.method === 'account' || payment.method === 'points' ? null : payment.reference,
   };
+}
+
+/**
+ * Picks the local folios of the cards of a sale, for the screen that shows the sale was charged (E1-83).
+ *
+ * @param payments the payments as they were written
+ * @returns `cardFolios` when there is at least one card, or nothing, so a sale without a card answers as before
+ */
+function cardFoliosOf(payments: readonly SalePayment[]): { readonly cardFolios?: readonly string[] } {
+  const cardFolios = payments.flatMap(({ localFolio }) => (localFolio === undefined || localFolio === null ? [] : [localFolio]));
+  return cardFolios.length === 0 ? {} : { cardFolios };
 }

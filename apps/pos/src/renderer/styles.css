@@ -1063,6 +1063,14 @@ kbd {
   outline-offset: 2px;
 }
 
+.payment-card-folio {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
 .recovery-payment h3 {
   margin: 0;
   font-size: 1.25rem;

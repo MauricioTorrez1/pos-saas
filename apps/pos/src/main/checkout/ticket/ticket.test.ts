@@ -124,6 +124,19 @@ describe('layoutTicket', () => {
     expect(layoutTicket(aTicket()).join('\n')).toMatch(/Transferencia SPEI-778812\s+\$56\.94/);
   });
 
+  it('prints the local folio under a card payment, and nothing under the others (E1-83)', () => {
+    const payments = [
+      { method: 'cash', amountCents: 5694, reference: null },
+      { method: 'card_manual', amountCents: 10000, reference: 'A48291', localFolio: 'TLAPC10000001' },
+    ] as const;
+    const lines = layoutTicket(aTicket({ payments }));
+
+    const card = lines.findIndex((line) => line.includes('Tarjeta folio A48291'));
+    expect(card).toBeGreaterThan(-1);
+    expect(lines[card + 1]?.trim()).toBe('Folio local TLAPC10000001');
+    expect(lines.filter((line) => line.includes('Folio local'))).toHaveLength(1);
+  });
+
   it('leaves out the change when there is none, and when it is unknown on a reprint', () => {
     expect(layoutTicket(aTicket()).join('\n')).not.toContain('Cambio');
     expect(layoutTicket(aTicket({ changeCents: null, isReprint: true })).join('\n')).not.toContain('Cambio');

@@ -129,6 +129,21 @@ class SyncPushTest {
     }
 
     @Test
+    void aCardPaymentKeepsTheLocalFolioOfTheRegisterAndAnOlderRegisterSendsNone() throws Exception {
+        ObjectNode withFolio = SyncFixtures.sale(Uuid7.next());
+        ObjectNode card = (ObjectNode) withFolio.get("payload").get("payments").get(0);
+        card.put("method", "card_manual");
+        card.put("reference", "A48291");
+        card.put("localFolio", "TLAPC10000001");
+        ObjectNode olderRegister = SyncFixtures.sale(Uuid7.next());
+
+        assertThat(statuses(push(tenant, batch(register, withFolio, olderRegister)))).containsExactly("accepted", "accepted");
+
+        assertThat(admin.queryForList("SELECT local_folio FROM sale_payment WHERE tenant_id = ? ORDER BY method", String.class, tenant))
+                .containsExactly("TLAPC10000001", null);
+    }
+
+    @Test
     void theSameBatchTwiceStoresEverythingOnce() throws Exception {
         ObjectNode batch = batch(register, SyncFixtures.sale(Uuid7.next()), SyncFixtures.sale(Uuid7.next()));
 

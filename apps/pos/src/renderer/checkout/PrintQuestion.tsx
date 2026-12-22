@@ -2,12 +2,15 @@ import { formatCents } from '@pos-saas/money';
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 
 import type { CheckoutProblem } from '../../shared/pos-api';
+import { CardFolios } from './CardFolios';
 
 interface PrintQuestionProps {
   readonly folio: string;
   readonly changeCents: number;
   /** Devices that failed after the sale was recorded, such as the drawer. */
   readonly problems: readonly CheckoutProblem[];
+  /** The local folio of each card of the sale (E1-83). */
+  readonly cardFolios?: readonly string[];
   /** True while the ticket is being sent, so a second key does not print it twice. */
   readonly isBusy: boolean;
   readonly onPrint: () => void;
@@ -21,12 +24,13 @@ interface PrintQuestionProps {
  * @param props.folio the folio of the recorded sale
  * @param props.changeCents the cash to give back
  * @param props.problems devices that failed after the sale was recorded
+ * @param props.cardFolios the local folio of each card of the sale
  * @param props.isBusy whether the ticket is being sent
  * @param props.onPrint called when the cashier wants the ticket
  * @param props.onSkip called when the cashier does not want it
  * @returns the question
  */
-export function PrintQuestion({ folio, changeCents, problems, isBusy, onPrint, onSkip }: PrintQuestionProps): ReactElement {
+export function PrintQuestion({ folio, changeCents, problems, cardFolios = [], isBusy, onPrint, onSkip }: PrintQuestionProps): ReactElement {
   const printRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -57,6 +61,7 @@ export function PrintQuestion({ folio, changeCents, problems, isBusy, onPrint, o
   return (
     <div className="payment-done" role="group" aria-labelledby="print-question">
       <p className="payment-folio">Folio {folio}</p>
+      <CardFolios folios={cardFolios} />
       <p className="payment-change" role="status" aria-label="Cambio a entregar">
         {changeCents === 0 ? 'Sin cambio' : `Entrega ${formatCents(changeCents)} de cambio`}
       </p>

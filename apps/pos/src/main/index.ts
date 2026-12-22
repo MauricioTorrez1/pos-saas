@@ -54,6 +54,7 @@ import { registerIpcHandlers } from './ipc-handlers';
 import { MissingCostReader } from './products/missing-cost-reader';
 import { PackagingService } from './products/packaging-service';
 import { AppearanceStore } from './local-store/appearance-store';
+import { CardFolioBook } from './local-store/card-folio-book';
 import { LocalStore } from './local-store/local-store';
 import { LOCAL_TENANT_ID } from './local-store/local-tenant';
 import { ProductCatalog } from './local-store/product-catalog';
@@ -197,6 +198,12 @@ async function start(): Promise<void> {
   });
   cloud.start();
   app.once('will-quit', () => cloud.stop());
+  // Each card payment gets a local folio with the prefix of the business and the code of this register (E1-83, ADR 0126).
+  const cardFolios = new CardFolioBook(store, LOCAL_TENANT_ID, {
+    businessName: () => appearance.read().businessName,
+    registerCode: () => cloud.registerCode(),
+  });
+  sales.useCardFolios(cardFolios);
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
@@ -335,6 +342,7 @@ async function start(): Promise<void> {
       printer,
       audit: new AuditLog(store, LOCAL_TENANT_ID),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
+      cardFolios,
     },
     supplierCatalog: {
       catalog: supplierCatalog,

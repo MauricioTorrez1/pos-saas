@@ -1980,4 +1980,22 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a barcode belongs to one product'); END;
     `,
   },
+  {
+    version: 44,
+    name: 'add_card_payment_local_folio',
+    // E1-83 (ADR 0126). Each card typed on the terminal gets a folio of this register when the sale is completed: four
+    // characters of the business, two of the register and a counter of seven digits, such as TLAPC10000001. It is printed
+    // on the ticket and sent to the core. Only a card has one, it is unique in the business, and payments written before
+    // keep none: no row changes.
+    sql: `
+      ALTER TABLE payment ADD COLUMN local_folio TEXT CHECK (
+        local_folio IS NULL OR (
+          method = 'card_manual'
+          AND length(local_folio) = 13
+          AND local_folio GLOB '[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+        )
+      );
+      CREATE UNIQUE INDEX payment_local_folio ON payment (tenant_id, local_folio) WHERE local_folio IS NOT NULL;
+    `,
+  },
 ];

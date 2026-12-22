@@ -147,6 +147,22 @@ describe('checkout', () => {
     expect(new TextDecoder('latin1').decode(hardware.printer.printedBytes())).toMatch(/Tarjeta folio A48291\s+\$40\.00/);
   });
 
+  it('gives the card its local folio, prints it under the card and returns it to the screen (E1-83)', async () => {
+    const saleId = saveSaleOf100();
+
+    const result = await salePayments.checkout({ saleId, cashReceivedCents: 6000, transfers: [], cards: [{ amountCents: 4000, reference: 'A48291' }] });
+
+    expect(result).toMatchObject({ status: 'completed', cardFolios: ['CAJAT10000001'] });
+    expect(rowsIn('payment').map(({ local_folio: localFolio }) => localFolio)).toEqual([null, 'CAJAT10000001']);
+    expect(new TextDecoder('latin1').decode(hardware.printer.printedBytes())).toMatch(/Tarjeta folio A48291\s+\$40\.00\s+Folio local CAJAT10000001/);
+  });
+
+  it('returns no card folio for a sale without a card (E1-83)', async () => {
+    const result = await salePayments.checkout(request(saveSaleOf100(), 10000));
+
+    expect(result).not.toHaveProperty('cardFolios');
+  });
+
   it('never keeps a card number: a folio that looks like one is refused and nothing is recorded', async () => {
     const saleId = saveSaleOf100();
 

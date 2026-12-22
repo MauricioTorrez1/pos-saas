@@ -6,6 +6,7 @@ import { describePoints, type ClubApi, type PointsRefusal, type RedeemOptions } 
 import type { CheckoutProblem, PendingSale, PosApi } from '../../shared/pos-api';
 import { describePlan } from './amount-input';
 import { describeReprint, REPRINT_FAILED } from './reprint-message';
+import { CardFolios } from './CardFolios';
 import { PaymentForm, type EnteredPayment } from './PaymentForm';
 import { PrintQuestion } from './PrintQuestion';
 
@@ -63,6 +64,8 @@ interface Collected {
   readonly folio: string;
   readonly changeCents: number;
   readonly problems: readonly CheckoutProblem[];
+  /** The local folio of each card (E1-83). */
+  readonly cardFolios: readonly string[];
 }
 
 type Phase = { readonly kind: 'paying' } | ({ readonly kind: 'asking' } & Collected) | ({ readonly kind: 'done' } & Collected);
@@ -98,6 +101,8 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
   const [message, setMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [reprintMessage, setReprintMessage] = useState<string | null>(null);
+  // The folio the next card gets, so the cashier can type it in the terminal before charging (E1-83).
+  const [nextCardFolio, setNextCardFolio] = useState<string | null>(null);
   const isWorking = useRef(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -111,6 +116,22 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
     }
     setIsOpen(true);
   }, []);
+
+  // A failure only leaves the folio out of the form: the store still gives it when the card is recorded.
+  useEffect(() => {
+    let isCurrent = true;
+    posApi
+      .peekCardFolio?.()
+      .then((folio) => {
+        if (isCurrent) {
+          setNextCardFolio(folio);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [posApi]);
 
   // Without a customer there are no points; a failure only leaves the field out, the sale can still be collected.
   useEffect(() => {
@@ -153,7 +174,7 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
       const result = await posApi.checkoutSale({ saleId: sale.id, ...payment, ...(pin === undefined ? {} : { ownerPin: pin }) });
       if (result.status === 'completed') {
         setOwnerQuestion(null);
-        const collected = { folio: result.folio, changeCents: result.changeCents, problems: result.problems };
+        const collected = { folio: result.folio, changeCents: result.changeCents, problems: result.problems, cardFolios: result.cardFolios ?? [] };
         setPhase(result.ticket === 'ask' ? { kind: 'asking', ...collected } : { kind: 'done', ...collected });
       } else if (result.status === 'payment_refused') {
         setMessage(describePlan(result.plan).text);
@@ -237,6 +258,7 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
       )}
       {!isOpen ? null : phase.kind === 'paying' ? (
         <PaymentForm
+          nextCardFolio={nextCardFolio}
           creditCustomerName={customerName}
           points={points}
           totalCents={sale.totalCents}
@@ -251,13 +273,15 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
           folio={phase.folio}
           changeCents={phase.changeCents}
           problems={phase.problems}
+          cardFolios={phase.cardFolios}
           isBusy={isBusy}
-          onPrint={() => void printTicket({ folio: phase.folio, changeCents: phase.changeCents, problems: phase.problems })}
+          onPrint={() => void printTicket({ folio: phase.folio, changeCents: phase.changeCents, problems: phase.problems, cardFolios: phase.cardFolios })}
           onSkip={() => onFinished(true)}
         />
       ) : (
         <DoneView
           folio={phase.folio}
+          cardFolios={phase.cardFolios}
           changeCents={phase.changeCents}
           problems={phase.problems}
           reprintMessage={reprintMessage}
@@ -276,6 +300,7 @@ export function CheckoutDialog({ posApi, sale, onFinished, customerName = null, 
 
 interface DoneViewProps {
   readonly folio: string;
+  readonly cardFolios: readonly string[];
   readonly changeCents: number;
   readonly problems: readonly CheckoutProblem[];
   readonly reprintMessage: string | null;
@@ -284,7 +309,7 @@ interface DoneViewProps {
 }
 
 /** Keeps the change on the screen while it is handed over. Enter or Esc starts the next sale, and F2 does not, so a double tap cannot hide the change. */
-function DoneView({ folio, changeCents, problems, reprintMessage, onReprint, onContinue }: DoneViewProps): ReactElement {
+function DoneView({ folio, cardFolios, changeCents, problems, reprintMessage, onReprint, onContinue }: DoneViewProps): ReactElement {
   useLayoutEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Enter' || event.key === 'Escape') {
@@ -302,6 +327,7 @@ function DoneView({ folio, changeCents, problems, reprintMessage, onReprint, onC
   return (
     <div className="payment-done">
       <p className="payment-folio">Folio {folio}</p>
+      <CardFolios folios={cardFolios} />
       <p className="payment-change" role="status" aria-label="Cambio a entregar">
         {changeCents === 0 ? 'Sin cambio' : `Entrega ${formatCents(changeCents)} de cambio`}
       </p>

@@ -16,6 +16,7 @@ import { PendingSales } from '../checkout/pending-sales';
 import { TicketPrintLog } from '../checkout/ticket-print-log';
 import { composeTicket, layoutTicket, renderTicket } from '../checkout/ticket/ticket';
 import { RecordingPrinter } from '../hardware/fakes/recording-printer';
+import { CardFolioBook } from '../local-store/card-folio-book';
 import { LocalStore } from '../local-store/local-store';
 import { ProductCatalog } from '../local-store/product-catalog';
 import { SaleStore } from '../local-store/sale-store';
@@ -345,9 +346,22 @@ describe('the handlers of the settings', () => {
       printer: new SwitchablePrinter(() => tools.printerShare(), new RecordingPrinter()),
       audit: new AuditLog(store, TENANT),
       businessName: () => 'Tlapalería Torres',
+      cardFolios: new CardFolioBook(store, TENANT, { businessName: () => 'Tlapalería Torres', registerCode: () => 'C1' }),
     });
     return registered;
   }
+
+  it('makes the prefix of the card folios from the name, and lets only the owner change it, in the audit log (E1-83)', () => {
+    const registered = handlers();
+
+    expect(registered.get(TOOLS_CHANNELS.getCardFolio)!(undefined, cashier)).toEqual({ prefix: 'TLAP', next: 'TLAPC10000001' });
+    expect(() => registered.get(TOOLS_CHANNELS.saveCardFolioPrefix)!('TORR', cashier)).toThrow(/Only the owner/);
+    expect(registered.get(TOOLS_CHANNELS.saveCardFolioPrefix)!('ab', owner)).toEqual({ status: 'invalid' });
+    expect(registered.get(TOOLS_CHANNELS.saveCardFolioPrefix)!(' tórr ', owner)).toEqual({ status: 'saved', settings: { prefix: 'TORR', next: 'TORRC10000001' } });
+    expect(store.prepare("SELECT action, detail FROM audit_log WHERE action = 'settings.card_folio_prefix'").all()).toEqual([
+      { action: 'settings.card_folio_prefix', detail: 'TLAP -> TORR' },
+    ]);
+  });
 
   it('lets only the owner save the keys, the ticket and the printer', () => {
     const registered = handlers();

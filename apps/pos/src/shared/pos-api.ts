@@ -64,6 +64,7 @@ export const IPC_CHANNELS = {
   savePendingSale: 'sales:save-pending',
   checkoutSale: 'sales:checkout',
   reprintLastTicket: 'sales:reprint-last',
+  peekCardFolio: 'sales:peek-card-folio',
   printSaleTicket: 'sales:print-ticket',
   listPendingSales: 'sales:list-pending',
   confirmPendingSale: 'sales:confirm-pending',
@@ -227,6 +228,8 @@ export type CheckoutSaleResult =
       readonly problems: readonly CheckoutProblem[];
       /** What happened to the ticket: printed, waiting for the cashier to say, or not printed (ADR 0075). */
       readonly ticket: SaleTicketState;
+      /** The local folio of each card of the sale, such as `TLAPC10000001` (E1-83). Absent without a card. */
+      readonly cardFolios?: readonly string[];
     }
   /** What was handed over does not complete the sale (RF-014, RF-015). Nothing was recorded. */
   | { readonly status: 'payment_refused'; readonly plan: PaymentPlan }
@@ -497,6 +500,14 @@ ecorded with the new status, or why not
    * @returns `printed` with the folio, `no_sales` if there is nothing to print, or `printer_failed` with why
    */
   reprintLastTicket(): Promise<ReprintResult>;
+
+  /**
+   * Says the local folio the next card payment gets, so the cashier can type it in the terminal before charging (E1-83).
+   * Optional, so a screen without it still charges.
+   *
+   * @returns the folio, such as `TLAPC10000001`
+   */
+  peekCardFolio?(): Promise<string>;
 
   /**
    * Prints the ticket of one completed sale: the answer «Imprimir» to the question after a sale, or a ticket asked for

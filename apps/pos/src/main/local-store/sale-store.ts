@@ -17,6 +17,7 @@ import { INSERT_STOCK_MOVEMENT_SQL, postWith } from '../inventory/stock-store';
 import { localDayOf, momentOnDay } from '../reports/period';
 import { SyncOutbox } from '../sync/sync-outbox';
 import { uuidV7 } from '../uuid-v7';
+import { CardFolioBook } from './card-folio-book';
 import type { LocalStore } from './local-store';
 
 /** No sale of this business has that id. */
@@ -57,6 +58,7 @@ interface PaymentRow {
   readonly method: SalePayment['method'];
   readonly amount_cents: number;
   readonly reference: string | null;
+  readonly local_folio: string | null;
 }
 
 interface SavedLineRow {
@@ -116,6 +118,7 @@ export class SaleStore implements SaleRecorder {
   readonly #findTotals: StatementSync;
   readonly #sessionDay: StatementSync;
   readonly #outbox: SyncOutbox;
+  #cardFolios: CardFolioBook;
   #completionListener: SaleCompletionListener | null = null;
 
   /**
@@ -126,6 +129,7 @@ export class SaleStore implements SaleRecorder {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#outbox = new SyncOutbox(store, tenantId);
+    this.#cardFolios = new CardFolioBook(store, tenantId);
     this.#findTotals = store.prepare('SELECT id, idempotency_key, subtotal_cents, tax_cents, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day, customer_id FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionDay = store.prepare('SELECT business_day, session_day FROM cash_session WHERE tenant_id = ? AND id = ?');
@@ -161,8 +165,8 @@ export class SaleStore implements SaleRecorder {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertPayment = store.prepare(`
-      INSERT INTO payment (id, tenant_id, sale_id, method, amount_cents, reference, recorded_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO payment (id, tenant_id, sale_id, method, amount_cents, reference, local_folio, recorded_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#resolve = store.prepare('UPDATE sale SET status = ?, resolved_at = ? WHERE tenant_id = ? AND id = ?');
     this.#complete = store.prepare(`
@@ -180,8 +184,18 @@ export class SaleStore implements SaleRecorder {
       WHERE tenant_id = ? AND id = ? AND status = 'completed'
     `);
     this.#paymentsOf = store.prepare(`
-      SELECT method, amount_cents, reference FROM payment WHERE tenant_id = ? AND sale_id = ? ORDER BY rowid
+      SELECT method, amount_cents, reference, local_folio FROM payment WHERE tenant_id = ? AND sale_id = ? ORDER BY rowid
     `);  }
+
+  /**
+   * Sets where the local folios of the cards get the name of the business and the code of the register (E1-83). Until
+   * then a card gets `CAJA` and the provisional register `T1`, which only tests see.
+   *
+   * @param book the book of local folios this register uses
+   */
+  useCardFolios(book: CardFolioBook): void {
+    this.#cardFolios = book;
+  }
 
   /**
    * {@inheritDoc SaleRecorder.savePendingPayment}
@@ -235,8 +249,11 @@ export class SaleStore implements SaleRecorder {
       assertSaleTransition(saleId, status, 'completed');
       const completedAt = new Date().toISOString();
       const paymentIds = payments.map(() => uuidV7());
-      payments.forEach((payment, index) => {
-        this.#insertPayment.run(paymentIds[index]!, this.#tenantId, saleId, payment.method, payment.amountCents, payment.reference, completedAt);
+      // Each card gets its local folio as it is written, so the next one reads it as the highest (E1-83).
+      const written = payments.map((payment, index): SalePayment => {
+        const localFolio = payment.method === 'card_manual' ? this.#cardFolios.peek() : null;
+        this.#insertPayment.run(paymentIds[index]!, this.#tenantId, saleId, payment.method, payment.amountCents, payment.reference, localFolio, completedAt);
+        return localFolio === null ? payment : { ...payment, localFolio };
       });
       // The folio is taken inside the transaction that completes the sale, so two sales never get the same one.
       const { next: folio } = this.#nextFolio.get(this.#tenantId) as unknown as { next: number };
@@ -257,9 +274,9 @@ export class SaleStore implements SaleRecorder {
         })),
       );
       // The core hears about the sale in the same transaction, so a completed sale is never left out of the outbox.
-      this.#queueCompletedSale(saleId, folio, completedAt, payments, paymentIds);
-      this.#completionListener?.(saleId, payments, completedAt);
-      return { folio, completedAt, businessDay };
+      this.#queueCompletedSale(saleId, folio, completedAt, written, paymentIds);
+      this.#completionListener?.(saleId, written, completedAt);
+      return { folio, completedAt, businessDay, payments: written };
     });
   }
 
@@ -305,6 +322,8 @@ export class SaleStore implements SaleRecorder {
           method: payment.method,
           amountCents: payment.amountCents,
           reference: payment.reference,
+          // Optional in the contract, so a core that predates it is never sent the field it would not know (E1-83).
+          ...(payment.localFolio === undefined || payment.localFolio === null ? {} : { localFolio: payment.localFolio }),
         })),
       },
       completedAt,
@@ -363,7 +382,12 @@ export class SaleStore implements SaleRecorder {
       completedAt: row.resolved_at,
       businessDay: row.business_day,
       sale: this.#toSaleToSave(row),
-      payments: payments.map(({ method, amount_cents: amountCents, reference }) => ({ method, amountCents, reference })),
+      payments: payments.map(({ method, amount_cents: amountCents, reference, local_folio: localFolio }) => ({
+        method,
+        amountCents,
+        reference,
+        ...(localFolio === null ? {} : { localFolio }),
+      })),
     };
   }
   /**

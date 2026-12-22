@@ -39,6 +39,7 @@
     "positive_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 1 },
     "positive_int": { "$ref": "values.schema.json#/$defs/safe_integer", "minimum": 1 },
     "reference": { "type": ["string", "null"], "maxLength": 100 },
+    "card_local_folio": { "type": "string", "pattern": "^[A-Z0-9]{6}[0-9]{7}$" },
     "product_name": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
     "barcode": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\s\\u0000-\\u001f\\u007f]+$" },
     "barcodes": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/barcode" } },
@@ -125,7 +126,7 @@
       }
     },
     "money_flow": {
-      "description": "A payment received, or a refund given back.",
+      "description": "A payment received, or a refund given back. localFolio is the folio the register gave a card payment (E1-83, ADR 0126): four letters of the business, two of the register and seven digits, such as TLAPC10000001. A register before 0.2.39 does not send it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "method", "amountCents", "reference"],
@@ -133,7 +134,8 @@
         "id": { "$ref": "#/$defs/uuid_v7" },
         "method": { "$ref": "#/$defs/payment_method" },
         "amountCents": { "$ref": "#/$defs/positive_cents" },
-        "reference": { "$ref": "#/$defs/reference" }
+        "reference": { "$ref": "#/$defs/reference" },
+        "localFolio": { "$ref": "#/$defs/card_local_folio" }
       }
     },
 

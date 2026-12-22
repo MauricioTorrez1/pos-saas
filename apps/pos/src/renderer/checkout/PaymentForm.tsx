@@ -26,6 +26,8 @@ interface PaymentFormProps {
   readonly creditCustomerName?: string | null;
   /** The points the customer can pay with (F2-06); when given, the form asks how many to use. */
   readonly points?: RedeemOptions | null;
+  /** The local folio the next card gets (E1-83), shown while there is a card so it can be typed in the terminal. */
+  readonly nextCardFolio?: string | null;
 }
 
 interface TypedPayment {
@@ -86,9 +88,10 @@ const QUICK_METHODS: readonly { readonly method: QuickMethod; readonly label: st
  * @param props.backLabel the action of Esc
  * @param props.creditCustomerName the customer of the sale, who may take part of it on credit with F8
  * @param props.points the points the customer can pay with, if any
+ * @param props.nextCardFolio the local folio the next card gets, if known
  * @returns the form
  */
-export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel, backLabel, creditCustomerName = null, points = null }: PaymentFormProps): ReactElement {
+export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel, backLabel, creditCustomerName = null, points = null, nextCardFolio = null }: PaymentFormProps): ReactElement {
   const [typedCashText, setCashText] = useState('');
   const [typedTransferText, setTransferText] = useState('');
   const [reference, setReference] = useState('');
@@ -312,6 +315,11 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           onChange={(event) => typeAmount('card', keepNumeric(event.target.value, 'decimal'))}
           onKeyDown={moveOnEnter(folioRef.current)}
         />
+        {nextCardFolio !== null && (readTypedCents(cardText) ?? 0) > 0 && (
+          <small aria-label="Folio local de la tarjeta">
+            Folio local <strong>{nextCardFolio}</strong>: tecléalo en la terminal como referencia. Sale en el ticket.
+          </small>
+        )}
       </label>
       <label className="payment-field">
         <span>Folio de la terminal</span>

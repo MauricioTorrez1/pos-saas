@@ -21,6 +21,11 @@ export interface SalePayment {
   readonly amountCents: number;
   /** The reference of a transfer or the authorization code of a card. Cash has none. */
   readonly reference: string | null;
+  /**
+   * The folio the register gave a card typed on the terminal (E1-83, ADR 0126), such as `TLAPC10000001`. It is given when
+   * the sale is completed; every other method, and a card paid before 0.2.39, has none.
+   */
+  readonly localFolio?: string | null;
 }
 
 /** One product of a sale. It keeps its name and price, so the sale reads the same after the catalog changes. */
@@ -83,6 +88,8 @@ export interface CompletedSale {
   readonly completedAt: string;
   /** The past day a backdated capture put it on, or null (or absent) when it was sold that same day (E1-60). */
   readonly businessDay?: string | null;
+  /** The payments as they were written, with the local folio of each card (E1-83). Absent in the in-memory recorder. */
+  readonly payments?: readonly SalePayment[];
 }
 
 /** A completed sale read back from the database, with everything a ticket needs. */
