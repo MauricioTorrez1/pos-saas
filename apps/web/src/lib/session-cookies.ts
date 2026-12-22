@@ -1,4 +1,4 @@
-import { SESSION_MAX_AGE_SECONDS, seal, unseal, type Session } from './session';
+import { remainingLifetime, seal, unseal, type Session } from './session';
 
 /** Name of the first (and usually only) cookie that holds the session. */
 export const SESSION_COOKIE = 'pos_session';
@@ -53,9 +53,14 @@ export function cookieOptions(baseUrl: URL, maxAge: number): CookieOptions {
 /**
  * Reads the session from the cookies of a request.
  *
- * @returns The session, or `null` if there is none or it cannot be decrypted.
+ * @param provider - Provider of this deployment; a session of the other one is ignored.
+ * @returns The session, or `null` if there is none, it cannot be decrypted, or it belongs to another provider.
  */
-export async function readSession(cookies: CookieReader, secret: string): Promise<Session | null> {
+export async function readSession(
+  cookies: CookieReader,
+  secret: string,
+  provider?: Session['provider'],
+): Promise<Session | null> {
   let sealed = '';
   for (let index = 0; index < MAX_CHUNKS; index += 1) {
     const chunk = cookies.get(chunkName(index));
@@ -64,7 +69,12 @@ export async function readSession(cookies: CookieReader, secret: string): Promis
     }
     sealed += chunk.value;
   }
-  return sealed ? unseal<Session>(sealed, secret) : null;
+  const session = sealed ? await unseal<Session>(sealed, secret) : null;
+  // A cookie written before AUTH-04 has no provider or start time; it is treated as no session.
+  if (!session || !session.provider || typeof session.startedAt !== 'number') {
+    return null;
+  }
+  return provider === undefined || session.provider === provider ? session : null;
 }
 
 /**
@@ -88,12 +98,13 @@ export async function writeSession(
   secret: string,
   baseUrl: URL,
 ): Promise<void> {
-  const sealed = await seal(session, secret, SESSION_MAX_AGE_SECONDS);
+  const maxAge = remainingLifetime(session, Math.floor(Date.now() / 1000));
+  const sealed = await seal(session, secret, maxAge);
   const chunks = sealed.match(new RegExp(`.{1,${CHUNK_SIZE}}`, 'g')) ?? [];
   if (chunks.length > MAX_CHUNKS) {
     throw new Error('The session is too large to store in cookies');
   }
   clearSession(cookies);
-  const options = cookieOptions(baseUrl, SESSION_MAX_AGE_SECONDS);
+  const options = cookieOptions(baseUrl, maxAge);
   chunks.forEach((chunk, index) => cookies.set(chunkName(index), chunk, options));
 }

@@ -7,6 +7,8 @@ export interface HomeNotice {
 const NOTICES: Record<string, HomeNotice> = {
   login_required: { text: 'Inicia sesión para entrar al panel.', severity: 'warn' },
   session_expired: { text: 'Tu sesión terminó. Inicia sesión de nuevo para seguir.', severity: 'warn' },
+  session_idle: { text: 'Cerramos tu sesión tras una hora sin uso. Inicia sesión de nuevo.', severity: 'warn' },
+  session_max_age: { text: 'Tu sesión duró 12 horas y se cerró por seguridad. Inicia sesión de nuevo.', severity: 'warn' },
   login_cancelled: { text: 'No se inició la sesión. Puedes intentarlo otra vez.', severity: 'warn' },
   login_expired: { text: 'El intento de inicio de sesión tardó demasiado. Inténtalo de nuevo.', severity: 'warn' },
   login_failed: { text: 'No pudimos iniciar tu sesión. Inténtalo de nuevo.', severity: 'danger' },

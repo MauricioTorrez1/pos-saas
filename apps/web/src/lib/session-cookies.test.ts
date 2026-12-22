@@ -37,6 +37,10 @@ function sessionWithBigTokens(): Session {
     idToken: blob(2000),
     accessExpiresAt: 1,
     tenantId: null,
+    provider: 'keycloak',
+    startedAt: Math.floor(Date.now() / 1000),
+    lastActivityAt: Math.floor(Date.now() / 1000),
+    mfa: null,
   };
 }
 
@@ -89,5 +93,32 @@ describe('session cookies', () => {
 
   it('turns on Secure for an https panel', () => {
     expect(cookieOptions(new URL('https://panel.example.com'), 60).secure).toBe(true);
+  });
+
+  it('ignores a session of the other provider, so switching providers signs everyone out', async () => {
+    const cookies = new FakeCookies();
+    const small: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', idToken: 'i' };
+    await writeSession(cookies, small, SECRET, BASE_URL);
+
+    expect(await readSession(cookies, SECRET, 'keycloak')).not.toBeNull();
+    expect(await readSession(cookies, SECRET, 'supabase')).toBeNull();
+  });
+
+  it('ignores a cookie written before AUTH-04, which has no start time', async () => {
+    const cookies = new FakeCookies();
+    const { seal } = await import('./session');
+    cookies.set(SESSION_COOKIE, await seal({ accessToken: 'a', refreshToken: 'r' }, SECRET, 60), cookieOptions(BASE_URL, 60));
+
+    expect(await readSession(cookies, SECRET)).toBeNull();
+  });
+
+  it('gives the cookie only the time left until the 12-hour limit', async () => {
+    const cookies = new FakeCookies();
+    const startedAt = Math.floor(Date.now() / 1000) - 11 * 60 * 60;
+    await writeSession(cookies, { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', startedAt }, SECRET, BASE_URL);
+
+    const maxAge = cookies.store.get(SESSION_COOKIE)?.options?.maxAge ?? 0;
+    expect(maxAge).toBeGreaterThan(3500);
+    expect(maxAge).toBeLessThanOrEqual(3600);
   });
 });

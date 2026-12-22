@@ -1,6 +1,6 @@
 # Owner panel
 
-Web panel of the business, built with Next.js (App Router), React, and TypeScript in strict mode. The owner signs in through Keycloak, sees the business of the token and the role the core returns, and manages the catalog: search, create, edit, import from CSV and change prices in bulk. The decisions are in [ADR 0044](../../docs/adr/0044-panel-next-con-login-oidc.md) (sign-in) and [ADR 0064](../../docs/adr/0064-pantallas-de-catalogo-del-panel.md) (catalog).
+Web panel of the business, built with Next.js (App Router), React, and TypeScript in strict mode. The owner signs in through Supabase Auth in production or Keycloak in local development (`PANEL_AUTH_PROVIDER`), sees the business of the token and the role the core returns, and manages the catalog: search, create, edit, import from CSV and change prices in bulk. The decisions are in [ADR 0044](../../docs/adr/0044-panel-next-con-login-oidc.md) (sign-in) and [ADR 0064](../../docs/adr/0064-pantallas-de-catalogo-del-panel.md) (catalog).
 
 ## Run it
 1. Start the stack with the realm: `docker compose --profile core up -d` (see [Compose](../../infra/compose/README.md)).
@@ -8,7 +8,24 @@ Web panel of the business, built with Next.js (App Router), React, and TypeScrip
 3. Copy [`.env.example`](.env.example) to `.env.local` and fill `PANEL_SESSION_SECRET` (`openssl rand -base64 48`).
 4. Start the core (`services/core`) if you want to see the connected state, then run `pnpm --filter @pos-saas/web dev` and open <http://localhost:3000>.
 
-## How the sign-in works
+## Which identity provider
+`PANEL_AUTH_PROVIDER` picks one issuer per deployment, the same way `core.auth.provider` does in the core (ADR 0118): `keycloak` (the default, local and CI until AUTH-06) or `supabase` (production, [ADR 0122](../../docs/adr/0122-login-del-panel-con-supabase-auth.md)). Both must say the same thing, or the core rejects every token. A session cookie of the other provider is ignored, so switching signs everyone out once.
+
+## How the sign-in works with Supabase
+Every call to Supabase Auth leaves from the server of the panel (`src/lib/supabase-auth.ts`, plain REST under `/auth/v1`); the browser never sees a token.
+
+| Step | Where | What happens |
+| --- | --- | --- |
+| 1 | `/auth/sign-in` | E-mail and password (plus Turnstile when `PANEL_TURNSTILE_SITE_KEY` is set) go to `POST /token?grant_type=password` |
+| 2 | `/auth/mfa` | An account with a TOTP factor types the code; the session rises to `aal2` |
+| 2b | `/auth/mfa/enroll` | An owner without a factor adds one first, because the core answers 403 `mfa_required` to an owner at `aal1`. Anyone signed in may come back to add a second factor |
+| 3 | `proxy.ts` | A session past **12 hours** from the sign-in or **1 hour** idle is revoked (`POST /logout`) and closed; one that still owes its second factor goes to that step; a token about to expire is renewed (`grant_type=refresh_token`) |
+| 4 | `/auth/reset` → e-mail → `/auth/confirm` → `/auth/new-password` | The reset link carries a `token_hash`; the confirm page trades it only on a click (mail scanners open links), asks for the code first if the account has a factor, then sets the password |
+| 5 | `/auth/logout` | `POST` only. Revokes the refresh token in Supabase and clears the cookies |
+
+Rate limits of Supabase count per IP. With `PANEL_SUPABASE_SECRET_KEY` the panel sends the visitor's address in `Sb-Forwarded-For`, taken from `X-Forwarded-For` counting `PANEL_TRUSTED_PROXY_HOPS` entries from the right (what the visitor wrote further left is ignored). Without the key every visitor shares the panel's IP.
+
+## How the sign-in works with Keycloak
 | Step | Where | What happens |
 | --- | --- | --- |
 | 1 | `/auth/login` | Creates a PKCE verifier and a `state`, keeps them in a short-lived sealed cookie, and redirects to Keycloak |
@@ -66,5 +83,7 @@ pnpm --filter @pos-saas/web test:e2e   # Playwright: builds the panel and signs 
 ```
 
 The first time, install the browser with `pnpm --filter @pos-saas/web exec playwright install chromium`.
+
+The `supabase` Playwright project starts the same build a second time on port 3108 with `PANEL_AUTH_PROVIDER=supabase`, against `e2e/fake-supabase.ts`: ES256 tokens shaped like Supabase's, single-use refresh tokens, and TOTP with one fixed valid code (`123456`) so the runs are deterministic.
 
 The Playwright tests do not use Keycloak: they run against `e2e/fake-oidc.ts`, a small server that speaks the OIDC flow (and checks the PKCE verifier like Keycloak does), answers `/me`, and serves the catalog endpoints from memory (`e2e/fake-core.ts`). A change to a catalog contract of the core must update `fake-core.ts` in the same PR. It keeps CI fast and free of a one-minute container start. The real realm is covered by the Testcontainers tests of the core and by the manual check above.

@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { SignJWT, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
+import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
 
 const PORT = Number(process.env.FAKE_OIDC_PORT ?? 4017);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -113,6 +114,9 @@ async function handleToken(request: IncomingMessage, response: ServerResponse): 
 /** The role of the caller of a core endpoint, or `null` when its token is not valid. */
 async function callerRole(request: IncomingMessage): Promise<string | null> {
   const bearer = request.headers.authorization?.replace(/^Bearer /, '');
+  if (await verifySupabaseToken(bearer)) {
+    return roleOf(control.persona) ?? 'none';
+  }
   try {
     await jwtVerify(bearer ?? '', publicKey, { issuer: ISSUER, audience: 'pos-core' });
     return roleOf(control.persona) ?? 'none';
@@ -126,6 +130,17 @@ async function handleMe(request: IncomingMessage, response: ServerResponse): Pro
     return send(response, control.coreStatus);
   }
   const bearer = request.headers.authorization?.replace(/^Bearer /, '');
+  const supabase = await verifySupabaseToken(bearer);
+  if (supabase) {
+    if (typeof supabase.tenant_id !== 'string') {
+      return send(response, 403, { error: 'tenant_required' });
+    }
+    // Like OwnerMfaFilter in the core (ADR 0118): an owner needs a second factor on every request.
+    if (roleOf(control.persona) === 'owner' && supabase.aal !== 'aal2') {
+      return send(response, 403, { error: 'mfa_required' });
+    }
+    return send(response, 200, { subject: supabase.sub, tenantId: supabase.tenant_id, role: roleOf(control.persona) });
+  }
   try {
     const { payload } = await jwtVerify(bearer ?? '', publicKey, { issuer: ISSUER, audience: 'pos-core' });
     if (typeof payload.tenant_id !== 'string') {
@@ -222,6 +237,17 @@ const server = createServer(async (request, response) => {
       response.writeHead(302, { Location: url.searchParams.get('post_logout_redirect_uri') ?? '/' });
       return void response.end();
     }
+    const supabaseIo = {
+      send: (status: number, body?: unknown) => send(response, status, body),
+      readBody: () => readBody(request),
+      userRole: () => roleOf(control.persona),
+      tenantId: () => (control.persona === 'notenant' ? null : TENANT_ID),
+      loginTtl: () => control.loginTtl,
+      accessTtl: () => control.accessTtl,
+    };
+    if (await handleSupabase(request, url, supabaseIo)) {
+      return;
+    }
     if (url.pathname === '/me') {
       return await handleMe(request, response);
     }
@@ -248,9 +274,11 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (url.pathname === '/__control' && request.method === 'POST') {
-      const { reset, seed, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+      const { reset, seed, supabaseFactor, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
         reset?: boolean;
         seed?: { count: number; prefix: string; price: string };
+        /** Gives the Supabase test account a verified TOTP factor. */
+        supabaseFactor?: boolean;
       };
       control = reset ? defaults() : { ...control, ...patch };
       if (reset) {
@@ -258,6 +286,10 @@ const server = createServer(async (request, response) => {
         refreshTokens.clear();
         resetCatalog();
         resetSelfInvoice();
+        resetSupabase();
+      }
+      if (supabaseFactor) {
+        resetSupabase(true);
       }
       if (seed) {
         seedProducts(seed.count, seed.prefix, seed.price);
@@ -265,7 +297,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, control);
     }
     if (url.pathname === '/__stats') {
-      return send(response, 200, stats);
+      return send(response, 200, { ...stats, supabase: supabaseStats() });
     }
     return send(response, 404);
   } catch (error) {

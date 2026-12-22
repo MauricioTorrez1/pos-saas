@@ -461,6 +461,37 @@ Remove-Item infra\terraform\tfplan
 
 Debe responder `401`. (En Windows PowerShell 5.1, que no tiene `-SkipHttpErrorCheck`, el comando muestra un error con «401 (Unauthorized)»: también está bien.)
 
+## 18. Login del panel con Supabase (AUTH-04)
+El panel ya sabe iniciar sesión con Supabase Auth ([ADR 0122](adr/0122-login-del-panel-con-supabase-auth.md)): correo y contraseña, código TOTP (obligatorio para el dueño), restablecimiento por correo y cierre de sesión, todo desde su servidor. Este paso deja lista la parte de Supabase; el panel en sí se despliega con F0-20.
+
+1. Con los tokens del paso 4 en la ventana, aplica Terraform. Debe **cambiar en su lugar** solo `supabase_settings.auth`: enciende `security_sb_forwarded_for_enabled` y cambia las plantillas de los correos de restablecimiento e invitación para que lleven al panel:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+2. **Cuando despliegues el panel (F0-20)**, crea en Supabase > Settings > API Keys una llave secreta nueva solo para el panel (nómbrala `panel`), para poder revocarla sin tocar otras. Ponla en el gestor de secretos del host del panel, **nunca** en un archivo del repositorio ni en una variable `NEXT_PUBLIC_`. Las variables del panel son:
+
+| Variable | Valor |
+| --- | --- |
+| `PANEL_AUTH_PROVIDER` | `supabase` (debe coincidir con `CORE_AUTH_PROVIDER` del núcleo) |
+| `PANEL_SUPABASE_URL` | `https://<ref>.supabase.co` (`terraform -chdir=infra/terraform output -raw supabase_project_ref`) |
+| `PANEL_SUPABASE_PUBLISHABLE_KEY` | La llave publicable (`sb_publishable_...`) de Settings > API Keys |
+| `PANEL_SUPABASE_SECRET_KEY` | La llave secreta `panel` (`sb_secret_...`). Sin ella todos los visitantes comparten el límite por IP |
+| `PANEL_TRUSTED_PROXY_HOPS` | `1` en Cloud Run |
+| `PANEL_TURNSTILE_SITE_KEY` | Vacía hasta crear el widget de Turnstile con la dirección del panel |
+| `PANEL_BASE_URL`, `PANEL_CORE_API_URL`, `PANEL_SESSION_SECRET` | Como en local (`apps/web/.env.example`), con la dirección pública del panel y del núcleo |
+
+3. Pon `panel_url` en `infra/terraform/terraform.tfvars` con la dirección del panel y aplica otra vez, para que los enlaces de los correos lleven ahí.
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Supabase pausado:** Dashboard > proyecto > Restore. Pasa si en una semana no hubo respaldo ni peticiones.

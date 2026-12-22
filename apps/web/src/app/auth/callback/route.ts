@@ -14,6 +14,9 @@ function backHome(baseUrl: URL, error: string): NextResponse {
 /** Receives the code from Keycloak, trades it for tokens on the server, and opens the session. */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const config = getConfig();
+  if (config.auth.provider !== 'keycloak') {
+    return backHome(config.baseUrl, 'login_failed');
+  }
   const jar = await cookies();
   const sealedTransaction = jar.get(LOGIN_COOKIE)?.value;
   jar.delete(LOGIN_COOKIE);

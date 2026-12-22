@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { canAccess, rolesRequiredFor } from '@/lib/access';
 import { fetchMe } from '@/lib/core-client';
 import { loadConfig } from '@/lib/config';
-import { refreshSession } from '@/lib/oidc';
-import { needsRefresh } from '@/lib/session';
+import { MFA_PAGES, renewSession, revokeSession } from '@/lib/auth-session';
+import { needsActivityWrite, needsRefresh, sessionEnd } from '@/lib/session';
+import { clientIpFrom } from '@/lib/supabase-auth';
 import {
   clearSession,
   readSession,
@@ -73,31 +74,55 @@ function forwardedHeaders(request: NextRequest, pending: PendingCookies): Header
 /**
  * Guards every page except the home and `/auth/*`.
  *
- * Without a session the visitor goes to the home page. An access token that is about to expire is
- * renewed here, because only this layer and Route Handlers may set cookies. A route that needs a
- * role asks the core for the role (`GET /me`, from `app_user`, so a role change applies at once); a
+ * Without a session the visitor goes to the home page. A session past its 12-hour or 1-hour idle limit is
+ * revoked and closed (ADR 0115), and one that still owes its second factor goes to that step. An access token
+ * that is about to expire is renewed here, because only this layer and Route Handlers may set cookies. A route
+ * that needs a role asks the core for the role (`GET /me`, from `app_user`, so a role change applies at once); a
  * role the route does not allow, or a core that does not answer, shows the no-permission page.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const config = loadConfig();
-  let session = await readSession(request.cookies, config.sessionSecret);
+  let session = await readSession(request.cookies, config.sessionSecret, config.auth.provider);
   if (!session) {
     return redirectHome(request, 'login_required');
+  }
+  const context = {
+    clientIp:
+      config.auth.provider === 'supabase'
+        ? clientIpFrom(request.headers.get('x-forwarded-for'), config.auth.trustedProxyHops)
+        : null,
+  };
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const ended = sessionEnd(session, nowSeconds);
+  if (ended) {
+    await revokeSession(config, session, context);
+    const response = redirectHome(request, ended === 'idle' ? 'session_idle' : 'session_max_age');
+    clearSession(response.cookies);
+    return response;
+  }
+  const pathname = request.nextUrl.pathname;
+  if (session.mfa && pathname !== MFA_PAGES[session.mfa]) {
+    return NextResponse.redirect(new URL(MFA_PAGES[session.mfa], config.baseUrl));
   }
 
   const pending = new PendingCookies();
   let renewed = false;
-  if (needsRefresh(session, Math.floor(Date.now() / 1000))) {
+  if (needsRefresh(session, nowSeconds)) {
     try {
-      session = await refreshSession(config, session);
+      session = { ...(await renewSession(config, session, context)), lastActivityAt: nowSeconds };
       await writeSession(pending, session, config.sessionSecret, config.baseUrl);
       renewed = true;
-    } catch {
-      // Keycloak closed the session (idle timeout, logout elsewhere) or rejected the refresh token.
+    } catch (error) {
+      // The provider closed the session (idle timeout, logout elsewhere, account unlinked) or rejected the token.
+      console.error('Session renewal failed', error instanceof Error ? error.message : error);
       const response = redirectHome(request, 'session_expired');
       clearSession(response.cookies);
       return response;
     }
+  } else if (needsActivityWrite(session, nowSeconds)) {
+    // Only the browser needs the new mark; the page may keep reading the cookie it was sent.
+    await writeSession(pending, { ...session, lastActivityAt: nowSeconds }, config.sessionSecret, config.baseUrl);
   }
 
   // The page must see the renewed cookie, and a Server Component only sees what the browser sends.
@@ -109,7 +134,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return withCookies(NextResponse.redirect(url), pending);
   }
 
-  const pathname = request.nextUrl.pathname;
   if (rolesRequiredFor(pathname) !== null) {
     const me = await fetchMe(config, session.accessToken);
     if (me.status === 'unauthorized') {
@@ -126,7 +150,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except the home page, the auth routes, the no-permission page, the public self-invoicing portal
+  // Everything except the home page, the auth routes (but the two that a signed-in person uses, so their token is
+  // renewed and their activity counted), the no-permission page, the public self-invoicing portal
   // (ADR 0091), and Next's own files.
-  matcher: ['/((?!$|auth/|forbidden|factura(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
+  matcher: ['/((?!$|auth/(?!new-password$|mfa/enroll$)|forbidden|factura(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
 };

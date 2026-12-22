@@ -26,6 +26,12 @@ export default async function DashboardPage() {
     <>
       <header className="shell__bar">
         <Brand />
+        {getConfig().auth.provider === 'supabase' && (
+          <nav className="shell__nav" aria-label="Tu cuenta">
+            <Link href="/auth/new-password">Cambiar contraseña</Link>{' '}
+            <Link href="/auth/mfa/enroll">Agregar factor</Link>
+          </nav>
+        )}
         <form method="post" action="/auth/logout">
           <button type="submit" className="button button--quiet">
             Cerrar sesión
