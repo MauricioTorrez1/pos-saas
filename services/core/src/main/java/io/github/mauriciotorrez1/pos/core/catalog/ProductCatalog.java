@@ -386,6 +386,172 @@ public class ProductCatalog {
         return assemble(rows).stream().findFirst();
     }
 
+    // -- products that registers create and edit (ADR 0121) -----------------------------------------------------
+
+    /**
+     * Creates in the catalog a product that a register created ({@code product.created}, ADR 0057), with the id the
+     * register gave it, the cost the owner typed and the moment it was created there. Runs in the transaction of the
+     * operation; the opening stock is the caller's, because it belongs to the inventory ledger.
+     *
+     * @param request the product as the register sent it
+     * @return the product as the catalog holds it now
+     * @throws InvalidProductException if the product is already in the catalog or breaks a rule of the catalog
+     * @throws DuplicateCodeException  if a barcode already belongs to another product of the business
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    Product createFromRegister(RegisterProduct request) {
+        String name = ProductRules.name(request.name());
+        List<ProductCode> codes = ProductRules.codes(request.barcodes().stream()
+                .map(code -> new ProductCode(code, CodeKind.BARCODE)).toList());
+        TaxRate tax = ProductRules.tax(request.tax());
+        ProductStatus status = request.active() ? ProductStatus.ACTIVE : ProductStatus.INACTIVE;
+        if (lock(request.id()).isPresent()) {
+            throw new InvalidProductException("the product " + request.id() + " is already in the catalog");
+        }
+        jdbc.update("""
+                INSERT INTO product (id, name, status, unit, idempotency_key, unit_price_e4, tax_factor, tax_rate_bp,
+                                     unit_cost_e6, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, request.id(), name, status.code(), request.unit().code(), request.opId(), request.unitPriceE4(),
+                tax.factor().code(), tax.bp(), request.unitCostE6(), Timestamp.from(request.occurredAt()));
+        codes.forEach(code -> insertCode(request.id(), code));
+        if (status == ProductStatus.INACTIVE) {
+            releaseCodes(request.id());
+        }
+        insertPriceHistory(request.id(), null, request.unitPriceE4(), request.createdBy(), "created");
+        if (request.unitCostE6() != null) {
+            insertCostHistory(request.id(), request.opId(), null, request.unitCostE6(), request.createdBy(),
+                    request.occurredAt());
+        }
+
+        Product product = require(request.id());
+        auditLog.record(new AuditEntry(request.createdBy(), "product.created", "product", product.id(), null,
+                snapshot(product, request.unitCostE6())));
+        events.publishEvent(new ProductCreated(Uuid7.next(), tenant(), EVENT_SCHEMA_VERSION, product.id(), product.name(),
+                product.status().code(), product.unit().code(), codeTexts(product), product.unitPrice().e4(),
+                product.tax().factor().code(), product.tax().bp(), Instant.now()));
+        publishToFeed(product);
+        return product;
+    }
+
+    /**
+     * Applies to the catalog an edit that a register made ({@code product.updated}, ADR 0058). A previous value that
+     * is not the one the catalog holds does not stop the edit, because the register is the one that sells; it is
+     * returned so the caller keeps it for the review (RF-022). A changed cost goes to the cost history.
+     *
+     * @param edit the edit as the register sent it
+     * @return the fields whose previous value disagreed with the catalog, possibly empty
+     * @throws ProductNotFoundException if the product is not in the catalog or was deleted
+     * @throws InvalidProductException  if the edit breaks a rule, such as a new unit for a product that has moved
+     * @throws DuplicateCodeException   if an added barcode already belongs to another product of the business
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    List<String> applyRegisterEdit(RegisterProductEdit edit) {
+        UUID id = edit.productId();
+        Product before = lockLive(id);
+        Long costBefore = unitCost(id);
+        List<String> discrepancies = new ArrayList<>();
+
+        String name = before.name();
+        if (edit.name() != null) {
+            noteDiscrepancy(discrepancies, "name", edit.name().previous(), before.name());
+            name = ProductRules.name(edit.name().next());
+        }
+        TaxRate tax = before.tax();
+        if (edit.tax() != null) {
+            noteDiscrepancy(discrepancies, "tax", edit.tax().previous(), before.tax());
+            tax = ProductRules.tax(edit.tax().next());
+        }
+        ProductStatus status = before.status();
+        if (edit.active() != null) {
+            noteDiscrepancy(discrepancies, "isActive", edit.active().previous(), before.status() == ProductStatus.ACTIVE);
+            status = edit.active().next() ? ProductStatus.ACTIVE : ProductStatus.INACTIVE;
+        }
+        Long cost = costBefore;
+        if (edit.unitCost() != null) {
+            noteDiscrepancy(discrepancies, "unitCostE6", edit.unitCost().previous(), costBefore);
+            cost = edit.unitCost().next();
+        }
+        if (edit.unit() != null) {
+            noteDiscrepancy(discrepancies, "unit", edit.unit().previous(), before.unit());
+            if (edit.unit().next() != before.unit()) {
+                changeUnit(id, edit.unit().next());
+            }
+        }
+        List<ProductCode> codes = editedCodes(before, edit, discrepancies);
+
+        if (status == ProductStatus.INACTIVE) {
+            releaseCodes(id);
+        } else {
+            replaceCodes(id, ProductRules.codes(codes));
+            markRestored(id, codes);
+        }
+        touch(id, name, status, tax, before.satProductKey(), before.satUnitKey(), false);
+        if (!java.util.Objects.equals(cost, costBefore)) {
+            jdbc.update("UPDATE product SET unit_cost_e6 = ? WHERE id = ?", cost, id);
+            insertCostHistory(id, edit.opId(), costBefore, cost, edit.changedBy(), edit.occurredAt());
+        }
+
+        Product after = require(id);
+        auditLog.record(new AuditEntry(edit.changedBy(), "product.updated", "product", id, snapshot(before, costBefore),
+                snapshot(after, cost)));
+        publishUpdated(after);
+        publishToFeed(after);
+        return List.copyOf(discrepancies);
+    }
+
+    /** The codes after the edit: the ones the product has, without the removed ones and with the added ones. */
+    private static List<ProductCode> editedCodes(Product before, RegisterProductEdit edit, List<String> discrepancies) {
+        Set<String> current = before.codes().stream().map(ProductCode::code).collect(Collectors.toSet());
+        if (!current.containsAll(edit.barcodesRemoved())) {
+            discrepancies.add("barcodesRemoved");
+        }
+        if (edit.barcodesAdded().stream().anyMatch(current::contains)) {
+            discrepancies.add("barcodesAdded");
+        }
+        List<ProductCode> codes = new ArrayList<>(before.codes().stream()
+                .filter(code -> !edit.barcodesRemoved().contains(code.code())).toList());
+        edit.barcodesAdded().stream().filter(code -> !current.contains(code))
+                .forEach(code -> codes.add(new ProductCode(code, CodeKind.BARCODE)));
+        return codes;
+    }
+
+    private static void noteDiscrepancy(List<String> discrepancies, String field, Object said, Object held) {
+        if (!java.util.Objects.equals(said, held)) {
+            discrepancies.add(field);
+        }
+    }
+
+    /**
+     * The register changes the unit only of a product without movements (ADR 0058). The core holds the same rule:
+     * sale lines, entries and adjustments are counted in the unit, so once one exists the unit stays.
+     */
+    private void changeUnit(UUID id, Unit unit) {
+        Boolean moved = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM sale_line WHERE product_id = ?)
+                    OR EXISTS (SELECT 1 FROM stock_receipt WHERE product_id = ?)
+                    OR EXISTS (SELECT 1 FROM stock_movement WHERE product_id = ?)
+                    OR EXISTS (SELECT 1 FROM product_presentation WHERE product_id = ?)
+                """, Boolean.class, id, id, id, id);
+        if (Boolean.TRUE.equals(moved)) {
+            throw new InvalidProductException("the base unit of a product cannot change once it has movements in the core");
+        }
+        jdbc.update("UPDATE product SET unit = ? WHERE id = ?", unit.code(), id);
+    }
+
+    private Long unitCost(UUID id) {
+        return jdbc.queryForObject("SELECT unit_cost_e6 FROM product WHERE id = ?", Long.class, id);
+    }
+
+    private void insertCostHistory(UUID productId, UUID opId, Long previous, Long current, UUID changedBy,
+                                   Instant occurredAt) {
+        jdbc.update("""
+                INSERT INTO product_cost_history (id, op_id, product_id, previous_unit_cost_e6, new_unit_cost_e6,
+                                                  changed_by, occurred_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, Uuid7.next(), opId, productId, previous, current, changedBy, Timestamp.from(occurredAt));
+    }
+
     // -- writes ------------------------------------------------------------------------------------------------
 
     private void touch(UUID id, String name, ProductStatus status, TaxRate tax, String satProductKey,
@@ -601,6 +767,17 @@ public class ProductCatalog {
 
     /** The audit value of a product: ids and business values only, no personal data. */
     private String snapshot(Product product) {
+        return json.writeValueAsString(snapshotValue(product));
+    }
+
+    /** The audit value of a product that a register created or edited: the same values and the cost the owner typed. */
+    private String snapshot(Product product, Long unitCostE6) {
+        Map<String, Object> value = snapshotValue(product);
+        value.put("unitCostE6", unitCostE6);
+        return json.writeValueAsString(value);
+    }
+
+    private Map<String, Object> snapshotValue(Product product) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("name", product.name());
         value.put("status", product.status().code());
@@ -614,7 +791,7 @@ public class ProductCatalog {
         value.put("codes", product.codes().stream().map(code -> code.kind().code() + ":" + code.code()).toList());
         value.put("presentations", product.presentations().stream()
                 .collect(Collectors.toMap(Presentation::name, p -> p.baseQuantity().milli(), (a, b) -> a, LinkedHashMap::new)));
-        return json.writeValueAsString(value);
+        return value;
     }
 
     /** Ids and prices only, as the audit log asks. */

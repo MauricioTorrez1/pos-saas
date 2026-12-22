@@ -4,9 +4,10 @@ It returns the same frames as `RegisterSqliteSource`, mapped from the tables the
 query runs in a READ ONLY transaction that pins `app.tenant_id` exactly like the core does, so row-level security
 shows one business and nothing else; the queries also filter by tenant themselves, as a second fence.
 
-What the core does not have yet degrades the way a missing cost does (ADR 0119, "Huecos de datos"): the cost typed
-in the register is not projected, so the cost is the one of the last stock entry or null; `is_sample` is always
-false; the day a product was born is the day the core stored it.
+Since V34 (ADR 0121) the core keeps the cost the owner typed in the register and the first stock of a product as an
+`opening_balance` entry, so the cost is the typed one, else the one of the last stock entry with a cost, else null,
+exactly as the register reads it. What the core still does not have degrades as ADR 0119 says: `is_sample` is
+always false.
 """
 
 import os
@@ -85,19 +86,19 @@ _REVENUE_COLUMN = """,
         - div(2 * sl.subtotal_cents::numeric * coalesce(rt.quantity_milli, 0) + sl.quantity_milli,
               2 * sl.quantity_milli))::bigint AS revenue_cents"""
 
-# The core has no cost typed by the owner (ADR 0119): the last stock entry with a cost stands in, else null.
+# The cost the owner typed (ADR 0121), else the last stock entry with a cost, else null: never zero.
 _PRODUCTS_SQL = f"""
 WITH last_cost AS (
     SELECT DISTINCT ON (r.product_id) r.product_id, r.unit_cost_e6
     FROM stock_receipt r
-    WHERE r.tenant_id = %(tenant)s
+    WHERE r.tenant_id = %(tenant)s AND r.unit_cost_e6 IS NOT NULL
     ORDER BY r.product_id, r.occurred_at DESC, r.received_at DESC, r.id DESC
 )
 SELECT
     p.tenant_id::text AS tenant_id,
     p.id::text AS product_id,
     p.unit,
-    lc.unit_cost_e6,
+    coalesce(p.unit_cost_e6, lc.unit_cost_e6) AS unit_cost_e6,
     p.status = 'active' AND p.deleted_at IS NULL AS is_active,
     false AS is_sample,
     {_local_day("p.created_at")} AS created_day

@@ -236,7 +236,10 @@ class InventoryValuationTest {
     void anEntryWithoutStockOrWithANegativeCostIsRefused() {
         assertThatThrownBy(() -> new StockReceipt(Uuid7.next(), product, Source.PURCHASE, 0, PESO_E6, minute(0), null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new StockReceipt(Uuid7.next(), product, Source.PURCHASE, 1, -1, minute(0), null))
+        assertThatThrownBy(() -> new StockReceipt(Uuid7.next(), product, Source.PURCHASE, 1, -1L, minute(0), null))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Only an opening balance may come without a cost (ADR 0121): a purchase always has one.
+        assertThatThrownBy(() -> new StockReceipt(Uuid7.next(), product, Source.PURCHASE, 1, null, minute(0), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

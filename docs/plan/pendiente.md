@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-19 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-21 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -253,7 +253,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 6 de 15 tareas hechas · ⚠️ 9 faltan (41 h)
+✅ 7 de 18 tareas hechas · ⚠️ 11 faltan (49 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
@@ -270,7 +270,10 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F5-13 · Balanza y estado de resultados** (6 h): el sistema emite balanza y estado de resultados.
 - ⚠️ **F5-14 · IVA y exportación** (4 h): el contador recibe el IVA y un archivo para su sistema.
 - ⚠️ **F5-15 · Evaluación de sugerencias** (3 h): un conjunto fijo detecta si la calidad empeora.
+- ✅ **F5-16 · Costo y existencia inicial en el núcleo** (4 h) _(En revisión, ADR 0121)_: el núcleo guarda los productos que la caja crea y edita, con el costo tecleado y su historial, y la existencia inicial como entrada del libro; la analítica usa ese costo.
+- ⚠️ **F5-17 · Extractor del núcleo a la bodega** (4 h): un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
+- ⚠️ **F5-18 · Reentrenamiento semanal** (4 h): un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
 
 ## Total
 
-✅ 126 de 195 tareas hechas (550 h de 866 h) · ⚠️ 69 faltan (316 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 127 de 198 tareas hechas (554 h de 878 h) · ⚠️ 71 faltan (324 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

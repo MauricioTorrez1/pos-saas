@@ -11,11 +11,12 @@ import java.util.UUID;
  * @param productId     the product that came in
  * @param source        why the stock entered
  * @param quantityMilli units received, in thousandths, at least 1
- * @param unitCostE6    cost of one unit in millionths of a peso (ADR 0011), zero or more
+ * @param unitCostE6    cost of one unit in millionths of a peso (ADR 0011), zero or more; {@code null} only for an
+ *                      opening balance typed without a cost, which the ledger values at its average (ADR 0121)
  * @param occurredAt    when the goods arrived, which may be earlier than now (a late entry)
  * @param createdBy     the user who recorded it, or {@code null} for the system
  */
-public record StockReceipt(UUID opId, UUID productId, Source source, long quantityMilli, long unitCostE6,
+public record StockReceipt(UUID opId, UUID productId, Source source, long quantityMilli, Long unitCostE6,
                            Instant occurredAt, UUID createdBy) {
 
     /** Why stock entered. */
@@ -42,7 +43,10 @@ public record StockReceipt(UUID opId, UUID productId, Source source, long quanti
         if (quantityMilli < 1) {
             throw new IllegalArgumentException("quantityMilli must be at least 1");
         }
-        if (unitCostE6 < 0) {
+        if (unitCostE6 == null && source != Source.OPENING_BALANCE) {
+            throw new IllegalArgumentException("a purchase always has a unitCostE6");
+        }
+        if (unitCostE6 != null && unitCostE6 < 0) {
             throw new IllegalArgumentException("unitCostE6 must not be negative");
         }
     }
