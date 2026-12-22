@@ -173,11 +173,17 @@ if [ "$visible" != "0" ]; then
 fi
 
 # The user export of the restored database: the owner with its business, role and factor, and no secrets.
+# The file is readable only by the user of the container that wrote it, so it is read back from the same image.
 tools "$TARGET" export-users.sh /work/users.csv >/dev/null
-if ! grep -q '^owner@pos.test,019a0000-0000-7000-8000-000000000001,owner,t,t,.*,1$' "$WORK_DIR/users.csv" \
-  || grep -q -e '\$2a\$' -e 'JBSWY3DPEHPK3PXP' "$WORK_DIR/users.csv"; then
+users_csv=$(tools "$TARGET" cat /work/users.csv)
+if ! grep -q '^owner@pos.test,019a0000-0000-7000-8000-000000000001,owner,t,t,.*,1$' <<<"$users_csv" \
+  || grep -q -e '\$2a\$' -e 'JBSWY3DPEHPK3PXP' <<<"$users_csv"; then
   echo "The user export is wrong or carries a secret:" >&2
-  cat "$WORK_DIR/users.csv" >&2
+  echo "$users_csv" >&2
+  exit 1
+fi
+if [ "$(tools "$TARGET" stat -c %a /work/users.csv)" != "600" ]; then
+  echo "The user export is readable by others." >&2
   exit 1
 fi
 
