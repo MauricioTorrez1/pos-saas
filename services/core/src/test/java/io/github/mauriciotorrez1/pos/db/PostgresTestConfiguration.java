@@ -7,13 +7,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistrar;
+import org.testcontainers.containers.Network;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Starts the same PostgreSQL line as {@code infra/compose} and wires it like production: Flyway
  * migrates with the container superuser (the migration role) while the application connects as
- * {@code pos_app}, the role without BYPASSRLS that the V2 migration creates (ADR 0035).
+ * {@code pos_app}, the role without BYPASSRLS that the V2 migration creates (ADR 0035). It joins the shared
+ * Docker network under a unique alias, so a Supabase Auth container of the same context can reach it.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestConfiguration {
@@ -22,9 +25,24 @@ public class PostgresTestConfiguration {
     static final String APP_ROLE = "pos_app";
     static final String APP_PASSWORD = "pos-app-test-password";
 
+    /** Prefix of the network alias; each container gets its own, because cached contexts share the network. */
+    private static final String ALIAS_PREFIX = "postgres-";
+
     @Bean
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer(IMAGE);
+        return new PostgreSQLContainer(IMAGE)
+                .withNetwork(Network.SHARED)
+                .withNetworkAliases(ALIAS_PREFIX + UUID.randomUUID().toString().substring(0, 8));
+    }
+
+    /**
+     * Returns the host name of a container of this configuration inside the shared Docker network.
+     *
+     * @param postgres a container created by {@link #postgres()}
+     * @return its unique network alias
+     */
+    public static String networkAlias(PostgreSQLContainer postgres) {
+        return postgres.getNetworkAliases().stream().filter(alias -> alias.startsWith(ALIAS_PREFIX)).findFirst().orElseThrow();
     }
 
     @Bean

@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Products, codes and units through the real API with real Keycloak tokens (F0-16, RF-001, RF-002, RF-008):
+ * Products, codes and units through the real API with real Supabase Auth tokens (F0-16, RF-001, RF-002, RF-008):
  * the cable by the meter and the nail by the kilo, duplicate codes, search, logical delete, roles, isolation
  * between businesses, audit, the change feed, and the event in the outbox.
  */

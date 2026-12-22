@@ -60,7 +60,7 @@ import tools.jackson.databind.node.ObjectNode;
  * POST /sync/push stores each operation once, answers per operation and keeps businesses apart
  * (RF-021, E1-17). The database is a real PostgreSQL, so the unique constraint, row-level security
  * and the transactions are the ones of production; only the token is faked, because the validation
- * of real Keycloak tokens is covered by KeycloakResourceServerTest.
+ * of real Supabase Auth tokens is covered by SupabaseAuthContractTest.
  */
 @SpringBootTest(classes = CoreApplication.class)
 @AutoConfigureMockMvc

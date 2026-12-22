@@ -27,7 +27,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The accounts of customers through the real API, real Keycloak tokens and a real PostgreSQL (F2-08, F2-09, F2-10,
+ * The accounts of customers through the real API, real Supabase Auth tokens and a real PostgreSQL (F2-08, F2-09, F2-10,
  * ADR 0097): the credit limit only the owner sets, the charges that sales on credit write, the payments and refunds,
  * the audit of a balance above the limit, the aging buckets, the statement, the isolation between businesses and the
  * append-only ledger.
@@ -290,7 +290,7 @@ class ReceivablesApiTest extends SecuredApiTest {
 
         assertThat(pushed).isGreaterThanOrEqualTo(3);
         UUID customerId = UUID.fromString("0193a5c0-0000-7000-8000-000000002001");
-        assertThat(balance(customerId)).isEqualTo(10_000 - 5_000);
+        assertThat(balance(store.tenant(), customerId)).isEqualTo(10_000 - 5_000);
         assertThat(admin.queryForObject("SELECT count(*) FROM sale_payment WHERE tenant_id = ? AND method = 'layaway'", Integer.class,
                 store.tenant())).isOne();
     }
@@ -302,6 +302,15 @@ class ReceivablesApiTest extends SecuredApiTest {
                 SELECT coalesce(sum(CASE kind WHEN 'charge' THEN amount_cents ELSE -amount_cents END), 0)
                 FROM account_entry WHERE customer_id = ?
                 """, Long.class, customerId);
+        return balance == null ? 0 : balance;
+    }
+
+    /** The balance of a customer of one business. The contract cases use fixed ids that other classes push too. */
+    private long balance(UUID tenant, UUID customerId) {
+        Long balance = admin.queryForObject("""
+                SELECT coalesce(sum(CASE kind WHEN 'charge' THEN amount_cents ELSE -amount_cents END), 0)
+                FROM account_entry WHERE tenant_id = ? AND customer_id = ?
+                """, Long.class, tenant, customerId);
         return balance == null ? 0 : balance;
     }
 

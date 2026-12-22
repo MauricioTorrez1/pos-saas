@@ -11,7 +11,7 @@ profile=${1:-}
 readonly profile
 
 case "$profile" in
-  core) readonly PROFILE_SERVICES=("postgres" "keycloak" "redis" "redpanda") ;;
+  core) readonly PROFILE_SERVICES=("postgres" "keycloak" "supabase-auth" "mailpit" "redis" "redpanda") ;;
   observability) readonly PROFILE_SERVICES=("prometheus" "loki" "tempo" "otel-collector" "grafana") ;;
   automation) readonly PROFILE_SERVICES=("n8n") ;;
   analytics) readonly PROFILE_SERVICES=("analytics-api") ;;

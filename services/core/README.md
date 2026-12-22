@@ -59,12 +59,15 @@ Tests start their own PostgreSQL 16.15 with Testcontainers, so they need Docker 
 `OfflineSyncEndToEndTest` (E1-20, [ADR 0066](../../docs/adr/0066-prueba-de-punta-a-punta-sin-internet.md)) also runs the register's own sync code with Node against the core on a free port, so it only runs with `POS_OFFLINE_E2E=true` and the dependencies of `apps/pos` installed. CI sets it in the Java job; locally, `bash scripts/run-offline-sync-e2e.sh` does both.
 
 ## Authentication
-The core is an OAuth2 resource server of the Keycloak realm `pos` ([ADR 0039](../../docs/adr/0039-keycloak-oidc-y-tenant-en-el-token.md)). Every request needs `Authorization: Bearer <JWT>` except `GET /actuator/health`. The core checks the signature, expiry, issuer and the audience `pos-core`; a missing or invalid token gets **401**. `TenantFromTokenFilter` then pins the `tenant_id` claim in `TenantContext` for the whole request, so row-level security and the logs receive it; a valid token without a usable `tenant_id` gets **403**. `GET /me` returns the token `subject` and the `tenantId` (ids only, no personal data).
+The core is an OAuth2 resource server that trusts **one** issuer per deployment, picked by `core.auth.provider` ([ADR 0118](../../docs/adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md), [ADR 0125](../../docs/adr/0125-supabase-auth-local-respaldo-y-retiro-de-keycloak.md)). The default is `supabase`: locally the `supabase-auth` service of the Compose `core` profile, in production the Supabase project. Every request needs `Authorization: Bearer <JWT>` except `GET /actuator/health`. A token must be ES256 with a key of the issuer's JWKS, carry the exact `iss`, the audience and role `authenticated`, and an `exp` (30 s of clock skew); otherwise **401**. `TenantFromTokenFilter` pins the `tenant_id` claim, which only the access token hook of V32 writes, so row-level security and the logs receive it; without it, **403**. The role comes from `app_user` on every request, and an owner without `aal2` gets **403** `mfa_required`. The registers sign their sync with their device credential instead (ADR 0054) and never pass through the JWT decoder.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `CORE_OIDC_ISSUER_URI` | `http://localhost:8180/realms/pos` | Issuer that tokens must come from |
-| `CORE_OIDC_JWK_SET_URI` | issuer + `/protocol/openid-connect/certs` | Where the signing keys are fetched, lazily |
+| `CORE_AUTH_PROVIDER` | `supabase` | `supabase`, or `keycloak` for the old realm until AUTH-08 |
+| `CORE_OIDC_ISSUER_URI` | `http://localhost:9999` (none in `prod`) | Exact `iss`; the keys come from `<iss>/.well-known/jwks.json` |
+| `CORE_AUTH_JWK_SET_URI` | empty | Another address for the same JWKS, only for tests and containers |
+
+`SupabaseAuthContractTest` and every API test built on `SecuredApiTest` start the real `supabase/auth` image with the same `setup-database.sql` as Compose, create accounts through its admin API and sign in for real; owners enroll a TOTP factor. `SupabaseResourceServerTest` covers the edge cases with tokens signed in the test. `KeycloakResourceServerTest` keeps the old path covered until AUTH-08.
 
 ### People and invitations (AUTH-05)
 The owner lists the people of the business (`GET /users`), invites one (`POST /users/invitations` with an `Idempotency-Key` UUIDv7, which becomes the user id) and deactivates one (`POST /users/{id}/deactivate`). The business is always the one of the token: the body carries none, and a user of another business is not found (404). An invitation calls the Supabase Auth administration API outside any transaction (`/auth/v1/invite`, which sends the e-mail), then writes `app_user`, the `auth_identity` link the token hook reads and an audit entry in one transaction; if that fails, the new account is deleted again. A deactivation sets `active = false`, removes the link (the hook then refuses new tokens), audits it and deletes the account after the commit. The core never keeps the e-mail. See [ADR 0122](../../docs/adr/0122-login-del-panel-con-supabase-auth.md).
@@ -75,8 +78,6 @@ The owner lists the people of the business (`GET /users`), invites one (`POST /u
 | `SUPABASE_SECRET_KEY` | empty | Secret key (`sb_secret_...`) from Secret Manager, never in a file. It reaches neither the panel nor the browser |
 
 `UserInvitationTest` covers both businesses, replays, an address that already has an account, deactivation and self-deactivation with an in-memory identity provider.
-
-`KeycloakResourceServerTest` starts a real Keycloak with the realm file of the repository and covers 401, 403, a valid token and the isolation between two businesses.
 
 ## Events and the outbox
 An event that implements `BusinessEvent` and is annotated `@Externalized("topic::#{tenantId()}")` is saved in `event_publication` inside the transaction that publishes it, and sent to Redpanda after the commit ([ADR 0036](../../docs/adr/0036-outbox-con-modulith-y-redpanda.md)). A rollback publishes nothing; if the broker is down, the row waits and `IncompleteEventPublications` resubmits it. Delivery is at least once, so consumers must be idempotent by `eventId`. Externalized types must live in the root package or in a module. The Kafka client uses `spring.kafka.bootstrap-servers` (`localhost:19092` with the compose `core` profile).

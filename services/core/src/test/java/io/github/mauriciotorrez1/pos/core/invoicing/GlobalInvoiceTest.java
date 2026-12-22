@@ -376,7 +376,8 @@ class GlobalInvoiceTest {
         String subject = role + "-" + business;
         admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 Uuid7.next(), business, role, role, subject);
-        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()));
+        // aal2: the session passed the second factor, which Supabase Auth requires of an owner (ADR 0118).
+        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()).claim("aal", "aal2"));
     }
 
     private void seedTenant(UUID business) {

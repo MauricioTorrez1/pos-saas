@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpMethod;
 
 /**
- * Roles and permissions with real Keycloak tokens (F0-14, RF-008): the matrix of role and endpoint
+ * Roles and permissions with real Supabase Auth tokens (F0-14, RF-008): the matrix of role and endpoint
  * answers 403 or something else, a cashier cannot change prices and the attempt is audited, and role
  * changes are audited and apply at once.
  */

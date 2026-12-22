@@ -44,11 +44,14 @@ class SupabaseJwtConfiguration {
      * token and cached), and the issuer, audience, role and lifetime checked on every token.
      *
      * @param issuer    the issuer, {@code https://<project ref>.supabase.co/auth/v1}; blank rejects every token
+     * @param jwkSetUri where the keys are read; blank means {@code <issuer>/.well-known/jwks.json}, as on Supabase.
+     *                  Only a test or a container whose issuer is not reachable at its own name sets it.
      * @param clockSkew how far the clocks of Supabase and the core may drift
      * @return the decoder used by the resource server
      */
     @Bean
     JwtDecoder supabaseJwtDecoder(@Value("${core.auth.issuer-uri:}") String issuer,
+                                  @Value("${core.auth.jwk-set-uri:}") String jwkSetUri,
                                   @Value("${core.auth.clock-skew:30s}") Duration clockSkew) {
         if (issuer.isBlank()) {
             // Fail closed but keep running: the registers still sync with their device credential (ADR 0054).
@@ -58,7 +61,8 @@ class SupabaseJwtConfiguration {
             };
         }
         String normalizedIssuer = issuer.endsWith("/") ? issuer.substring(0, issuer.length() - 1) : issuer;
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(normalizedIssuer + "/.well-known/jwks.json")
+        String keys = jwkSetUri.isBlank() ? normalizedIssuer + "/.well-known/jwks.json" : jwkSetUri;
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keys)
                 .jwsAlgorithm(SignatureAlgorithm.ES256)
                 .build();
         decoder.setJwtValidator(validator(normalizedIssuer, clockSkew));

@@ -25,6 +25,8 @@ core:
   auth:
     # Production signs people in with Supabase Auth (ADR 0115); Terraform sets CORE_OIDC_ISSUER_URI.
     provider: ${CORE_AUTH_PROVIDER:supabase}
+    # No local default here: without the variable the core rejects every token instead of trusting localhost.
+    issuer-uri: ${CORE_OIDC_ISSUER_URI:}
 server:
   # Cloud Run tells the container its port through PORT.
   port: ${PORT:8080}

@@ -18,6 +18,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The core validates real Keycloak tokens (F0-13): 401 without a valid token, 403 without a tenant,
- * and the tenant of the token reaches row-level security so two businesses never see each other.
+ * and the tenant of the token reaches row-level security so two businesses never see each other. Supabase Auth is
+ * the default issuer since AUTH-06; this class keeps the Keycloak path covered until AUTH-08 removes it.
  */
 @SpringBootTest(classes = CoreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -46,6 +49,11 @@ class KeycloakResourceServerTest {
     private JdbcTemplate admin;
 
     private static boolean prepared;
+
+    @DynamicPropertySource
+    static void keycloakProvider(DynamicPropertyRegistry registry) {
+        registry.add("core.auth.provider", () -> "keycloak");
+    }
 
     @BeforeAll
     static void resetPreparation() {
