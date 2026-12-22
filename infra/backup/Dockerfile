@@ -23,7 +23,7 @@ RUN set -eu; \
     rm -rf /var/lib/apt/lists/* /tmp/age.tar.gz; \
     age --version
 
-COPY create-backup.sh restore-backup.sh /usr/local/bin/
+COPY create-backup.sh restore-backup.sh export-users.sh /usr/local/bin/
 # The image never runs a server; it only runs the scripts as an unprivileged user.
 USER postgres
 WORKDIR /tmp

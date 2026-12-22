@@ -284,11 +284,21 @@ docker build -t pos-backup-tools infra/backup
 docker network create drill; docker run -d --name drill-db --network drill -e POSTGRES_PASSWORD=solo-simulacro postgres:17
 ```
 
+Desde AUTH-07 el respaldo trae también las cuentas del inicio de sesión. Prepara el esquema `auth` como lo tendría un proyecto nuevo de Supabase (el mismo SQL de Compose y las migraciones de Supabase Auth):
+
+```powershell
+docker cp infra/compose/supabase-auth/setup-database.sql drill-db:/tmp/setup.sql; docker exec drill-db psql -U postgres -q -v auth_db_password=solo-simulacro -f /tmp/setup.sql
+```
+
+```powershell
+docker run --rm --network drill -e GOTRUE_DB_DRIVER=postgres -e "GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:solo-simulacro@drill-db:5432/postgres?sslmode=disable" -e GOTRUE_JWT_SECRET=solo-simulacro -e API_EXTERNAL_URL=http://localhost -e GOTRUE_SITE_URL=http://localhost supabase/auth:v2.200.0 auth migrate
+```
+
 ```powershell
 docker run --rm --network drill -v C:\respaldos:/work -e PGHOST=drill-db -e PGUSER=postgres -e PGPASSWORD=solo-simulacro -e PGDATABASE=postgres -e AGE_IDENTITY_FILE=/work/pos-backup.key pos-backup-tools restore-backup.sh /work/NOMBRE-DEL-RESPALDO.dump.age
 ```
 
-4. Debe imprimir algo como `tables: 52, policies: 51, migrations: 30` (el primer simulacro, el 2026-12-19, dio eso). Los roles propios de Supabase (`anon`, `authenticated`, `service_role`) se crean solos y sin acceso. Revisa a mano la última migración y, cuando la caja ya sincronice, que estén tus productos y las ventas de ayer (mientras no sincronice, 0 productos es lo esperado):
+4. Debe imprimir algo como `tables: 52, policies: 51, migrations: 30` (el primer simulacro, el 2026-12-19, dio eso) y, con un respaldo de formato 2, `accounts: N, identities: N, factors: M`. Los roles propios de Supabase (`anon`, `authenticated`, `service_role`) se crean solos y sin acceso. Revisa a mano la última migración y, cuando la caja ya sincronice, que estén tus productos y las ventas de ayer (mientras no sincronice, 0 productos es lo esperado):
 
 ```powershell
 docker exec drill-db psql -U postgres -c "select max(version::int) as migracion, (select count(*) from product) as productos from flyway_schema_history"
@@ -607,6 +617,20 @@ Remove-Variable key
 **Comprobación:** en **Personas** aparece el dueño con «(tú)». Invita a una cuenta de prueba tuya: debe llegar el correo y la persona debe aparecer «Con cuenta». Después **Dar de baja**: queda «Dada de baja», ya no puede entrar y su cuenta desaparece de Supabase > Authentication > Users.
 
 **Si la llave se filtra:** revócala en Supabase > Settings > API Keys, crea otra y repite el punto 2 (agrega una versión nueva) y después despliega una revisión nueva del núcleo para que la lea. Destruye la versión vieja con `gcloud secrets versions destroy <número> --secret=core-supabase-secret-key`.
+
+## 20. Respaldo de las cuentas y recuperación (AUTH-07)
+Desde AUTH-07 el respaldo diario guarda, además de `public`, las cuentas de Supabase Auth: `auth.users`, `auth.identities` y `auth.mfa_factors` (correo, hash de la contraseña y secreto del TOTP, todo dentro del archivo cifrado con `age`). Supabase Free no da respaldos descargables, así que sin esto perder el proyecto obligaría a invitar a todos otra vez ([ADR 0125](adr/0125-supabase-auth-local-respaldo-y-retiro-de-keycloak.md)).
+
+1. Después de fusionar AUTH-07, corre **Backups** a mano (Actions > Backups > *Run workflow*). El registro del paso *Back up* debe decir `... and 2 dump(s)`. Si falla con `permission denied` en una tabla de `auth`, avísame: es lo único que no se pudo probar sin el proyecto real.
+2. En el siguiente simulacro (paso 13) prepara también el esquema `auth`, como dice ahí, y revisa que aparezca `accounts: ...`.
+3. **Exportar la lista de quién puede entrar** (para auditar o para invitar a todos en otro proveedor). Sale un CSV con correos, negocio, rol y número de factores, sin contraseñas ni secretos. Con la cadena de conexión del paso 8 en las variables `PG*` de la ventana:
+
+```powershell
+docker run --rm -v C:\respaldos:/work -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE=require pos-backup-tools export-users.sh /work/usuarios.csv
+```
+
+   El CSV tiene datos personales: déjalo en `C:\respaldos`, nunca en el repositorio ni en un chat, y bórralo cuando termines.
+4. **Si alguien pierde su teléfono con el TOTP**, sigue [recuperar-segundo-factor.md](recuperar-segundo-factor.md): identidad confirmada en persona y `scripts/remove-totp-factor.sh`.
 
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
