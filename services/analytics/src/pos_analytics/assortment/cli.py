@@ -1,4 +1,4 @@
-"""Command line of the assortment analysis: `pos-analytics abc ...` and `pos-analytics slow-movers ...` (ADR 0116)."""
+"""Command line of the analysis: `pos-analytics abc|slow-movers ...` (ADR 0116) and `pos-analytics extract ...` (ADR 0123)."""
 
 import argparse
 import json
@@ -12,7 +12,9 @@ from pos_analytics.explanations.names import NameSource, NoNames, RegisterProduc
 from pos_analytics.explanations.rows import DEFAULT_EXPLAIN_LIMIT, explain_abc, explain_slow_movers
 from pos_analytics.forecast.series import TenantMismatchError
 from pos_analytics.forecast.source_factory import open_source
+from pos_analytics.forecast.postgres_source import conninfo_from_url
 from pos_analytics.forecast.sources import SourceError
+from pos_analytics.warehouse.extract import extract_tenants
 
 from .abc import AbcConfig, build_abc_report
 from .output import frame_rows
@@ -29,6 +31,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         0 on success, 2 when the input is wrong.
     """
     options = _parser().parse_args(arguments)
+    if options.command == "extract":
+        return _extract(options)
     as_of = options.as_of or date.today()
     try:
         source = open_source(options.source)
@@ -47,6 +51,21 @@ def main(arguments: Sequence[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     body = {"summary": report.summary, "products": rows}
+    print(json.dumps(body, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _extract(options: argparse.Namespace) -> int:
+    """Load the core's tables of the named businesses into the dbt warehouse and print what was loaded."""
+    try:
+        summaries = extract_tenants(conninfo_from_url(options.source), Path(options.warehouse), options.tenant)
+    except SourceError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    body = [
+        {"tenant_id": item.tenant_id, "extracted_at": item.extracted_at.isoformat(), "rows": item.rows}
+        for item in summaries
+    ]
     print(json.dumps(body, ensure_ascii=False, indent=2))
     return 0
 
@@ -70,8 +89,12 @@ def _explain(options: argparse.Namespace, summary: dict[str, object], rows: list
 
 def _parser() -> argparse.ArgumentParser:
     """Describe the commands and their options."""
-    parser = argparse.ArgumentParser(prog="pos-analytics", description="Assortment analysis of one business (ADR 0116).")
+    parser = argparse.ArgumentParser(prog="pos-analytics", description="Assortment analysis (ADR 0116) and the warehouse (ADR 0123).")
     commands = parser.add_subparsers(dest="command", required=True)
+    extract = commands.add_parser("extract", help="load the core's tables of some businesses into the dbt warehouse")
+    extract.add_argument("--tenant", action="append", required=True, help="tenant id to load; repeat it for several")
+    extract.add_argument("--source", required=True, help="postgres://pos_analytics@host:port/db (password in ANALYTICS_DB_PASSWORD)")
+    extract.add_argument("--warehouse", required=True, help="the DuckDB file dbt builds, e.g. warehouse.duckdb")
     abc = commands.add_parser("abc", help="ABC by contribution, XYZ by variability, and inventory turnover")
     slow = commands.add_parser("slow-movers", help="products with stock and no sale in N days")
     for command in (abc, slow):

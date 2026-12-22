@@ -89,7 +89,7 @@ jobs:
   python:
     name: Python
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: services/analytics
@@ -104,12 +104,14 @@ jobs:
           enable-cache: true
           cache-dependency-glob: services/analytics/uv.lock
       - name: Install dependencies
-        run: uv sync --locked
+        # The dbt group too: the extractor test runs dbt build on the data it loads from the core (ADR 0123).
+        run: uv sync --locked --group dbt
       - name: Run tests
-        # The parity test of the core source runs PostgreSQL with Testcontainers; here it must run, never skip.
+        # The parity and extractor tests run PostgreSQL with Testcontainers and dbt; here they must run, never skip.
         env:
           REQUIRE_DOCKER: "1"
-        run: uv run --locked pytest
+          REQUIRE_DBT: "1"
+        run: uv run --locked --group dbt pytest
 
   compose-core:
     name: Compose core

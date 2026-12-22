@@ -179,14 +179,7 @@ class PostgresSalesSource:
         Raises:
             SourceError: When the URL is not a PostgreSQL URL or carries a password.
         """
-        parts = urlsplit(url)
-        if parts.scheme not in POSTGRES_SCHEMES:
-            raise SourceError("the source is not a postgres:// URL")
-        if parts.password is not None:
-            raise SourceError(f"never put the password in the URL; set {PASSWORD_VARIABLE} instead")
-        password = (environ if environ is not None else os.environ).get(PASSWORD_VARIABLE, "")
-        conninfo = psycopg.conninfo.make_conninfo(url, password=password) if password else url
-        return cls(conninfo)
+        return cls(conninfo_from_url(url, environ))
 
     def daily_demand(self, tenant_id: str) -> pl.DataFrame:
         """Read the demand of one tenant, as `RegisterSqliteSource.daily_demand` does.
@@ -246,7 +239,7 @@ class PostgresSalesSource:
 
     def _frame(self, tenant_id: str, sql: str, schema: Mapping[str, pl.DataType | type[pl.DataType]]) -> pl.DataFrame:
         """Run one query of one tenant and shape its rows."""
-        rows = self._fetch(_tenant_uuid(tenant_id), sql)
+        rows = self._fetch(tenant_uuid(tenant_id), sql)
         return pl.DataFrame(rows, schema=dict(schema), orient="row")
 
     def _fetch(self, tenant: uuid.UUID, sql: str) -> list[tuple[object, ...]]:
@@ -263,8 +256,42 @@ class PostgresSalesSource:
             raise SourceError(f"the core database could not be read: {first_line}") from error
 
 
-def _tenant_uuid(tenant_id: str) -> uuid.UUID:
-    """Parse the tenant id, because the core keys every business by a UUID."""
+def conninfo_from_url(url: str, environ: Mapping[str, str] | None = None) -> str:
+    """Turn a `postgres://user@host:port/db` URL and the password in `ANALYTICS_DB_PASSWORD` into a connection string.
+
+    A password inside the URL is refused: it would end up in the shell history and the process list.
+
+    Args:
+        url: The URL, without a password.
+        environ: Where to read the password from; the process environment when omitted.
+
+    Returns:
+        The libpq connection string, with the password when one is set.
+
+    Raises:
+        SourceError: When the URL is not a PostgreSQL URL or carries a password.
+    """
+    parts = urlsplit(url)
+    if parts.scheme not in POSTGRES_SCHEMES:
+        raise SourceError("the source is not a postgres:// URL")
+    if parts.password is not None:
+        raise SourceError(f"never put the password in the URL; set {PASSWORD_VARIABLE} instead")
+    password = (environ if environ is not None else os.environ).get(PASSWORD_VARIABLE, "")
+    return psycopg.conninfo.make_conninfo(url, password=password) if password else url
+
+
+def tenant_uuid(tenant_id: str) -> uuid.UUID:
+    """Parse a tenant id, because the core keys every business by a UUID.
+
+    Args:
+        tenant_id: The id as text.
+
+    Returns:
+        The UUID.
+
+    Raises:
+        SourceError: When it is not a UUID.
+    """
     try:
         return uuid.UUID(tenant_id)
     except ValueError as error:

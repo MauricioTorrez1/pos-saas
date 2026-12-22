@@ -1,0 +1,12 @@
+# The core's tables as `pos-analytics extract` loads them into the warehouse (ADR 0123): same columns as the
+# `core_*` seeds, one business replaced at a time. The models read them with `--vars '{core_data: extracted}'`.
+sources:
+  - name: core
+    schema: core_raw
+    tables:
+      - name: product
+      - name: sale
+      - name: sale_line
+      - name: sale_return
+      - name: sale_return_line
+      - name: sale_day_move
