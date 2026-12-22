@@ -53,6 +53,8 @@ class Product:
     unit: str
     created_at: str
     active: bool = True
+    # The cost the owner typed in the register, which the core keeps since V34 (ADR 0121).
+    unit_cost_e6: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,7 +64,7 @@ class Receipt:
     product: str
     source: str
     quantity_milli: int
-    unit_cost_e6: int
+    unit_cost_e6: int | None
     occurred_at: str
 
 
@@ -144,7 +146,7 @@ def synthetic_store() -> Store:
     store = Store()
     store.products = [
         Product(TENANT_A, DRILL, "Taladro", "piece", "2026-02-20T17:00:00Z"),
-        Product(TENANT_A, CABLE, "Cable", "meter", "2026-02-21T05:30:00Z"),  # local day 02-20
+        Product(TENANT_A, CABLE, "Cable", "meter", "2026-02-21T05:30:00Z", unit_cost_e6=2_800_000),  # local day 02-20
         Product(TENANT_A, NAILS, "Clavo", "kilogram", "2026-02-22T17:00:00Z"),
         Product(TENANT_A, RETIRED, "Brocha vieja", "piece", "2026-02-22T17:00:00Z", active=False),
         Product(TENANT_B, SAW, "Sierra", "piece", "2026-02-20T17:00:00Z"),
@@ -154,6 +156,8 @@ def synthetic_store() -> Store:
         Receipt(TENANT_A, uid(0x30, 2), DRILL, "purchase", 10_000, 40_000_000, "2026-03-01T18:00:00Z"),
         Receipt(TENANT_A, uid(0x30, 3), DRILL, "purchase", 5_000, 42_000_000, "2026-03-05T18:00:00Z"),
         Receipt(TENANT_B, uid(0x30, 4), SAW, "purchase", 9_000, 1_000_000, "2026-03-01T18:00:00Z"),
+        # First stock typed without a cost: stock without a cost, never at zero.
+        Receipt(TENANT_A, uid(0x30, 5), NAILS, "opening_balance", 1_000, None, "2026-03-01T18:00:00Z"),
     ]
     store.adjustments = [
         Adjustment(TENANT_A, uid(0x31, 1), NAILS, "adjustment", 2_000, "2026-03-02T18:00:00Z"),
@@ -218,8 +222,8 @@ def write_register_database(path: Path, store: Store) -> Path:
         )
         for product in store.products:
             connection.execute(
-                "INSERT INTO product (id, tenant_id, name, base_unit, is_active) VALUES (?, ?, ?, ?, ?)",
-                (product.id, product.tenant, product.name, product.unit, int(product.active)),
+                "INSERT INTO product (id, tenant_id, name, base_unit, is_active, unit_cost_e6) VALUES (?, ?, ?, ?, ?, ?)",
+                (product.id, product.tenant, product.name, product.unit, int(product.active), product.unit_cost_e6),
             )
             connection.execute(
                 "INSERT INTO audit_log VALUES (?, ?, ?, 'product.create', 'product', ?, '', ?)",
@@ -283,10 +287,10 @@ def write_core_database(connection: psycopg.Connection, store: Store) -> None:
     with connection.transaction():
         for sequence, product in enumerate(store.products, start=1):
             connection.execute(
-                """INSERT INTO product (tenant_id, id, name, status, unit, idempotency_key, created_at)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                """INSERT INTO product (tenant_id, id, name, status, unit, idempotency_key, created_at, unit_cost_e6)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                 (product.tenant, product.id, product.name, "active" if product.active else "inactive", product.unit,
-                 uid(0x21, sequence), product.created_at),
+                 uid(0x21, sequence), product.created_at, product.unit_cost_e6),
             )
         for receipt in store.receipts:
             connection.execute(
@@ -442,7 +446,8 @@ def test_the_rules_hold_in_the_core_frames(core_source: PostgresSalesSource) -> 
     assert (NAILS, date(2026, 3, 13)) in sold and (NAILS, date(2026, 3, 12)) not in sold  # the latest move wins
     assert (CABLE, date(2026, 3, 13)) in sold  # 23:30 in the store
     assert sold[(DRILL, date(2026, 3, 15))]["revenue_cents"] == 667  # 1,001 - 334
-    assert products[DRILL]["unit_cost_e6"] == 42_000_000  # the last entry
+    assert products[DRILL]["unit_cost_e6"] == 42_000_000  # no typed cost: the last entry
+    assert products[CABLE]["unit_cost_e6"] == 2_800_000  # the cost the owner typed wins over the opening entry
     assert products[NAILS]["unit_cost_e6"] is None  # never zero
     assert products[RETIRED]["is_active"] is False
     assert products[CABLE]["created_day"] == date(2026, 2, 20)
