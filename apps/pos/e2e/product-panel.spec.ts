@@ -278,7 +278,7 @@ test('adds a box of 100 to a product from its panel, sells one box, and the stoc
   await expect(total(page)).toHaveText('$10,000.00');
 
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('10000');
   await page.keyboard.press('F2');
   await expect(page.getByRole('dialog', { name: /^(Venta registrada|Venta cobrada)$/ })).toContainText('Folio T1-000001');
@@ -326,7 +326,7 @@ test('calibrates a piece of nails stocked by the kilo, sells 25 pieces and the s
   await expect(total(page)).toHaveText('$25.00');
 
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('25');
   await page.keyboard.press('F2');
   await expect(page.getByRole('dialog', { name: /^(Venta registrada|Venta cobrada)$/ })).toContainText('Folio T1-000001');

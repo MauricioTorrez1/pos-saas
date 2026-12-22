@@ -5,6 +5,7 @@ import { keepNumeric } from '../ui/numeric';
 import { describePoints, type RedeemOptions } from '../../shared/club';
 import { planPayments, type PaymentPlan, type PaymentTender } from '../../shared/payment-plan';
 import { describePlan, readTypedCents } from './amount-input';
+import { isTypingTarget, paymentKeyAction, QUICK_METHOD_KEYS, type QuickMethod } from './payment-keys';
 
 const INVALID_AMOUNT = 'Escribe solo números, por ejemplo 50 o 50.00.';
 
@@ -65,10 +66,17 @@ function toPlan(totalCents: number, typed: TypedPayment, pointValueCents: number
   });
 }
 
+const QUICK_METHODS: readonly { readonly method: QuickMethod; readonly label: string }[] = [
+  { method: 'cash', label: 'Efectivo' },
+  { method: 'card', label: 'Tarjeta' },
+  { method: 'transfer', label: 'Transferencia' },
+];
+
 /**
  * Where the cashier says how a sale was paid: cash received, and a transfer with its reference (RF-014, RF-015). Only
  * function keys finish or cancel it, because the Enter at the end of a barcode scan must never charge a sale. Enter moves
- * to the next box.
+ * to the next box. Cash is chosen when it opens, with the whole sale on it, and E, T and S choose cash, card or transfer
+ * while the focus is outside the boxes (E1-84, ADR 0127): inside a box the letters belong to what is being typed.
  *
  * @param props.totalCents what the sale costs
  * @param props.isBusy whether the payment is being recorded
@@ -81,13 +89,17 @@ function toPlan(totalCents: number, typed: TypedPayment, pointValueCents: number
  * @returns the form
  */
 export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel, backLabel, creditCustomerName = null, points = null }: PaymentFormProps): ReactElement {
-  const [cashText, setCashText] = useState('');
-  const [transferText, setTransferText] = useState('');
+  const [typedCashText, setCashText] = useState('');
+  const [typedTransferText, setTransferText] = useState('');
   const [reference, setReference] = useState('');
-  const [cardText, setCardText] = useState('');
+  const [typedCardText, setCardText] = useState('');
   const [folio, setFolio] = useState('');
   const [accountText, setAccountText] = useState('');
   const [pointsText, setPointsText] = useState('');
+  // The chosen method takes whatever the rest leaves until the cashier types its amount.
+  const [selected, setSelected] = useState<QuickMethod>('cash');
+  const [isAutomatic, setIsAutomatic] = useState(true);
+  const methodsRef = useRef<HTMLDivElement>(null);
   const cashRef = useRef<HTMLInputElement>(null);
   const transferRef = useRef<HTMLInputElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
@@ -96,13 +108,24 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
   const accountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    cashRef.current?.focus();
+    focusSelectedMethod(methodsRef.current);
   }, []);
 
   const pointValueCents = points?.pointValueCents ?? 1;
-  const typed: TypedPayment = { cashText, transferText, reference, cardText, folio, accountText, pointsText };
   const typedPoints = readTypedPoints(pointsText) ?? 0;
   const pointsCents = typedPoints * pointValueCents;
+  const quickTexts: Readonly<Record<QuickMethod, string>> = { cash: typedCashText, card: typedCardText, transfer: typedTransferText };
+  const restFor = (method: QuickMethod): number => {
+    const othersCents = (Object.keys(quickTexts) as QuickMethod[])
+      .filter((other) => other !== method)
+      .reduce((sum, other) => sum + (readTypedCents(quickTexts[other]) ?? 0), 0);
+    return Math.max(totalCents - othersCents - (readTypedCents(accountText) ?? 0) - pointsCents, 0);
+  };
+  const shownText = (method: QuickMethod): string => (isAutomatic && selected === method ? centsToText(restFor(method)) : quickTexts[method]);
+  const cashText = shownText('cash');
+  const transferText = shownText('transfer');
+  const cardText = shownText('card');
+  const typed: TypedPayment = { cashText, transferText, reference, cardText, folio, accountText, pointsText };
   const plan = toPlan(totalCents, typed, pointValueCents);
   const pointsProblem =
     points === null || typedPoints === 0
@@ -139,27 +162,44 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
     }
   };
 
-  // The cash and the transfer cannot both be asked to cover the same peso, so each shortcut fills what the other leaves.
-  const fillCash = (): void => {
-    const otherCents = (readTypedCents(transferText) ?? 0) + (readTypedCents(cardText) ?? 0) + (readTypedCents(accountText) ?? 0) + pointsCents;
-    setCashText(centsToText(Math.max(totalCents - otherCents, 0)));
+  /**
+   * Puts what the typed amounts leave on one method. Only the automatic amount moves: what the cashier typed by hand stays,
+   * so 16 in cash and then T leaves the other $100 on the card.
+   */
+  const selectMethod = (method: QuickMethod): void => {
+    setSelected(method);
+    setIsAutomatic(true);
+    ({ cash: setCashText, card: setCardText, transfer: setTransferText })[method]('');
+    // A card and a transfer cannot be charged without their folio or reference, so the focus goes there.
+    if (method === 'card') {
+      folioRef.current?.focus();
+    } else if (method === 'transfer') {
+      referenceRef.current?.focus();
+    } else {
+      focusSelectedMethod(methodsRef.current, method);
+    }
+  };
+  /** Typing an amount by hand ends the automatic amount of the chosen method. */
+  const typeAmount = (method: QuickMethod, text: string): void => {
+    if (method === selected) {
+      setIsAutomatic(false);
+    }
+    ({ cash: setCashText, card: setCardText, transfer: setTransferText })[method](text);
+  };
+  /** A digit typed outside the boxes starts the cash received over what was there, as when the box had the focus. */
+  const startCash = (digit: string): void => {
+    setSelected('cash');
+    setIsAutomatic(false);
+    setCashText(keepNumeric(digit, 'decimal'));
     cashRef.current?.focus();
-  };
-  const fillTransfer = (): void => {
-    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(cardText) ?? 0) + (readTypedCents(accountText) ?? 0) + pointsCents;
-    setTransferText(centsToText(Math.max(totalCents - otherCents, 0)));
-    referenceRef.current?.focus();
-  };
-  const fillCard = (): void => {
-    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(transferText) ?? 0) + (readTypedCents(accountText) ?? 0) + pointsCents;
-    setCardText(centsToText(Math.max(totalCents - otherCents, 0)));
-    folioRef.current?.focus();
   };
   const fillAccount = (): void => {
     if (creditCustomerName === null) {
       return;
     }
-    const otherCents = (readTypedCents(cashText) ?? 0) + (readTypedCents(transferText) ?? 0) + (readTypedCents(cardText) ?? 0) + pointsCents;
+    // The automatic amount of the chosen method gives way to the credit, so F8 takes the whole sale.
+    const manualCents = (method: QuickMethod): number => (isAutomatic && selected === method ? 0 : (readTypedCents(quickTexts[method]) ?? 0));
+    const otherCents = manualCents('cash') + manualCents('transfer') + manualCents('card') + pointsCents;
     setAccountText(centsToText(Math.max(totalCents - otherCents, 0)));
     accountRef.current?.focus();
   };
@@ -168,8 +208,10 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
   // the keys always act on what is on the screen.
   useLayoutEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
-      const actions: Readonly<Record<string, (() => void) | undefined>> = { F2: submit, F5: fillCash, F6: fillTransfer, F7: fillCard, F8: fillAccount, Escape: onBack };
-      const action = actions[event.key];
+      const actions: Readonly<Record<string, (() => void) | undefined>> = { F2: submit, F8: fillAccount, Escape: onBack };
+      const quick = isTypingTarget(document.activeElement) ? null : paymentKeyAction(event);
+      const action =
+        actions[event.key] ?? (quick === null ? undefined : quick.kind === 'select' ? () => selectMethod(quick.method) : () => startCash(quick.text));
       if (action === undefined) {
         return;
       }
@@ -182,15 +224,39 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
+  // The last box sends the focus back to the methods, where the letters work again.
   const moveOnEnter = (next: HTMLInputElement | null) => (event: KeyboardEvent): void => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      next?.focus();
+      if (next === null) {
+        focusSelectedMethod(methodsRef.current);
+      } else {
+        next.focus();
+      }
     }
   };
 
   return (
     <div className="payment-form">
+      <div ref={methodsRef} className="payment-methods" role="radiogroup" aria-label="Forma de pago">
+        {QUICK_METHODS.map(({ method, label }) => (
+          <button
+            key={method}
+            type="button"
+            role="radio"
+            className="payment-method"
+            aria-label={label}
+            aria-checked={selected === method}
+            aria-keyshortcuts={QUICK_METHOD_KEYS[method]}
+            tabIndex={selected === method ? 0 : -1}
+            data-method={method}
+            disabled={isBusy}
+            onClick={() => selectMethod(method)}
+          >
+            {label} <kbd>{QUICK_METHOD_KEYS[method]}</kbd>
+          </button>
+        ))}
+      </div>
       <label className="payment-field">
         <span>Efectivo recibido</span>
         <input
@@ -201,11 +267,9 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           autoComplete="off"
           spellCheck={false}
           value={cashText}
-          onChange={(event) => setCashText(keepNumeric(event.target.value, 'decimal'))}
+          onChange={(event) => typeAmount('cash', keepNumeric(event.target.value, 'decimal'))}
           onKeyDown={moveOnEnter(transferRef.current)}
         />
-        <kbd>F5</kbd>
-        <small>Efectivo exacto</small>
       </label>
       <label className="payment-field">
         <span>Transferencia</span>
@@ -217,11 +281,9 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           autoComplete="off"
           spellCheck={false}
           value={transferText}
-          onChange={(event) => setTransferText(keepNumeric(event.target.value, 'decimal'))}
+          onChange={(event) => typeAmount('transfer', keepNumeric(event.target.value, 'decimal'))}
           onKeyDown={moveOnEnter(referenceRef.current)}
         />
-        <kbd>F6</kbd>
-        <small>Todo por transferencia</small>
       </label>
       <label className="payment-field">
         <span>Referencia de la transferencia</span>
@@ -247,11 +309,9 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           autoComplete="off"
           spellCheck={false}
           value={cardText}
-          onChange={(event) => setCardText(keepNumeric(event.target.value, 'decimal'))}
+          onChange={(event) => typeAmount('card', keepNumeric(event.target.value, 'decimal'))}
           onKeyDown={moveOnEnter(folioRef.current)}
         />
-        <kbd>F7</kbd>
-        <small>Todo con tarjeta</small>
       </label>
       <label className="payment-field">
         <span>Folio de la terminal</span>
@@ -264,7 +324,7 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
           maxLength={60}
           value={folio}
           onChange={(event) => setFolio(event.target.value)}
-          onKeyDown={moveOnEnter(accountRef.current)}
+          onKeyDown={moveOnEnter(creditCustomerName === null ? null : accountRef.current)}
         />
       </label>
       {creditCustomerName !== null && (
@@ -322,6 +382,17 @@ export function PaymentForm({ totalCents, isBusy, onSubmit, onBack, submitLabel,
       </div>
     </div>
   );
+}
+
+/**
+ * Puts the focus on the chosen method, so the letters and the digits are read by the form and not by a box.
+ *
+ * @param group the group of methods
+ * @param method the method to focus, or the one that is checked
+ */
+function focusSelectedMethod(group: HTMLDivElement | null, method?: QuickMethod): void {
+  const selector = method === undefined ? '[aria-checked="true"]' : `[data-method="${method}"]`;
+  group?.querySelector<HTMLButtonElement>(selector)?.focus();
 }
 
 /** A box that shows an amount the way a person types it: "50" or "40.94". */

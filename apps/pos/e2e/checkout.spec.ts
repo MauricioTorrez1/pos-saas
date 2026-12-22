@@ -87,7 +87,7 @@ async function startCheckout(launch: () => Promise<ElectronApplication>): Promis
   await expect(total(page)).toHaveText('$116.00');
   await page.keyboard.press('F12');
   await expect(payment(page)).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   return { register, page };
 }
 
@@ -109,7 +109,8 @@ async function readSavedRows(register: ElectronApplication, databasePath: string
 
 test('charges a sale in cash and shows the change, using only the keyboard (RF-014)', async ({ userDataDir, launch }) => {
   const { register, page } = await startCheckout(launch);
-  await expect(status(page)).toHaveText('Faltan $116.00');
+  // Cash is chosen when the screen opens, with the whole sale on it (E1-84); the first digit starts the cash received.
+  await expect(status(page)).toHaveText('Pago exacto');
 
   await page.keyboard.type('150');
   await expect(status(page)).toHaveText('Cambio $34.00');
@@ -152,10 +153,10 @@ test('records cash and a transfer with its reference as two parts of one sale (R
   });
 });
 
-test('takes the whole sale by transfer with F6', async ({ userDataDir, launch }) => {
+test('takes the whole sale by transfer with S', async ({ userDataDir, launch }) => {
   const { register, page } = await startCheckout(launch);
 
-  await page.keyboard.press('F6');
+  await page.keyboard.press('s');
   await expect(page.getByRole('textbox', { name: 'Transferencia', exact: true })).toHaveValue('116');
   await page.keyboard.type('SPEI-1');
   await page.keyboard.press('F2');
@@ -168,7 +169,7 @@ test('takes the whole sale by transfer with F6', async ({ userDataDir, launch })
 test('records a card typed on the standalone terminal with its folio, and refuses a card number (RF-016)', async ({ userDataDir, launch }) => {
   const { register, page } = await startCheckout(launch);
 
-  await page.keyboard.press('F7');
+  await page.keyboard.press('t');
   await expect(page.getByRole('textbox', { name: 'Tarjeta', exact: true })).toHaveValue('116');
   await page.keyboard.type(SAMPLE_CARD_NUMBER.join(' '));
   await expect(status(page)).toContainText('número de tarjeta');
@@ -183,6 +184,35 @@ test('records a card typed on the standalone terminal with its folio, and refuse
     payments: [{ method: 'card_manual', amount_cents: HAMMER_CENTS, reference: 'A48291' }],
     countedSales: 1,
   });
+});
+
+test('chooses the method with E, T and S, and ignores those letters inside a box (E1-84)', async ({ userDataDir, launch }) => {
+  const { register, page } = await startCheckout(launch);
+  const method = (name: string): Locator => page.getByRole('radio', { name });
+  await expect(method('Efectivo')).toHaveAttribute('aria-checked', 'true');
+
+  await page.keyboard.press('T');
+  await expect(method('Tarjeta')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('textbox', { name: 'Folio de la terminal' })).toBeFocused();
+  // Inside the folio the letters are the folio: S, E and T are typed, and the method stays on card.
+  await page.keyboard.type('SET-42');
+  await expect(page.getByRole('textbox', { name: 'Folio de la terminal' })).toHaveValue('SET-42');
+  await expect(method('Tarjeta')).toHaveAttribute('aria-checked', 'true');
+
+  await method('Transferencia').focus();
+  await page.keyboard.press('S');
+  await expect(page.getByRole('textbox', { name: 'Transferencia', exact: true })).toHaveValue('116');
+  await expect(page.getByRole('textbox', { name: 'Tarjeta', exact: true })).toHaveValue('');
+  await page.keyboard.type('SPEI-9');
+  await method('Efectivo').focus();
+  await page.keyboard.press('e');
+  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toHaveValue('116');
+  await expect(page.getByRole('textbox', { name: 'Transferencia', exact: true })).toHaveValue('');
+  await page.keyboard.press('F2');
+
+  await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');
+  const { payments } = await readSavedRows(register, testSalePaths(userDataDir).databasePath);
+  expect(payments).toEqual([{ method: 'cash', amount_cents: HAMMER_CENTS, reference: null }]);
 });
 
 test('does not complete a sale that is short, and a scanner Enter does not complete it either', async ({ userDataDir, launch }) => {
@@ -261,7 +291,7 @@ test('numbers the sales, asks before each ticket, and prints one that was not pr
     await scan(page, HAMMER_CODE);
     await expect(total(page)).toHaveText('$116.00');
     await page.keyboard.press('F12');
-    await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
     await page.keyboard.type('116');
     await page.keyboard.press('F2');
     await expect(payment(page)).toContainText(`Folio ${folio}`);
@@ -330,7 +360,7 @@ test('sells an item that is not in the catalog with a typed price, writes who ap
   await expect(lookupBox(page)).toBeFocused();
   await page.keyboard.press('F12');
   await expect(payment(page)).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('25');
   await page.keyboard.press('F2');
   await expect(payment(page)).toContainText('Folio T1-000001');

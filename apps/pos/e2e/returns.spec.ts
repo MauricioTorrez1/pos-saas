@@ -45,7 +45,7 @@ async function sellTwoHammersMixed(page: Page): Promise<void> {
   await page.keyboard.press('+');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$232.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('192');
   await page.getByRole('textbox', { name: 'Transferencia', exact: true }).fill('40');
   await page.getByRole('textbox', { name: 'Referencia de la transferencia' }).fill('SPEI-778812');
@@ -114,7 +114,7 @@ test('the refund leaves the drawer: the cut expects less cash after a cash retur
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$116.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('116');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');

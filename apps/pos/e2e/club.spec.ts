@@ -112,11 +112,11 @@ async function sellHammerToMaestro(page: Page): Promise<void> {
 /** Collects the open sale with cash for whatever the points do not cover, and answers the ticket question. */
 async function collect(page: Page, points: number): Promise<void> {
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   if (points > 0) {
     await page.getByRole('textbox', { name: 'Puntos a canjear' }).fill(String(points));
   }
-  await page.keyboard.press('F5');
+  // Cash is chosen when it opens and takes whatever the points leave (E1-84).
   await page.keyboard.press('F2');
   await expect(page.getByText('¿Imprimir ticket?')).toBeVisible();
   await page.keyboard.press('Enter');

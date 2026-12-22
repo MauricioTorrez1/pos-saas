@@ -36,7 +36,7 @@ async function sellHammers(page: Page, count: number, total: string): Promise<vo
   }
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText(`$${total}.00`);
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type(total);
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');

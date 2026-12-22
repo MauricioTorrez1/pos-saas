@@ -81,7 +81,7 @@ test('adds a customer at the counter with the privacy notice, sells to them and 
   // The lookup is asynchronous: charge only once the line is on the screen.
   await expect(page.getByRole('row', { name: /Martillo/u })).toBeVisible();
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('500');
   await page.keyboard.press('F2');
   await expect(page.getByText('¿Imprimir ticket?')).toBeVisible();
