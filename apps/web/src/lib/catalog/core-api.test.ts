@@ -3,7 +3,8 @@ import { loadConfig } from '../config';
 import { createCoreApi, failureMessage } from './core-api';
 
 const config = loadConfig({
-  PANEL_OIDC_ISSUER_URL: 'http://localhost:8180/realms/pos',
+  PANEL_SUPABASE_URL: 'http://localhost:54321',
+  PANEL_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   PANEL_BASE_URL: 'http://localhost:3000',
   PANEL_CORE_API_URL: 'http://core.test',
   PANEL_SESSION_SECRET: 'x'.repeat(32),

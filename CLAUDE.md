@@ -32,7 +32,7 @@ Al terminar la tarea E1-38 vuelve el modo mentor.
 - Analítica e IA: Python 3.12 + FastAPI, Polars, scikit-learn, API de Claude.
 - Caja: Electron + React + TypeScript + SQLite.
 - Web: React / Next.js + TypeScript.
-- Infra: Docker Compose (local), GitHub Actions, Terraform, OpenTelemetry + Grafana, Sentry, Keycloak, Redis, Redpanda, n8n.
+- Infra: Docker Compose (local), GitHub Actions, Terraform, OpenTelemetry + Grafana, Sentry, Supabase Auth, Redis, Redpanda, n8n.
 
 ## Reglas de dominio que nunca se rompen
 - Totales y pagos en centavos (enteros); precios y costos unitarios en enteros con mayor escala (ADR 0011). Nunca `float`/`double` para dinero; en Java usa `long` o `BigDecimal` con escala fija.

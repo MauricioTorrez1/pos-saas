@@ -1,15 +1,12 @@
 # Owner panel
 
-Web panel of the business, built with Next.js (App Router), React, and TypeScript in strict mode. The owner signs in through Supabase Auth in production or Keycloak in local development (`PANEL_AUTH_PROVIDER`), sees the business of the token and the role the core returns, and manages the catalog: search, create, edit, import from CSV and change prices in bulk. The decisions are in [ADR 0044](../../docs/adr/0044-panel-next-con-login-oidc.md) (sign-in) and [ADR 0064](../../docs/adr/0064-pantallas-de-catalogo-del-panel.md) (catalog).
+Web panel of the business, built with Next.js (App Router), React, and TypeScript in strict mode. The owner signs in through Supabase Auth (locally, the one of the `core` profile of Compose), sees the business of the token and the role the core returns, and manages the catalog: search, create, edit, import from CSV and change prices in bulk. The decisions are in [ADR 0122](../../docs/adr/0122-login-del-panel-con-supabase-auth.md) and [ADR 0125](../../docs/adr/0125-supabase-auth-local-respaldo-y-retiro-de-keycloak.md) (sign-in) and [ADR 0064](../../docs/adr/0064-pantallas-de-catalogo-del-panel.md) (catalog).
 
 ## Run it
-1. Start the stack with the realm: `docker compose --profile core up -d` (see [Compose](../../infra/compose/README.md)).
-2. Create a user in the realm `pos` (admin console at <http://localhost:8180>) with a password, and set its attribute `tenant_id` to a UUIDv7. The role is not in Keycloak: the core keeps it in `app_user.role` (`owner`, `manager`, or `cashier`, ADR 0042) and returns it in `GET /me`.
-3. Copy [`.env.example`](.env.example) to `.env.local` and fill `PANEL_SESSION_SECRET` (`openssl rand -base64 48`).
-4. Start the core (`services/core`) if you want to see the connected state, then run `pnpm --filter @pos-saas/web dev` and open <http://localhost:3000>.
-
-## Which identity provider
-`PANEL_AUTH_PROVIDER` picks one issuer per deployment, the same way `core.auth.provider` does in the core (ADR 0118): `keycloak` (the default, local and CI until AUTH-06) or `supabase` (production, [ADR 0122](../../docs/adr/0122-login-del-panel-con-supabase-auth.md)). Both must say the same thing, or the core rejects every token. A session cookie of the other provider is ignored, so switching signs everyone out once.
+1. Start the stack: `docker compose --profile core up -d` (see [Compose](../../infra/compose/README.md)), and migrate the core once (start it or run Flyway), because the token hook of Supabase Auth lives in the core's V32 migration.
+2. Create a sign-in from the repository root: `bash scripts/create-local-login.sh tu@correo.local owner` (or `manager`, `cashier`). It asks for the password without showing it, creates the account in the local Supabase Auth and links it to a business. The role is not in the token's account: the core keeps it in `app_user.role` (ADR 0042) and returns it in `GET /me`.
+3. Copy [`.env.example`](.env.example) to `.env.local` and fill `PANEL_SESSION_SECRET` (`openssl rand -base64 48`). The other values already point at the local stack.
+4. Start the core (`services/core`) if you want to see the connected state, then run `pnpm --filter @pos-saas/web dev` and open <http://localhost:3000>. An owner adds a TOTP factor on the first sign-in; e-mails (invitations, password resets) land in Mailpit at <http://localhost:8025>.
 
 ## How the sign-in works with Supabase
 Every call to Supabase Auth leaves from the server of the panel (`src/lib/supabase-auth.ts`, plain REST under `/auth/v1`); the browser never sees a token.
@@ -24,16 +21,6 @@ Every call to Supabase Auth leaves from the server of the panel (`src/lib/supaba
 | 5 | `/auth/logout` | `POST` only. Revokes the refresh token in Supabase and clears the cookies |
 
 Rate limits of Supabase count per IP. With `PANEL_SUPABASE_SECRET_KEY` the panel sends the visitor's address in `Sb-Forwarded-For`, taken from `X-Forwarded-For` counting `PANEL_TRUSTED_PROXY_HOPS` entries from the right (what the visitor wrote further left is ignored). Without the key every visitor shares the panel's IP.
-
-## How the sign-in works with Keycloak
-| Step | Where | What happens |
-| --- | --- | --- |
-| 1 | `/auth/login` | Creates a PKCE verifier and a `state`, keeps them in a short-lived sealed cookie, and redirects to Keycloak |
-| 2 | Keycloak | The user signs in. The browser never sees a password of the panel |
-| 3 | `/auth/callback` | Checks `state`, trades the code and the verifier for tokens on the server, validates the id token, and opens the session |
-| 4 | `proxy.ts` | On every protected request: no session goes to the home page, a route with a role rule asks the core for the role (`GET /me`) and shows a no-permission page when the role does not allow it, and a token about to expire is renewed with the refresh token |
-| 5 | `/dashboard` | Server Component that calls `GET /me` with the access token |
-| 6 | `/auth/logout` | `POST` only. Clears the cookies and sends the browser to the Keycloak end-session endpoint |
 
 The tokens live only inside an encrypted (AES-256-GCM), `HttpOnly`, `SameSite=Lax` cookie, split in chunks when it is large. Scripts cannot read it, and nothing goes to `localStorage`.
 
@@ -76,7 +63,7 @@ In `/invoices`, an invoice paid later (PPD) shows what is still owed and «Regis
 | --- | --- |
 | `src/app/` | Pages and Route Handlers (`auth/login`, `auth/callback`, `auth/logout`), the catalog pages and Server Actions (`catalog/`), shelf labels (`catalog/labels`, which downloads a PDF through `catalog/labels/pdf`), and the owner-only paper catalog review (`catalog/paper`, which sends each photo or short scanned PDF to the analytics service through `catalog/paper/read` and exports the approved rows as the register's supplier price-list CSV, ADR 0069) |
 | `src/proxy.ts` | Session check, role check, and token renewal for every protected route |
-| `src/lib/` | Settings, session sealing, cookies, OIDC calls, identity of the token, route rules, and the core client; `catalog/` holds the catalog client, form checks and decimal text helpers |
+| `src/lib/` | Settings, session sealing, cookies, Supabase Auth calls, identity of the token, route rules, and the core client; `catalog/` holds the catalog client, form checks and decimal text helpers |
 | `src/components/` | Small presentational components; `catalog/` holds the table, forms, import and price change panels |
 | `e2e/` | Playwright tests, the fake identity provider and the in-memory fake core (`fake-core.ts`) they run against |
 
@@ -89,6 +76,4 @@ pnpm --filter @pos-saas/web test:e2e   # Playwright: builds the panel and signs 
 
 The first time, install the browser with `pnpm --filter @pos-saas/web exec playwright install chromium`.
 
-The `supabase` Playwright project starts the same build a second time on port 3108 with `PANEL_AUTH_PROVIDER=supabase`, against `e2e/fake-supabase.ts`: ES256 tokens shaped like Supabase's, single-use refresh tokens, and TOTP with one fixed valid code (`123456`) so the runs are deterministic.
-
-The Playwright tests do not use Keycloak: they run against `e2e/fake-oidc.ts`, a small server that speaks the OIDC flow (and checks the PKCE verifier like Keycloak does), answers `/me`, and serves the catalog endpoints from memory (`e2e/fake-core.ts`). A change to a catalog contract of the core must update `fake-core.ts` in the same PR. It keeps CI fast and free of a one-minute container start. The real realm is covered by the Testcontainers tests of the core and by the manual check above.
+The Playwright tests run against `e2e/fake-services.ts`, one small server with a fake Supabase Auth under `/auth/v1` (`e2e/fake-supabase.ts`: ES256 tokens shaped like Supabase's, single-use refresh tokens, and TOTP with one fixed valid code, `123456`, so the runs are deterministic), a fake core that answers `/me` and the catalog endpoints from memory (`e2e/fake-core.ts`), the photo reader and the self-invoice portal. `e2e/sign-in.ts` signs in through the panel's own pages with the password and the code. A change to a catalog contract of the core must update `fake-core.ts` in the same PR. It keeps CI fast and free of containers; the real Supabase Auth is covered by the Testcontainers tests of the core, by `scripts/check-local-auth.sh` in CI and by the manual check above.

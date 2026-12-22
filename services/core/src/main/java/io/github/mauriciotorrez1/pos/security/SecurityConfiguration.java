@@ -22,16 +22,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Makes the core an OAuth2 resource server (ADR 0039): every request needs a valid JWT except the
  * health probe, the tenant of the token is pinned for the whole request, and the role of the user
- * decides what it may call (ADR 0042). {@code core.auth.provider} picks the one issuer trusted by this
- * deployment: {@code supabase} (the default: local, CI and production, ADR 0118, ADR 0125) or {@code keycloak} (until AUTH-08),
- * which also requires a second factor from the owner.
+ * decides what it may call (ADR 0042). The one issuer is Supabase Auth (ADR 0118, ADR 0125), and an owner must
+ * prove a second factor on every request.
  */
 @Configuration(proxyBeanMethods = false)
 @Import({MeController.class, SupabaseJwtConfiguration.class})
 public class SecurityConfiguration {
-
-    /** Value of {@code core.auth.provider} that keeps the old Keycloak realm, until the panel leaves it (AUTH-08). */
-    static final String KEYCLOAK = "keycloak";
 
     /**
      * Builds the filter chain of the API: stateless, bearer tokens only, tenant taken from the token
@@ -43,7 +39,7 @@ public class SecurityConfiguration {
      * @param authorization the manager that applies the endpoint table
      * @param auditLog      where a denied owner without a second factor is recorded
      * @param transaction   the transaction template of the application
-     * @param provider      the identity provider of this deployment, {@code keycloak} or {@code supabase}
+     * @param provider      the identity provider of this deployment; only {@code supabase} is accepted
      * @return the chain applied to every request
      * @throws Exception if the chain cannot be built
      */
@@ -52,10 +48,7 @@ public class SecurityConfiguration {
                                     EndpointAuthorizationManager authorization, AuditLog auditLog,
                                     TransactionTemplate transaction,
                                     @Value("${core.auth.provider:supabase}") String provider) throws Exception {
-        if (!KEYCLOAK.equals(provider) && !SupabaseJwtConfiguration.PROVIDER.equals(provider)) {
-            // A typo must not fall back to another issuer silently.
-            throw new IllegalStateException("core.auth.provider must be keycloak or supabase, not '" + provider + "'");
-        }
+        requireSupabase(provider);
         http
                 // No cookies and no sessions: a browser never attaches a bearer token on its own, so CSRF does not apply.
                 .csrf(csrf -> csrf.disable())
@@ -68,12 +61,22 @@ public class SecurityConfiguration {
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
                 .addFilterAfter(new TenantFromTokenFilter(), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new UserRoleFilter(directory), TenantFromTokenFilter.class)
-                .addFilterAfter(new DeviceCredentialFilter(devices), UserRoleFilter.class);
-        if (SupabaseJwtConfiguration.PROVIDER.equals(provider)) {
-            // Keycloak tokens have no aal claim; only Supabase sessions can prove a second factor.
-            http.addFilterAfter(new OwnerMfaFilter(new AccessDeniedAuditor(auditLog, transaction)), UserRoleFilter.class);
-        }
+                .addFilterAfter(new DeviceCredentialFilter(devices), UserRoleFilter.class)
+                .addFilterAfter(new OwnerMfaFilter(new AccessDeniedAuditor(auditLog, transaction)), UserRoleFilter.class);
         return http.build();
+    }
+
+    /**
+     * Refuses any identity provider but Supabase. Keycloak left in AUTH-08 (ADR 0125): an old
+     * {@code CORE_AUTH_PROVIDER=keycloak}, or a typo, stops the core instead of starting it with an issuer nobody runs.
+     *
+     * @param provider the value of {@code core.auth.provider}
+     * @throws IllegalStateException if it is not {@code supabase}
+     */
+    static void requireSupabase(String provider) {
+        if (!SupabaseJwtConfiguration.PROVIDER.equals(provider)) {
+            throw new IllegalStateException("core.auth.provider must be supabase, not '" + provider + "'");
+        }
     }
 
     /**

@@ -26,7 +26,7 @@ export function getConfig(): PanelConfig {
  */
 export async function getSession(): Promise<Session | null> {
   const config = getConfig();
-  const session = await readSession(await cookies(), config.sessionSecret, config.auth.provider);
+  const session = await readSession(await cookies(), config.sessionSecret);
   // A session past its limits, or still owing its second factor, does not count as signed in. The proxy revokes it
   // on the next guarded request; pages outside the proxy simply do not trust it.
   if (!session || session.mfa || sessionEnd(session, Math.floor(Date.now() / 1000))) {
@@ -43,7 +43,7 @@ export async function getSession(): Promise<Session | null> {
  */
 export async function getPendingSession(): Promise<Session | null> {
   const config = getConfig();
-  const session = await readSession(await cookies(), config.sessionSecret, config.auth.provider);
+  const session = await readSession(await cookies(), config.sessionSecret);
   return session && !sessionEnd(session, Math.floor(Date.now() / 1000)) ? session : null;
 }
 
@@ -54,8 +54,8 @@ export async function getPendingSession(): Promise<Session | null> {
  */
 export async function callContext(captchaToken?: string | null): Promise<CallContext> {
   const config = getConfig();
-  const hops = config.auth.provider === 'supabase' ? config.auth.trustedProxyHops : 0;
-  return { clientIp: clientIpFrom((await headers()).get('x-forwarded-for'), hops), captchaToken: captchaToken ?? null };
+  const clientIp = clientIpFrom((await headers()).get('x-forwarded-for'), config.auth.trustedProxyHops);
+  return { clientIp, captchaToken: captchaToken ?? null };
 }
 
 /**

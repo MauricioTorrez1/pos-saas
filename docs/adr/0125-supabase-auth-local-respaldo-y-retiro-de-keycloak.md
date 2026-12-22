@@ -1,6 +1,6 @@
 # ADR 0125: Supabase Auth en local y en CI, respaldo de las cuentas y retiro de Keycloak
 
-Estado: Aceptada (modo automático) · Fecha: 2026-12-21 · Completa el [ADR 0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) y el [ADR 0118](0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md) sin cambiar su decisión. Cubre AUTH-06; AUTH-07 y AUTH-08 se agregan abajo cuando se hagan.
+Estado: Aceptada (modo automático) · Fecha: 2026-12-21 · Completa el [ADR 0115](0115-inicio-de-sesion-en-produccion-con-supabase-auth.md) y el [ADR 0118](0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md) sin cambiar su decisión. Cubre AUTH-06, AUTH-07 y AUTH-08. Con AUTH-08 reemplaza en el proveedor a los ADR [0039](0039-keycloak-oidc-y-tenant-en-el-token.md) y [0044](0044-panel-next-con-login-oidc.md).
 
 ## Contexto
 Producción ya valida tokens de Supabase Auth, pero el perfil `core` de Compose, CI y las pruebas del núcleo seguían con Keycloak. Así, lo que se prueba no es lo que corre en la nube: otro emisor, otro algoritmo (RS256), sin hook y sin segundo factor. AUTH-06 pide el mismo servidor de Supabase en local.
@@ -47,7 +47,29 @@ El respaldo diario (ADR 0083) solo guardaba el esquema `public`. Las cuentas viv
 - Que el rol `postgres` de un proyecto de Supabase pueda **leer** las tres tablas con `pg_dump` (las migraciones de GoTrue le dan `SELECT`, así que debería) y **escribir** en ellas al restaurar en un proyecto nuevo. Si la restauración de cuentas falla por permisos, se corre como `supabase_auth_admin` o con la ayuda de soporte. Se sabrá con el primer respaldo de formato 2 y el siguiente simulacro.
 - La llave secreta nueva (`sb_secret_...`) contra la API de administración de producción: en local se probó la llave `service_role` (JWT). El script manda la nueva solo en `apikey`.
 
+## AUTH-08 · Retiro de Keycloak
+
+### Contexto
+Con AUTH-04 fusionado, el panel ya inicia sesión con Supabase y Keycloak solo quedaba como rama de respaldo en local: el realm, la imagen (unos 750 MB en disco y un minuto de arranque), tres variables de `.env`, una base de datos aparte, la rama OIDC del panel y la del núcleo. Una rama que nadie usa en producción se pudre sin que nadie lo note.
+
+### Opciones para que el panel local hable con GoTrue
+El panel arma las URL como `https://<ref>.supabase.co/auth/v1/...`, pero GoTrue solo, sin el gateway de Supabase, responde en la raíz.
+1. **Una variable más en el panel** (`PANEL_SUPABASE_AUTH_PATH` o similar) para quitar `/auth/v1` en local. Una diferencia entre local y producción en el código que firma la sesión.
+2. **La CLI de Supabase** (`supabase start`): trae su propio gateway, pero son 10 contenedores y otro PostgreSQL (la misma razón que en AUTH-06).
+3. **Un gateway nginx pequeño** (`supabase-gateway`, `nginx:1.31.11-alpine`) en `127.0.0.1:54321`, el puerto que usa la CLI, con Auth bajo `/auth/v1`. **Elegida:** el panel, el núcleo y los scripts usan las mismas rutas que en producción, y el emisor local queda con la misma forma (`http://localhost:54321/auth/v1`).
+
+### Decisiones
+1. **Se borran** `infra/compose/keycloak/pos-realm.json`, `infra/compose/postgres/create-keycloak-database.sh`, `infra/keycloak/`, el servicio `keycloak` y las variables `KEYCLOAK_*` (`.env.example`, `create-dev-env.sh`, `wait-for-profile.sh`). La base `keycloak` de un volumen viejo de PostgreSQL no estorba; quien quiera el espacio la borra a mano (`DROP DATABASE keycloak`).
+2. **Gateway local:** `infra/compose/supabase-gateway/default.conf` reenvía `/auth/v1/*` a `supabase-auth:9999` y resuelve el nombre en cada petición, para arrancar aunque GoTrue siga migrando. GoTrue ya no publica el 9999. El emisor y `API_EXTERNAL_URL` pasan a `http://localhost:54321/auth/v1`, igual que el valor por omisión de `core.auth.issuer-uri`.
+3. **Plantillas de correo de producción en local:** el gateway sirve `invite.html` y `recovery.html` (el mismo texto que `supabase_auth.tf`) y GoTrue las lee con `GOTRUE_MAILER_TEMPLATES_*`. Así el enlace del correo abre `/auth/confirm?token_hash=...` del panel, como en la nube; `check-local-auth.sh` lo revisa en Mailpit.
+4. **Núcleo:** se quitan las propiedades `spring.security.oauth2.resourceserver.jwt` del realm y la condición de `SupabaseJwtConfiguration`; `OwnerMfaFilter` va siempre. `core.auth.provider` se queda como guarda: solo acepta `supabase`, y un `CORE_AUTH_PROVIDER=keycloak` olvidado detiene el arranque en vez de dejar un emisor que nadie corre (`ProviderGuardTest`). Se borran `KeycloakResourceServerTest`, `KeycloakTestConfiguration` y `KeycloakTestClient`; lo que probaban del emisor ya lo cubren `SupabaseResourceServerTest` y `SupabaseAuthContractTest`.
+5. **Panel:** se borran `oidc.ts`, `/auth/login`, `/auth/callback`, el campo `idToken` de la sesión, `PANEL_AUTH_PROVIDER`, `PANEL_OIDC_*` y la dependencia `openid-client`. Una cookie de sesión de Keycloak se ignora (la persona inicia sesión otra vez). Los enlaces a `/auth/login` pasan a `/auth/sign-in`.
+6. **Playwright:** un solo panel contra `e2e/fake-services.ts` (antes `fake-oidc.ts`, ahora sin OIDC): Supabase falso, núcleo falso, lector de fotos y portal de autofactura. `e2e/sign-in.ts` inicia sesión con contraseña y TOTP, así que todas las pruebas pasan por el flujo real del panel.
+7. **Invitaciones en local:** el cliente de administración del núcleo (AUTH-05) solo manda la cabecera `apikey`, que en Supabase traduce su gateway. El gateway local hace lo mismo: si una petición no trae `Authorization`, le pasa la `apikey` como token de portador. Con `SUPABASE_URL=http://localhost:54321` y `SUPABASE_SECRET_KEY` igual a `SUPABASE_SERVICE_ROLE_KEY` del `.env`, el dueño invita en local y el correo llega a Mailpit. Comprobado con `curl` a `/auth/v1/invite` solo con `apikey`.
+8. **Los ADR 0039 y 0044 se quedan** como historia; su fila en el índice ya dice que el proveedor lo reemplaza el 0115.
+
 ## Consecuencias
-- Local, CI y producción usan el mismo servidor de identidad, el mismo algoritmo y el mismo hook; una diferencia de configuración se nota en las pruebas y no en la nube.
-- El perfil `core` usa unos 60 MiB más de imágenes (GoTrue y Mailpit). Keycloak sale en AUTH-08.
+- Local, CI y producción usan el mismo servidor de identidad, el mismo algoritmo, el mismo hook y las mismas rutas; una diferencia de configuración se nota en las pruebas y no en la nube.
+- El perfil `core` arranca más rápido y pesa menos: sale Keycloak (unos 750 MB en disco) y entran GoTrue, Mailpit y nginx (unos 250 MB entre los tres).
+- Quien tenga `PANEL_AUTH_PROVIDER` o `PANEL_OIDC_*` en `apps/web/.env.local` puede borrarlas: ya no se leen. El panel local necesita `PANEL_SUPABASE_URL=http://localhost:54321` y una llave publicable cualquiera (GoTrue no la revisa; el gateway de Supabase sí).
 - Después de actualizar, cada desarrollador corre `bash scripts/create-dev-env.sh` para recibir las cuatro variables nuevas; el volumen de PostgreSQL no se borra.

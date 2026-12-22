@@ -1,6 +1,6 @@
 /**
  * Sign-in of the panel with Supabase Auth (AUTH-04), against the fake of `fake-supabase.ts`. These run in the
- * `supabase` project of playwright.config.ts, on a second panel started with PANEL_AUTH_PROVIDER=supabase.
+ * same panel as the other specs.
  */
 import { expect, test, type Page } from '@playwright/test';
 

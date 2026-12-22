@@ -11,7 +11,7 @@ Con costo de $0 no hay staging: el entorno `production` de GitHub, con aprobaci�
 ## Perfiles de Docker Compose
 | Perfil | Servicios | Cuándo |
 | --- | --- | --- |
-| `core` | PostgreSQL 16, Keycloak, Redis, Redpanda, núcleo | Siempre |
+| `core` | PostgreSQL 16, Supabase Auth con su gateway y Mailpit, Redis, Redpanda, núcleo | Siempre |
 | `observability` | Colector OpenTelemetry, Prometheus, Loki, Tempo, Grafana | Al diagnosticar |
 | `automation` | n8n | Al trabajar con WhatsApp y redes |
 | `analytics` | FastAPI, y dbt con DuckDB bajo pedido | Al trabajar con datos |
@@ -43,7 +43,6 @@ Tu PC tiene 16 GB de RAM: levanta solo lo que uses. Docker Desktop ve 7.6 GiB de
 | Qué | Frecuencia | Retención | Dónde |
 | --- | --- | --- | --- |
 | PostgreSQL (Supabase) | Diario a las 03:17, cifrado con `age` | 30 diarios y 12 mensuales | Cloudflare R2, por reglas de ciclo de vida |
-| Keycloak | Cuando tenga casa en producción | 30 días | Igual |
 | Caja (SQLite) | Cada hora | 7 días | USB u otro dispositivo en la tienda |
 | Terraform | Por versión | Indefinida | Estado remoto |
 

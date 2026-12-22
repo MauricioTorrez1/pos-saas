@@ -15,57 +15,16 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./postgres/create-keycloak-database.sh:/docker-entrypoint-initdb.d/create-keycloak-database.sh:ro
     healthcheck:
       # Uses TCP on purpose: while the init scripts run, the server only listens on a Unix socket.
       test: pg_isready --host=127.0.0.1 --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
       interval: 5s
       timeout: 3s
       retries: 20
-
-  # Its data lives in the keycloak database of PostgreSQL, so it needs no volume of its own.
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
-    profiles: [core]
-    # --import-realm loads the realm of keycloak/ only when it does not exist yet (ADR 0039).
-    command: ["start-dev", "--import-realm"]
-    volumes:
-      - ./keycloak/pos-realm.json:/opt/keycloak/data/import/pos-realm.json:ro
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Set KEYCLOAK_ADMIN_USER in .env}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
-      KC_DB: postgres
-      KC_DB_URL_HOST: postgres
-      KC_DB_URL_DATABASE: keycloak
-      KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
-      KC_HEALTH_ENABLED: "true"
-    # Port 8080 stays free for the Spring Boot core. Port 9000, for health checks, is not published.
-    ports:
-      - "127.0.0.1:8180:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      # The image has no curl, so bash asks the management port directly. Only a 200 means ready.
-      test:
-        - CMD
-        - bash
-        - -c
-        - >-
-          exec 3<>/dev/tcp/127.0.0.1/9000
-          && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
-          && read -r status_line <&3
-          && [[ "$$status_line" == *" 200 "* ]]
-      interval: 5s
-      timeout: 3s
-      retries: 24
-      start_period: 60s
 
   # One-shot: gives plain PostgreSQL the auth schema and the supabase_auth_admin login that a Supabase project has.
   # It runs on every start and is idempotent, so a volume created before AUTH-06 also gets them.
@@ -97,13 +56,14 @@ services:
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       PORT: "9999"
-      API_EXTERNAL_URL: http://localhost:9999
+      API_EXTERNAL_URL: http://localhost:54321/auth/v1
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${SUPABASE_AUTH_DB_PASSWORD:?Run bash scripts/create-dev-env.sh to add it to .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}?sslmode=disable
       GOTRUE_SITE_URL: http://localhost:3000
       GOTRUE_URI_ALLOW_LIST: http://localhost:3000/**
-      # The issuer is the address the core and the panel use from this PC; the core reads <issuer>/.well-known/jwks.json.
-      GOTRUE_JWT_ISSUER: http://localhost:9999
+      # The issuer is the address the core and the panel use from this PC, through the gateway, shaped like
+      # https://<project ref>.supabase.co/auth/v1; the core reads <issuer>/.well-known/jwks.json.
+      GOTRUE_JWT_ISSUER: http://localhost:54321/auth/v1
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role
@@ -115,6 +75,11 @@ services:
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      # The templates of production: their links open the panel's /auth/confirm with a token_hash (ADR 0122).
+      GOTRUE_MAILER_SUBJECTS_INVITE: Te invitaron al panel del negocio
+      GOTRUE_MAILER_TEMPLATES_INVITE: http://supabase-gateway:54321/templates/invite.html
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Elige una contraseña nueva
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://supabase-gateway:54321/templates/recovery.html
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       GOTRUE_PASSWORD_MIN_LENGTH: "12"
@@ -132,12 +97,12 @@ services:
       GOTRUE_SMTP_PORT: "1025"
       GOTRUE_SMTP_ADMIN_EMAIL: no-reply@pos.localhost
       GOTRUE_SMTP_SENDER_NAME: POS local
-    # Port 9999 on this PC only; the panel and the core reach it as http://localhost:9999.
-    ports:
-      - "127.0.0.1:9999:9999"
+    # No port of its own: the panel, the core and the scripts go through supabase-gateway.
     depends_on:
       supabase-auth-db:
         condition: service_completed_successfully
+      supabase-gateway:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
     healthcheck:
@@ -145,6 +110,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 24
+
+  # Auth under /auth/v1 on port 54321, like the gateway of a Supabase project, plus the e-mail templates.
+  supabase-gateway:
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    profiles: [core]
+    volumes:
+      - ./supabase-gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./supabase-gateway/templates:/usr/share/nginx/templates:ro
+    ports:
+      - "127.0.0.1:54321:54321"
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:54321/health
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   # Catches every e-mail of the local stack (invitations, password resets). Web inbox at http://localhost:8025.
   mailpit:

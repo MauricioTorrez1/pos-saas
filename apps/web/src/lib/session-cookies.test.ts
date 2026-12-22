@@ -34,10 +34,9 @@ function sessionWithBigTokens(): Session {
   return {
     accessToken: blob(4000),
     refreshToken: blob(2000),
-    idToken: blob(2000),
     accessExpiresAt: 1,
     tenantId: null,
-    provider: 'keycloak',
+    provider: 'supabase',
     startedAt: Math.floor(Date.now() / 1000),
     lastActivityAt: Math.floor(Date.now() / 1000),
     mfa: null,
@@ -47,7 +46,7 @@ function sessionWithBigTokens(): Session {
 describe('session cookies', () => {
   it('stores a small session in one HttpOnly cookie', async () => {
     const cookies = new FakeCookies();
-    const session: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', idToken: 'i' };
+    const session: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r' };
 
     await writeSession(cookies, session, SECRET, BASE_URL);
 
@@ -72,7 +71,7 @@ describe('session cookies', () => {
   it('removes the leftover chunks of an older, larger session when it writes a smaller one', async () => {
     const cookies = new FakeCookies();
     await writeSession(cookies, sessionWithBigTokens(), SECRET, BASE_URL);
-    const small: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', idToken: 'i' };
+    const small: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r' };
 
     await writeSession(cookies, small, SECRET, BASE_URL);
 
@@ -95,13 +94,13 @@ describe('session cookies', () => {
     expect(cookieOptions(new URL('https://panel.example.com'), 60).secure).toBe(true);
   });
 
-  it('ignores a session of the other provider, so switching providers signs everyone out', async () => {
+  it('ignores a session of the old Keycloak sign-in, so its users sign in again with Supabase', async () => {
     const cookies = new FakeCookies();
-    const small: Session = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', idToken: 'i' };
-    await writeSession(cookies, small, SECRET, BASE_URL);
+    const { seal } = await import('./session');
+    const keycloak = { ...sessionWithBigTokens(), accessToken: 'a', refreshToken: 'r', provider: 'keycloak' };
+    cookies.set(SESSION_COOKIE, await seal(keycloak, SECRET, 60), cookieOptions(BASE_URL, 60));
 
-    expect(await readSession(cookies, SECRET, 'keycloak')).not.toBeNull();
-    expect(await readSession(cookies, SECRET, 'supabase')).toBeNull();
+    expect(await readSession(cookies, SECRET)).toBeNull();
   });
 
   it('ignores a cookie written before AUTH-04, which has no start time', async () => {

@@ -1,0 +1,202 @@
+/**
+ * A tiny stand-in for the core, the analytics service and Supabase Auth, used only by the Playwright tests.
+ *
+ * Supabase Auth comes from `fake-supabase.ts` (under `/auth/v1`). This file serves `GET /me` like the core, the
+ * catalog endpoints of the core from `fake-core.ts`, the photo reader of the analytics service and the
+ * self-invoice portal. The tests steer it through `POST /__control` and read what happened from `GET /__stats`.
+ * The real Supabase Auth is covered by the core's tests and by the manual check in apps/web/README.md.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
+import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
+import { handleUsers, resetUsers, usersStatsOf } from './fake-users.ts';
+
+const PORT = Number(process.env.FAKE_SERVICES_PORT ?? 4017);
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const TENANT_ID = '0192f3a4-7b1c-7e2d-8a3f-5c9d1e2b4a60';
+
+type Persona = 'owner' | 'manager' | 'cashier' | 'norole' | 'notenant';
+
+interface Control {
+  persona: Persona;
+  /** Lifetime of the access tokens that a refresh returns. */
+  accessTtl: number;
+  /** Lifetime of the access tokens of a sign-in. */
+  loginTtl: number;
+  coreStatus: number | null;
+}
+
+const defaults = (): Control => ({ persona: 'owner', accessTtl: 300, loginTtl: 300, coreStatus: null });
+
+let control = defaults();
+let stats = { pagesRead: 0 };
+
+/** The role the fake core returns in /me, like app_user.role. */
+function roleOf(persona: Persona): string | null {
+  return persona === 'owner' || persona === 'manager' || persona === 'cashier' ? persona : null;
+}
+
+function send(response: ServerResponse, status: number, body?: unknown): void {
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  response.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
+async function readBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString();
+}
+
+/** The role of the caller of a core endpoint, or `null` when its token is not valid. */
+async function callerRole(request: IncomingMessage): Promise<string | null> {
+  const bearer = request.headers.authorization?.replace(/^Bearer /, '');
+  return (await verifySupabaseToken(bearer)) ? (roleOf(control.persona) ?? 'none') : null;
+}
+
+async function handleMe(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  if (control.coreStatus) {
+    return send(response, control.coreStatus);
+  }
+  const supabase = await verifySupabaseToken(request.headers.authorization?.replace(/^Bearer /, ''));
+  if (!supabase) {
+    return send(response, 401);
+  }
+  if (typeof supabase.tenant_id !== 'string') {
+    return send(response, 403, { error: 'tenant_required' });
+  }
+  // Like OwnerMfaFilter in the core (ADR 0118): an owner needs a second factor on every request.
+  if (roleOf(control.persona) === 'owner' && supabase.aal !== 'aal2') {
+    return send(response, 403, { error: 'mfa_required' });
+  }
+  return send(response, 200, { subject: supabase.sub, tenantId: supabase.tenant_id, role: roleOf(control.persona) });
+}
+
+/** The analytics service of E1-53: owner only, a photo in, two proposed rows out (one clean, one doubtful). */
+async function handleCatalogPage(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const role = await callerRole(request);
+  if (role === null) {
+    return send(response, 401, { detail: 'invalid_token' });
+  }
+  if (role !== 'owner') {
+    return send(response, 403, { detail: 'owner_only' });
+  }
+  const photo = await readBody(request);
+  if (!['image/jpeg', 'image/png', 'application/pdf'].includes(request.headers['content-type'] ?? '') || photo.length === 0) {
+    return send(response, 415, { detail: 'photo_type' });
+  }
+  stats.pagesRead += 1;
+  return send(response, 200, {
+    model: 'fake',
+    vat_statement: 'excludes_vat',
+    usage: { input_tokens: 1, output_tokens: 1 },
+    rows: [
+      {
+        supplier_code: 'TB-12',
+        description: 'Tubo PVC 1/2 in',
+        purchase_unit: 'caja',
+        pieces_per_unit: 12,
+        cost_e6: '1234500000',
+        price_text: '$1,234.50',
+        confidence: 'high',
+        issues: [],
+      },
+      {
+        supplier_code: 'CD-9',
+        description: 'Codo PVC 1/2 in',
+        purchase_unit: 'bolsa',
+        pieces_per_unit: 25,
+        cost_e6: null,
+        price_text: null,
+        confidence: 'low',
+        issues: ['price_unreadable', 'low_confidence'],
+      },
+    ],
+  });
+}
+
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url ?? '/', ORIGIN);
+  try {
+    const supabaseIo = {
+      send: (status: number, body?: unknown) => send(response, status, body),
+      readBody: () => readBody(request),
+      userRole: () => roleOf(control.persona),
+      tenantId: () => (control.persona === 'notenant' ? null : TENANT_ID),
+      loginTtl: () => control.loginTtl,
+      accessTtl: () => control.accessTtl,
+    };
+    if (await handleSupabase(request, url, supabaseIo)) {
+      return;
+    }
+    if (url.pathname === '/me') {
+      return await handleMe(request, response);
+    }
+    if (url.pathname === '/catalog-pages/read' && request.method === 'POST') {
+      return await handleCatalogPage(request, response);
+    }
+    const catalogContext = {
+      role: await callerRole(request),
+      send: (status: number, body?: unknown) => send(response, status, body),
+      readBody: () => readBody(request),
+    };
+    const usersIo = {
+      ...catalogContext,
+      sendText: (status: number, body: string) => {
+        response.writeHead(status, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+        response.end(body);
+      },
+    };
+    if (await handleUsers(request, url, usersIo)) {
+      return;
+    }
+    if (await handleCatalog(request, url, catalogContext)) {
+      return;
+    }
+    const portalIo = {
+      send: (status: number, body?: unknown) => send(response, status, body),
+      sendRaw: (status: number, contentType: string, body: string) => {
+        response.writeHead(status, { 'Content-Type': contentType, 'Content-Disposition': 'attachment; filename="factura-e2e"' });
+        response.end(body);
+      },
+      readBody: () => readBody(request),
+    };
+    if (await handleSelfInvoice(request, url, portalIo)) {
+      return;
+    }
+    if (url.pathname === '/__control' && request.method === 'POST') {
+      const { reset, seed, supabaseFactor, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+        reset?: boolean;
+        seed?: { count: number; prefix: string; price: string };
+        /** Gives the Supabase test account a verified TOTP factor. */
+        supabaseFactor?: boolean;
+      };
+      control = reset ? defaults() : { ...control, ...patch };
+      if (reset) {
+        stats = { pagesRead: 0 };
+        resetCatalog();
+        resetSelfInvoice();
+        resetSupabase();
+        resetUsers();
+      }
+      if (supabaseFactor) {
+        resetSupabase(true);
+      }
+      if (seed) {
+        seedProducts(seed.count, seed.prefix, seed.price);
+      }
+      return send(response, 200, control);
+    }
+    if (url.pathname === '/__stats') {
+      return send(response, 200, { ...stats, supabase: supabaseStats(), users: usersStatsOf() });
+    }
+    return send(response, 404);
+  } catch (error) {
+    console.error(error);
+    return send(response, 500);
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => console.log(`Fake services on ${ORIGIN}`));

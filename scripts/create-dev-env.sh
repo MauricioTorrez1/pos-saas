@@ -10,8 +10,6 @@ readonly TEMPLATE_FILE=".env.example"
 readonly PASSWORD_BYTES=24
 readonly GENERATED_PASSWORDS=(
   "POSTGRES_PASSWORD"
-  "KEYCLOAK_DB_PASSWORD"
-  "KEYCLOAK_ADMIN_PASSWORD"
   "SUPABASE_AUTH_DB_PASSWORD"
   "SUPABASE_AUTH_JWT_SECRET"
   "REDIS_PASSWORD"
@@ -67,7 +65,7 @@ supabase_service_role_key() {
   secret=$(known_value SUPABASE_AUTH_JWT_SECRET)
   now=$(date +%s)
   header=$(printf '%s' '{"alg":"HS256","typ":"JWT"}' | base64url)
-  payload=$(printf '{"iss":"http://localhost:9999","role":"service_role","iat":%d,"exp":%d}' "$now" "$((now + 315360000))" | base64url)
+  payload=$(printf '{"iss":"http://localhost:54321/auth/v1","role":"service_role","iat":%d,"exp":%d}' "$now" "$((now + 315360000))" | base64url)
   signature=$(printf '%s' "$header.$payload" | openssl dgst -sha256 -hmac "$secret" -binary | base64url)
   printf '%s.%s.%s' "$header" "$payload" "$signature"
 }

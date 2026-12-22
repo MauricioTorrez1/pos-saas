@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-readonly AUTH_URL="${SUPABASE_AUTH_URL:-http://127.0.0.1:9999}"
+readonly AUTH_URL="${SUPABASE_AUTH_URL:-http://127.0.0.1:54321/auth/v1}"
 email=${1:-}
 readonly email
 if [[ ! "$email" =~ ^[^\"\'[:space:]]+@[^\"\'[:space:]]+$ ]]; then

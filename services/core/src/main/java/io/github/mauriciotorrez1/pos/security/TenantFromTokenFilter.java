@@ -26,7 +26,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 final class TenantFromTokenFilter extends OncePerRequestFilter {
 
-    /** Name of the claim with the business: a Keycloak mapper or the Supabase token hook (V32) adds it. */
+    /** Name of the claim with the business: the Supabase token hook (V32) adds it. */
     static final String TENANT_CLAIM = "tenant_id";
 
     private static final Logger LOG = LoggerFactory.getLogger(TenantFromTokenFilter.class);

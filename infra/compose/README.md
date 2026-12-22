@@ -6,9 +6,8 @@ Docker Compose profiles for the local stack: `core`, `observability`, `automatio
 | Service | From your PC | From another container | Data |
 | --- | --- | --- | --- |
 | PostgreSQL 16 | `localhost:5432` | `postgres:5432` | `postgres-data` volume |
-| Supabase Auth (GoTrue) | <http://localhost:9999> | `http://supabase-auth:9999` | `auth` schema in PostgreSQL |
+| Supabase Auth (GoTrue), through `supabase-gateway` | <http://localhost:54321/auth/v1> | `http://supabase-gateway:54321/auth/v1` | `auth` schema in PostgreSQL |
 | Mailpit (local inbox) | <http://localhost:8025> | `mailpit:1025` (SMTP) | In memory |
-| Keycloak (until AUTH-08) | <http://localhost:8180> | `http://keycloak:8080` | `keycloak` database in PostgreSQL |
 | Redis | `localhost:6379` | `redis:6379` | `redis-data` volume |
 | Redpanda, Kafka API | `localhost:19092` | `redpanda:9092` | `redpanda-data` volume |
 | Redpanda, Admin API | `localhost:19644` | `redpanda:9644` | Same volume |
@@ -20,7 +19,8 @@ The same server as production, configured like [`supabase_auth.tf`](../terraform
 
 - The one-shot service `supabase-auth-db` runs [`supabase-auth/setup-database.sql`](supabase-auth/setup-database.sql) on each start: the `auth` schema and the `supabase_auth_admin` login that a Supabase project already has. The core's tests run the same file.
 - `bash scripts/create-dev-env.sh` generates the private ES256 key, the HS256 secret that only verifies the `service_role` key, and that key (`SUPABASE_SERVICE_ROLE_KEY`). They stay in `.env`.
-- The issuer is `http://localhost:9999` (production adds `/auth/v1`). The core trusts it by default; `CORE_AUTH_PROVIDER=keycloak` goes back to Keycloak until AUTH-08.
+- `supabase-gateway` (nginx) stands in for the API gateway of a Supabase project: Auth answers under `/auth/v1` on port 54321, so the issuer is `http://localhost:54321/auth/v1`, shaped like `https://<ref>.supabase.co/auth/v1`. The core trusts it by default and the panel uses `PANEL_SUPABASE_URL=http://localhost:54321`. GoTrue itself publishes no port.
+- The gateway also serves the e-mail templates of production ([`supabase-gateway/templates`](supabase-gateway/templates), the same text as `supabase_auth.tf`), so an invitation links to the panel's `/auth/confirm` like in the cloud. Change both places together.
 - Sign-in fails with 500 until the core has started once, because the hook function comes from its migrations.
 
 Local sign-in, step by step:
@@ -30,24 +30,12 @@ Local sign-in, step by step:
 3. Get a token and call the core:
 
    ```bash
-   token=$(curl -s -X POST 'http://localhost:9999/token?grant_type=password' -H 'Content-Type: application/json' \
+   token=$(curl -s -X POST 'http://localhost:54321/auth/v1/token?grant_type=password' -H 'Content-Type: application/json' \
      -d '{"email":"manager@pos.localhost","password":"<the password>"}' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
    curl -s -H "Authorization: Bearer $token" http://localhost:8080/me
    ```
 
-An owner also needs a TOTP factor (`aal2`) before the core answers; the panel enrolls it (AUTH-04). `bash scripts/check-local-auth.sh` checks the server the way CI does.
-
-### Keycloak realm (until AUTH-08)
-Keycloak imports the realm `pos` from [`keycloak/pos-realm.json`](keycloak/pos-realm.json) when it starts, with no manual steps ([ADR 0039](../../docs/adr/0039-keycloak-oidc-y-tenant-en-el-token.md)). The file has no users, passwords or secrets.
-
-| Client | Purpose |
-| --- | --- |
-| `pos-core` | The core API as a resource server. It only validates tokens |
-| `pos-panel` | Public client of the web panel: authorization code with PKCE, no secret |
-
-Tokens of `pos-panel` carry the claim `tenant_id` (an attribute of the user that only an administrator can edit) and the audience `pos-core`. To try a login, open the admin console at <http://localhost:8180> with the admin of your `.env`, switch to the realm `pos`, create a user, and set its attribute `tenant_id` to a UUIDv7.
-
-The import runs only when the realm does not exist yet. After editing the file, delete the volumes (`docker compose --profile core down -v`) to import it again.
+An owner also needs a TOTP factor (`aal2`) before the core answers; the panel enrolls it on the first sign-in ([panel](../../apps/web/README.md)). `bash scripts/check-local-auth.sh` checks the server the way CI does.
 
 ## Profile `observability`
 Applications send everything to the collector, which routes traces to Tempo, metrics to Prometheus, and logs to Loki. Grafana reads all three.
@@ -146,21 +134,25 @@ Stop everything and delete all local data. `--volumes` only deletes the volumes 
 docker compose --profile core --profile observability --profile automation --profile analytics down --volumes
 ```
 
-After pulling AUTH-06, run `bash scripts/create-dev-env.sh` once: it adds the four `SUPABASE_*` variables and keeps your values, and `supabase-auth-db` prepares the existing volume. The Keycloak database and role are created only when the PostgreSQL volume is empty. If you replace `.env`, delete the volumes too, because they still expect the old passwords.
+After pulling AUTH-06, run `bash scripts/create-dev-env.sh` once: it adds the four `SUPABASE_*` variables and keeps your values, and `supabase-auth-db` prepares the existing volume. If you replace `.env`, delete the volumes too, because they still expect the old passwords.
+
+Keycloak left in AUTH-08 (ADR 0125). The `KEYCLOAK_*` lines of an old `.env` are no longer read and can go, and so can the `keycloak` database of an old volume (`docker compose exec postgres psql -U pos_admin -d pos_saas -c 'DROP DATABASE keycloak'`, then `DROP ROLE keycloak`); leaving them does no harm. `docker image rm quay.io/keycloak/keycloak:26.8.1` frees about 750 MB.
 
 ## Measured resources
 Measured with `docker stats --no-stream`, on Windows 11 with Docker Desktop and WSL2, which gives Docker 7.6 GiB of RAM. These numbers will grow under real use, and they do not include the WSL2 virtual machine itself.
 
 ### Profile `core`
-Measured on 2026-11-02. The stack was idle, shortly after a first start with empty data:
+Measured on 2026-11-02, idle, shortly after a first start with empty data. Keycloak (642 MiB) left in AUTH-08; Supabase Auth, Mailpit and the gateway were measured idle on 2026-12-21:
 
 | Service | Memory |
 | --- | --- |
-| Keycloak | 642 MiB |
 | Redpanda | 194 MiB |
 | PostgreSQL | 63 MiB |
+| Mailpit | 16 MiB |
+| Supabase Auth | 15 MiB |
+| Supabase gateway | 12 MiB |
 | Redis | 8 MiB |
-| **Total** | **907 MiB** |
+| **Total** | **308 MiB** |
 
 The first start with empty data took 49 seconds, and a restart with existing data took 27. Neither includes the image download.
 

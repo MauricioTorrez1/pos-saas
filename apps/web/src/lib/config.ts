@@ -1,22 +1,12 @@
 /**
- * Identity provider of this deployment. It mirrors `core.auth.provider` of the core (ADR 0118): one issuer per
- * deployment, never both. Keycloak stays for local development and CI until AUTH-06 removes it.
+ * Settings of Supabase Auth (ADR 0115, ADR 0122), the only identity provider since Keycloak left (AUTH-08). Every
+ * call to it leaves from the server of the panel.
  */
-export type AuthProvider = 'keycloak' | 'supabase';
-
-/** Settings of the Keycloak realm (ADR 0039, ADR 0044). */
-export interface KeycloakAuthConfig {
-  provider: 'keycloak';
-  /** Issuer URL of the Keycloak realm, for example `http://localhost:8180/realms/pos`. */
-  issuerUrl: URL;
-  /** OIDC client id. It is a public client: no secret exists (ADR 0039). */
-  clientId: string;
-}
-
-/** Settings of Supabase Auth (ADR 0115, ADR 0122). Every call to it leaves from the server of the panel. */
 export interface SupabaseAuthConfig {
-  provider: 'supabase';
-  /** Base of the project, for example `https://<ref>.supabase.co`. Auth lives under `/auth/v1`. */
+  /**
+   * Base of the project, for example `https://<ref>.supabase.co`, or `http://localhost:54321` for the Compose
+   * gateway. Auth lives under `/auth/v1`.
+   */
   url: URL;
   /** Publishable key (`sb_publishable_...`). It identifies the project, it grants nothing on its own. */
   publishableKey: string;
@@ -46,7 +36,7 @@ export const PWNED_PASSWORDS_URL = 'https://api.pwnedpasswords.com';
 /** Settings of the panel, read once from environment variables (see `.env.example`). */
 export interface PanelConfig {
   /** Who signs people in. */
-  auth: KeycloakAuthConfig | SupabaseAuthConfig;
+  auth: SupabaseAuthConfig;
   /** Public address of the panel. It builds the redirect and logout URLs. */
   baseUrl: URL;
   /** Address of the Spring Boot core, called only from the server. */
@@ -83,15 +73,6 @@ function requireText(env: NodeJS.ProcessEnv, name: string): string {
   return raw;
 }
 
-function readProvider(env: NodeJS.ProcessEnv): AuthProvider {
-  const raw = env.PANEL_AUTH_PROVIDER?.trim() || 'keycloak';
-  if (raw !== 'keycloak' && raw !== 'supabase') {
-    // A typo must not fall back to another issuer silently, as in the core.
-    throw new ConfigError('PANEL_AUTH_PROVIDER must be keycloak or supabase');
-  }
-  return raw;
-}
-
 function readProxyHops(env: NodeJS.ProcessEnv): number {
   const raw = env.PANEL_TRUSTED_PROXY_HOPS?.trim() || '1';
   const hops = Number(raw);
@@ -112,7 +93,6 @@ function loadSupabase(env: NodeJS.ProcessEnv): SupabaseAuthConfig {
     throw new ConfigError('PANEL_SUPABASE_SECRET_KEY must be a secret key (sb_secret_...)');
   }
   return {
-    provider: 'supabase',
     url,
     publishableKey: requireText(env, 'PANEL_SUPABASE_PUBLISHABLE_KEY'),
     secretKey,
@@ -121,14 +101,6 @@ function loadSupabase(env: NodeJS.ProcessEnv): SupabaseAuthConfig {
     pwnedPasswordsUrl: env.PANEL_PWNED_PASSWORDS_URL
       ? requireUrl(env, 'PANEL_PWNED_PASSWORDS_URL')
       : new URL(PWNED_PASSWORDS_URL),
-  };
-}
-
-function loadKeycloak(env: NodeJS.ProcessEnv): KeycloakAuthConfig {
-  return {
-    provider: 'keycloak',
-    issuerUrl: requireUrl(env, 'PANEL_OIDC_ISSUER_URL'),
-    clientId: env.PANEL_OIDC_CLIENT_ID || 'pos-panel',
   };
 }
 
@@ -145,34 +117,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PanelConfig {
     throw new ConfigError(`PANEL_SESSION_SECRET must have at least ${MIN_SECRET_LENGTH} characters`);
   }
   return {
-    auth: readProvider(env) === 'supabase' ? loadSupabase(env) : loadKeycloak(env),
+    auth: loadSupabase(env),
     baseUrl: requireUrl(env, 'PANEL_BASE_URL'),
     coreApiUrl: requireUrl(env, 'PANEL_CORE_API_URL'),
     sessionSecret,
     analyticsApiUrl: env.PANEL_ANALYTICS_API_URL ? requireUrl(env, 'PANEL_ANALYTICS_API_URL') : null,
   };
-}
-
-/**
- * Narrows the settings to Keycloak.
- *
- * @throws {ConfigError} If this deployment signs in with Supabase.
- */
-export function keycloakOf(config: PanelConfig): KeycloakAuthConfig {
-  if (config.auth.provider !== 'keycloak') {
-    throw new ConfigError('This deployment does not sign in with Keycloak');
-  }
-  return config.auth;
-}
-
-/**
- * Narrows the settings to Supabase.
- *
- * @throws {ConfigError} If this deployment signs in with Keycloak.
- */
-export function supabaseOf(config: PanelConfig): SupabaseAuthConfig {
-  if (config.auth.provider !== 'supabase') {
-    throw new ConfigError('This deployment does not sign in with Supabase');
-  }
-  return config.auth;
 }

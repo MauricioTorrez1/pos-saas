@@ -492,7 +492,6 @@ Remove-Item infra\terraform\tfplan
 
 | Variable | Valor |
 | --- | --- |
-| `PANEL_AUTH_PROVIDER` | `supabase` (debe coincidir con `CORE_AUTH_PROVIDER` del núcleo) |
 | `PANEL_SUPABASE_URL` | `https://<ref>.supabase.co` (`terraform -chdir=infra/terraform output -raw supabase_project_ref`) |
 | `PANEL_SUPABASE_PUBLISHABLE_KEY` | La llave publicable (`sb_publishable_...`) de Settings > API Keys |
 | `PANEL_SUPABASE_SECRET_KEY` | La llave secreta `panel` (`sb_secret_...`). Sin ella todos los visitantes comparten el límite por IP |

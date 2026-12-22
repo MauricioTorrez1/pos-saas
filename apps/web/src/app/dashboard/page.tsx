@@ -26,12 +26,10 @@ export default async function DashboardPage() {
     <>
       <header className="shell__bar">
         <Brand />
-        {getConfig().auth.provider === 'supabase' && (
-          <nav className="shell__nav" aria-label="Tu cuenta">
-            <Link href="/auth/new-password">Cambiar contraseña</Link>{' '}
-            <Link href="/auth/mfa/enroll">Agregar factor</Link>
-          </nav>
-        )}
+        <nav className="shell__nav" aria-label="Tu cuenta">
+          <Link href="/auth/new-password">Cambiar contraseña</Link>{' '}
+          <Link href="/auth/mfa/enroll">Agregar factor</Link>
+        </nav>
         <form method="post" action="/auth/logout">
           <button type="submit" className="button button--quiet">
             Cerrar sesión
@@ -57,7 +55,7 @@ export default async function DashboardPage() {
             <Link className="button button--quiet" href="/customers">
               Clientes
             </Link>
-            {me.role === 'owner' && getConfig().auth.provider === 'supabase' && (
+            {me.role === 'owner' && (
               <>
                 {' '}
                 <Link className="button button--quiet" href="/users">

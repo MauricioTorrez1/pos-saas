@@ -37,7 +37,7 @@ A hardware store sells by the piece, the meter, and the kilo. One customer can a
 | Register | Electron, React, TypeScript, SQLite |
 | Web | Next.js, React, TypeScript |
 | Analytics and AI | Python 3.12, uv, FastAPI, Polars, dbt, DuckDB, Claude API |
-| Platform | Docker Compose, Keycloak, Redis, Redpanda, n8n |
+| Platform | Docker Compose, Supabase Auth, Redis, Redpanda, n8n |
 | Operations | GitHub Actions, Terraform, OpenTelemetry, Prometheus, Loki, Tempo, Grafana, Sentry |
 
 ### Getting started
@@ -67,14 +67,14 @@ pnpm --filter @pos-saas/pos start
 ```
 
 ### Owner panel
-The [panel](apps/web/README.md) is a Next.js app where the owner signs in through Keycloak. It needs the `core` profile running and the three variables of [`apps/web/.env.example`](apps/web/.env.example) copied to `.env.local`. Then it opens at <http://localhost:3000>:
+The [panel](apps/web/README.md) is a Next.js app where the owner signs in through Supabase Auth. It needs the `core` profile running, a sign-in from `bash scripts/create-local-login.sh`, and [`apps/web/.env.example`](apps/web/.env.example) copied to `.env.local` with `PANEL_SESSION_SECRET` filled. Then it opens at <http://localhost:3000>:
 
 ```bash
 pnpm --filter @pos-saas/web dev
 ```
 
 ### Local stack
-The `core` profile runs PostgreSQL 16, Supabase Auth with Mailpit, Keycloak (until AUTH-08), Redis, and Redpanda. This command starts it in the background and fails unless every service is healthy within two minutes. The first run also downloads the images, about 560 MiB, and that time does not count:
+The `core` profile runs PostgreSQL 16, Supabase Auth with its gateway and Mailpit, Redis, and Redpanda. This command starts it in the background and fails unless every service is healthy within two minutes. The first run also downloads the images, about 560 MiB, and that time does not count:
 
 ```bash
 bash scripts/wait-for-profile.sh core
@@ -187,7 +187,7 @@ GitHub secret scanning and push protection stop known secret formats at `git pus
 | `apps/` | Register and web apps |
 | `services/` | Java core and Python analytics |
 | `packages/` | Shared contracts, money logic, and UI |
-| `infra/` | Compose, Terraform, Keycloak, and Grafana |
+| `infra/` | Compose, Terraform, Supabase Auth, and Grafana |
 | `scripts/` | Repository checks and local stack setup |
 | `docs/` | Specification, architecture decisions, and plan (in Spanish) |
 
@@ -228,7 +228,7 @@ Una tlapalería vende por pieza, por metro y por kilo. Un mismo cliente puede pe
 | Caja | Electron, React, TypeScript, SQLite |
 | Web | Next.js, React, TypeScript |
 | Analítica e IA | Python 3.12, uv, FastAPI, Polars, dbt, DuckDB, API de Claude |
-| Plataforma | Docker Compose, Keycloak, Redis, Redpanda, n8n |
+| Plataforma | Docker Compose, Supabase Auth, Redis, Redpanda, n8n |
 | Operación | GitHub Actions, Terraform, OpenTelemetry, Prometheus, Loki, Tempo, Grafana, Sentry |
 
 ### Cómo empezar
@@ -258,14 +258,14 @@ pnpm --filter @pos-saas/pos start
 ```
 
 ### Panel del dueño
-El [panel](apps/web/README.md) es una aplicación Next.js donde el dueño inicia sesión con Keycloak. Necesita el perfil `core` corriendo y las variables de [`apps/web/.env.example`](apps/web/.env.example) copiadas a `.env.local`. Después abre en <http://localhost:3000>:
+El [panel](apps/web/README.md) es una aplicación Next.js donde el dueño inicia sesión con Supabase Auth. Necesita el perfil `core` corriendo, un inicio de sesión creado con `bash scripts/create-local-login.sh` y [`apps/web/.env.example`](apps/web/.env.example) copiado a `.env.local` con `PANEL_SESSION_SECRET` lleno. Después abre en <http://localhost:3000>:
 
 ```bash
 pnpm --filter @pos-saas/web dev
 ```
 
 ### Stack local
-El perfil `core` corre PostgreSQL 16, Supabase Auth con Mailpit, Keycloak (hasta AUTH-08), Redis y Redpanda. Este comando lo arranca en segundo plano y falla si algún servicio no está sano en dos minutos. La primera vez también descarga las imágenes, unos 560 MiB, y ese tiempo no cuenta:
+El perfil `core` corre PostgreSQL 16, Supabase Auth con su gateway y Mailpit, Redis y Redpanda. Este comando lo arranca en segundo plano y falla si algún servicio no está sano en dos minutos. La primera vez también descarga las imágenes, unos 560 MiB, y ese tiempo no cuenta:
 
 ```bash
 bash scripts/wait-for-profile.sh core
@@ -378,7 +378,7 @@ El escaneo de secretos y la protección al subir de GitHub detienen en el `git p
 | `apps/` | Caja y aplicación web |
 | `services/` | Núcleo en Java y analítica en Python |
 | `packages/` | Contratos, lógica de dinero e interfaz compartidos |
-| `infra/` | Compose, Terraform, Keycloak y Grafana |
+| `infra/` | Compose, Terraform, Supabase Auth y Grafana |
 | `scripts/` | Revisiones del repositorio y preparación del stack local |
 | `docs/` | Especificación, decisiones de arquitectura y plan |
 
