@@ -18,13 +18,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Base of the tests that call the API with real Keycloak tokens. The subclasses share one Spring
- * context (one PostgreSQL and one Keycloak), so each of them seeds its own business and never
- * truncates tables.
+ * Base of the tests that call the API with real Supabase Auth tokens (AUTH-06). The subclasses share one Spring
+ * context (one PostgreSQL and one Supabase Auth), so each of them seeds its own business and never truncates tables.
  */
 @SpringBootTest(classes = CoreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import({PostgresTestConfiguration.class, KeycloakTestConfiguration.class, TestClockConfiguration.class,
+@Import({PostgresTestConfiguration.class, SupabaseAuthTestConfiguration.class, TestClockConfiguration.class,
         FakeIdentityProviderConfiguration.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class SecuredApiTest {
@@ -33,7 +32,7 @@ public abstract class SecuredApiTest {
     protected RestTestClient client;
 
     @Autowired
-    protected KeycloakTestClient keycloak;
+    protected SupabaseAuthTestClient supabaseAuth;
 
     @Autowired
     protected TestClockConfiguration.MutableClock clock;
@@ -42,19 +41,21 @@ public abstract class SecuredApiTest {
     @Qualifier("adminJdbc")
     protected JdbcTemplate admin;
 
-    /** A person with a Keycloak login and a user row, as the panel would have after the owner invites them. */
+    /** A person with a Supabase account linked to a user row, as the panel would have after the owner invites them. */
     public static final class Actor {
 
-        private final String username;
         private final UUID userId;
-        private final KeycloakTestClient keycloak;
-        private String token;
-        private long tokenFetchedAt;
+        private final SupabaseAuthTestClient supabaseAuth;
+        private final boolean refreshable;
+        private SupabaseAuthTestClient.Session session;
+        private long sessionStartedAt;
 
-        Actor(String username, UUID userId, KeycloakTestClient keycloak) {
-            this.username = username;
+        Actor(UUID userId, SupabaseAuthTestClient supabaseAuth, SupabaseAuthTestClient.Session session, boolean refreshable) {
             this.userId = userId;
-            this.keycloak = keycloak;
+            this.supabaseAuth = supabaseAuth;
+            this.session = session;
+            this.refreshable = refreshable;
+            this.sessionStartedAt = System.currentTimeMillis();
         }
 
         /** The id of the user row. */
@@ -62,14 +63,15 @@ public abstract class SecuredApiTest {
             return userId;
         }
 
-        /** The {@code Authorization} header value of a real access token, requested again when it is two minutes old. */
+        /** The {@code Authorization} header value of a real access token, refreshed when it is two minutes old. */
         public String bearer() {
-            // Tokens live 5 minutes and a slow machine can take longer than that to run a class.
-            if (token == null || System.currentTimeMillis() - tokenFetchedAt > 120_000) {
-                token = keycloak.accessToken(username);
-                tokenFetchedAt = System.currentTimeMillis();
+            // Tokens live 10 minutes and a slow machine can take longer than that to run a class. A person the hook
+            // no longer accepts cannot refresh, so their first token is kept: the tests that use it are short.
+            if (refreshable && System.currentTimeMillis() - sessionStartedAt > 120_000) {
+                session = supabaseAuth.refresh(session);
+                sessionStartedAt = System.currentTimeMillis();
             }
-            return "Bearer " + token;
+            return "Bearer " + session.accessToken();
         }
     }
 
@@ -86,7 +88,10 @@ public abstract class SecuredApiTest {
     }
 
     /**
-     * Creates a user with a Keycloak login and a row of {@code app_user}.
+     * Creates a Supabase account, a row of {@code app_user} and the link between them, and signs the person in. An
+     * owner also enrolls a TOTP factor, so their token is {@code aal2} as production requires (ADR 0118). An inactive
+     * person signs in while active and is then deactivated: the hook would refuse them a token, so this is the only
+     * way to prove the core also rejects a token issued before the change (defense in depth).
      *
      * @param tenant the business of the user
      * @param role   the role stored for the user
@@ -94,26 +99,52 @@ public abstract class SecuredApiTest {
      * @return the new person
      */
     protected Actor seedActor(UUID tenant, Role role, boolean active) {
-        keycloak.allowPasswordGrant();
-        String username = role.value() + "-" + UUID.randomUUID().toString().substring(0, 8);
-        String subject = keycloak.createUser(username, tenant);
         UUID userId = Uuid7.next();
-        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject, active) VALUES (?, ?, ?, ?, ?, ?)",
-                userId, tenant, username, role.value(), subject, active);
-        return new Actor(username, userId, keycloak);
+        String email = SupabaseAuthTestClient.newEmail(role.value());
+        link(tenant, userId, role, email);
+        SupabaseAuthTestClient.Session session = supabaseAuth.signIn(email);
+        if (role == Role.OWNER) {
+            session = supabaseAuth.enrollTotp(session);
+        }
+        if (!active) {
+            admin.update("UPDATE app_user SET active = false WHERE tenant_id = ? AND id = ?", tenant, userId);
+        }
+        return new Actor(userId, supabaseAuth, session, active);
     }
 
     /**
-     * Creates a Keycloak login for the business without any {@code app_user} row.
+     * Creates a person whose token names the business but who has no {@code app_user} row any more: they sign in
+     * while linked, and then the link and the row are removed.
      *
      * @param tenant the business to put in the token
      * @return the person, whose id is meaningless
      */
     protected Actor seedLoginWithoutUser(UUID tenant) {
-        keycloak.allowPasswordGrant();
-        String username = "ghost-" + UUID.randomUUID().toString().substring(0, 8);
-        keycloak.createUser(username, tenant);
-        return new Actor(username, Uuid7.next(), keycloak);
+        UUID userId = Uuid7.next();
+        String email = SupabaseAuthTestClient.newEmail("ghost");
+        link(tenant, userId, Role.CASHIER, email);
+        SupabaseAuthTestClient.Session session = supabaseAuth.signIn(email);
+        admin.update("DELETE FROM auth_identity WHERE tenant_id = ? AND app_user_id = ?", tenant, userId);
+        admin.update("DELETE FROM app_user WHERE tenant_id = ? AND id = ?", tenant, userId);
+        return new Actor(userId, supabaseAuth, session, false);
+    }
+
+    /**
+     * Creates a confirmed Supabase account and links it to a new active {@code app_user} row of the business.
+     *
+     * @param tenant the business
+     * @param userId the id of the new user row
+     * @param role   the role of the user
+     * @param email  the address of the account
+     * @return the id of the Supabase account
+     */
+    protected String link(UUID tenant, UUID userId, Role role, String email) {
+        String subject = supabaseAuth.createUser(email);
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject, active) VALUES (?, ?, ?, ?, ?, true)",
+                userId, tenant, email, role.value(), subject);
+        admin.update("INSERT INTO auth_identity (auth_user_id, tenant_id, app_user_id) VALUES (?, ?, ?)",
+                UUID.fromString(subject), tenant, userId);
+        return subject;
     }
 
     /** What a call answered. */

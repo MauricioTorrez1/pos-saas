@@ -28,7 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Price, tax and SAT keys of a product through the real API with real Keycloak tokens (F0-17, RF-003, RF-004,
+ * Price, tax and SAT keys of a product through the real API with real Supabase Auth tokens (F0-17, RF-003, RF-004,
  * RF-008, RF-040): prices with VAT included at every rate, invalid SAT keys, the cashier turned away and audited,
  * the append-only price history, the report of products that cannot be invoiced, and what registers pull.
  */

@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
  * A register sends with the device credential it received when it enrolled (E1-41, ADR 0054): the
  * credential gives the business and the register, a batch that names another register is refused, and
  * a revoked register stops sending. The database is a real PostgreSQL; only the token of the owner who
- * revokes is faked, because real Keycloak tokens are covered by KeycloakResourceServerTest.
+ * revokes is faked, because real Supabase Auth tokens are covered by SupabaseAuthContractTest.
  */
 @SpringBootTest(classes = CoreApplication.class)
 @AutoConfigureMockMvc
@@ -70,7 +70,8 @@ class DeviceCredentialTest {
         admin.update("INSERT INTO tenant (id, name) VALUES (?, 'Test business') ON CONFLICT DO NOTHING", business);
         admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, ?, ?, ?)",
                 Uuid7.next(), business, role, role, subject);
-        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()));
+        // aal2: the session passed the second factor, which Supabase Auth requires of an owner (ADR 0118).
+        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()).claim("aal", "aal2"));
     }
 
     private long sales(UUID business) {

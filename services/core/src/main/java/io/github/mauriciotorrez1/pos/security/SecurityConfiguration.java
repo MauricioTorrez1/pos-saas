@@ -23,14 +23,14 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Makes the core an OAuth2 resource server (ADR 0039): every request needs a valid JWT except the
  * health probe, the tenant of the token is pinned for the whole request, and the role of the user
  * decides what it may call (ADR 0042). {@code core.auth.provider} picks the one issuer trusted by this
- * deployment: {@code keycloak} (local and CI until AUTH-06) or {@code supabase} (production, ADR 0118),
+ * deployment: {@code supabase} (the default: local, CI and production, ADR 0118, ADR 0125) or {@code keycloak} (until AUTH-08),
  * which also requires a second factor from the owner.
  */
 @Configuration(proxyBeanMethods = false)
 @Import({MeController.class, SupabaseJwtConfiguration.class})
 public class SecurityConfiguration {
 
-    /** Value of {@code core.auth.provider} that keeps the Keycloak realm of local development and CI. */
+    /** Value of {@code core.auth.provider} that keeps the old Keycloak realm, until the panel leaves it (AUTH-08). */
     static final String KEYCLOAK = "keycloak";
 
     /**
@@ -51,7 +51,7 @@ public class SecurityConfiguration {
     SecurityFilterChain apiSecurity(HttpSecurity http, UserDirectory directory, DeviceCredentialService devices,
                                     EndpointAuthorizationManager authorization, AuditLog auditLog,
                                     TransactionTemplate transaction,
-                                    @Value("${core.auth.provider:keycloak}") String provider) throws Exception {
+                                    @Value("${core.auth.provider:supabase}") String provider) throws Exception {
         if (!KEYCLOAK.equals(provider) && !SupabaseJwtConfiguration.PROVIDER.equals(provider)) {
             // A typo must not fall back to another issuer silently.
             throw new IllegalStateException("core.auth.provider must be keycloak or supabase, not '" + provider + "'");

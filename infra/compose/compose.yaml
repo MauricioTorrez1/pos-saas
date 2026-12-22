@@ -67,6 +67,99 @@ services:
       retries: 24
       start_period: 60s
 
+  # One-shot: gives plain PostgreSQL the auth schema and the supabase_auth_admin login that a Supabase project has.
+  # It runs on every start and is idempotent, so a volume created before AUTH-06 also gets them.
+  supabase-auth-db:
+    image: postgres:16.15@sha256:5db6dac2ef5dcff512f4f00a009c3c332b9f2f28f24277175bf3e4a3d02ef83a
+    profiles: [core]
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql --host=postgres --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
+        -v auth_db_password="$$SUPABASE_AUTH_DB_PASSWORD" -f /setup/setup-database.sql
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      SUPABASE_AUTH_DB_PASSWORD: ${SUPABASE_AUTH_DB_PASSWORD:?Run bash scripts/create-dev-env.sh to add it to .env}
+    volumes:
+      - ./supabase-auth/setup-database.sql:/setup/setup-database.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Supabase Auth (GoTrue), configured like production (infra/terraform/supabase_auth.tf, ADR 0118, ADR 0125):
+  # invitation only, confirmed e-mail, 12+ character passwords with symbols, TOTP, 10-minute ES256 tokens and the
+  # access token hook. Its tables live in the auth schema of the same database, as on Supabase. Its mail goes to Mailpit.
+  supabase-auth:
+    image: supabase/auth:v2.200.0@sha256:d802683e59043f37d2e08be01cdbdc496f0003d971b0baff6963060180cc601e
+    profiles: [core]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      PORT: "9999"
+      API_EXTERNAL_URL: http://localhost:9999
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${SUPABASE_AUTH_DB_PASSWORD:?Run bash scripts/create-dev-env.sh to add it to .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}?sslmode=disable
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_URI_ALLOW_LIST: http://localhost:3000/**
+      # The issuer is the address the core and the panel use from this PC; the core reads <issuer>/.well-known/jwks.json.
+      GOTRUE_JWT_ISSUER: http://localhost:9999
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_EXP: "600"
+      # The ES256 key signs; the HS256 key only verifies the service_role key, like the legacy secret of production.
+      GOTRUE_JWT_SECRET: ${SUPABASE_AUTH_JWT_SECRET:?Run bash scripts/create-dev-env.sh to add it to .env}
+      GOTRUE_JWT_KEYS: ${SUPABASE_AUTH_JWT_KEYS:?Run bash scripts/create-dev-env.sh to add it to .env}
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789:!@#$$%^&*()_+-=[]{};'\\\\:\"|<>?,./`~"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MFA_MAX_ENROLLED_FACTORS: "10"
+      # The function comes from the core's V32 migration: until the core has migrated once, sign-in fails closed.
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_ENABLED: "true"
+      GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_URI: pg-functions://postgres/public/custom_access_token_hook
+      GOTRUE_SMTP_HOST: mailpit
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: no-reply@pos.localhost
+      GOTRUE_SMTP_SENDER_NAME: POS local
+    # Port 9999 on this PC only; the panel and the core reach it as http://localhost:9999.
+    ports:
+      - "127.0.0.1:9999:9999"
+    depends_on:
+      supabase-auth-db:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:9999/health
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  # Catches every e-mail of the local stack (invitations, password resets). Web inbox at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: [core]
+    environment:
+      MP_MAX_MESSAGES: "500"
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   redis:
     image: redis:8.10.3-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
     profiles: [core]

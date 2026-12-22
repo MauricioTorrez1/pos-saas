@@ -74,7 +74,7 @@ pnpm --filter @pos-saas/web dev
 ```
 
 ### Local stack
-The `core` profile runs PostgreSQL 16, Keycloak, Redis, and Redpanda. This command starts it in the background and fails unless every service is healthy within two minutes. The first run also downloads the images, about 560 MiB, and that time does not count:
+The `core` profile runs PostgreSQL 16, Supabase Auth with Mailpit, Keycloak (until AUTH-08), Redis, and Redpanda. This command starts it in the background and fails unless every service is healthy within two minutes. The first run also downloads the images, about 560 MiB, and that time does not count:
 
 ```bash
 bash scripts/wait-for-profile.sh core
@@ -84,6 +84,12 @@ Stop it and keep the data:
 
 ```bash
 docker compose --profile core down
+```
+
+Sign-in uses the same Supabase Auth as production, with ES256 tokens, TOTP and the access token hook. Start the core once so its migrations create the hook, then create a person and sign in as the [Compose guide](infra/compose/README.md#supabase-auth) shows:
+
+```bash
+bash scripts/create-local-login.sh manager@pos.localhost manager
 ```
 
 The `observability` profile runs the OpenTelemetry Collector, Prometheus, Loki, Tempo, and Grafana. Start it only when you need it, with or without `core`. Its first run downloads about 720 MiB. If you already have a `.env`, run `bash scripts/create-dev-env.sh` first, which adds the new variables and keeps your values:
@@ -259,7 +265,7 @@ pnpm --filter @pos-saas/web dev
 ```
 
 ### Stack local
-El perfil `core` corre PostgreSQL 16, Keycloak, Redis y Redpanda. Este comando lo arranca en segundo plano y falla si algún servicio no está sano en dos minutos. La primera vez también descarga las imágenes, unos 560 MiB, y ese tiempo no cuenta:
+El perfil `core` corre PostgreSQL 16, Supabase Auth con Mailpit, Keycloak (hasta AUTH-08), Redis y Redpanda. Este comando lo arranca en segundo plano y falla si algún servicio no está sano en dos minutos. La primera vez también descarga las imágenes, unos 560 MiB, y ese tiempo no cuenta:
 
 ```bash
 bash scripts/wait-for-profile.sh core
@@ -269,6 +275,12 @@ Para detenerlo sin perder los datos:
 
 ```bash
 docker compose --profile core down
+```
+
+El inicio de sesión usa el mismo Supabase Auth que producción, con tokens ES256, TOTP y el *hook* del token. Arranca el núcleo una vez para que sus migraciones creen el *hook*; después crea una persona e inicia sesión como explica la [guía de Compose](infra/compose/README.md#supabase-auth):
+
+```bash
+bash scripts/create-local-login.sh manager@pos.localhost manager
 ```
 
 El perfil `observability` corre el colector de OpenTelemetry, Prometheus, Loki, Tempo y Grafana. Arráncalo solo cuando lo necesites, con `core` o sin él. La primera vez descarga unos 720 MiB. Si ya tienes un `.env`, corre primero `bash scripts/create-dev-env.sh`, que agrega las variables nuevas y conserva tus valores:

@@ -125,6 +125,8 @@ jobs:
         run: bash scripts/create-dev-env.sh
       - name: Start the core profile and check its health
         run: bash scripts/wait-for-profile.sh core
+      - name: Check that Supabase Auth signs ES256 and refuses public sign-up
+        run: bash scripts/check-local-auth.sh
 
   compose-observability:
     name: Compose observability

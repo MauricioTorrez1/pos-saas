@@ -18,7 +18,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # Keycloak realm "pos" (ADR 0039). Keys and issuer are fetched lazily on the first token, so the
+          # Keycloak realm "pos" (ADR 0039), used only with core.auth.provider=keycloak until AUTH-08. Keys and issuer are fetched lazily on the first token, so the
           # core starts even when Keycloak is down; /actuator/health stays public either way.
           issuer-uri: ${CORE_OIDC_ISSUER_URI:http://localhost:8180/realms/pos}
           jwk-set-uri: ${CORE_OIDC_JWK_SET_URI:${CORE_OIDC_ISSUER_URI:http://localhost:8180/realms/pos}/protocol/openid-connect/certs}
@@ -33,11 +33,14 @@ spring:
           enabled: false
 core:
   auth:
-    # The one issuer this deployment trusts (ADR 0118): keycloak in local development and CI until AUTH-06,
-    # supabase in production. With supabase, CORE_OIDC_ISSUER_URI is https://<project ref>.supabase.co/auth/v1,
-    # the keys come from its JWKS, tokens must be ES256 for the audience "authenticated", and an owner needs aal2.
-    provider: ${CORE_AUTH_PROVIDER:keycloak}
-    issuer-uri: ${CORE_OIDC_ISSUER_URI:}
+    # The one issuer this deployment trusts (ADR 0118, ADR 0125): supabase everywhere. Locally it is the supabase-auth
+    # service of the core profile of Compose (http://localhost:9999); in production CORE_OIDC_ISSUER_URI is
+    # https://<project ref>.supabase.co/auth/v1. Tokens must be ES256 from <issuer>/.well-known/jwks.json, for the
+    # audience "authenticated", and an owner needs aal2. CORE_AUTH_PROVIDER=keycloak keeps the old realm until AUTH-08.
+    provider: ${CORE_AUTH_PROVIDER:supabase}
+    issuer-uri: ${CORE_OIDC_ISSUER_URI:http://localhost:9999}
+    # Empty means <issuer>/.well-known/jwks.json.
+    jwk-set-uri: ${CORE_AUTH_JWK_SET_URI:}
     # Tolerance on exp and nbf between the clocks of Supabase and the core.
     clock-skew: 30s
     # The administration API of Supabase Auth, which the owner uses to invite people (AUTH-05, ADR 0122). The secret

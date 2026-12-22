@@ -419,7 +419,8 @@ class ReviewTest {
         if (business.equals(tenant)) {
             users.put(role, id);
         }
-        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()));
+        // aal2: the session passed the second factor, which Supabase Auth requires of an owner (ADR 0118).
+        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()).claim("aal", "aal2"));
     }
 
     /** A pool wide enough for real concurrency (the shared test pool has one connection). */
