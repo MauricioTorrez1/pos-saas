@@ -7,9 +7,15 @@ import { getConfig } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 
-/** Sends the browser to Keycloak, keeping the state and the PKCE verifier in a short-lived sealed cookie. */
+/**
+ * Starts a sign-in. With Keycloak it sends the browser there, keeping the state and the PKCE verifier in a
+ * short-lived sealed cookie; with Supabase the panel has its own sign-in page.
+ */
 export async function GET(): Promise<NextResponse> {
   const config = getConfig();
+  if (config.auth.provider === 'supabase') {
+    return NextResponse.redirect(new URL('/auth/sign-in', config.baseUrl));
+  }
   try {
     const { url, transaction } = await startLogin(config);
     const jar = await cookies();

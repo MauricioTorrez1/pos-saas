@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createCoreApi, type CoreApi } from './catalog/core-api';
@@ -7,7 +7,8 @@ import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
 import { readSession } from './session-cookies';
-import type { Session } from './session';
+import { sessionEnd, type Session } from './session';
+import { clientIpFrom, type CallContext } from './supabase-auth';
 
 let cachedConfig: PanelConfig | undefined;
 
@@ -23,7 +24,37 @@ export function getConfig(): PanelConfig {
  * @returns The session, or `null` if the user is not signed in.
  */
 export async function getSession(): Promise<Session | null> {
-  return readSession(await cookies(), getConfig().sessionSecret);
+  const config = getConfig();
+  const session = await readSession(await cookies(), config.sessionSecret, config.auth.provider);
+  // A session past its limits, or still owing its second factor, does not count as signed in. The proxy revokes it
+  // on the next guarded request; pages outside the proxy simply do not trust it.
+  if (!session || session.mfa || sessionEnd(session, Math.floor(Date.now() / 1000))) {
+    return null;
+  }
+  return session;
+}
+
+/**
+ * Reads the session of this request even when it still owes its second factor. Only the second-factor and
+ * new-password pages use it.
+ *
+ * @returns The session within its limits, or `null`.
+ */
+export async function getPendingSession(): Promise<Session | null> {
+  const config = getConfig();
+  const session = await readSession(await cookies(), config.sessionSecret, config.auth.provider);
+  return session && !sessionEnd(session, Math.floor(Date.now() / 1000)) ? session : null;
+}
+
+/**
+ * Details of the visitor that travel with a call to Supabase Auth: the IP from the trusted proxies.
+ *
+ * @param captchaToken - Turnstile token of the form, if any.
+ */
+export async function callContext(captchaToken?: string | null): Promise<CallContext> {
+  const config = getConfig();
+  const hops = config.auth.provider === 'supabase' ? config.auth.trustedProxyHops : 0;
+  return { clientIp: clientIpFrom((await headers()).get('x-forwarded-for'), hops), captchaToken: captchaToken ?? null };
 }
 
 /**

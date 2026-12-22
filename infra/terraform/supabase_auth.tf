@@ -51,7 +51,33 @@ locals {
     # applied, so the Deploy that runs V32 goes first (docs/despliegue-en-la-nube.md, step 15).
     hook_custom_access_token_enabled = true
     hook_custom_access_token_uri     = "pg-functions://postgres/public/custom_access_token_hook"
+
+    # The panel signs people in from its server, so it forwards the visitor's IP in Sb-Forwarded-For; Supabase
+    # honours it only with a secret key (AUTH-04, ADR 0122). Without this every visitor shares the panel's IP limit.
+    security_sb_forwarded_for_enabled = true
+
+    # The links of these e-mails go to the panel with a token_hash, not to Supabase with tokens in the URL
+    # fragment: the panel trades the token on its server after a click, so mail scanners cannot spend it
+    # (AUTH-04, ADR 0122).
+    mailer_subjects_recovery          = "Elige una contraseña nueva"
+    mailer_templates_recovery_content = local.auth_recovery_email
+    mailer_subjects_invite            = "Te invitaron al panel del negocio"
+    mailer_templates_invite_content   = local.auth_invite_email
   }
+
+  auth_recovery_email = <<-HTML
+    <p>Hola:</p>
+    <p>Pediste elegir una contraseña nueva para el panel. Abre este enlace y sigue los pasos:</p>
+    <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Elegir contraseña nueva</a></p>
+    <p>El enlace sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia.</p>
+  HTML
+
+  auth_invite_email = <<-HTML
+    <p>Hola:</p>
+    <p>Te invitaron al panel del negocio. Abre este enlace para elegir tu contraseña:</p>
+    <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite">Aceptar la invitación</a></p>
+    <p>El enlace sirve una sola vez. Si no esperabas esta invitación, ignora este correo.</p>
+  HTML
 
   # Resend over SMTP (ADR 0115), only once the owner gives the key and a sender of the verified domain.
   # Without them Supabase keeps its built-in mailer, which only reaches the project team: fine before AUTH-05.

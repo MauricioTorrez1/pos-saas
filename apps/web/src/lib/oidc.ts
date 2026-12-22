@@ -1,5 +1,5 @@
 import * as client from 'openid-client';
-import type { PanelConfig } from './config';
+import { keycloakOf, type PanelConfig } from './config';
 import { extractIdentity } from './identity';
 import type { Session } from './session';
 
@@ -24,9 +24,10 @@ let cachedConfiguration: Promise<client.Configuration> | undefined;
 async function getConfiguration(config: PanelConfig): Promise<client.Configuration> {
   if (!cachedConfiguration) {
     // Plain HTTP is accepted only for a local Keycloak. Any other issuer must use HTTPS.
-    const isLocalHttp = config.issuerUrl.protocol === 'http:';
+    const keycloak = keycloakOf(config);
+    const isLocalHttp = keycloak.issuerUrl.protocol === 'http:';
     cachedConfiguration = client
-      .discovery(config.issuerUrl, config.clientId, undefined, client.None(), {
+      .discovery(keycloak.issuerUrl, keycloak.clientId, undefined, client.None(), {
         execute: isLocalHttp ? [client.allowInsecureRequests] : [],
       })
       .catch((error: unknown) => {
@@ -71,12 +72,17 @@ function toSession(tokens: TokenSet, previous?: Session): Session {
   if (!idToken || !refreshToken) {
     throw new Error('The token response has no id token or refresh token');
   }
+  const now = Math.floor(Date.now() / 1000);
   const lifetime = tokens.expiresIn() ?? DEFAULT_ACCESS_LIFETIME_SECONDS;
   return {
+    provider: 'keycloak',
     accessToken: tokens.access_token,
     refreshToken,
     idToken,
-    accessExpiresAt: Math.floor(Date.now() / 1000) + lifetime,
+    accessExpiresAt: now + lifetime,
+    startedAt: previous?.startedAt ?? now,
+    lastActivityAt: previous?.lastActivityAt ?? now,
+    mfa: null,
     ...extractIdentity(tokens.access_token),
   };
 }
