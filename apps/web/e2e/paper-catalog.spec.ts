@@ -1,22 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { control, signIn } from './sign-in.ts';
 
-const FAKE_URL = 'http://127.0.0.1:4017';
 // A 1×1 PNG: the fake reader ignores what the photo shows.
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
-
-async function control(page: Page, patch: Record<string, unknown>): Promise<void> {
-  await page.request.post(`${FAKE_URL}/__control`, { data: patch });
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Iniciar sesión' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 test.beforeEach(async ({ page }) => {
   await control(page, { reset: true });

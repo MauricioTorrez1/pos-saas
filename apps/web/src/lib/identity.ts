@@ -30,7 +30,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * The signature is not checked: the token comes straight from the token endpoint over a back
  * channel, and the core validates it again on every call. This only feeds the screen.
  *
- * @param accessToken - Compact JWT issued by Keycloak.
+ * @param accessToken - Compact JWT issued by Supabase Auth.
  * @returns The business; `null` when the claim is missing or malformed.
  * @throws If the string is not a decodable JWT.
  */

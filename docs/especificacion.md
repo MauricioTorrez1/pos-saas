@@ -65,7 +65,7 @@ Un sistema de punto de venta profesional, que cobra con o sin internet, construi
 | Caja | Electron + React + TypeScript + SQLite |
 | Web | React / Next.js |
 | Datos | PostgreSQL 16 (RLS), Redis; eventos con outbox y Redpanda desde el inicio; dbt + DuckDB |
-| Identidad | Keycloak (OpenID Connect) |
+| Identidad | Supabase Auth (JWT ES256, TOTP; ADR 0115, ADR 0125) |
 | Infra | Docker, GitHub Actions, Terraform; VPS al inicio y AWS después |
 | Observabilidad | OpenTelemetry, Grafana (Prometheus, Loki, Tempo), Sentry |
 | Integraciones | Mercado Pago, Facturapi, WhatsApp Cloud API, Graph API de Meta, n8n |

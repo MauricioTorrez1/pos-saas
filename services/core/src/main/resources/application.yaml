@@ -14,15 +14,6 @@ spring:
     url: ${CORE_DB_URL:jdbc:postgresql://localhost:5432/pos_saas}
     user: ${CORE_MIGRATION_DB_USER:pos_admin}
     password: ${CORE_MIGRATION_DB_PASSWORD:}
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          # Keycloak realm "pos" (ADR 0039), used only with core.auth.provider=keycloak until AUTH-08. Keys and issuer are fetched lazily on the first token, so the
-          # core starts even when Keycloak is down; /actuator/health stays public either way.
-          issuer-uri: ${CORE_OIDC_ISSUER_URI:http://localhost:8180/realms/pos}
-          jwk-set-uri: ${CORE_OIDC_JWK_SET_URI:${CORE_OIDC_ISSUER_URI:http://localhost:8180/realms/pos}/protocol/openid-connect/certs}
-          audiences: pos-core
   modulith:
     events:
       # An event whose listener was interrupted by a restart is offered again when the core starts (ADR 0052).
@@ -33,12 +24,14 @@ spring:
           enabled: false
 core:
   auth:
-    # The one issuer this deployment trusts (ADR 0118, ADR 0125): supabase everywhere. Locally it is the supabase-auth
-    # service of the core profile of Compose (http://localhost:9999); in production CORE_OIDC_ISSUER_URI is
-    # https://<project ref>.supabase.co/auth/v1. Tokens must be ES256 from <issuer>/.well-known/jwks.json, for the
-    # audience "authenticated", and an owner needs aal2. CORE_AUTH_PROVIDER=keycloak keeps the old realm until AUTH-08.
+    # The one issuer this deployment trusts (ADR 0118, ADR 0125): Supabase Auth. Locally it is the supabase-auth
+    # service of the core profile of Compose, behind its gateway (http://localhost:54321/auth/v1); in production
+    # CORE_OIDC_ISSUER_URI is https://<project ref>.supabase.co/auth/v1. Tokens must be ES256 from
+    # <issuer>/.well-known/jwks.json, for the audience "authenticated", and an owner needs aal2. The keys are read
+    # on the first token, so the core starts even when Supabase is down; /actuator/health stays public either way.
+    # The provider accepts only supabase: Keycloak left in AUTH-08, and an old value stops the core at start.
     provider: ${CORE_AUTH_PROVIDER:supabase}
-    issuer-uri: ${CORE_OIDC_ISSUER_URI:http://localhost:9999}
+    issuer-uri: ${CORE_OIDC_ISSUER_URI:http://localhost:54321/auth/v1}
     # Empty means <issuer>/.well-known/jwks.json.
     jwk-set-uri: ${CORE_AUTH_JWK_SET_URI:}
     # Tolerance on exp and nbf between the clocks of Supabase and the core.

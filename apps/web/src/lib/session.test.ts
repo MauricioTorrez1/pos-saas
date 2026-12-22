@@ -18,10 +18,9 @@ const SECRET = 'a-test-secret-with-more-than-32-characters';
 const session: Session = {
   accessToken: 'access',
   refreshToken: 'refresh',
-  idToken: 'id',
   accessExpiresAt: 1_000_000,
   tenantId: '0192f3a4-7b1c-7e2d-8a3f-5c9d1e2b4a60',
-  provider: 'keycloak',
+  provider: 'supabase',
   startedAt: 900_000,
   lastActivityAt: 900_000,
   mfa: null,

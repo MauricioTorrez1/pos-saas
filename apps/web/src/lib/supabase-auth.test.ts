@@ -13,7 +13,6 @@ import {
 import { TENANT_ID } from './test-support';
 
 const auth: SupabaseAuthConfig = {
-  provider: 'supabase',
   url: new URL('https://abcd.supabase.co'),
   publishableKey: 'sb_publishable_test',
   secretKey: null,

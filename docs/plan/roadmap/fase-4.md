@@ -6,7 +6,7 @@ Duración estimada: 110 horas, sin calendario todavía. Reparto: modo mentor; t�
 
 ### F4-01 · Alta de negocio
 - **Objetivo:** una persona crea su negocio en autoservicio.
-- **Conceptos:** [Keycloak Admin], [Spring Modulith]
+- **Conceptos:** [Supabase Auth Admin], [Spring Modulith]
 - **Claude / tú:** Claude da el andamiaje. Tú escribes alta, datos iniciales y usuario dueño.
 - **Pruebas:** alta completa, repetida y aislamiento.
 - **Criterios:** cumple RF-070 en la creación.
@@ -242,7 +242,7 @@ Duración estimada: 110 horas, sin calendario todavía. Reparto: modo mentor; t�
 - **Autoevaluación:** (1) ¿Cuándo vale la pena? (2) ¿Qué migras primero? (3) ¿Cuál es el costo por negocio?
 - **Entrevista:** (1) ¿Cómo migras sin tiempo fuera? (2) ¿Vertical u horizontal?
 
-[Keycloak Admin]: https://www.keycloak.org/docs-api/latest/rest-api/index.html
+[Supabase Auth Admin]: https://supabase.com/docs/reference/javascript/auth-admin-api
 [Spring Modulith]: https://docs.spring.io/spring-modulith/reference/
 [React]: https://react.dev/learn
 [Feature flags]: https://martinfowler.com/articles/feature-toggles.html

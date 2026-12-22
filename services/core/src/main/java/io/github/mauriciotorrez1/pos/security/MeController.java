@@ -33,7 +33,7 @@ class MeController {
     /**
      * Response of {@code GET /me}.
      *
-     * @param subject  the Keycloak user id ({@code sub})
+     * @param subject  the Supabase user id ({@code sub})
      * @param tenantId the business of the caller
      * @param role     {@code owner}, {@code manager} or {@code cashier}; null when the caller has no active user
      */

@@ -9,12 +9,10 @@ export type MfaStep = 'challenge' | 'enroll';
 
 /** What the panel keeps about a signed-in user. It lives only inside an encrypted, HttpOnly cookie. */
 export interface Session {
-  /** Who issued the tokens. A cookie of the other provider is ignored. */
-  provider: 'keycloak' | 'supabase';
+  /** Who issued the tokens. A cookie written by the old Keycloak sign-in says otherwise and is ignored. */
+  provider: 'supabase';
   accessToken: string;
   refreshToken: string;
-  /** Needed to close the session in Keycloak without asking the user again. Supabase has none. */
-  idToken?: string;
   /** Moment the access token expires, in seconds since the epoch. */
   accessExpiresAt: number;
   tenantId: string | null;
@@ -24,7 +22,7 @@ export interface Session {
   lastActivityAt: number;
   /** The second-factor step still due, or `null` when the session may use the panel. */
   mfa: MfaStep | null;
-  /** Verified TOTP factor to challenge (Supabase only). */
+  /** Verified TOTP factor to challenge. */
   totpFactorId?: string;
   /** Where to go once the second factor is done, for example the new-password page after a recovery link. */
   afterMfa?: string;
@@ -39,7 +37,7 @@ export const SESSION_IDLE_SECONDS = 60 * 60;
 /** The activity mark is rewritten at most this often, so not every request re-encrypts the cookie. */
 export const ACTIVITY_WRITE_INTERVAL_SECONDS = 60;
 
-/** Seconds before expiry at which the panel asks Keycloak for a new access token. */
+/** Seconds before expiry at which the panel asks Supabase for a new access token. */
 export const REFRESH_SKEW_SECONDS = 30;
 
 /** Why a session can no longer be used, or `null` while it is alive. */

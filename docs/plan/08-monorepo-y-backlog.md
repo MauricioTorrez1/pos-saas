@@ -32,7 +32,6 @@ pos-saas/
 ├── infra/
 │   ├── compose/              # Perfiles core, observability, automation y analytics
 │   ├── terraform/            # Servidor, firewall y DNS, sin secretos
-│   ├── keycloak/             # Realm exportado, sin secretos
 │   └── grafana/              # Tableros versionados
 ├── scripts/                  # Revisiones que corren en local y en CI
 ├── docs/

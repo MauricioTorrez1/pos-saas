@@ -11,9 +11,6 @@ export const dynamic = 'force-dynamic';
 /** Asks for the e-mail and sends the link to choose a new password. */
 export default async function ResetPage() {
   const config = getConfig();
-  if (config.auth.provider !== 'supabase') {
-    redirect('/auth/login');
-  }
   return (
     <AuthCard title="Restablecer contraseña" lead="Te mandaremos un enlace para elegir una contraseña nueva.">
       <AuthForm action={requestResetAction} submitLabel="Enviar enlace" turnstileSiteKey={config.auth.turnstileSiteKey}>

@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-readonly AUTH_URL="http://127.0.0.1:9999"
+readonly AUTH_URL="http://127.0.0.1:54321/auth/v1"
 readonly MAILPIT_URL="http://127.0.0.1:8025"
 
 if [[ ! -f .env ]]; then
@@ -57,6 +57,10 @@ for _ in $(seq 1 10); do
 done
 curl --fail --silent "$MAILPIT_URL/api/v1/search?query=to:$invited" | grep -q '"messages_count":[1-9]' \
   || fail "the invitation did not reach Mailpit"
+message_id=$(curl --fail --silent "$MAILPIT_URL/api/v1/search?query=to:$invited" | grep -o '"ID":"[^"]*"' | head -n 1 | cut -d '"' -f 4)
+curl --fail --silent "$MAILPIT_URL/api/v1/message/$message_id" | grep -q 'localhost:3000/auth/confirm?token_hash=' \
+  || fail "the invitation does not link to the panel's /auth/confirm (the templates of supabase-gateway)"
+echo "Invitation: the production template, with a link to the panel's /auth/confirm."
 
 user="unlinked-$RANDOM@pos.localhost"
 status=$(post_json /admin/users "{\"email\":\"$user\",\"password\":\"Str0ng-passw0rd!\",\"email_confirm\":true}" "$service_role_key")

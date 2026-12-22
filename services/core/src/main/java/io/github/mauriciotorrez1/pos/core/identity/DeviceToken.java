@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 /**
  * The device credential of an enrolled register (ADR 0054): {@code <tenantId>.<secret>}, where the
  * secret is 256 random bits. The business travels inside the token because the register has no
- * Keycloak token, and row-level security needs the business before it can find the credential. The
+ * Supabase token, and row-level security needs the business before it can find the credential. The
  * business id is not a secret; the secret part is, and only the SHA-256 of the whole token is stored.
  */
 public final class DeviceToken {

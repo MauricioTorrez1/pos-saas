@@ -5,7 +5,7 @@ interface CoreStatusProps {
 }
 
 const SIGN_IN_AGAIN = (
-  <a className="button button--quiet" href="/auth/login">
+  <a className="button button--quiet" href="/auth/sign-in">
     Iniciar sesión de nuevo
   </a>
 );

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthCard, AuthField, AuthForm } from '@/components/auth/auth-form';
-import { supabaseOf } from '@/lib/config';
 import { getConfig, getPendingSession } from '@/lib/server';
 import { enrollTotp, listFactors, unenrollFactor, type TotpEnrollment } from '@/lib/supabase-auth';
 import { verifyTotpAction } from '../../actions';
@@ -14,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * they do not pile up against the limit of factors.
  */
 async function startEnrollment(accessToken: string): Promise<TotpEnrollment> {
-  const auth = supabaseOf(getConfig());
+  const auth = getConfig().auth;
   const factors = await listFactors(auth, accessToken);
   for (const factor of factors) {
     if (factor.factor_type === 'totp' && factor.status === 'unverified') {

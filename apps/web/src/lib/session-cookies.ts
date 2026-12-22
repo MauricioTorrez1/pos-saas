@@ -3,13 +3,7 @@ import { remainingLifetime, seal, unseal, type Session } from './session';
 /** Name of the first (and usually only) cookie that holds the session. */
 export const SESSION_COOKIE = 'pos_session';
 
-/** Name of the short-lived cookie that holds the state and the PKCE verifier during a login. */
-export const LOGIN_COOKIE = 'pos_login';
-
-/** Seconds a login may take between leaving for Keycloak and coming back. */
-export const LOGIN_MAX_AGE_SECONDS = 600;
-
-// Browsers drop a cookie above 4096 bytes. Tokens can grow with the claims of the realm, so the sealed value is split.
+// Browsers drop a cookie above 4096 bytes. Tokens can grow with their claims, so the sealed value is split.
 const CHUNK_SIZE = 3600;
 const MAX_CHUNKS = 8;
 
@@ -40,8 +34,8 @@ function chunkName(index: number): string {
 /**
  * Builds the attributes of a cookie.
  *
- * HttpOnly keeps scripts away from it (an XSS cannot read tokens). SameSite=Lax still lets the cookie
- * travel on the redirect that comes back from Keycloak, and blocks it on cross-site POSTs.
+ * HttpOnly keeps scripts away from it (an XSS cannot read tokens). SameSite=Lax still lets the cookie travel when
+ * the visitor opens a link of an e-mail, and blocks it on cross-site POSTs.
  *
  * @param baseUrl - Public address of the panel; `https` turns on `Secure`.
  * @param maxAge - Lifetime in seconds.
@@ -53,14 +47,9 @@ export function cookieOptions(baseUrl: URL, maxAge: number): CookieOptions {
 /**
  * Reads the session from the cookies of a request.
  *
- * @param provider - Provider of this deployment; a session of the other one is ignored.
- * @returns The session, or `null` if there is none, it cannot be decrypted, or it belongs to another provider.
+ * @returns The session, or `null` if there is none, it cannot be decrypted, or Supabase did not issue it.
  */
-export async function readSession(
-  cookies: CookieReader,
-  secret: string,
-  provider?: Session['provider'],
-): Promise<Session | null> {
+export async function readSession(cookies: CookieReader, secret: string): Promise<Session | null> {
   let sealed = '';
   for (let index = 0; index < MAX_CHUNKS; index += 1) {
     const chunk = cookies.get(chunkName(index));
@@ -70,11 +59,12 @@ export async function readSession(
     sealed += chunk.value;
   }
   const session = sealed ? await unseal<Session>(sealed, secret) : null;
-  // A cookie written before AUTH-04 has no provider or start time; it is treated as no session.
-  if (!session || !session.provider || typeof session.startedAt !== 'number') {
+  // A cookie written before AUTH-04 has no provider or start time, and one of the old Keycloak sign-in says
+  // `keycloak`: both are treated as no session.
+  if (!session || session.provider !== 'supabase' || typeof session.startedAt !== 'number') {
     return null;
   }
-  return provider === undefined || session.provider === provider ? session : null;
+  return session;
 }
 
 /**

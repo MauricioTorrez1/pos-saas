@@ -55,7 +55,7 @@ interface RefreshEntry {
 
 const REUSE_INTERVAL_MS = 10_000;
 
-const origin = (): string => `http://127.0.0.1:${process.env.FAKE_OIDC_PORT ?? 4017}`;
+const origin = (): string => `http://127.0.0.1:${process.env.FAKE_SERVICES_PORT ?? 4017}`;
 const issuer = (): string => `${origin()}/auth/v1`;
 
 const { publicKey, privateKey } = await generateKeyPair('ES256');

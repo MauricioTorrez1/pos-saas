@@ -13,7 +13,7 @@ flowchart TB
   end
   subgraph Nube["Nube"]
     direction LR
-    AUTH["Keycloak<br/>usuarios y roles"] -.-> API["Núcleo · Java 21 + Spring Boot<br/>ventas · inventario · caja · facturas"]
+    AUTH["Supabase Auth<br/>cuentas y segundo factor"] -.-> API["Núcleo · Java 21 + Spring Boot<br/>ventas · inventario · caja · facturas"]
     API --- DB[("PostgreSQL<br/>negocios separados por fila")]
     API --> BUS["Eventos<br/>outbox → Kafka"] --> AI["Analítica e IA<br/>Python + FastAPI"] --> WH[("dbt + DuckDB")]
     AI -->|"sugerencias"| API

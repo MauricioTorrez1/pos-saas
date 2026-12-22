@@ -1,16 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const FAKE_URL = 'http://127.0.0.1:4017';
-
-async function control(page: Page, patch: Record<string, unknown>): Promise<void> {
-  await page.request.post(`${FAKE_URL}/__control`, { data: patch });
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Iniciar sesión' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
+import { expect, test } from '@playwright/test';
+import { control, signIn } from './sign-in.ts';
 
 test.beforeEach(async ({ page }) => {
   await control(page, { reset: true });

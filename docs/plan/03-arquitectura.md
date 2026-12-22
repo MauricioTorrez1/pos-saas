@@ -33,7 +33,7 @@ flowchart TB
     web["Panel y tienda: Next.js"]
     core["Núcleo: Java 21, Spring Boot 4.1"]
     pg[("PostgreSQL 16 con RLS")]
-    kc["Keycloak"]
+    kc["Supabase Auth"]
     redis[("Redis")]
     bus["Redpanda"]
     py["Analítica: FastAPI, Polars"]

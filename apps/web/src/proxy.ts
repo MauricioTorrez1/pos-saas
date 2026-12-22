@@ -82,16 +82,11 @@ function forwardedHeaders(request: NextRequest, pending: PendingCookies): Header
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const config = loadConfig();
-  let session = await readSession(request.cookies, config.sessionSecret, config.auth.provider);
+  let session = await readSession(request.cookies, config.sessionSecret);
   if (!session) {
     return redirectHome(request, 'login_required');
   }
-  const context = {
-    clientIp:
-      config.auth.provider === 'supabase'
-        ? clientIpFrom(request.headers.get('x-forwarded-for'), config.auth.trustedProxyHops)
-        : null,
-  };
+  const context = { clientIp: clientIpFrom(request.headers.get('x-forwarded-for'), config.auth.trustedProxyHops) };
 
   const nowSeconds = Math.floor(Date.now() / 1000);
   const ended = sessionEnd(session, nowSeconds);
@@ -114,7 +109,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       await writeSession(pending, session, config.sessionSecret, config.baseUrl);
       renewed = true;
     } catch (error) {
-      // The provider closed the session (idle timeout, logout elsewhere, account unlinked) or rejected the token.
+      // Supabase closed the session (idle timeout, logout elsewhere, account unlinked) or rejected the token.
       console.error('Session renewal failed', error instanceof Error ? error.message : error);
       const response = redirectHome(request, 'session_expired');
       clearSession(response.cookies);

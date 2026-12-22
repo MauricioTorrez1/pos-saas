@@ -38,7 +38,7 @@ describe('CoreStatus', () => {
     render(<CoreStatus result={{ status: 'unauthorized' }} />);
 
     const link = screen.getByRole('link', { name: 'Iniciar sesión de nuevo' });
-    expect(link.getAttribute('href')).toBe('/auth/login');
+    expect(link.getAttribute('href')).toBe('/auth/sign-in');
   });
 
   it('explains a missing business', () => {

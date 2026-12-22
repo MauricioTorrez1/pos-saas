@@ -72,7 +72,7 @@ jobs:
       # The startup test of the register opens a real window, so it needs a virtual display.
       - name: Run tests
         run: xvfb-run --auto-servernum pnpm test
-      # The panel signs in against a fake identity provider, so no Keycloak is needed. Only Chromium is downloaded.
+      # The panel signs in against a fake Supabase Auth, so no container is needed. Only Chromium is downloaded.
       # The system packages come from the Ubuntu mirrors through apt, which has hung or failed to resolve its hosts
       # and froze the job for ten minutes. Try them once with a limit; if apt is unreachable, install only the
       # browser (its libraries are already in the runner image). A missing library then fails the e2e step by name.
@@ -125,7 +125,7 @@ jobs:
         run: bash scripts/create-dev-env.sh
       - name: Start the core profile and check its health
         run: bash scripts/wait-for-profile.sh core
-      - name: Check that Supabase Auth signs ES256 and refuses public sign-up
+      - name: Check that Supabase Auth signs ES256, refuses public sign-up and mails the production templates
         run: bash scripts/check-local-auth.sh
 
   compose-observability:

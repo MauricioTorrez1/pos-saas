@@ -9,12 +9,9 @@ import { signInAction } from '../actions';
 export const metadata: Metadata = { title: 'Iniciar sesión' };
 export const dynamic = 'force-dynamic';
 
-/** The sign-in page of Supabase Auth (AUTH-04). With Keycloak, the realm has its own page. */
+/** The sign-in page of Supabase Auth (AUTH-04). */
 export default async function SignInPage() {
   const config = getConfig();
-  if (config.auth.provider !== 'supabase') {
-    redirect('/auth/login');
-  }
   if (await getSession()) {
     redirect('/dashboard');
   }

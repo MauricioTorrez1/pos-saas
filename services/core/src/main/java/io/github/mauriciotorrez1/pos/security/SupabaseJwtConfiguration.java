@@ -7,7 +7,6 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -23,12 +22,10 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * Validates the access tokens of Supabase Auth (ADR 0115, ADR 0118) when {@code core.auth.provider} is
- * {@code supabase}. Only one issuer is trusted per deployment: with this decoder in place Spring Boot's
- * Keycloak decoder is not created, so a Keycloak token is rejected and the other way round.
+ * Validates the access tokens of Supabase Auth (ADR 0115, ADR 0118), the one issuer of the core since Keycloak left
+ * (AUTH-08, ADR 0125). A token of any other issuer is rejected.
  */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "core.auth.provider", havingValue = SupabaseJwtConfiguration.PROVIDER)
 class SupabaseJwtConfiguration {
 
     /** Value of {@code core.auth.provider} that selects Supabase Auth. */
@@ -55,7 +52,7 @@ class SupabaseJwtConfiguration {
                                   @Value("${core.auth.clock-skew:30s}") Duration clockSkew) {
         if (issuer.isBlank()) {
             // Fail closed but keep running: the registers still sync with their device credential (ADR 0054).
-            LOG.error("core.auth.provider is supabase but CORE_OIDC_ISSUER_URI is empty: every bearer token is rejected");
+            LOG.error("CORE_OIDC_ISSUER_URI is empty: every bearer token is rejected");
             return token -> {
                 throw new BadJwtException("No Supabase issuer is configured");
             };

@@ -4,7 +4,6 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { MFA_PAGES } from '@/lib/auth-session';
 import { authErrorState, invalidInput, type AuthFormState } from '@/lib/auth-messages';
-import { supabaseOf } from '@/lib/config';
 import { PASSWORD_PROBLEM_TEXT, passwordProblem } from '@/lib/password-policy';
 import { checkPwnedPassword } from '@/lib/pwned-passwords';
 import { callContext, getConfig, getPendingSession } from '@/lib/server';
@@ -56,7 +55,7 @@ function nextPageOf(session: Session): string {
  * tokens stay in the sealed cookie. An account with a factor, or an owner without one, goes to that step next.
  */
 export async function signInAction(_previous: AuthFormState, data: FormData): Promise<AuthFormState> {
-  const auth = supabaseOf(getConfig());
+  const auth = getConfig().auth;
   const email = text(data, 'email').trim().toLowerCase();
   const password = text(data, 'password');
   if (!EMAIL_PATTERN.test(email) || password.length === 0) {
@@ -77,7 +76,7 @@ export async function signInAction(_previous: AuthFormState, data: FormData): Pr
  * enrollment page) or answers the challenge of a sign-in, and in both cases raises the session to `aal2`.
  */
 export async function verifyTotpAction(_previous: AuthFormState, data: FormData): Promise<AuthFormState> {
-  const auth = supabaseOf(getConfig());
+  const auth = getConfig().auth;
   const pending = await getPendingSession();
   if (!pending) {
     redirect('/?error=login_required');
@@ -117,7 +116,7 @@ export async function requestResetAction(_previous: AuthFormState, data: FormDat
   }
   try {
     await requestPasswordReset(
-      supabaseOf(config),
+      config.auth,
       email,
       new URL('/auth/confirm', config.baseUrl),
       await callContext(captchaOf(data)),
@@ -142,7 +141,7 @@ export async function requestResetAction(_previous: AuthFormState, data: FormDat
  * single-use token.
  */
 export async function confirmEmailLinkAction(_previous: AuthFormState, data: FormData): Promise<AuthFormState> {
-  const auth = supabaseOf(getConfig());
+  const auth = getConfig().auth;
   const type = text(data, 'type') as EmailLinkType;
   const tokenHash = text(data, 'tokenHash');
   if ((type !== 'recovery' && type !== 'invite') || !TOKEN_HASH_PATTERN.test(tokenHash)) {
@@ -166,7 +165,7 @@ export async function confirmEmailLinkAction(_previous: AuthFormState, data: For
  * The rules are checked here first for a clear message; Supabase checks them again.
  */
 export async function setPasswordAction(_previous: AuthFormState, data: FormData): Promise<AuthFormState> {
-  const auth = supabaseOf(getConfig());
+  const auth = getConfig().auth;
   const pending = await getPendingSession();
   if (!pending) {
     redirect('/?error=login_required');
