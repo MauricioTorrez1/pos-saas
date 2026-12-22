@@ -12,6 +12,7 @@ on:
     paths:
       - infra/backup/**
       - services/core/src/main/resources/db/migration/**
+      - infra/compose/supabase-auth/**
       - .github/workflows/backup.yml
 
 permissions:
