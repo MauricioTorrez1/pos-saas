@@ -5,7 +5,10 @@ import io.github.mauriciotorrez1.pos.core.identity.InvalidRequestDataException;
 import io.github.mauriciotorrez1.pos.core.identity.PinCheck;
 import io.github.mauriciotorrez1.pos.core.identity.PinService;
 import io.github.mauriciotorrez1.pos.core.identity.Role;
+import io.github.mauriciotorrez1.pos.core.identity.UserAccountService;
 import io.github.mauriciotorrez1.pos.core.identity.UserRoleService;
+import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -13,10 +16,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,11 +34,64 @@ class UsersController {
     private final CurrentActor currentActor;
     private final UserRoleService roles;
     private final PinService pins;
+    private final UserAccountService accounts;
 
-    UsersController(CurrentActor currentActor, UserRoleService roles, PinService pins) {
+    UsersController(CurrentActor currentActor, UserRoleService roles, PinService pins, UserAccountService accounts) {
         this.currentActor = currentActor;
         this.roles = roles;
         this.pins = pins;
+        this.accounts = accounts;
+    }
+
+    /**
+     * Lists the people of the business of the caller.
+     *
+     * @param jwt the token of the caller
+     * @return the people, the active ones first
+     */
+    @GetMapping
+    List<UserAccountService.UserAccount> list(@AuthenticationPrincipal Jwt jwt) {
+        return accounts.list(currentActor.of(jwt));
+    }
+
+    /**
+     * Invites a person into the business of the caller (AUTH-05). The business is never read from the body: it is the
+     * one of the token. Repeating the same {@code Idempotency-Key} returns the person of the first call with 200.
+     *
+     * @param key     a UUIDv7 chosen by the panel; it becomes the id of the person
+     * @param request the address, the name and the role
+     * @param jwt     the token of the caller
+     * @return 201 with the person, or 200 if the key was already used
+     */
+    @PostMapping("/invitations")
+    ResponseEntity<UserAccountService.UserAccount> invite(@RequestHeader(name = "Idempotency-Key", required = false) String key,
+                                                          @RequestBody UserAccountService.Invitation request,
+                                                          @AuthenticationPrincipal Jwt jwt) {
+        UserAccountService.Invited invited = accounts.invite(currentActor.of(jwt), uuidOf(key), request);
+        if (invited.replayed()) {
+            return ResponseEntity.ok(invited.user());
+        }
+        return ResponseEntity.created(URI.create("/users/" + invited.user().id())).body(invited.user());
+    }
+
+    /**
+     * Deactivates a person of the business of the caller and deletes its panel account (AUTH-05).
+     *
+     * @param id  the person
+     * @param jwt the token of the caller
+     */
+    @PostMapping("/{id}/deactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deactivate(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        accounts.deactivate(currentActor.of(jwt), id);
+    }
+
+    private static UUID uuidOf(String key) {
+        try {
+            return key == null ? null : UUID.fromString(key.strip());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidRequestDataException("Idempotency-Key must be a UUIDv7");
+        }
     }
 
     /**

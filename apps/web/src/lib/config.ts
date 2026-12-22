@@ -33,7 +33,15 @@ export interface SupabaseAuthConfig {
    * right; anything further left was written by the visitor and is not trusted. `0` never forwards an IP.
    */
   trustedProxyHops: number;
+  /**
+   * Base of the Pwned Passwords range API (AUTH-05). Only the first five characters of a password's SHA-1 travel
+   * there. Tests point it at a fake.
+   */
+  pwnedPasswordsUrl: URL;
 }
+
+/** Address of the public Pwned Passwords range API. */
+export const PWNED_PASSWORDS_URL = 'https://api.pwnedpasswords.com';
 
 /** Settings of the panel, read once from environment variables (see `.env.example`). */
 export interface PanelConfig {
@@ -110,6 +118,9 @@ function loadSupabase(env: NodeJS.ProcessEnv): SupabaseAuthConfig {
     secretKey,
     turnstileSiteKey: env.PANEL_TURNSTILE_SITE_KEY?.trim() || null,
     trustedProxyHops: readProxyHops(env),
+    pwnedPasswordsUrl: env.PANEL_PWNED_PASSWORDS_URL
+      ? requireUrl(env, 'PANEL_PWNED_PASSWORDS_URL')
+      : new URL(PWNED_PASSWORDS_URL),
   };
 }
 

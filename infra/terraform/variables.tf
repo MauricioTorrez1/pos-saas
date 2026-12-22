@@ -200,3 +200,9 @@ variable "forecast_artifact_retention_days" {
     error_message = "Keep artifacts at least 30 days, so a bad week can be compared with the ones before it."
   }
 }
+
+variable "core_invitations_enabled" {
+  description = "Turn on after adding a version to the core-supabase-secret-key secret with gcloud (AUTH-05, step 20). Cloud Run then gives the core SUPABASE_URL and SUPABASE_SECRET_KEY, so the owner can invite people from the panel."
+  type        = bool
+  default     = false
+}

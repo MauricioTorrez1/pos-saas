@@ -37,6 +37,11 @@ Rate limits of Supabase count per IP. With `PANEL_SUPABASE_SECRET_KEY` the panel
 
 The tokens live only inside an encrypted (AES-256-GCM), `HttpOnly`, `SameSite=Lax` cookie, split in chunks when it is large. Scripts cannot read it, and nothing goes to `localStorage`.
 
+## People screen (owner, AUTH-05)
+`/users` lists the people of the business and lets the owner invite one (e-mail, name and role) or deactivate one. The panel only calls the core: the core holds the Supabase secret key and sends the invitation, so the key never reaches the panel or the browser. Each form renders a UUIDv7 `Idempotency-Key`, so a double submit invites once. The link of the invitation e-mail opens `/auth/confirm`, and the person picks a password there.
+
+Every new password (invitation, reset, change) is checked against Pwned Passwords with k-anonymity: only the first five characters of its SHA-1 leave the server, with `Add-Padding`. A leaked password is refused. If the service does not answer within 3 s the password is accepted and a warning is logged (fail open, ADR 0122).
+
 ## Catalog screens
 | Route | Who | What it does | Core endpoint |
 | --- | --- | --- | --- |

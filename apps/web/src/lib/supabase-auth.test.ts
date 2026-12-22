@@ -19,6 +19,7 @@ const auth: SupabaseAuthConfig = {
   secretKey: null,
   turnstileSiteKey: null,
   trustedProxyHops: 1,
+  pwnedPasswordsUrl: new URL('https://pwned.test'),
 };
 
 function token(claims: Record<string, unknown>): Promise<string> {

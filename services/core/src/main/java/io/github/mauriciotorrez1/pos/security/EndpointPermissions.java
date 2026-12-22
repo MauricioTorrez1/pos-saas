@@ -25,7 +25,10 @@ public final class EndpointPermissions {
             // A register uses the sync endpoints with its device credential, never with a person's token (ADR 0054).
             device(POST, "/sync/push"),
             device(GET, "/sync/pull"),
+            requires(GET, "/users", Permission.USER_READ),
+            requires(POST, "/users/invitations", Permission.USER_INVITE),
             requires(PUT, "/users/{id}/role", Permission.USER_ROLE_CHANGE),
+            requires(POST, "/users/{id}/deactivate", Permission.USER_DEACTIVATE),
             requires(PUT, "/users/{id}/pin", Permission.PIN_SET),
             requires(POST, "/users/{id}/pin/verify", Permission.PIN_VERIFY),
             requires(POST, "/registers/enrollment-codes", Permission.REGISTER_ENROLLMENT_CODE_ISSUE),

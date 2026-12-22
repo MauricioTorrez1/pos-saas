@@ -12,6 +12,7 @@ import { SignJWT, exportJWK, generateKeyPair, jwtVerify } from 'jose';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
 import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
+import { handleUsers, resetUsers, usersStatsOf } from './fake-users.ts';
 
 const PORT = Number(process.env.FAKE_OIDC_PORT ?? 4017);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -259,6 +260,16 @@ const server = createServer(async (request, response) => {
       send: (status: number, body?: unknown) => send(response, status, body),
       readBody: () => readBody(request),
     };
+    const usersIo = {
+      ...catalogContext,
+      sendText: (status: number, body: string) => {
+        response.writeHead(status, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+        response.end(body);
+      },
+    };
+    if (await handleUsers(request, url, usersIo)) {
+      return;
+    }
     if (await handleCatalog(request, url, catalogContext)) {
       return;
     }
@@ -287,6 +298,7 @@ const server = createServer(async (request, response) => {
         resetCatalog();
         resetSelfInvoice();
         resetSupabase();
+        resetUsers();
       }
       if (supabaseFactor) {
         resetSupabase(true);
@@ -297,7 +309,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, control);
     }
     if (url.pathname === '/__stats') {
-      return send(response, 200, { ...stats, supabase: supabaseStats() });
+      return send(response, 200, { ...stats, supabase: supabaseStats(), users: usersStatsOf() });
     }
     return send(response, 404);
   } catch (error) {

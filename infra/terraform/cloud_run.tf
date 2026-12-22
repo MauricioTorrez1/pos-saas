@@ -12,12 +12,18 @@ locals {
       CORE_AUTH_PROVIDER   = "supabase"
       CORE_OIDC_ISSUER_URI = local.supabase_auth_issuer
     },
+    # The administration API of Supabase Auth, for invitations (AUTH-05). Its key is a secret below.
+    var.core_invitations_enabled ? { SUPABASE_URL = "https://${supabase_project.main.id}.supabase.co" } : {},
   )
 
-  core_secret_env = {
-    CORE_DB_URL      = google_secret_manager_secret.core_db_url.secret_id
-    CORE_DB_PASSWORD = google_secret_manager_secret.core_db_password.secret_id
-  }
+  core_secret_env = merge(
+    {
+      CORE_DB_URL      = google_secret_manager_secret.core_db_url.secret_id
+      CORE_DB_PASSWORD = google_secret_manager_secret.core_db_password.secret_id
+    },
+    # Only once the owner added a version: Cloud Run refuses a revision whose secret has none.
+    var.core_invitations_enabled ? { SUPABASE_SECRET_KEY = google_secret_manager_secret.core_supabase_secret_key.secret_id } : {},
+  )
 }
 
 resource "google_cloud_run_v2_service" "core" {
@@ -113,6 +119,7 @@ resource "google_cloud_run_v2_service" "core" {
     google_secret_manager_secret_version.core_db_password,
     google_secret_manager_secret_iam_member.runtime_reads_db_url,
     google_secret_manager_secret_iam_member.runtime_reads_db_password,
+    google_secret_manager_secret_iam_member.runtime_reads_supabase_secret_key,
   ]
 }
 

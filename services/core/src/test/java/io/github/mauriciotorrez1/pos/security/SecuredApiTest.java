@@ -24,7 +24,8 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(classes = CoreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import({PostgresTestConfiguration.class, KeycloakTestConfiguration.class, TestClockConfiguration.class})
+@Import({PostgresTestConfiguration.class, KeycloakTestConfiguration.class, TestClockConfiguration.class,
+        FakeIdentityProviderConfiguration.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class SecuredApiTest {
 
