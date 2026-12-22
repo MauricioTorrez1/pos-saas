@@ -55,7 +55,7 @@ test('shows the summary of the business after a sale and saves it as Excel and P
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$116.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('116');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');
@@ -106,7 +106,7 @@ test('opens the income statement and counts an expense the owner writes down (E1
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$116.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('116');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');
@@ -140,7 +140,7 @@ test('saves the illustrated report of the business as one PDF after a sale (E1-5
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$116.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('116');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');

@@ -92,7 +92,7 @@ async function sellHammerInCash(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Total', exact: true })).toHaveText('$116.00');
   await page.keyboard.press('F12');
-  await expect(page.getByRole('textbox', { name: 'Efectivo recibido' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Efectivo' })).toBeFocused();
   await page.keyboard.type('116');
   await page.keyboard.press('F2');
   await expect(page.getByRole('status', { name: 'Cambio a entregar' })).toHaveText('Sin cambio');

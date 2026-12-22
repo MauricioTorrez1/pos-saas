@@ -19,7 +19,7 @@ Electron 45 runs on Windows 10 and later, which covers the machines of [ADR 0002
 | `src/main/products/` | Adding products: who may, validation, barcodes, first stock, and one transaction | Main process, with Node |
 | `src/renderer/products/` | The product form shared by the new product dialog and the product panel | Sandboxed renderer, without Node |
 | `src/renderer/appearance/` | Dialog where the owner changes how the register looks | Sandboxed renderer, without Node |
-| `src/renderer/checkout/` | Payment screen: cash received, transfer with its reference, and the change | Sandboxed renderer, without Node |
+| `src/renderer/checkout/` | Payment screen: the method chosen with E, T or S, cash received, transfer with its reference, and the change | Sandboxed renderer, without Node |
 | `src/renderer/recovery/` | Dialog that asks about the sales left pending | Sandboxed renderer, without Node |
 | `src/shared/` | Types and channel names used on both sides of the bridge | Compiled into each side |
 | `e2e/` | Startup, database, sale, and recovery tests with Playwright, and the crash drill | Test runner, driving the built app |
@@ -281,13 +281,17 @@ F12 saves the sale as pending and opens the payment screen. If the catalog chang
 
 ![The payment screen with $76 in cash and a $40 transfer for a $116 sale](../../docs/capturas/e1-11-cobro-mixto.png)
 
+The screen opens with **Efectivo** chosen and the whole sale on it, so F2 alone collects an exact cash sale. The letters choose the method only while the focus is on the «Forma de pago» buttons, never inside a box, where they belong to the reference or the folio ([ADR 0127](../../docs/adr/0127-teclas-e-t-s-en-el-cobro.md)). The chosen method takes whatever the amounts typed by hand leave.
+
 | Key | What it does |
 | --- | --- |
-| Enter | Moves to the next box. It never collects, because a scanner ends every code with Enter |
+| E | Efectivo: the cash takes the rest |
+| T | Tarjeta: the card takes the rest, and the focus goes to the folio of the terminal |
+| S | Transferencia (SPEI): the transfer takes the rest, and the focus goes to its reference |
+| 0–9 | Typed on the methods, starts the cash received (150 shows the change) |
+| Enter | Moves to the next box; from the last one, back to the methods. It never collects, because a scanner ends every code with Enter |
 | F2 | Collects. It only works when the payments add up to the total |
-| F5 | Fills the cash that the transfer leaves to pay |
-| F6 | Fills the transfer that the cash leaves to pay, and moves to its reference |
-| F7 | Fills the card payment that the rest leaves to pay, and moves to its folio |
+| F8 | Puts the rest on credit, when the sale has a customer |
 | Esc | Cancels the saved sale and goes back to the products |
 
 Transfers and cards are exact, because a bank gives no change, so the change always comes out of the cash. A card is charged on the standalone terminal, and the cashier types the folio it prints. It is recorded as `card_manual`, and a folio with 13 digits or more is refused because it could be a card number, which the register never keeps (RF-016, [ADR 0028](../../docs/adr/0028-tarjeta-tecleada-cajon-y-cantidades-medidas.md)). A cash payment is recorded for what it paid of the sale, not for what the customer handed over, so the payments of a sale always add up to its total. A transfer without its reference is refused by the screen, by the main process, and by the database. The main process works the payments out again from the saved total, so the screen cannot make a sale complete with the wrong amounts.

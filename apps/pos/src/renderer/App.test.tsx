@@ -1179,9 +1179,10 @@ describe('checkout', () => {
     const checkoutSale = vi.fn<PosApi['checkoutSale']>(() => Promise.resolve({ status: 'completed', folio: 'T1-000001', changeCents: 8400, problems: [], ticket: 'printed' }));
     await renderApp(posApiThatSaves({ checkoutSale }));
     const dialog = await openCheckout();
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Efectivo recibido'));
+    // Cash is chosen when it opens, with the whole sale on it, and the focus waits on the methods (E1-84).
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Efectivo'));
 
-    expect(status()).toBe('Faltan $116.00');
+    expect(status()).toBe('Pago exacto');
     typeInto('Efectivo recibido', '$200');
     expect(status()).toBe('Cambio $84.00');
     pressKey('F2');
@@ -1303,8 +1304,9 @@ describe('checkout', () => {
     await openCheckout();
 
     typeInto('Efectivo recibido', '16');
-    pressKey('F7');
+    pressKey('t');
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Tarjeta', hidden: true }).value).toBe('100');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Folio de la terminal');
     expect(status()).toBe('Escribe el folio que dio la terminal de tarjeta.');
     typeInto('Folio de la terminal', ' A48291 ');
     expect(status()).toBe('Pago exacto');
@@ -1345,21 +1347,41 @@ describe('checkout', () => {
     expect(checkoutSale.mock.calls[0]![0]).not.toHaveProperty('cards');
   });
 
-  it('fills the cash that is missing with F5, and the transfer that is missing with F6', async () => {
+  it('chooses cash, card or transfer with E, T and S, and the chosen one takes what the rest leaves (E1-84)', async () => {
     await renderApp(posApiThatSaves());
     await openCheckout();
+    const amount = (name: string): string => screen.getByRole<HTMLInputElement>('textbox', { name, hidden: true }).value;
+    const checked = (): string | null => screen.getByRole('radio', { checked: true, hidden: true }).getAttribute('aria-label');
 
-    typeInto('Transferencia', '16');
-    pressKey('F5');
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Efectivo recibido', hidden: true }).value).toBe('100');
-    typeInto('Efectivo recibido', '');
-    typeInto('Transferencia', '');
-    typeInto('Efectivo recibido', '116.5');
-    typeInto('Efectivo recibido', '16');
-    pressKey('F6');
-
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Transferencia', hidden: true }).value).toBe('100');
+    expect(checked()).toBe('Efectivo');
+    expect(amount('Efectivo recibido')).toBe('116');
+    pressKey('S');
+    expect(checked()).toBe('Transferencia');
+    expect([amount('Efectivo recibido'), amount('Transferencia')]).toEqual(['', '116']);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Referencia de la transferencia');
+
+    // Inside a box the letters are text: an E in a reference never changes the method.
+    pressKey('e');
+    expect(checked()).toBe('Transferencia');
+
+    (document.activeElement as HTMLElement).blur();
+    typeInto('Transferencia', '16');
+    pressKey('e');
+    expect(checked()).toBe('Efectivo');
+    expect([amount('Efectivo recibido'), amount('Transferencia')]).toEqual(['100', '16']);
+    pressKey('T');
+    expect([amount('Efectivo recibido'), amount('Tarjeta')]).toEqual(['', '100']);
+  });
+
+  it('starts the cash received with a digit typed while the focus is on the methods', async () => {
+    await renderApp(posApiThatSaves());
+    await openCheckout();
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Efectivo'));
+
+    pressKey('2');
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Efectivo recibido', hidden: true }).value).toBe('2');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Efectivo recibido');
   });
 
   it.each([
@@ -1387,6 +1409,7 @@ describe('checkout', () => {
     const checkoutSale = vi.fn<PosApi['checkoutSale']>(() => Promise.resolve(COMPLETED));
     await renderApp(posApiThatSaves({ checkoutSale }));
     await openCheckout();
+    screen.getByRole('textbox', { name: 'Efectivo recibido', hidden: true }).focus();
     typeInto('Efectivo recibido', '200');
 
     pressKey('Enter');
