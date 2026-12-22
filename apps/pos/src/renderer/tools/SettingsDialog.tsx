@@ -538,7 +538,7 @@ function CardFolioTab({ toolsApi }: { readonly toolsApi: ToolsApi }): ReactEleme
     run(async () => {
       const result = await toolsApi.saveCardFolioPrefix(prefix);
       if (result.status === 'invalid') {
-        setMessage('El prefijo lleva 4 letras o números, por ejemplo TLAP.');
+        setMessage('El prefijo lleva 4 letras o números, con al menos una letra, por ejemplo TLAP.');
         return;
       }
       setPrefix(result.settings.prefix);
@@ -561,7 +561,7 @@ function CardFolioTab({ toolsApi }: { readonly toolsApi: ToolsApi }): ReactEleme
         }}
         maxLength={8}
         onEnter={save}
-        hint="4 letras o números. Sin acentos ni espacios: «Tlapalería» es TLAP."
+        hint="4 letras o números, con al menos una letra. Sin acentos ni espacios: «Tlapalería» es TLAP."
       />
       {next !== null && (
         <p className="settings-help" aria-label="Siguiente folio de tarjeta">
