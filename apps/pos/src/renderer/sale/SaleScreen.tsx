@@ -199,7 +199,12 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   /** The same multiplier, read when a product arrives after an await, so it is never the one of an older render. */
   const multiplier = useRef<number | null>(null);
   /** A product with packagings waiting for the cashier to say how it is sold (E1-71), with its multiplier. */
-  const [choosingPackaging, setChoosingPackaging] = useState<{ readonly product: CatalogProduct & { readonly packagings: readonly ProductPackaging[] }; readonly multiplierMilli: number | null } | null>(null);
+  const [choosingPackaging, setChoosingPackaging] = useState<{
+    readonly product: CatalogProduct & { readonly packagings: readonly ProductPackaging[] };
+    readonly multiplierMilli: number | null;
+    /** Set when a code shared by several presentations was scanned: only those are offered (E1-85). */
+    readonly sharedCode?: { readonly includesBase: boolean };
+  } | null>(null);
   /** A piece of a product stocked by the kilo, waiting for the cashier to say how many (E1-75). */
   const [countingPieces, setCountingPieces] = useState<{ readonly product: CatalogProduct; readonly packaging: ProductPackaging } | null>(null);
   /** Whether the quantity of the selected line is being changed (E1-72). */
@@ -557,7 +562,12 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const addPricedProduct = (product: CatalogProduct, submittedText: string, multiplierForProduct: number | null): void => {
     setNotice(null);
     const scanned = product.packagings?.find((packaging) => packaging.id === product.scannedPackagingId);
-    if (scanned !== undefined && multiplierForProduct === null && isFractionalPackaging(scanned, product.unit)) {
+    const shared = product.scannedChoices;
+    if (shared !== undefined && product.packagings !== undefined) {
+      // One code, several presentations of the same product: only those are offered, the base unit first (E1-85).
+      const packagings = product.packagings.filter((packaging) => shared.packagingIds.includes(packaging.id));
+      setChoosingPackaging({ product: { ...product, packagings }, multiplierMilli: multiplierForProduct, sharedCode: { includesBase: shared.includesBase } });
+    } else if (scanned !== undefined && multiplierForProduct === null && isFractionalPackaging(scanned, product.unit)) {
       setCountingPieces({ product, packaging: scanned });
     } else if (scanned !== undefined) {
       // The code of a package adds the package, without asking (E1-71).
@@ -1056,6 +1066,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       {choosingPackaging !== null && (
         <PackagingPicker
           product={choosingPackaging.product}
+          includesBase={choosingPackaging.sharedCode?.includesBase ?? true}
+          isSharedCode={choosingPackaging.sharedCode !== undefined}
           multiplierText={choosingPackaging.multiplierMilli === null ? null : formatMultiplier(choosingPackaging.multiplierMilli)}
           onChoose={choosePackaging}
           onCancel={() => setChoosingPackaging(null)}

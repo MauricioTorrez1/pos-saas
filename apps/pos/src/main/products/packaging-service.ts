@@ -105,8 +105,9 @@ export class PackagingService {
     }
     const barcode = request.barcode?.trim() ?? null;
     if (barcode !== null && barcode !== current?.barcode) {
+      // The product's own code, or another presentation's, may be repeated: the scan then asks which one (E1-85).
       const owner = this.#reader.codeOwner(barcode);
-      if (owner !== null) {
+      if (owner !== null && owner.productId !== product.id) {
         return { status: 'duplicate_code', code: barcode, ownerName: owner.productName };
       }
     }

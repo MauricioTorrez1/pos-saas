@@ -91,6 +91,19 @@ export interface CatalogProduct {
   readonly packagings?: readonly ProductPackaging[];
   /** The packaging whose own barcode was scanned, so the sale adds it without asking which one (E1-71). */
   readonly scannedPackagingId?: string;
+  /**
+   * The ways of selling this product that share the scanned barcode, when there are two or more (E1-85, ADR 0128): the
+   * base unit, if the code is also the product's, and the packagings that have it. The sale asks which one, base first.
+   */
+  readonly scannedChoices?: ScannedChoices;
+}
+
+/** The presentations of one product that a single barcode matched (E1-85). */
+export interface ScannedChoices {
+  /** Whether the product itself has the code, so its base unit is one of the choices, and the first. */
+  readonly includesBase: boolean;
+  /** The packagings that have the code, smallest first. */
+  readonly packagingIds: readonly string[];
 }
 
 /** A sale the screen wants saved before anything is charged. The prices come from the catalog, not from the screen. */

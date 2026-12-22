@@ -156,6 +156,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-81 · Ajustes de la recepción rápida tras la prueba del dueño** (3 h) _(En revisión)_: el costo sin IVA del panel ya no muestra el costo con IVA tecleado en el pedido, cada renglón muestra existencia y precio de venta editable (PIN del dueño para la cajera), y el subtotal y el total de la factura se calculan uno del otro.
 - ⚠️ **E1-80 · Aviso por correo de un corte corregido** (2 h): cuando el dueño corrige un corte cuyo reporte ya salió, el correo avisa la corrección con antes y después.
 - ✅ **E1-84 · Teclas E, T y S en el cobro** (2 h) _(En revisión, ADR 0127)_: el cobro abre con Efectivo elegido y el total en él (F2 cobra exacto); `E`, `T` y `S` eligen efectivo, tarjeta o transferencia solo con el foco fuera de las cajas, y el método elegido toma lo que dejan los importes tecleados. Reemplazan F5, F6 y F7.
+- ✅ **E1-85 · Mismo código de barras para las presentaciones de un producto** (3 h) _(En revisión, ADR 0128)_: en F10 → «Agregar presentación» el código puede ser el del producto o el de otra presentación del mismo producto (clavo por pieza `0002` y su kilo `0002`); entre productos distintos sigue siendo único. Escanearlo pregunta «¿Kilo o pieza?» con solo esas opciones y la base primero (Enter la toma). Migración local 43.
 
 ## Entrega 2 · Terminal de tarjeta integrada · Cancelada
 

@@ -337,3 +337,54 @@ test('calibrates a piece of nails stocked by the kilo, sells 25 pieces and the s
   ]);
   expect(await readRows(register, databasePath, "SELECT quantity_milli FROM stock_movement WHERE type = 'sale'")).toEqual([{ quantity_milli: -300 }]);
 });
+
+test('gives the piece of nails the same code as the kilo, and the scan asks «¿Kilo o pieza?» (E1-85)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const page = await signInWindow(register);
+  const { databasePath } = testSalePaths(userDataDir);
+  const nailsName = 'Clavo estándar 2 1/2"';
+
+  await page.keyboard.press('F10');
+  await page.getByRole('textbox', { name: 'Producto', exact: true }).fill(NAILS_CODE);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: nailsName })).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar presentación' }).click();
+  await page.getByRole('textbox', { name: 'Piezas que pesaste' }).fill('100');
+  await page.getByRole('textbox', { name: 'Lo que pesaron (kg)' }).fill('1.2');
+  await page.getByRole('button', { name: 'Calcular una pieza' }).click();
+  await expect(page.getByRole('textbox', { name: 'Nombre de la presentación' })).toHaveValue('Pieza');
+  // The label on the shelf is the one of the kilo: the piece takes the same code.
+  await page.getByRole('textbox', { name: 'Código de barras del paquete (opcional)' }).fill(NAILS_CODE);
+  await page.getByRole('textbox', { name: 'Precio del paquete con IVA (opcional)' }).fill('1');
+  await page.getByRole('button', { name: 'Guardar presentación' }).click();
+  await expect(page.getByRole('list', { name: 'Presentaciones' })).toContainText('Pieza (0.012 kg) · $1.00');
+  expect(await readRows(register, databasePath, 'SELECT name, barcode FROM product_packaging')).toEqual([{ name: 'Pieza', barcode: NAILS_CODE }]);
+  await page.keyboard.press('Escape');
+
+  // Enter takes the kilo, the base, which comes first.
+  await expect(lookupBox(page)).toBeFocused();
+  await page.keyboard.type(NAILS_CODE);
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('dialog', { name: '¿Kilo o pieza?' });
+  await expect(question).toContainText('Kilo');
+  await expect(question).toContainText('Pieza');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: `¿Cuánto ${nailsName}?` }).getByRole('textbox', { name: 'Cantidad' })).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // The arrow and Enter take the piece.
+  await expect(lookupBox(page)).toBeFocused();
+  await page.keyboard.type(NAILS_CODE);
+  await page.keyboard.press('Enter');
+  await expect(question).toBeVisible();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: `¿Cuántas de ${nailsName}? (Pieza)` })).toBeVisible();
+  await page.keyboard.type('25');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('table')).toContainText('25 × Pieza (0.300 kg)');
+  await expect(total(page)).toHaveText('$25.00');
+});
