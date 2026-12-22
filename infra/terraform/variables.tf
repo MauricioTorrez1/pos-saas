@@ -151,3 +151,52 @@ variable "turnstile_secret_key" {
   default     = ""
   sensitive   = true
 }
+
+# --- Weekly forecast retraining (F5-18, ADR 0124) -------------------------------------------------------
+
+variable "retrain_enabled" {
+  description = "Creates the retraining job and its weekly schedule. Turn it on once the analytics image is pushed and the analytics-db-password secret has a version."
+  type        = bool
+  default     = false
+}
+
+variable "analytics_job_image" {
+  description = "Analytics image (api target) the job runs, for example us-east1-docker.pkg.dev/<project>/pos-analytics/analytics:<sha>."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.analytics_job_image == "" || can(regex("^[a-z0-9.-]+/.+:.+$|^[a-z0-9.-]+/.+@sha256:[0-9a-f]{64}$", var.analytics_job_image))
+    error_message = "analytics_job_image must be empty or a full image reference with a tag or a digest."
+  }
+}
+
+variable "retrain_tenant_ids" {
+  description = "Tenants whose forecast the job retrains, as UUIDs."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for id in var.retrain_tenant_ids : can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", lower(id)))
+    ])
+    error_message = "Every entry of retrain_tenant_ids must be a UUID."
+  }
+}
+
+variable "retrain_schedule" {
+  description = "Cron expression of the retraining, in America/Mexico_City time. The default is Sundays at 03:00, when the store is closed."
+  type        = string
+  default     = "0 3 * * 0"
+}
+
+variable "forecast_artifact_retention_days" {
+  description = "Days a forecast artifact stays in the bucket before it is deleted."
+  type        = number
+  default     = 180
+
+  validation {
+    condition     = var.forecast_artifact_retention_days >= 30
+    error_message = "Keep artifacts at least 30 days, so a bad week can be compared with the ones before it."
+  }
+}

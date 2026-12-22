@@ -1,4 +1,4 @@
-"""Command line of the forecast: `pos-forecast train --tenant <id> --source <source>` and `pos-forecast predict ...`."""
+"""Command line of the forecast: `pos-forecast train|predict --tenant <id> --source <source>` and `pos-forecast retrain`."""
 
 import argparse
 import json
@@ -10,12 +10,15 @@ from pathlib import Path
 from typing import Final
 
 from .artifacts import InvalidTenantError
+from .retrain import FAILED, parse_tenants, retrain_all
 from .series import TenantMismatchError
 from .source_factory import open_source
 from .sources import SourceError
 from .training import TrainingConfig, predict, train_tenant
 
 ARTIFACTS_VARIABLE: Final = "ANALYTICS_FORECAST_DIR"
+TENANTS_VARIABLE: Final = "RETRAIN_TENANTS"
+SOURCE_VARIABLE: Final = "ANALYTICS_SOURCE"
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -25,13 +28,15 @@ def main(arguments: Sequence[str] | None = None) -> int:
         arguments: The command line without the program name; `sys.argv[1:]` when omitted.
 
     Returns:
-        0 on success, 2 when the input is wrong.
+        0 on success, 1 when `retrain` could not train some business, 2 when the input is wrong.
     """
     options = _parser().parse_args(arguments)
     artifacts = options.artifacts or os.environ.get(ARTIFACTS_VARIABLE, "").strip()
     if not artifacts:
         print(f"error: pass --artifacts or set {ARTIFACTS_VARIABLE}", file=sys.stderr)
         return 2
+    if options.command == "retrain":
+        return _retrain(options, Path(artifacts))
     try:
         source = open_source(options.source)
         if options.command == "train":
@@ -46,6 +51,22 @@ def main(arguments: Sequence[str] | None = None) -> int:
     return 0
 
 
+def _retrain(options: argparse.Namespace, artifacts: Path) -> int:
+    """Train every business of the configuration, one summary line each (ADR 0124)."""
+    tenants = parse_tenants(options.tenants or os.environ.get(TENANTS_VARIABLE, ""))
+    source_spec = options.source or os.environ.get(SOURCE_VARIABLE, "").strip()
+    if not tenants or not source_spec:
+        print(f"error: pass --tenants and --source, or set {TENANTS_VARIABLE} and {SOURCE_VARIABLE}", file=sys.stderr)
+        return 2
+    try:
+        source = open_source(source_spec)
+    except SourceError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    runs = retrain_all(tenants, source, artifacts, TrainingConfig(horizon=options.horizon), as_of=options.as_of)
+    return 1 if any(run.status == FAILED for run in runs) else 0
+
+
 def _parser() -> argparse.ArgumentParser:
     """Describe the commands and their options."""
     parser = argparse.ArgumentParser(prog="pos-forecast", description="Demand forecast of one business (ADR 0114).")
@@ -58,6 +79,12 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD")
         if name == "train":
             command.add_argument("--horizon", type=int, default=4, help="weeks to forecast (default 4)")
+    retrain = commands.add_parser("retrain", help="train every business of the configuration, one log line each")
+    retrain.add_argument("--tenants", help=f"tenant ids separated by commas; defaults to ${TENANTS_VARIABLE}")
+    retrain.add_argument("--source", help=f"postgres://pos_analytics@host/db (password in ANALYTICS_DB_PASSWORD); defaults to ${SOURCE_VARIABLE}")
+    retrain.add_argument("--artifacts", help=f"artifact root; defaults to ${ARTIFACTS_VARIABLE}")
+    retrain.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD")
+    retrain.add_argument("--horizon", type=int, default=4, help="weeks to forecast (default 4)")
     return parser
 
 

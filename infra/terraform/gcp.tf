@@ -11,6 +11,8 @@ locals {
     "monitoring.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "billingbudgets.googleapis.com",
+    "cloudscheduler.googleapis.com",
+    "storage.googleapis.com",
   ]
 }
 

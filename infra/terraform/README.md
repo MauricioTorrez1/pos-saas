@@ -11,6 +11,7 @@ Production infrastructure of the core at $0 a month ([ADR 0081](../../docs/adr/0
 | `supabase_auth.tf` | Supabase Auth: invitation only, confirmed e-mail, 12+ character passwords with every character class, TOTP, 10-minute tokens, optional Resend SMTP and Turnstile ([ADR 0118](../../docs/adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)) |
 | `scripts/Enable-SupabaseEs256Key.ps1` | One-time switch to an ES256 signing key, which the provider cannot declare |
 | `r2.tf` | The backup bucket and its lifecycle rules (`daily/` 30 days, `monthly/` 365 days) |
+| `analytics_retraining.tf` | Weekly forecast retraining ([ADR 0124](../../docs/adr/0124-reentrenamiento-semanal-en-cloud-run-job.md)): the `pos-analytics` image repository (keeps one image), the artifact bucket, the empty `analytics-db-password` secret, and, with `retrain_enabled`, the `pos-forecast-retrain` Cloud Run Job and its Sunday Cloud Scheduler trigger |
 | `budget.tf` | Optional e-mail alert on the first cent charged |
 | `outputs.tf` | Values the runbook copies into GitHub variables and secrets |
 
@@ -25,7 +26,9 @@ No file holds a credential. Each provider reads its own from the environment of 
 
 Two optional secrets of Supabase Auth are Terraform variables marked `sensitive` and come only from the environment: `TF_VAR_resend_smtp_api_key` (SMTP password) and `TF_VAR_turnstile_secret_key` (captcha, from AUTH-04).
 
-Database passwords are generated with `random_password` and land in the state, which is why the state never goes to Git (`*.tfstate` and `*.tfvars` are ignored, and the `Sensitive files` check enforces it).
+The `pos_analytics` password is the exception: Terraform creates its secret without a version and the owner adds the value with `gcloud secrets versions add`, so it never reaches the state.
+
+The other database passwords are generated with `random_password` and land in the state, which is why the state never goes to Git (`*.tfstate` and `*.tfvars` are ignored, and the `Sensitive files` check enforces it).
 
 ## State
 - **Local (default):** no `backend.tf`, so the state stays in `terraform.tfstate` next to the code. Back it up yourself.

@@ -253,7 +253,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 8 de 18 tareas hechas · ⚠️ 10 faltan (45 h)
+✅ 9 de 18 tareas hechas · ⚠️ 9 faltan (41 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
@@ -272,8 +272,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F5-15 · Evaluación de sugerencias** (3 h): un conjunto fijo detecta si la calidad empeora.
 - ✅ **F5-16 · Costo y existencia inicial en el núcleo** (4 h) _(En revisión, ADR 0121)_: el núcleo guarda los productos que la caja crea y edita, con el costo tecleado y su historial, y la existencia inicial como entrada del libro; la analítica usa ese costo.
 - ✅ **F5-17 · Extractor del núcleo a la bodega** (4 h) _(En revisión, ADR 0123)_: un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
-- ⚠️ **F5-18 · Reentrenamiento semanal** (4 h): un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
+- ✅ **F5-18 · Reentrenamiento semanal** (4 h) _(En revisión, ADR 0124)_: un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
 
 ## Total
 
-✅ 128 de 198 tareas hechas (558 h de 878 h) · ⚠️ 70 faltan (320 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 129 de 198 tareas hechas (562 h de 878 h) · ⚠️ 69 faltan (316 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

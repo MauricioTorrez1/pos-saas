@@ -492,7 +492,83 @@ Remove-Item infra\terraform\tfplan
 
 3. Pon `panel_url` en `infra/terraform/terraform.tfvars` con la dirección del panel y aplica otra vez, para que los enlaces de los correos lleven ahí.
 
+## 19. Reentrenamiento semanal del pronóstico (F5-18)
+Cada domingo a las 03:00 (hora de la Ciudad de México) un *Cloud Run Job* (tarea de Cloud Run que corre y termina, sin servidor encendido) reentrena el pronóstico de cada negocio que le indiques. Lo arranca *Cloud Scheduler* (el cron administrado de Google). Lee el núcleo con el rol de solo lectura `pos_analytics` y guarda los modelos y su `metadata.json` en un *bucket* (contenedor de archivos) de Cloud Storage. Todo cabe en el nivel gratuito (ADR 0124). Necesitas haber hecho antes la contraseña de `pos_analytics` del paso 8.
+
+**1. Crea el bucket, el secreto vacío y el repositorio de imágenes.** Con `retrain_enabled` todavía en `false` (su valor por omisión), aplica:
+
+```powershell
+terraform -chdir=infra/terraform apply
+```
+
+**2. Guarda la contraseña de `pos_analytics` en Secret Manager.** Terraform crea el secreto **sin valor** a propósito: así la contraseña nunca pasa por el estado de Terraform. Usa la misma que fijaste en el paso 8:
+
+```powershell
+$analyticsPassword | gcloud secrets versions add analytics-db-password --data-file=-
+```
+
+**3. Construye y sube la imagen de analítica.** El job usa la misma imagen del servicio (`--target api`); la etiqueta es el *commit* que estás subiendo:
+
+```powershell
+$registry = terraform -chdir=infra/terraform output -raw analytics_artifact_registry_repository
+```
+
+```powershell
+$image = "$registry/analytics:$(git rev-parse --short HEAD)"
+```
+
+```powershell
+gcloud auth configure-docker us-east1-docker.pkg.dev
+```
+
+```powershell
+docker build --target api -t $image services/analytics
+```
+
+```powershell
+docker push $image
+```
+
+**4. Enciende el job.** Agrega a `infra/terraform/terraform.tfvars` la imagen que subiste y los negocios a reentrenar (sus UUID, los mismos de `tenant_id`), y vuelve a aplicar:
+
+```hcl
+retrain_enabled     = true
+analytics_job_image = "us-east1-docker.pkg.dev/<proyecto>/pos-analytics/analytics:<commit>"
+retrain_tenant_ids  = ["<id-del-negocio>"]
+```
+
+```powershell
+terraform -chdir=infra/terraform apply
+```
+
+**5. Córrelo una vez a mano** para no esperar al domingo:
+
+```powershell
+gcloud run jobs execute pos-forecast-retrain --region us-east1 --wait
+```
+
+Lee el resumen: es una línea por negocio, con su estado (`trained`, `no_sales` o `failed`), si le falta historia (`insufficient_history`), el error porcentual ponderado (*WAPE*) y qué modelo quedó como campeón o retador:
+
+```powershell
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="pos-forecast-retrain" AND jsonPayload.message:"forecast tenant="' --limit 20 --format "value(jsonPayload.message)"
+```
+
+Y revisa que los artefactos llegaron al bucket:
+
+```powershell
+gcloud storage ls --recursive "gs://$(terraform -chdir=infra/terraform output -raw forecast_artifacts_bucket)/" | Select-Object -First 20
+```
+
+**Para cuidar el nivel gratuito:** el repositorio `pos-analytics` guarda una sola imagen, pero comparte los 0.5 GB gratis de Artifact Registry con las imágenes del núcleo. Revisa de vez en cuando cuánto ocupan los dos (la suma de `sizeBytes` debe quedar por debajo de 500 000 000):
+
+```powershell
+gcloud artifacts repositories list --location us-east1 --format "table(name,sizeBytes)"
+```
+
+Si un negocio nuevo empieza a vender, agrega su UUID a `retrain_tenant_ids` y aplica de nuevo. Para una imagen nueva, repite el paso 3 y cambia `analytics_job_image`.
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
+- **Rotar la contraseña de `pos_analytics`:** repite el `ALTER ROLE` del paso 8 y agrega la nueva con `gcloud secrets versions add analytics-db-password --data-file=-`. Después desactiva la versión anterior (`gcloud secrets versions disable <número> --secret analytics-db-password`) para no pasar de las 6 versiones activas gratis. El job lee `latest` en cada corrida.
 - **Supabase pausado:** Dashboard > proyecto > Restore. Pasa si en una semana no hubo respaldo ni peticiones.
 - **Nunca** subas `terraform.tfstate` ni `terraform.tfvars`; `.gitignore` ya los cubre y el check “Sensitive files” lo vigila. `backend.tf` solo tiene el nombre del bucket y puede quedarse fuera de Git también.
