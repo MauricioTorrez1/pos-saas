@@ -66,6 +66,28 @@ describe('createCoreApi', () => {
     expect(lastCall().init.body).toBe('codigo,nombre,precio\n');
   });
 
+  it('sends a workbook as bytes with the sheet and the columns the owner picked', async () => {
+    const { fetcher, lastCall } = recordingFetch(answer(200, { rowsRead: 1 }));
+    const workbook = new Uint8Array([0x50, 0x4b, 3, 4]).buffer;
+
+    await createCoreApi(config, 't', fetcher).importWorkbook(workbook, 'Hoja de precios', { code: 0, name: 2, price: 5 }, false);
+
+    expect(lastCall().url).toBe(
+      'http://core.test/imports/catalog/workbook?sheet=Hoja+de+precios&dryRun=false&code=0&name=2&price=5',
+    );
+    expect(lastCall().headers['Content-Type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(lastCall().init.body).toBe(workbook);
+  });
+
+  it('asks for the sheets of a workbook', async () => {
+    const { fetcher, lastCall } = recordingFetch(answer(200, { sheets: [] }));
+
+    const result = await createCoreApi(config, 't', fetcher).inspectWorkbook(new ArrayBuffer(4));
+
+    expect(lastCall().url).toBe('http://core.test/imports/catalog/workbook/sheets');
+    expect(result).toEqual({ ok: true, data: { sheets: [] } });
+  });
+
   it('applies a price change with the count of the preview', async () => {
     const { fetcher, lastCall } = recordingFetch(answer(200, { applied: true, count: 3, lines: [] }));
 

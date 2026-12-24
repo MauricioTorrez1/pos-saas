@@ -6,7 +6,10 @@ import type {
   Product,
   ProductPage,
   ProductRequest,
+  WorkbookColumns,
+  WorkbookSheets,
 } from './types';
+import { workbookQuery } from './workbook';
 
 /** Outcome of a call to the core: the body on success, or what went wrong. */
 export type CoreResult<T> =
@@ -26,6 +29,7 @@ export const PAGE_SIZE = 50;
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const IMPORT_TIMEOUT_MS = 120_000;
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** A client bound to the core address and the access token of one request. Server-side only. */
 export interface CoreApi {
@@ -36,6 +40,15 @@ export interface CoreApi {
   changePrice(id: string, unitPrice: string): Promise<CoreResult<Product>>;
   deleteProduct(id: string): Promise<CoreResult<null>>;
   importCatalog(csv: string, dryRun: boolean): Promise<CoreResult<ImportReport>>;
+  /** Lists the sheets of an Excel workbook with their first rows (F4-12). */
+  inspectWorkbook(workbook: ArrayBuffer): Promise<CoreResult<WorkbookSheets>>;
+  /** Checks or loads one sheet of an Excel workbook with the columns the owner picked (F4-12). */
+  importWorkbook(
+    workbook: ArrayBuffer,
+    sheet: string,
+    columns: WorkbookColumns,
+    dryRun: boolean,
+  ): Promise<CoreResult<ImportReport>>;
   previewPriceChange(request: PriceChangeRequest): Promise<CoreResult<PriceChangeResult>>;
   applyPriceChange(request: PriceChangeRequest, expectedCount: number): Promise<CoreResult<PriceChangeResult>>;
 }
@@ -52,7 +65,8 @@ async function readProblem(response: Response): Promise<Record<string, unknown>>
 /** Options of one call to the core. */
 export interface CoreCallInit {
   method?: string;
-  body?: string;
+  /** Text, or the bytes of a file such as an Excel workbook. */
+  body?: string | ArrayBuffer;
   contentType?: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
@@ -149,6 +163,22 @@ export function createCoreApi(config: PanelConfig, accessToken: string, fetcher:
         method: 'POST',
         body: csv,
         contentType: 'text/csv; charset=utf-8',
+        timeoutMs: IMPORT_TIMEOUT_MS,
+      });
+    },
+    inspectWorkbook(workbook) {
+      return call<WorkbookSheets>('/imports/catalog/workbook/sheets', {
+        method: 'POST',
+        body: workbook,
+        contentType: XLSX_TYPE,
+        timeoutMs: IMPORT_TIMEOUT_MS,
+      });
+    },
+    importWorkbook(workbook, sheet, columns, dryRun) {
+      return call<ImportReport>(`/imports/catalog/workbook?${workbookQuery(sheet, columns, dryRun)}`, {
+        method: 'POST',
+        body: workbook,
+        contentType: XLSX_TYPE,
         timeoutMs: IMPORT_TIMEOUT_MS,
       });
     },

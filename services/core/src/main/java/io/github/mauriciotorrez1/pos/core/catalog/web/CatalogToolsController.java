@@ -6,8 +6,12 @@ import io.github.mauriciotorrez1.pos.core.catalog.InvalidProductException;
 import io.github.mauriciotorrez1.pos.core.identity.AppUser;
 import io.github.mauriciotorrez1.pos.core.identity.UserDirectory;
 import io.github.mauriciotorrez1.pos.security.Permission;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -32,6 +36,9 @@ class CatalogToolsController {
     /** A preview or a result lists at most this many products; the count is always the real one. */
     private static final int MAX_LINES_SHOWN = 500;
     private static final int MAX_FILE_CHARACTERS = 8_000_000;
+    /** The same cap as the reader, checked while the body arrives so a bigger upload is never held whole. */
+    private static final int MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final CatalogImport catalogImport;
     private final BulkPriceChange bulkPriceChange;
@@ -61,6 +68,85 @@ class CatalogToolsController {
         }
         AppUser actor = actorOf(jwt);
         CatalogImport.Report result = catalogImport.load(actor.id(), Permission.PRICE_CHANGE.grantedTo(actor.role()), csv, dryRun);
+        return answer(result, report);
+    }
+
+    /**
+     * The sheets of an Excel workbook, each with its first rows and the columns its titles suggest (F4-12). Nothing
+     * is saved: the panel shows this so the owner picks the sheet and the columns.
+     *
+     * @param body the bytes of the {@code .xlsx} file
+     * @return the sheets, in the order of their tabs
+     * @throws IOException if the body cannot be read
+     */
+    @PostMapping(path = "/imports/catalog/workbook/sheets", consumes = {XLSX, MediaType.APPLICATION_OCTET_STREAM_VALUE})
+    Map<String, Object> workbookSheets(InputStream body) throws IOException {
+        return Map.of("sheets", catalogImport.previewWorkbook(workbookOf(body)));
+    }
+
+    /**
+     * Loads products from one sheet of an Excel workbook, with the same report as a CSV file (F4-12, ADR 0140). Each
+     * column parameter is the position, from 0, of the column that fills that field; without any, the columns are
+     * found by their titles, as in a CSV file.
+     *
+     * @param body          the bytes of the {@code .xlsx} file
+     * @param sheet         the name of the sheet
+     * @param code          the column of the code
+     * @param name          the column of the name
+     * @param price         the column of the sale price
+     * @param unit          the column of the unit, if any
+     * @param tax           the column of the VAT, if any
+     * @param satProductKey the column of the SAT product key, if any
+     * @param satUnitKey    the column of the SAT unit key, if any
+     * @param dryRun        whether to only check the sheet
+     * @param report        {@code csv} to get the rows that failed as a file instead of JSON
+     * @param jwt           the token of the caller
+     * @return what was loaded and what was not
+     * @throws IOException if the body cannot be read
+     */
+    @PostMapping(path = "/imports/catalog/workbook", consumes = {XLSX, MediaType.APPLICATION_OCTET_STREAM_VALUE})
+    ResponseEntity<?> importWorkbook(InputStream body, @RequestParam String sheet,
+                                     @RequestParam(required = false) Integer code,
+                                     @RequestParam(required = false) Integer name,
+                                     @RequestParam(required = false) Integer price,
+                                     @RequestParam(required = false) Integer unit,
+                                     @RequestParam(required = false) Integer tax,
+                                     @RequestParam(required = false) Integer satProductKey,
+                                     @RequestParam(required = false) Integer satUnitKey,
+                                     @RequestParam(defaultValue = "false") boolean dryRun,
+                                     @RequestParam(required = false) String report, @AuthenticationPrincipal Jwt jwt)
+            throws IOException {
+        byte[] workbook = workbookOf(body);
+        Map<String, Integer> columns = new LinkedHashMap<>();
+        putIfPresent(columns, "code", code);
+        putIfPresent(columns, "name", name);
+        putIfPresent(columns, "price", price);
+        putIfPresent(columns, "unit", unit);
+        putIfPresent(columns, "tax", tax);
+        putIfPresent(columns, "satProductKey", satProductKey);
+        putIfPresent(columns, "satUnitKey", satUnitKey);
+        AppUser actor = actorOf(jwt);
+        CatalogImport.Report result = catalogImport.loadWorkbook(actor.id(),
+                Permission.PRICE_CHANGE.grantedTo(actor.role()), workbook, sheet, columns, dryRun);
+        return answer(result, report);
+    }
+
+    private static void putIfPresent(Map<String, Integer> columns, String field, Integer column) {
+        if (column != null) {
+            columns.put(field, column);
+        }
+    }
+
+    /** Reads the body up to the cap plus one byte, so a file over the cap is refused without being held whole. */
+    private static byte[] workbookOf(InputStream body) throws IOException {
+        byte[] bytes = body.readNBytes(MAX_WORKBOOK_BYTES + 1);
+        if (bytes.length > MAX_WORKBOOK_BYTES) {
+            throw new CatalogImport.UnreadableFileException("El archivo pesa más de 5 MB. Divídelo en partes.");
+        }
+        return bytes;
+    }
+
+    private static ResponseEntity<?> answer(CatalogImport.Report result, String report) {
         if ("csv".equals(report)) {
             StringBuilder file = new StringBuilder("linea,motivo\n");
             result.invalid().forEach(row -> file.append(row.line()).append(",\"").append(row.reason().replace("\"", "\"\""))

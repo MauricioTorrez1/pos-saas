@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { control, signIn } from './sign-in.ts';
 
@@ -125,7 +126,7 @@ test('the owner checks a CSV file, reads the report and loads it', async ({ page
   await signIn(page);
   await page.goto('/catalog/import');
 
-  await page.getByLabel('Archivo CSV del catálogo').setInputFiles({
+  await page.getByLabel('Archivo del catálogo').setInputFiles({
     name: 'catalogo.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(CSV, 'utf-8'),
@@ -150,6 +151,40 @@ test('the owner checks a CSV file, reads the report and loads it', async ({ page
   await expect(page.getByRole('row', { name: /Cable THW calibre 12/ }).getByText('$12.50')).toBeVisible();
 });
 
+// A real workbook from the tests of the core: the browser checks it is an .xlsx, the fake core answers its sheets.
+const WORKBOOK = fileURLToPath(new URL('../../../services/core/src/test/resources/catalog/xlsx/catalogo.xlsx', import.meta.url));
+
+test('the owner picks the sheet and the columns of an Excel workbook, checks it and loads it', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/catalog/import');
+
+  await page.getByLabel('Archivo del catálogo').setInputFiles(WORKBOOK);
+  await expect(page.getByTestId('chosen-file')).toHaveText('catalogo.xlsx');
+  await expect(page.getByLabel('Hoja', { exact: true })).toHaveValue('0');
+  await page.getByLabel('Hoja', { exact: true }).selectOption({ label: 'Productos' });
+  await expect(page.getByRole('cell', { name: '0075010000001' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2. Revisar archivo' })).toBeDisabled();
+
+  await page.getByLabel('Código del producto *').selectOption({ label: 'A · Clave' });
+  await page.getByLabel('Nombre del producto *').selectOption({ label: 'B · Artículo' });
+  await page.getByLabel('Precio de venta *').selectOption({ label: 'C · Público' });
+  await page.getByRole('button', { name: '2. Revisar archivo' }).click();
+
+  await expect(page.getByText('Revisión del archivo')).toBeVisible();
+  await expect(page.getByTestId('import-created')).toHaveText('2');
+  await expect(page.getByTestId('import-invalid')).toHaveText('1');
+
+  // Changing a column after the check asks for a new check before loading.
+  await page.getByLabel('IVA', { exact: true }).selectOption({ label: 'D · Existencia' });
+  await expect(page.getByRole('button', { name: '3. Cargar 2 productos' })).toHaveCount(0);
+  await page.getByLabel('IVA', { exact: true }).selectOption({ label: '— Ninguna —' });
+  await page.getByRole('button', { name: '3. Cargar 2 productos' }).click();
+  await expect(page.getByText('Archivo cargado')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Ver el catálogo' }).click();
+  await expect(page.getByRole('row', { name: /Libro martillo/ }).getByText('$135.50')).toBeVisible();
+});
+
 test('the manager edits the catalog but sets no prices', async ({ page }) => {
   await control(page, { persona: 'manager' });
   await signIn(page);
@@ -171,7 +206,7 @@ test('the manager imports and is told the prices stay for the owner', async ({ p
   await signIn(page);
   await page.goto('/catalog/import');
 
-  await page.getByLabel('Archivo CSV del catálogo').setInputFiles({
+  await page.getByLabel('Archivo del catálogo').setInputFiles({
     name: 'catalogo.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(CSV, 'utf-8'),

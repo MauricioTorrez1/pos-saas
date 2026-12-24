@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 0 de 23 tareas hechas · ⚠️ 23 faltan (110 h)
+✅ 1 de 23 tareas hechas (4 h) · ⚠️ 22 faltan (106 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -248,7 +248,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-09 · Alertas de fraude** (4 h): patrones sospechosos avisan al dueño.
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
 - ⚠️ **F4-11 · Webhooks salientes** (5 h): un negocio recibe eventos firmados.
-- ⚠️ **F4-12 · Importar Excel** (4 h): un negocio trae su catálogo desde Excel.
+- ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0140)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
 - ⚠️ **F4-13 · Recetas e ingredientes** (6 h): vender una crepa de fresa descuenta sus ingredientes.
 - ⚠️ **F4-14 · Modificadores** (5 h): waffles y dorilocos admiten toppings con precio.
 - ⚠️ **F4-15 · Piloto en la heladería** (4 h): la heladería opera con el SaaS.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 156 de 207 tareas hechas (665 h de 909 h) · ⚠️ 51 faltan (244 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 157 de 207 tareas hechas (669 h de 909 h) · ⚠️ 50 faltan (240 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
