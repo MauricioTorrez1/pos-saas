@@ -70,7 +70,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **Facturapi con llaves reales** por negocio, después de la revisión del contador.
 - ⚠️ **Dominio propio** (opcional, ADR 0081): Cloud Run ya da HTTPS en `*.run.app`; hace falta para el portal de autofactura y la venta en línea (F3).
 - ✅ **30 alertas de Dependabot** en `main` atendidas (2026-12-19): 29 corregidas con `vite` 8.3.8 y `overrides` en `pnpm-workspace.yaml` (`tar` 8.0.2, `node-gyp` 13.2.0, `cross-spawn` 7.1.1, `minimatch` 11.0.10, `semver` 7.8.6, `unzipper` 0.12.5); la de `glob` 7 se descartó porque solo la usan herramientas de empaque y prueba sin el patrón afectado, con aviso en `osv-scanner.toml` hasta 2027-03-19. Electron y las dependencias que viajan en la caja no cambiaron.
-- ✅ **PR de Dependabot acumulados** atendidos (2026-12-24): 9 fusionados, uno cerrado por obsoleto y el *digest* de Python fijado en #194; Spring Boot pasa a 4.2.1 (ADR 0131). 0 alertas abiertas.
+- ✅ **PR de Dependabot acumulados** atendidos (2026-12-24): 10 fusionados, #81 cerrado por obsoleto, #53 reemplazado por #199 (jsdom 31) y el *digest* de Python fijado en #194; Spring Boot pasa a 4.2.1 (ADR 0131). 0 alertas abiertas.
 - ✅ **Prueba inestable del panel** (`login · a token the core rejects offers to sign in again`) corregida (2026-12-19): Next precargaba en segundo plano las rutas del dashboard que piden rol, y si una precarga llegaba después de que la prueba ponía el núcleo falso en 401, el proxy borraba la cookie de sesión. La prueba ahora bloquea las precargas (`next-router-prefetch`) y espera «Conectado» antes de cambiar el núcleo. En local, con `--repeat-each=30`, fallaba 9 de 30 y ahora pasa 30 de 30.
 
 ## Entrega 1 · Reemplazar a Eleventa
