@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -24,7 +25,9 @@ import tools.jackson.databind.node.ObjectNode;
  * order and each change of state are kept once even when a register resends them, a transition the state machine does not
  * allow or that does not follow the stored state goes to quarantine, a folio belongs to one order, a spare part takes its
  * stock out of the ledger only while the device is repaired, a delivery keeps its charge and warranty when its amounts add
- * up, the tables only add rows and are isolated by business, and the contract examples are accepted.
+ * up and its payments in cash, card or transfer when they add up to the balance (F2-23b, ADR 0138), a warranty claim is
+ * linked to a delivered order and delivered without a charge (F2-25), the tables only add rows and are isolated by business,
+ * and the contract examples are accepted.
  */
 class RepairOrdersTest extends SecuredApiTest {
 
@@ -213,8 +216,86 @@ class RepairOrdersTest extends SecuredApiTest {
     }
 
     @Test
+    void aDeliveryPaidInCashAndWithACardKeepsEachPaymentWithItsLocalFolio() {
+        Store store = store();
+        UUID order = readyOrder(store, "TLAP-RC1-00001");
+        UUID movement = Uuid7.next();
+        ObjectNode delivery = delivery(52000, 0, 52000, 30, "2027-01-25");
+        delivery.put("cashMovementId", movement.toString());
+        ArrayNode payments = delivery.putArray("payments");
+        payments.add(payment("cash", 12000, null, null, movement));
+        payments.add(payment("card_manual", 40000, "A48291", "TLAPC10000007", null));
+
+        assertThat(push(store, delivered(order, delivery))).containsExactly("accepted");
+
+        List<Map<String, Object>> stored = admin.queryForList("""
+                SELECT method, amount_cents, reference, local_folio FROM repair_payment WHERE tenant_id = ? ORDER BY amount_cents""", store.tenant());
+        assertThat(stored).extracting(row -> row.get("method")).containsExactly("cash", "card_manual");
+        assertThat(stored.get(1)).containsEntry("amount_cents", 40000L).containsEntry("reference", "A48291").containsEntry("local_folio", "TLAPC10000007");
+    }
+
+    @Test
+    void aBalancePaidByTransferNeedsNoCashMovement() {
+        Store store = store();
+        UUID order = readyOrder(store, "TLAP-RC1-00001");
+        ObjectNode delivery = delivery(52000, 0, 52000, 30, "2027-01-25");
+        delivery.putNull("cashMovementId");
+        delivery.putArray("payments").add(payment("transfer", 52000, "SPEI-778812", null, null));
+
+        assertThat(push(store, delivered(order, delivery))).containsExactly("accepted");
+
+        assertThat(admin.queryForObject("SELECT cash_movement_id FROM repair_delivery WHERE tenant_id = ?", UUID.class, store.tenant())).isNull();
+    }
+
+    @Test
+    void paymentsThatDoNotAddUpOrDoNotBringTheCashMovementOfTheDeliveryGoToQuarantine() {
+        Store store = store();
+        UUID order = readyOrder(store, "TLAP-RC1-00001");
+        UUID movement = Uuid7.next();
+
+        ObjectNode shortPayments = delivery(52000, 0, 52000, 30, "2027-01-25");
+        shortPayments.putNull("cashMovementId");
+        shortPayments.putArray("payments").add(payment("card_manual", 40000, "A48291", "TLAPC10000007", null));
+        ObjectNode otherMovement = delivery(52000, 0, 52000, 30, "2027-01-25");
+        otherMovement.put("cashMovementId", movement.toString());
+        otherMovement.putArray("payments").add(payment("cash", 52000, null, null, Uuid7.next()));
+        ObjectNode transferWithMovement = delivery(52000, 0, 52000, 30, "2027-01-25");
+        transferWithMovement.putArray("payments").add(payment("transfer", 52000, "SPEI-1", null, null));
+
+        assertThat(push(store, delivered(order, shortPayments))).containsExactly("quarantined");
+        assertThat(push(store, delivered(order, otherMovement))).containsExactly("quarantined");
+        assertThat(push(store, delivered(order, transferWithMovement))).containsExactly("quarantined");
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_payment WHERE tenant_id = ?", Integer.class, store.tenant())).isZero();
+    }
+
+    @Test
+    void aWarrantyClaimIsLinkedToADeliveredOrderAndIsDeliveredWithoutACharge() {
+        Store store = store();
+        UUID original = readyOrder(store, "TLAP-RC1-00001");
+        UUID early = Uuid7.next();
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, claim(early, "TLAP-RC1-00002", original, null))))
+                .as("the original is not delivered yet").containsExactly("quarantined");
+        push(store, delivered(original, delivery(52000, 0, 52000, 30, "2027-01-25")));
+
+        UUID claim = Uuid7.next();
+        UUID owner = UUID.fromString(USER);
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, claim(claim, "TLAP-RC1-00003", original, owner))))
+                .containsExactly("accepted");
+        Map<String, Object> stored = admin.queryForMap(
+                "SELECT warranty_of_order_id, warranty_authorized_by FROM repair_order WHERE tenant_id = ? AND id = ?", store.tenant(), claim);
+        assertThat(stored).containsEntry("warranty_of_order_id", original).containsEntry("warranty_authorized_by", owner);
+
+        moveToRepair(store, claim);
+        push(store, change(claim, "in_repair", "ready", null));
+        assertThat(push(store, delivered(claim, delivery(10000, 0, 10000, 30, "2027-02-25")))).containsExactly("quarantined");
+        ObjectNode free = delivery(0, 0, 0, 30, "2027-02-25");
+        free.putNull("cashMovementId");
+        assertThat(push(store, delivered(claim, free))).containsExactly("accepted");
+    }
+
+    @Test
     void theTablesOnlyAddRowsAndEnforceRowLevelSecurity() {
-        for (String table : List.of("repair_order", "repair_status_change", "repair_part", "repair_delivery")) {
+        for (String table : List.of("repair_order", "repair_status_change", "repair_part", "repair_delivery", "repair_payment")) {
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'UPDATE')", Boolean.class, table)).as(table).isFalse();
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'DELETE')", Boolean.class, table)).as(table).isFalse();
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'INSERT')", Boolean.class, table)).as(table).isTrue();
@@ -230,7 +311,7 @@ class RepairOrdersTest extends SecuredApiTest {
         int pushed = 0;
         for (JsonNode example : cases.get("requests")) {
             String name = example.get("name").asString();
-            if (!name.contains("F2-17") && !name.contains("F2-19") && !name.contains("F2-22")) {
+            if (!name.contains("F2-17") && !name.contains("F2-19") && !name.contains("F2-22") && !name.contains("F2-25")) {
                 continue;
             }
             ObjectNode copy = (ObjectNode) example.get("request").deepCopy();
@@ -239,8 +320,8 @@ class RepairOrdersTest extends SecuredApiTest {
             pushed++;
         }
 
-        assertThat(pushed).isEqualTo(4);
-        assertThat(admin.queryForObject("SELECT count(*) FROM repair_order WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(3);
+        assertThat(pushed).isEqualTo(6);
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_order WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(5);
         assertThat(admin.queryForObject("SELECT count(*) FROM repair_status_change WHERE tenant_id = ?", Integer.class, store.tenant()))
                 .isEqualTo(12);
         assertThat(admin.queryForObject("SELECT count(*) FROM repair_part WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(3);
@@ -248,6 +329,34 @@ class RepairOrdersTest extends SecuredApiTest {
     }
 
     // helpers ---------------------------------------------------------------------------------------------------
+
+    private UUID readyOrder(Store store, String folio) {
+        UUID order = Uuid7.next();
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, received(order, folio)));
+        moveToRepair(store, order);
+        push(store, change(order, "in_repair", "ready", null));
+        return order;
+    }
+
+    private ObjectNode payment(String method, long amountCents, String reference, String localFolio, UUID cashMovementId) {
+        ObjectNode payment = json.createObjectNode();
+        payment.put("paymentId", Uuid7.next().toString());
+        payment.put("method", method);
+        payment.put("amountCents", amountCents);
+        payment.put("reference", reference);
+        payment.put("localFolio", localFolio);
+        payment.put("cashMovementId", cashMovementId == null ? null : cashMovementId.toString());
+        return payment;
+    }
+
+    private ObjectNode claim(UUID order, String folio, UUID original, UUID authorizedBy) {
+        ObjectNode payload = received(order, folio);
+        payload.putNull("estimateCents");
+        ObjectNode warrantyOf = payload.putObject("warrantyOf");
+        warrantyOf.put("orderId", original.toString());
+        warrantyOf.put("authorizedBy", authorizedBy == null ? null : authorizedBy.toString());
+        return payload;
+    }
 
     private void moveToRepair(Store store, UUID order) {
         push(store, change(order, "received", "diagnosing", null));

@@ -1,12 +1,14 @@
 import { formatCents } from '@pos-saas/money';
 
 import { quantityText } from '../../shared/dashboard-format';
-import { partTotals, REPAIR_STATUS_LABELS, type RepairDelivery, type RepairOrder } from '../../shared/repairs';
+import { partTotals, REPAIR_STATUS_LABELS, type RepairDelivery, type RepairOrder, type RepairPaymentMethod } from '../../shared/repairs';
 import { ticketLineWidth, withCurrency, type TicketDesign } from '../../shared/register-tools';
 import { fit, rule, twoColumns, type TicketPart } from '../checkout/ticket/ticket';
 
 const MOMENT_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 const DAY_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' });
+
+const PAYMENT_LABELS: Readonly<Record<RepairPaymentMethod, string>> = { cash: 'Efectivo', card_manual: 'Tarjeta', transfer: 'Transferencia' };
 
 /** Printed at the foot of every receipt, so the customer keeps it. */
 export const REPAIR_RECEIPT_FOOT = ['Conserve este comprobante', 'para recoger su equipo.'] as const;
@@ -34,7 +36,7 @@ export function composeRepairTicket(order: RepairOrder, businessName: string, de
   const parts: TicketPart[] = [centered(name, true)];
   design.headerLines.filter((line) => line.trim() !== '').forEach((line) => parts.push(centered(line)));
   parts.push(
-    centered('ORDEN DE REPARACIÓN', true),
+    centered(order.warrantyOf === null ? 'ORDEN DE REPARACIÓN' : 'RECLAMO DE GARANTÍA', true),
     { text: fit(order.folio, ticketLineWidth(design, true)), align: 'center', bold: true, big: true },
     centered(MOMENT_FORMAT.format(new Date(order.receivedAt))),
   );
@@ -42,6 +44,9 @@ export function composeRepairTicket(order: RepairOrder, businessName: string, de
     parts.push(centered('REIMPRESIÓN'), centered(`Estado: ${REPAIR_STATUS_LABELS[order.status]}`));
   }
   parts.push(left(rule(width)));
+  if (order.warrantyOf !== null) {
+    parts.push(...labelled('Garantía de', order.warrantyOf.folio));
+  }
   parts.push(...labelled('Cliente', order.customerName), ...labelled('Teléfono', order.customerPhone));
   parts.push(left(rule(width)));
   parts.push(...labelled('Equipo', order.device));
@@ -93,6 +98,9 @@ export function composeRepairDeliveryTicket(order: RepairOrder, delivery: Repair
     parts.push(centered('REIMPRESIÓN'));
   }
   parts.push(left(rule(width)));
+  if (order.warrantyOf !== null) {
+    parts.push(...labelled('Garantía de', order.warrantyOf.folio));
+  }
   parts.push(...labelled('Cliente', order.customerName), ...labelled('Equipo', order.device));
   const used = partTotals(order.parts);
   if (used.length > 0) {
@@ -102,7 +110,14 @@ export function composeRepairDeliveryTicket(order: RepairOrder, delivery: Repair
   parts.push(left(rule(width)));
   parts.push(left(twoColumns('Total', money(delivery.totalCents), width)));
   parts.push(left(twoColumns('Anticipo', `-${money(delivery.depositCents)}`, width)));
-  parts.push(left(twoColumns('Cobrado', money(delivery.balanceCents), width), true));
+  parts.push(left(twoColumns(order.warrantyOf === null ? 'Cobrado' : 'Cobrado (garantía)', money(delivery.balanceCents), width), true));
+  // How it was paid, and the local folio of a card so the voucher and the receipt share it (F2-23b, ADR 0138).
+  for (const payment of delivery.payments) {
+    parts.push(left(twoColumns(`  ${PAYMENT_LABELS[payment.method]}`, money(payment.amountCents), width)));
+    if (payment.localFolio !== null) {
+      parts.push(left(`  Folio local ${payment.localFolio}`));
+    }
+  }
   parts.push(left(rule(width)));
   if (delivery.warrantyUntil === null) {
     parts.push(left('Sin garantía'));

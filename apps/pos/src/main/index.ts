@@ -400,7 +400,10 @@ async function start(): Promise<void> {
         // A spare part takes its stock out of the ledger; the balance of a delivery enters the drawer (F2-22, F2-23, ADR 0135).
         catalog,
         stock: new StockStore(store, LOCAL_TENANT_ID),
+        // A balance paid by card takes the next local folio of the sales (F2-23b, ADR 0138).
+        cardFolios,
       }),
+      cardFolios,
       printer,
       ticketDesign: () => tools.ticketDesign(),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,

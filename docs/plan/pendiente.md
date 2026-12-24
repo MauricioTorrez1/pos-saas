@@ -177,7 +177,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 19 de 24 tareas hechas · ⚠️ 5 faltan (22 h)
+✅ 21 de 26 tareas hechas · ⚠️ 5 faltan (22 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
@@ -201,8 +201,10 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F2-20 · WhatsApp Cloud API** (6 h): el sistema envía avisos con plantillas aprobadas.
 - ⚠️ **F2-21 · Aprobación por WhatsApp** (4 h): el cliente aprueba o rechaza su cotización de reparación.
 - ✅ **F2-22 · Refacciones** (3 h) _(En revisión, ADR 0135)_: las piezas usadas descuentan inventario con un movimiento `repair_part` del libro, y las que regresan al anaquel lo reponen.
-- ✅ **F2-23 · Entrega, cobro y garantía** (5 h) _(En revisión, ADR 0135)_: al entregar se cobra en efectivo el total menos el anticipo y se registra la garantía con su último día; tarjeta y transferencia quedan para F2-23b.
+- ✅ **F2-23 · Entrega, cobro y garantía** (5 h) _(En revisión, ADR 0135)_: al entregar se cobra el total menos el anticipo y se registra la garantía con su último día.
+- ✅ **F2-23b · Cobro de la entrega con tarjeta o transferencia** (3 h) _(En revisión, ADR 0138)_: el saldo se cobra con el mismo cobro de la venta (E, T, S), en efectivo, con tarjeta en la terminal aparte y su folio local `TLAP…`, o por transferencia con su referencia; el efectivo sigue funcionando sin internet.
 - ✅ **F2-24 · Consulta pública del folio** (3 h) _(En revisión, ADR 0137)_: en `/reparacion` el cliente escribe el folio y su teléfono y ve solo el estado y sus fechas, con reto anti-bots, límites por IP y por folio y la misma respuesta para un folio o un teléfono equivocados.
+- ✅ **F2-25 · Reclamo de garantía** (3 h) _(En revisión, ADR 0138)_: se busca la orden por folio, teléfono o nombre y, con la garantía vigente, se abre una orden nueva ligada que se entrega sin cobro; una garantía vencida se rechaza con un mensaje claro y solo el dueño (o su PIN) la abre, auditado.
 
 ## Fase 3 · Venta en línea, bot y promociones
 
@@ -284,4 +286,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 136 de 200 tareas hechas (588 h de 884 h) · ⚠️ 64 faltan (296 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 138 de 202 tareas hechas (594 h de 890 h) · ⚠️ 64 faltan (296 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

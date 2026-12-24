@@ -620,7 +620,7 @@
     "optional_short_text": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }, { "type": "null" }] },
     "optional_long_text": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" }, { "type": "null" }] },
     "repair_order_received": {
-      "description": "A device a customer left to be repaired (F2-17, ADR 0132). The register gives the folio offline. A cash deposit entered the drawer as the cash_movement.recorded named by cashMovementId, so the cut counts it once; without a deposit there is no movement. The core stores each orderId once.",
+      "description": "A device a customer left to be repaired (F2-17, ADR 0132). The register gives the folio offline. A cash deposit entered the drawer as the cash_movement.recorded named by cashMovementId, so the cut counts it once; without a deposit there is no movement. A warranty claim (F2-25, ADR 0138) names in warrantyOf the delivered order it is the warranty of, and the owner who opened it after the warranty ran out; it brings no deposit. A register from before F2-25 does not send warrantyOf. The core stores each orderId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["orderId", "folio", "customerId", "customerName", "customerPhone", "device", "serialNumber", "accessories", "reportedFault", "condition", "estimateCents", "depositCents", "cashMovementId", "receivedBy", "receivedAt"],
@@ -639,11 +639,23 @@
         "depositCents": { "$ref": "#/$defs/cents" },
         "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
         "receivedBy": { "$ref": "#/$defs/uuid_v7" },
-        "receivedAt": { "$ref": "#/$defs/timestamp" }
+        "receivedAt": { "$ref": "#/$defs/timestamp" },
+        "warrantyOf": { "$ref": "#/$defs/repair_warranty_of" }
       },
       "allOf": [
-        { "if": { "properties": { "depositCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } }, "else": { "properties": { "cashMovementId": { "type": "string" } } } }
+        { "if": { "properties": { "depositCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } }, "else": { "properties": { "cashMovementId": { "type": "string" } } } },
+        { "if": { "required": ["warrantyOf"] }, "then": { "properties": { "depositCents": { "const": 0 } } } }
       ]
+    },
+    "repair_warranty_of": {
+      "description": "The delivered repair order a warranty claim is the warranty of (F2-25, ADR 0138). authorizedBy is the owner who opened the claim after the warranty had run out, or null while it was still in force.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "authorizedBy"],
+      "properties": {
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/nullable_uuid_v7" }
+      }
     },
     "repair_order_status_changed": {
       "description": "A repair order moved from one state to another (F2-19, ADR 0132). fromStatus is the state the register saw, so the core sends to quarantine a change that does not follow the stored state or is not an allowed transition. Moving to quoted carries the estimate; every other change carries null. A cancellation that gave the deposit back names the cash exit in cashMovementId. A delivery carries what was charged and the warranty in delivery (F2-23, ADR 0135); a register from before F2-23 delivers without it. The core stores each changeId once.",
@@ -670,7 +682,7 @@
       ]
     },
     "repair_delivery": {
-      "description": "How a ready device was handed over (F2-23, ADR 0135): the total of the repair, the deposit received with it, and the balance charged in cash, which entered the drawer as the cash_movement.recorded named by cashMovementId (null when there was no balance). The warranty covers through warrantyUntil, the local day of the delivery plus warrantyDays; none when the days are zero.",
+      "description": "How a ready device was handed over (F2-23, ADR 0135): the total of the repair, the deposit received with it, and the balance charged on delivery. The cash part entered the drawer as the cash_movement.recorded named by cashMovementId (null when nothing was paid in cash). payments lists how the balance was paid, in cash, with a card typed in the terminal or by transfer (F2-23b, ADR 0138); a register from before F2-23b does not send it and charged the whole balance in cash. The warranty covers through warrantyUntil, the local day of the delivery plus warrantyDays; none when the days are zero.",
       "type": "object",
       "additionalProperties": false,
       "required": ["deliveryId", "totalCents", "depositCents", "balanceCents", "cashMovementId", "warrantyDays", "warrantyUntil"],
@@ -681,11 +693,31 @@
         "balanceCents": { "$ref": "#/$defs/cents" },
         "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
         "warrantyDays": { "$ref": "#/$defs/days" },
-        "warrantyUntil": { "oneOf": [{ "$ref": "#/$defs/business_date" }, { "type": "null" }] }
+        "warrantyUntil": { "oneOf": [{ "$ref": "#/$defs/business_date" }, { "type": "null" }] },
+        "payments": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/repair_payment" } }
       },
       "allOf": [
-        { "if": { "properties": { "balanceCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } }, "else": { "properties": { "cashMovementId": { "$ref": "#/$defs/uuid_v7" } } } },
+        { "if": { "properties": { "balanceCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } }, "not": { "required": ["payments"] } } },
+        { "if": { "not": { "anyOf": [{ "required": ["payments"] }, { "properties": { "balanceCents": { "const": 0 } } }] } }, "then": { "properties": { "cashMovementId": { "$ref": "#/$defs/uuid_v7" } } } },
         { "if": { "properties": { "warrantyDays": { "const": 0 } } }, "then": { "properties": { "warrantyUntil": { "type": "null" } } }, "else": { "properties": { "warrantyUntil": { "$ref": "#/$defs/business_date" } } } }
+      ]
+    },
+    "repair_payment": {
+      "description": "One way the balance of a repair delivery was paid (F2-23b, ADR 0138). Cash names the cash_movement.recorded that brought it into the drawer and has no reference. A card typed in the terminal has the folio of the terminal in reference and the local folio of the register (ADR 0126) in localFolio; a transfer has its reference.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paymentId", "method", "amountCents", "reference", "localFolio", "cashMovementId"],
+      "properties": {
+        "paymentId": { "$ref": "#/$defs/uuid_v7" },
+        "method": { "enum": ["cash", "card_manual", "transfer"] },
+        "amountCents": { "$ref": "#/$defs/cents", "minimum": 1 },
+        "reference": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" }, { "type": "null" }] },
+        "localFolio": { "oneOf": [{ "$ref": "#/$defs/card_local_folio" }, { "type": "null" }] },
+        "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" }
+      },
+      "allOf": [
+        { "if": { "properties": { "method": { "const": "cash" } } }, "then": { "properties": { "reference": { "type": "null" }, "localFolio": { "type": "null" }, "cashMovementId": { "$ref": "#/$defs/uuid_v7" } } }, "else": { "properties": { "reference": { "type": "string" }, "cashMovementId": { "type": "null" } } } },
+        { "if": { "properties": { "method": { "const": "card_manual" } } }, "then": { "properties": { "localFolio": { "$ref": "#/$defs/card_local_folio" } } }, "else": { "properties": { "localFolio": { "type": "null" } } } }
       ]
     },
     "repair_order_part_used": {

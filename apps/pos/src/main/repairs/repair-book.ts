@@ -5,6 +5,7 @@ import { formatCents, type Unit } from '@pos-saas/money';
 import type { UserSummary } from '../../shared/auth';
 import { cardFolioRegisterSegment } from '../../shared/card-folio';
 import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
+import { planPayments, type PaymentTender, type PlannedPayment } from '../../shared/payment-plan';
 import { addDays, localDay } from '../../shared/quotes';
 import {
   canMoveRepair,
@@ -22,7 +23,10 @@ import {
   PART_STATUSES,
   partTotals,
   REPAIR_STATUS_LABELS,
+  warrantyState,
   type ChangeRepairStatusRequest,
+  type ClaimWarrantyRequest,
+  type ClaimWarrantyResult,
   type ChangeRepairStatusResult,
   type CreateRepairRequest,
   type CreateRepairResult,
@@ -31,6 +35,8 @@ import {
   type RepairDelivery,
   type RepairOrder,
   type RepairPart,
+  type RepairPayment,
+  type RepairPaymentMethod,
   type RepairSearch,
   type RepairStatus,
   type RepairStatusChange,
@@ -42,6 +48,7 @@ import type { AuditLog } from '../audit/audit-log';
 import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import type { CashSessionStore } from '../cash/cash-session-store';
 import type { StockStore } from '../inventory/stock-store';
+import type { CardFolioBook } from '../local-store/card-folio-book';
 import type { LocalStore } from '../local-store/local-store';
 import type { ProductCatalog } from '../local-store/product-catalog';
 import { SyncOutbox } from '../sync/sync-outbox';
@@ -69,6 +76,18 @@ interface OrderRow {
   readonly status: RepairStatus;
   readonly quoted_cents: number | null;
   readonly times_printed: number;
+  readonly warranty_of_order_id: string | null;
+  readonly warranty_of_folio: string | null;
+  readonly warranty_authorized_by: string | null;
+  readonly warranty_authorized_by_name: string | null;
+}
+
+interface PaymentRow {
+  readonly id: string;
+  readonly method: RepairPaymentMethod;
+  readonly amount_cents: number;
+  readonly reference: string | null;
+  readonly local_folio: string | null;
 }
 
 interface PartRow {
@@ -120,10 +139,18 @@ export interface RepairBookDependencies {
   readonly catalog: Pick<ProductCatalog, 'findById'>;
   /** The ledger, where a spare part takes its stock out (F2-22). */
   readonly stock: Pick<StockStore, 'postWithinTransaction'>;
+  /** The local folios of the cards, shared with the sales, for a balance paid by card (F2-23b, ADR 0138). */
+  readonly cardFolios: Pick<CardFolioBook, 'peek'>;
   readonly now?: () => Date;
 }
 
 type Cleaned<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+
+/** How the balance of a delivery is paid, once checked: the payments, cash first, and the change. */
+interface Charge {
+  readonly payments: readonly PlannedPayment[];
+  readonly changeCents: number;
+}
 
 /**
  * The repair orders of this register (F2-17, F2-19, ADR 0132). An order is received offline with a folio of this register,
@@ -149,6 +176,9 @@ export class RepairBook {
   readonly #insertPart: StatementSync;
   readonly #delivery: StatementSync;
   readonly #insertDelivery: StatementSync;
+  readonly #payments: StatementSync;
+  readonly #insertPayment: StatementSync;
+  readonly #claims: StatementSync;
 
   /**
    * @param store the open local database
@@ -165,8 +195,9 @@ export class RepairBook {
     this.#byKey = store.prepare('SELECT id FROM repair_order WHERE tenant_id = ? AND idempotency_key = ?');
     this.#insertOrder = store.prepare(`
       INSERT INTO repair_order (id, tenant_id, folio, idempotency_key, customer_id, customer_name, customer_phone, device, serial_number,
-        accessories, reported_fault, condition, estimate_cents, deposit_cents, cash_movement_id, received_by, received_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        accessories, reported_fault, condition, estimate_cents, deposit_cents, cash_movement_id, received_by, received_at, warranty_of_order_id,
+        warranty_authorized_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertChange = store.prepare(`
       INSERT INTO repair_status_change (id, tenant_id, order_id, step, from_status, to_status, estimate_cents, note, cash_movement_id,
@@ -181,8 +212,11 @@ export class RepairBook {
         (SELECT c.estimate_cents FROM repair_status_change c WHERE c.order_id = o.id AND c.to_status = 'quoted' ORDER BY c.step DESC LIMIT 1) AS quoted_cents,
         -- Once delivered, the receipt is the one of the delivery, so only its own copies count as reprints (F2-23).
         (SELECT count(*) FROM repair_print p WHERE p.order_id = o.id
-          AND p.receipt = CASE WHEN EXISTS (SELECT 1 FROM repair_delivery d WHERE d.order_id = o.id) THEN 'delivery' ELSE 'reception' END) AS times_printed
+          AND p.receipt = CASE WHEN EXISTS (SELECT 1 FROM repair_delivery d WHERE d.order_id = o.id) THEN 'delivery' ELSE 'reception' END) AS times_printed,
+        o.warranty_of_order_id, w.folio AS warranty_of_folio, o.warranty_authorized_by, wa.name AS warranty_authorized_by_name
       FROM repair_order o LEFT JOIN app_user u ON u.id = o.received_by
+        LEFT JOIN repair_order w ON w.id = o.warranty_of_order_id
+        LEFT JOIN app_user wa ON wa.id = o.warranty_authorized_by
       WHERE o.tenant_id = ?`;
     this.#order = store.prepare(`${select} AND o.id = ?`);
     this.#recent = store.prepare(`${select} ORDER BY o.received_at DESC, o.folio DESC LIMIT 2000`);
@@ -212,6 +246,12 @@ export class RepairBook {
         warranty_until, delivered_by, delivered_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    this.#payments = store.prepare('SELECT id, method, amount_cents, reference, local_folio FROM repair_payment WHERE delivery_id = ? ORDER BY rowid');
+    this.#insertPayment = store.prepare(`
+      INSERT INTO repair_payment (id, tenant_id, delivery_id, cash_session_id, method, amount_cents, reference, local_folio, cash_movement_id, recorded_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.#claims = store.prepare('SELECT id FROM repair_order WHERE tenant_id = ? AND warranty_of_order_id = ?');
   }
 
   /**
@@ -281,45 +321,149 @@ export class RepairBook {
     if (order.depositCents > 0 && session === null) {
       return { status: 'cash_closed' };
     }
-    const id = uuidV7();
-    const receivedAt = this.#now().toISOString();
-    this.#store.transaction(() => {
-      const { highest } = this.#highestSequence.get(this.#tenantId) as { highest: number };
-      const next = this.#folio(highest + 1);
-      const cashMovementId =
-        session === null ? null : this.#deps.cash.writeMovement(session.id, 'in', order.depositCents, `Anticipo de reparación ${next}`, user.id, null);
-      this.#insertOrder.run(id, this.#tenantId, next, request.idempotencyKey, order.customerId, order.customerName, order.customerPhone, order.device,
-        order.serialNumber, order.accessories, order.reportedFault, order.condition, order.estimateCents, order.depositCents, cashMovementId, user.id, receivedAt);
-      this.#outbox.enqueue(
-        'repair_order.received',
-        {
-          orderId: id,
-          folio: next,
-          customerId: order.customerId,
-          customerName: order.customerName,
-          customerPhone: order.customerPhone,
-          device: order.device,
-          serialNumber: order.serialNumber,
-          accessories: order.accessories,
-          reportedFault: order.reportedFault,
-          condition: order.condition,
-          estimateCents: order.estimateCents,
-          depositCents: order.depositCents,
-          cashMovementId,
-          receivedBy: user.id,
-          receivedAt,
-        },
-        receivedAt,
-      );
-      this.#deps.audit.record({
-        userId: user.id,
-        action: 'repair.received',
+    const id = this.#store.transaction(() => this.#receive(order, request.idempotencyKey, user, session?.id ?? null, null));
+    return { status: 'created', order: this.get(id)! };
+  }
+
+  /**
+   * Opens a warranty claim (F2-25, ADR 0138): a new order with the next folio, the customer and the device of a delivered
+   * order, no deposit, and a link to it. While the warranty is in force anyone opens it; once it ran out, or when there was
+   * none, it is refused with its last day, and an owner may open it anyway, which is written in the audit log and in the
+   * order. An order with a claim still open does not take another. Sending the same idempotency key again returns the
+   * claim already opened.
+   *
+   * @param request the delivered order, what fails now, and whether an owner opens it anyway
+   * @param user who receives the device
+   * @returns `created` with the new order, or why not
+   */
+  claimWarranty(request: ClaimWarrantyRequest, user: UserSummary): ClaimWarrantyResult {
+    const existing = this.#byKey.get(this.#tenantId, request.idempotencyKey) as { id: string } | undefined;
+    if (existing !== undefined) {
+      return { status: 'created', order: this.get(existing.id)! };
+    }
+    const original = this.get(request.originalOrderId);
+    if (original === null) {
+      return { status: 'not_found' };
+    }
+    if (original.status !== 'delivered') {
+      return { status: 'invalid', message: `Solo se reclama la garantía de una orden «${REPAIR_STATUS_LABELS.delivered}»; ${original.folio} está «${REPAIR_STATUS_LABELS[original.status]}».` };
+    }
+    const openClaim = (this.#claims.all(this.#tenantId, original.id) as unknown as { id: string }[])
+      .map(({ id }) => this.get(id)!)
+      .find((claim) => !FINAL_REPAIR_STATUSES.includes(claim.status));
+    if (openClaim !== undefined) {
+      return { status: 'invalid', message: `Ya hay un reclamo abierto de esta garantía: ${openClaim.folio}.` };
+    }
+    const reportedFault = squeeze(request.reportedFault);
+    if (reportedFault === null || reportedFault.length > MAX_REPAIR_LONG_TEXT) {
+      return { status: 'invalid', message: 'Escribe qué falla reporta el cliente.' };
+    }
+    const condition = cleanOptional(request.condition, MAX_REPAIR_LONG_TEXT);
+    if (condition === undefined) {
+      return { status: 'invalid', message: 'Uno de los datos es demasiado largo.' };
+    }
+    let authorizedBy: string | null = null;
+    if (warrantyState(original.delivery, localDay(this.#now())) !== 'active') {
+      if (!request.override) {
+        return { status: 'expired', warrantyUntil: original.delivery?.warrantyUntil ?? null };
+      }
+      const approval = this.#deps.gate.authorize({
+        user,
+        ownerPin: request.ownerPin,
+        deniedAction: 'repair.warranty_override_denied',
         entity: 'repair_order',
-        entityId: id,
-        detail: `${next}: ${order.device}; deposit ${String(order.depositCents)} cents`,
+        entityId: original.id,
+        deniedDetail: `tried to open an expired warranty of ${original.folio}`,
       });
+      if (isRefusal(approval)) {
+        return approval;
+      }
+      authorizedBy = approval.ownerId;
+    }
+    const claim: CleanOrder = {
+      customerId: original.customerId,
+      customerName: original.customerName,
+      customerPhone: original.customerPhone,
+      device: original.device,
+      serialNumber: original.serialNumber,
+      accessories: original.accessories,
+      reportedFault,
+      condition,
+      estimateCents: null,
+      depositCents: 0,
+    };
+    const id = this.#store.transaction(() => {
+      const claimId = this.#receive(claim, request.idempotencyKey, user, null, { orderId: original.id, folio: original.folio, authorizedBy });
+      if (authorizedBy !== null) {
+        this.#deps.audit.record({
+          userId: user.id,
+          action: 'repair.warranty_override',
+          entity: 'repair_order',
+          entityId: original.id,
+          detail: `${original.folio}: warranty until ${original.delivery?.warrantyUntil ?? 'none'} opened by owner ${authorizedBy}`,
+        });
+      }
+      return claimId;
     });
     return { status: 'created', order: this.get(id)! };
+  }
+
+  /**
+   * Writes a new order with the next folio, inside the transaction that is open, and queues it for the core. A deposit
+   * enters the drawer of the session given.
+   *
+   * @returns the id of the order
+   */
+  #receive(
+    order: CleanOrder,
+    idempotencyKey: string,
+    user: UserSummary,
+    sessionId: string | null,
+    warrantyOf: { readonly orderId: string; readonly folio: string; readonly authorizedBy: string | null } | null,
+  ): string {
+    const id = uuidV7();
+    const receivedAt = this.#now().toISOString();
+    const { highest } = this.#highestSequence.get(this.#tenantId) as { highest: number };
+    const next = this.#folio(highest + 1);
+    const cashMovementId =
+      sessionId === null ? null : this.#deps.cash.writeMovement(sessionId, 'in', order.depositCents, `Anticipo de reparación ${next}`, user.id, null);
+    this.#insertOrder.run(id, this.#tenantId, next, idempotencyKey, order.customerId, order.customerName, order.customerPhone, order.device,
+      order.serialNumber, order.accessories, order.reportedFault, order.condition, order.estimateCents, order.depositCents, cashMovementId, user.id, receivedAt,
+      warrantyOf?.orderId ?? null, warrantyOf?.authorizedBy ?? null);
+    this.#outbox.enqueue(
+      'repair_order.received',
+      {
+        orderId: id,
+        folio: next,
+        customerId: order.customerId,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        device: order.device,
+        serialNumber: order.serialNumber,
+        accessories: order.accessories,
+        reportedFault: order.reportedFault,
+        condition: order.condition,
+        estimateCents: order.estimateCents,
+        depositCents: order.depositCents,
+        cashMovementId,
+        receivedBy: user.id,
+        receivedAt,
+        // Only on a claim, so a core from before F2-25 keeps taking every other order (ADR 0138).
+        ...(warrantyOf === null ? {} : { warrantyOf: { orderId: warrantyOf.orderId, authorizedBy: warrantyOf.authorizedBy } }),
+      },
+      receivedAt,
+    );
+    this.#deps.audit.record({
+      userId: user.id,
+      action: warrantyOf === null ? 'repair.received' : 'repair.warranty_claimed',
+      entity: 'repair_order',
+      entityId: id,
+      detail:
+        warrantyOf === null
+          ? `${next}: ${order.device}; deposit ${String(order.depositCents)} cents`
+          : `${next}: ${order.device}; warranty of ${warrantyOf.folio}`,
+    });
+    return id;
   }
 
   /**
@@ -458,11 +602,13 @@ export class RepairBook {
   }
 
   /**
-   * Hands a ready device over (F2-23): the order moves to `delivered`, the balance (the total less the deposit) enters the
-   * open drawer as a cash entry, and the warranty runs from today for the days given. Everything goes in one transaction
-   * and to the core as one change of state that carries its delivery.
+   * Hands a ready device over (F2-23): the order moves to `delivered`, the balance (the total less the deposit) is paid in
+   * cash, by card or by transfer (F2-23b, ADR 0138), and the warranty runs from today for the days given. The cash enters
+   * the open drawer as a cash entry; a card gets the next local folio of the register; each way of paying is a row of
+   * `repair_payment`. A warranty claim is delivered without a charge (F2-25). Everything goes in one transaction and to the
+   * core as one change of state that carries its delivery and its payments.
    *
-   * @param request the order, what it costs in all, the days of warranty and a note
+   * @param request the order, what it costs in all, the days of warranty, a note and how the balance is paid
    * @param user who hands it over
    * @returns `delivered` with the order, or why not
    */
@@ -488,6 +634,9 @@ export class RepairBook {
     if (totalCents < order.depositCents) {
       return { status: 'invalid', message: `El total no puede ser menor que el anticipo de ${formatCents(order.depositCents)}.` };
     }
+    if (order.warrantyOf !== null && totalCents !== 0) {
+      return { status: 'invalid', message: `La garantía de ${order.warrantyOf.folio} se entrega sin cobro.` };
+    }
     if (!Number.isSafeInteger(warrantyDays) || warrantyDays < 0 || warrantyDays > MAX_WARRANTY_DAYS) {
       return { status: 'invalid', message: `La garantía va de 0 a ${String(MAX_WARRANTY_DAYS)} días.` };
     }
@@ -496,6 +645,10 @@ export class RepairBook {
       return { status: 'invalid', message: `La nota llega a ${String(MAX_REPAIR_LONG_TEXT)} caracteres.` };
     }
     const balanceCents = totalCents - order.depositCents;
+    const charge = planCharge(balanceCents, request.payment);
+    if (!charge.ok) {
+      return { status: 'invalid', message: charge.message };
+    }
     const session = balanceCents > 0 ? this.#deps.cash.findOpen() : null;
     if (balanceCents > 0 && session === null) {
       return { status: 'cash_closed' };
@@ -505,12 +658,28 @@ export class RepairBook {
     const warrantyUntil = warrantyDays === 0 ? null : addDays(localDay(now), warrantyDays);
     const changeId = uuidV7();
     const deliveryId = uuidV7();
+    const cardFolios: string[] = [];
     this.#store.transaction(() => {
+      const cash = charge.value.payments.find((payment) => payment.method === 'cash');
       const cashMovementId =
-        session === null ? null : this.#deps.cash.writeMovement(session.id, 'in', balanceCents, `Cobro de reparación ${order.folio}`, user.id, null);
+        session === null || cash === undefined
+          ? null
+          : this.#deps.cash.writeMovement(session.id, 'in', cash.amountCents, `Cobro de reparación ${order.folio}`, user.id, null);
       this.#insertChange.run(changeId, this.#tenantId, order.id, order.id, order.status, 'delivered', null, note, null, user.id, null, deliveredAt);
       this.#insertDelivery.run(deliveryId, this.#tenantId, order.id, changeId, totalCents, order.depositCents, balanceCents, cashMovementId, warrantyDays,
         warrantyUntil, user.id, deliveredAt);
+      // Each card reads the counter after the one before it was written, so two cards of one delivery get two folios.
+      const payments = charge.value.payments.map((payment) => {
+        const paymentId = uuidV7();
+        const reference = payment.method === 'card_manual' || payment.method === 'transfer' ? payment.reference : null;
+        const localFolio = payment.method === 'card_manual' ? this.#deps.cardFolios.peek() : null;
+        const movementId = payment.method === 'cash' ? cashMovementId : null;
+        this.#insertPayment.run(paymentId, this.#tenantId, deliveryId, session!.id, payment.method, payment.amountCents, reference, localFolio, movementId, deliveredAt);
+        if (localFolio !== null) {
+          cardFolios.push(localFolio);
+        }
+        return { paymentId, method: payment.method, amountCents: payment.amountCents, reference, localFolio, cashMovementId: movementId };
+      });
       this.#outbox.enqueue(
         'repair_order.status_changed',
         {
@@ -524,7 +693,16 @@ export class RepairBook {
           changedBy: user.id,
           authorizedBy: null,
           changedAt: deliveredAt,
-          delivery: { deliveryId, totalCents, depositCents: order.depositCents, balanceCents, cashMovementId, warrantyDays, warrantyUntil },
+          delivery: {
+            deliveryId,
+            totalCents,
+            depositCents: order.depositCents,
+            balanceCents,
+            cashMovementId,
+            warrantyDays,
+            warrantyUntil,
+            ...(payments.length === 0 ? {} : { payments }),
+          },
         },
         deliveredAt,
       );
@@ -533,10 +711,12 @@ export class RepairBook {
         action: 'repair.delivered',
         entity: 'repair_order',
         entityId: order.id,
-        detail: `${order.folio}: total ${String(totalCents)}, deposit ${String(order.depositCents)}, charged ${String(balanceCents)} cents; warranty ${String(warrantyDays)} days`,
+        detail: `${order.folio}: total ${String(totalCents)}, deposit ${String(order.depositCents)}, charged ${String(balanceCents)} cents (${
+          payments.map((payment) => `${payment.method} ${String(payment.amountCents)}`).join(', ') || 'nothing'
+        }); warranty ${String(warrantyDays)} days`,
       });
     });
-    return { status: 'delivered', order: this.get(order.id)! };
+    return { status: 'delivered', order: this.get(order.id)!, changeCents: charge.value.changeCents, cardFolios };
   }
 
   /**
@@ -627,6 +807,14 @@ export class RepairBook {
         }),
       ),
       delivery: this.#toDelivery(this.#delivery.get(row.id) as DeliveryRow | undefined),
+      warrantyOf:
+        row.warranty_of_order_id === null
+          ? null
+          : {
+              orderId: row.warranty_of_order_id,
+              folio: row.warranty_of_folio ?? '',
+              authorizedByName: row.warranty_authorized_by === null ? null : (row.warranty_authorized_by_name ?? 'Usuario'),
+            },
     };
   }
 
@@ -643,6 +831,15 @@ export class RepairBook {
           deliveredBy: row.delivered_by,
           deliveredByName: row.delivered_by_name ?? 'Usuario',
           deliveredAt: row.delivered_at,
+          payments: (this.#payments.all(row.id) as unknown as PaymentRow[]).map(
+            (payment): RepairPayment => ({
+              id: payment.id,
+              method: payment.method,
+              amountCents: payment.amount_cents,
+              reference: payment.reference,
+              localFolio: payment.local_folio,
+            }),
+          ),
         };
   }
 }
@@ -711,6 +908,45 @@ function cleanRequest(request: CreateRepairRequest): Cleaned<CleanOrder> {
     ok: true,
     value: { customerId: request.customerId, customerName, customerPhone, device, serialNumber, accessories, reportedFault, condition, estimateCents, depositCents },
   };
+}
+
+/**
+ * Checks how the balance of a delivery is paid (F2-23b, ADR 0138): the same rules as the payment of a sale, without credit
+ * and without points. Without a tender the whole balance is paid in cash, as a register before F2-23b did.
+ *
+ * @param balanceCents what is charged on delivery
+ * @param tender what the payment form gave, if anything
+ * @returns the payments, cash first, and the change; or why they can not be recorded
+ */
+function planCharge(balanceCents: number, tender: PaymentTender | undefined): Cleaned<Charge> {
+  if (balanceCents === 0) {
+    return { ok: true, value: { payments: [], changeCents: 0 } };
+  }
+  if ((tender?.accountCents ?? 0) > 0 || (tender?.pointsCents ?? 0) > 0) {
+    return { ok: false, message: 'Una reparación se cobra en efectivo, con tarjeta o por transferencia.' };
+  }
+  let plan: ReturnType<typeof planPayments>;
+  try {
+    plan = planPayments(balanceCents, { cashReceivedCents: tender?.cashReceivedCents ?? balanceCents, transfers: tender?.transfers ?? [], cards: tender?.cards ?? [] });
+  } catch {
+    return { ok: false, message: 'Uno de los importes del cobro no es válido.' };
+  }
+  switch (plan.status) {
+    case 'ready':
+      return { ok: true, value: { payments: plan.payments, changeCents: plan.changeCents } };
+    case 'short':
+      return { ok: false, message: `Faltan ${formatCents(plan.missingCents)} para cobrar ${formatCents(balanceCents)}.` };
+    case 'transfers_exceed_total':
+      return { ok: false, message: `La tarjeta y la transferencia pasan el saldo por ${formatCents(plan.excessCents)}.` };
+    case 'cash_not_needed':
+      return { ok: false, message: 'La tarjeta y la transferencia ya cubren el saldo: quita el efectivo.' };
+    case 'reference_missing':
+      return { ok: false, message: 'Escribe la referencia de la transferencia.' };
+    case 'folio_missing':
+      return { ok: false, message: 'Escribe el folio de la terminal.' };
+    case 'card_number_entered':
+      return { ok: false, message: 'Eso parece un número de tarjeta: escribe solo el folio de la terminal.' };
+  }
 }
 
 /** Builds the test of the search text. @returns a function that tells whether a row matches */
