@@ -272,3 +272,14 @@ variable "panel_forward_ip_enabled" {
   type        = bool
   default     = false
 }
+
+variable "panel_analytics_api_url" {
+  description = "Address of the analytics API the panel reads for «Análisis» (F5-19) and the paper catalogs (E1-53). Empty until that service is deployed: the panel then says those screens are not configured."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.panel_analytics_api_url == "" || can(regex("^https://[^/]+$", var.panel_analytics_api_url))
+    error_message = "panel_analytics_api_url must be empty or an https:// origin without a path or a trailing slash."
+  }
+}

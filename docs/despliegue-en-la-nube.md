@@ -757,6 +757,8 @@ gcloud artifacts repositories list --location us-east1 --format "table(name,size
 3. Abre **Personas**: debe aparecer el dueño con «(tú)».
 4. Abre `<web_url>/factura` en una ventana privada (sin sesión): debe verse el portal. Con el código de un ticket de una venta de prueba, factúralo con un RFC de prueba de Facturapi: la factura sale **sin valor fiscal** porque la llave es de prueba.
 
+**«Análisis» todavía no funciona en la nube.** La pantalla de F5-19 y la lectura de catálogos en papel leen la API de analítica, que aún no se despliega como servicio (solo existe el job del paso 19). Mientras tanto dicen «no está configurado». Cuando exista, pon su dirección en `panel_analytics_api_url` y aplica.
+
 **Opcional: IP real de cada visitante.** Sin la llave secreta `panel`, todos los visitantes comparten el límite de intentos de Supabase. Con pocas personas no importa; cuando haya más, crea la llave `panel` (paso 18), agrégala a `panel-supabase-secret-key` igual que la de Facturapi en el punto 3, pon `panel_forward_ip_enabled = true` y aplica. Es la séptima versión activa de Secret Manager: unos 0.06 USD al mes.
 
 **Si un secreto se filtra o lo rotas:** agrega una versión nueva como en el punto 3, despliega una revisión nueva (Actions > **Deploy web** o **Deploy** > *Run workflow*) y **destruye la versión vieja** (`gcloud secrets versions destroy <número> --secret=<secreto>`) para no pasar de las 6 versiones activas gratis. Rotar `panel-session-secret` cierra todas las sesiones del panel.

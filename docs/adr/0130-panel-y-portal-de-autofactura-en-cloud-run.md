@@ -34,6 +34,7 @@ El portal de autofactura **no es otra app**: es la ruta pública `/factura` del 
 | `PANEL_TURNSTILE_SITE_KEY` | `panel_turnstile_site_key` (pública), solo si existe |
 | `PANEL_SESSION_SECRET` | Secreto `panel-session-secret` de Secret Manager |
 | `PANEL_SUPABASE_SECRET_KEY` | Secreto `panel-supabase-secret-key`, **opcional** (`panel_forward_ip_enabled`) |
+| `PANEL_ANALYTICS_API_URL` | `panel_analytics_api_url`, **opcional**. La API de analítica todavía no es un servicio (solo el job de ADR 0124); sin ella «Análisis» (F5-19) y los catálogos en papel dicen que no están configurados |
 
 - **Ningún secreto pasa por el estado.** Terraform crea `panel-session-secret` y `panel-supabase-secret-key` **sin versión**; el dueño agrega el valor con `gcloud secrets versions add ... --data-file=-` desde su terminal (paso 22), como en los pasos 19 y 20. Cloud Run rechaza una revisión cuyo secreto no tiene versión, por eso el servicio solo nace con `web_enabled = true`, después de poner el secreto.
 - Cuenta de servicio propia, `pos-web-runtime`: solo lee esos dos secretos. No ve la base de datos ni los secretos del núcleo.
@@ -78,4 +79,4 @@ El portal de autofactura **no es otra app**: es la ruta pública `/factura` del 
 ## Consecuencias
 - Dos `apply`: el primero crea el repositorio, los secretos vacíos y los permisos; el segundo, con `web_enabled = true`, el servicio con la imagen de ejemplo de Google, que el primer **Deploy web** reemplaza (paso 22).
 - El primer dueño ya se puede invitar desde Supabase y vincular con `infra/supabase/link-first-owner.sql`.
-- Pendientes: dominio propio (opcional), la llave real de Facturapi tras la revisión de la contadora y `panel_forward_ip_enabled` cuando haya más personas en el panel.
+- Pendientes: la API de analítica como servicio de Cloud Run para «Análisis» (F5-19), dominio propio (opcional), la llave real de Facturapi tras la revisión de la contadora y `panel_forward_ip_enabled` cuando haya más personas en el panel.

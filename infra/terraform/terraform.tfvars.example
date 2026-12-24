@@ -30,3 +30,4 @@ cloudflare_account_id    = "your-cloudflare-account-id"
 # panel_turnstile_site_key       = "0x4AAAAAAA..."
 # panel_forward_ip_enabled       = false
 # core_facturapi_enabled         = true
+# panel_analytics_api_url        = "" # once the analytics API is a Cloud Run service (F5-19)
