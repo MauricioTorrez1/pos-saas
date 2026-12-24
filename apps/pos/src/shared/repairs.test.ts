@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isCardFolio } from './card-folio';
 import { canMoveRepair, formatRepairFolio, isRepairFolio, normalizeRepairPhone, REPAIR_STATUSES, REPAIR_TRANSITIONS, type RepairStatus } from './repairs';
 
-describe('the state machine of a repair (F2-19, ADR 0129)', () => {
+describe('the state machine of a repair (F2-19, ADR 0132)', () => {
   const allowed: Readonly<Record<RepairStatus, readonly RepairStatus[]>> = {
     received: ['diagnosing', 'returned', 'cancelled'],
     diagnosing: ['quoted', 'returned'],
@@ -32,7 +32,7 @@ describe('the state machine of a repair (F2-19, ADR 0129)', () => {
   });
 });
 
-describe('the repair folio (F2-17, ADR 0129)', () => {
+describe('the repair folio (F2-17, ADR 0132)', () => {
   it('joins the prefix of the business, the series R, the register and a counter of five digits', () => {
     expect(formatRepairFolio('TLAP', 'C1', 1)).toBe('TLAP-RC1-00001');
     expect(formatRepairFolio('TLAP', 'T1', 99_999)).toBe('TLAP-RT1-99999');

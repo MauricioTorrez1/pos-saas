@@ -1,5 +1,5 @@
 /**
- * Repair orders (F2-17, F2-19, ADR 0129): a device a customer leaves at the workshop gets a folio and moves through the
+ * Repair orders (F2-17, F2-19, ADR 0132): a device a customer leaves at the workshop gets a folio and moves through the
  * states of its repair. The register creates the order offline and sends it to the core with every change of state.
  */
 
@@ -9,7 +9,7 @@ import type { OwnerRefused } from './accounts';
 export const REPAIR_STATUSES = ['received', 'diagnosing', 'quoted', 'in_repair', 'waiting_part', 'ready', 'delivered', 'returned', 'cancelled'] as const;
 export type RepairStatus = (typeof REPAIR_STATUSES)[number];
 
-/** The states each one may move to (ADR 0129). The core has the same table in `RepairStatus.java`. */
+/** The states each one may move to (ADR 0132). The core has the same table in `RepairStatus.java`. */
 export const REPAIR_TRANSITIONS: Readonly<Record<RepairStatus, readonly RepairStatus[]>> = {
   received: ['diagnosing', 'returned', 'cancelled'],
   diagnosing: ['quoted', 'returned'],

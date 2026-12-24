@@ -2001,7 +2001,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 45,
     name: 'create_repair_orders',
-    // F2-17 and F2-19 (ADR 0129). A device left at the workshop gets a folio of this register (TLAP-RC1-00001) and moves
+    // F2-17 and F2-19 (ADR 0132). A device left at the workshop gets a folio of this register (TLAP-RC1-00001) and moves
     // through the states of its repair. The order, each change of state and each printed receipt only add rows: the state
     // of an order is the target of its last change, or 'received' while it has none. The folio is unique in the business
     // and its dashes keep it apart from the card folio of migration 44.

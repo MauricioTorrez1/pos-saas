@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Stores the repair orders the registers receive and the changes of their state (F2-17, F2-19, ADR 0129). The schema
+ * Stores the repair orders the registers receive and the changes of their state (F2-17, F2-19, ADR 0132). The schema
  * already checked the shape. An order or a change that the core already has, by its own id, is skipped, so a register that
  * resends it with another opId does not repeat it. A change whose starting state is not the stored one, or that the state
  * machine does not allow, goes to quarantine and is logged.

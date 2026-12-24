@@ -389,7 +389,7 @@ async function start(): Promise<void> {
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     },
     // A repair folio shares the prefix of the card folio and its register segment, with its own series and counter; a
-    // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0129).
+    // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0132).
     repairs: {
       book: new RepairBook(store, LOCAL_TENANT_ID, {
         folioPrefix: () => cardFolios.prefix(),

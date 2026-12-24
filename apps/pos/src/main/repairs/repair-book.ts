@@ -83,7 +83,7 @@ export interface RepairBookDependencies {
 type Cleaned<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
 /**
- * The repair orders of this register (F2-17, F2-19, ADR 0129). An order is received offline with a folio of this register,
+ * The repair orders of this register (F2-17, F2-19, ADR 0132). An order is received offline with a folio of this register,
  * and moves only through the transitions of the state machine. The order and each change only add rows, and each one is
  * queued for the core in the same transaction that writes it. A cash deposit enters the open drawer as a cash entry, so
  * the cut counts it without knowing about repairs.

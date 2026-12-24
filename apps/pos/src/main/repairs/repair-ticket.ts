@@ -11,7 +11,7 @@ export const REPAIR_RECEIPT_FOOT = ['Conserve este comprobante', 'para recoger s
 
 /**
  * Lays out the receipt of a repair order as the ticket printer prints it, with the design of the owner: the same paper,
- * font and letters as a sale ticket, under the heading «ORDEN DE REPARACIÓN» and with the folio in big letters (ADR 0129).
+ * font and letters as a sale ticket, under the heading «ORDEN DE REPARACIÓN» and with the folio in big letters (ADR 0132).
  *
  * @param order the order, whole
  * @param businessName the name printed at the top when the design has none

@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The repair orders through the real sync API and a real PostgreSQL (F2-17, F2-19, ADR 0129): an order and each change of
+ * The repair orders through the real sync API and a real PostgreSQL (F2-17, F2-19, ADR 0132): an order and each change of
  * state are kept once even when a register resends them, a transition the state machine does not allow or that does not
  * follow the stored state goes to quarantine, a folio belongs to one order, the tables only add rows and are isolated by
  * business, and the contract examples are accepted.

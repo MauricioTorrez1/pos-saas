@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The states of a repair order and the only transitions between them (F2-19, ADR 0129). The register has the same table in
+ * The states of a repair order and the only transitions between them (F2-19, ADR 0132). The register has the same table in
  * {@code apps/pos/src/shared/repairs.ts}; a change that breaks it goes to quarantine.
  */
 enum RepairStatus {

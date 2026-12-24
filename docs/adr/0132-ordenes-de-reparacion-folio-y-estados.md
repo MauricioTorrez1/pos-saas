@@ -1,4 +1,4 @@
-# ADR 0129: Órdenes de reparación, su folio y sus estados
+# ADR 0132: Órdenes de reparación, su folio y sus estados
 
 Estado: Aceptada · Fecha: 2026-12-24 · Concreta F2-17 y F2-19. Amplía el ADR 0126 (folio local con el prefijo del negocio), el ADR 0040 (cola de sincronización) y el diagrama 8 de `docs/diagramas.md`.
 
@@ -103,6 +103,7 @@ stateDiagram-v2
 - Recibir un equipo funciona igual con o sin internet, y el folio no se repite entre cajas mientras sus códigos difieran en los dos últimos caracteres (la misma restricción del ADR 0126).
 - **Orden de despliegue:** el núcleo con V37 y el contrato nuevo debe estar en producción **antes** de instalar la caja que manda `repair_order.*`; el núcleo viejo los rechaza porque no conoce el tipo. Mientras tanto se quedan en la cola de la caja y suben solos al actualizar el núcleo; nada se pierde.
 - La migración V37 dispara el *workflow* Deploy, que el dueño aprueba.
+- **V36 antes que V37:** Flyway no aplica una versión menor que la última aplicada, así que este cambio se fusiona después de la V36 de seguridad (SEC-01). Si se invirtiera, el núcleo no arrancaría al ver la V36 pendiente.
 - Como las tablas son de solo agregar, corregir un dato de la recepción (un teléfono mal escrito) no es posible todavía; se cancela y se captura de nuevo. Editar llegará con F2-20, cuando el teléfono importe para WhatsApp.
 - F2-22 descontará refacciones desde `in_repair`; F2-23 cobrará al pasar a `delivered` y registrará la garantía; F2-20 enviará el aviso en `quoted` y `ready`.
 

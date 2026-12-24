@@ -1,4 +1,4 @@
--- F2-17 and F2-19: the repair orders that the registers receive and the changes of their state (ADR 0129). Both tables only
+-- F2-17 and F2-19: the repair orders that the registers receive and the changes of their state (ADR 0132). Both tables only
 -- add rows: the state of an order is the target of its last change, or 'received' while it has none.
 
 CREATE TABLE repair_order

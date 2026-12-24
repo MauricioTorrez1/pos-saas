@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The table of transitions of a repair order (F2-19, ADR 0129), checked whole so a change to it is always deliberate. */
+/** The table of transitions of a repair order (F2-19, ADR 0132), checked whole so a change to it is always deliberate. */
 class RepairStatusTest {
 
     private static final Map<String, Set<String>> ALLOWED = Map.of(
