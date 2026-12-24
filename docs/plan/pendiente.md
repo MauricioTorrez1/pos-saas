@@ -48,6 +48,7 @@ Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`,
 
 Pendiente de operación (tú, sin código):
 
+- ⚠️ **Urgente: cerrar el Data API de Supabase** (SEC-01, [ADR 0129](../adr/0129-esquema-public-cerrado-al-data-api-de-supabase.md)): Supabase avisó el 2026-12-20 de `rls_disabled_in_public`. El código ya está (migración V36 y Terraform); falta que apagues **Enable Data API** en el tablero, apruebes el Deploy con V36, corras `terraform apply` y confirmes en Advisors → Security Advisor que el aviso ya no sale (paso 21 de `docs/despliegue-en-la-nube.md`).
 - ✅ **Simulacro de restauración** (paso 13): aprobado el 2026-12-19 con el respaldo real (52 tablas, 51 políticas, 30 migraciones). El siguiente toca en marzo de 2027.
 - ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
 - ⚠️ **Caja 0.2.35 en la tienda**: abrirla una sola vez (ADR 0108) y recorrer la lista de pruebas de `progreso.md`.
