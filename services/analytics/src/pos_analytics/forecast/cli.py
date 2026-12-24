@@ -1,4 +1,8 @@
-"""Command line of the forecast: `pos-forecast train|predict --tenant <id> --source <source>` and `pos-forecast retrain`."""
+"""Command line of the forecast: `pos-forecast train|predict --tenant <id> --source <source>` and `pos-forecast retrain`.
+
+`retrain` first runs the evaluation gate (ADR 0139): when the code scores worse on the fixed evaluation set than the
+last accepted run, no business is trained and each keeps its published model.
+"""
 
 import argparse
 import json
@@ -63,6 +67,11 @@ def _retrain(options: argparse.Namespace, artifacts: Path) -> int:
     except SourceError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
+    # Imported here: the evaluation trains with this package, so importing it at the top would be circular.
+    from pos_analytics.evaluation.retraining import check_before_retraining
+
+    if not options.skip_evaluation and not check_before_retraining(artifacts).result.passed:
+        return 1
     runs = retrain_all(tenants, source, artifacts, TrainingConfig(horizon=options.horizon), as_of=options.as_of)
     return 1 if any(run.status == FAILED for run in runs) else 0
 
@@ -85,6 +94,8 @@ def _parser() -> argparse.ArgumentParser:
     retrain.add_argument("--artifacts", help=f"artifact root; defaults to ${ARTIFACTS_VARIABLE}")
     retrain.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD")
     retrain.add_argument("--horizon", type=int, default=4, help="weeks to forecast (default 4)")
+    retrain.add_argument("--skip-evaluation", action="store_true",
+                         help="train without the evaluation gate; only to recover by hand, never in the scheduled job")
     return parser
 
 

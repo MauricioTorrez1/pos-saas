@@ -4,10 +4,12 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification`, `GET /slow-movers` and `GET /combos` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification`, `GET /slow-movers`, `GET /combos` and `GET /seasons` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
 | `src/pos_analytics/baskets/` | Products bought together and the minimum-margin filter of their combos |
+| `src/pos_analytics/seasons/` | Seasonal products, their next season and the busy days of the week |
+| `src/pos_analytics/evaluation/` | The fixed synthetic evaluation set, its scoring, the quality gate and the `pos-evaluate` command |
 | `src/pos_analytics/explanations/` | Spanish explanations of each suggestion, by Claude with checked figures or by templates |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
@@ -74,6 +76,8 @@ ANALYTICS_DB_PASSWORD=... uv run pos-forecast retrain --tenants <id>,<id> --sour
 | `RETRAIN_TENANTS` | Default of `--tenants`: ids separated by commas or spaces |
 | `ANALYTICS_SOURCE` | Default of `--source`, without the password |
 
+Before training anyone, `retrain` runs the **evaluation gate** (F5-15): it scores its own code on the fixed evaluation set and compares the scores with the last accepted run (`<artifacts>/evaluation/accepted.json`, or the committed reference the first time). If the code is worse beyond the tolerances, nothing is trained, every business keeps the model its `latest.json` names, one `ERROR` line says `action=kept_previous_models` and which metrics regressed, and the exit code is 1. `--skip-evaluation` exists only to recover by hand. The job needs no new variable.
+
 In production a Cloud Run Job runs it every Sunday with the same image and writes to a Cloud Storage bucket mounted at `ANALYTICS_FORECAST_DIR`, inside the free tier ([ADR 0124](../../docs/adr/0124-reentrenamiento-semanal-en-cloud-run-job.md), step 19 of `docs/despliegue-en-la-nube.md`).
 
 The tests use invented sales of several tenants. [ADR 0114](../../docs/adr/0114-pronostico-de-demanda-por-negocio.md) explains the isolation, the gate, the metrics and the cross-tenant model left for later, with consent.
@@ -116,6 +120,37 @@ uv run pos-analytics combos --tenant <tenant-id> --source /path/to/pos.db --min-
 ```
 
 `GET /combos?days=180&min_baskets=5&min_lift=1.2&min_confidence=0.1&min_margin_bp=2000&include_unknown_cost=false` answers only the owner, for the business of their token, from `ANALYTICS_SOURCE` or `ANALYTICS_REGISTER_DB` (503 `combos_not_configured` without either, 404 `no_history` without tickets in the window). The dbt marts add sales up per day, so they cannot tell tickets apart and are refused; use the core or a register database. [ADR 0134](../../docs/adr/0134-combos-por-pares-con-lift-y-filtro-de-margen.md) explains the choice of pairs with lift over Apriori or FP-Growth, and the filter.
+
+## Seasons (F5-05)
+A season is only claimed when it was seen repeat. The last whole years of weekly demand (52 weeks counted back from the end) are each divided by their own average, smoothed with a 3-week circular moving average and averaged into one yearly profile. A product is `seasonal` when the profile explains at least 30 % of its week-to-week variation (**strength**), its years correlate at 0.5 or more (**consistency**) and its highest week is at least 25 % above the usual one. The **peak** is the run of weeks at half the highest height or more; the weeks before it that already climb above the usual week are the **lead** (`lead_weeks`), when the owner should already have stock.
+
+With fewer than **104 complete weeks** the answer is `annual_status: "insufficient_history"` with the weeks missing, and no product is called seasonal: the service says so instead of guessing. A product born after the start of the last two years is `insufficient_history` too; one too sparse to read is `too_few_sales`. For each seasonal product the report dates the next season that has not ended: `rise_starts_on`, `peak_starts_on`, `peak_ends_on` and `weeks_until_rise`. The summary adds the yearly pattern of the whole business (from how many products it sells each week, because pieces and meters do not add up) and, with 8 complete weeks or more, the busy days of the week.
+
+```bash
+uv run pos-analytics seasons --tenant <tenant-id> --source /path/to/pos.db
+```
+
+`GET /seasons?limit=100` answers only the owner, for the business of their token, from `ANALYTICS_SOURCE` or `ANALYTICS_REGISTER_DB` (503 `seasons_not_configured` without either, 404 `no_history` without sales). Every source works, the dbt marts included. The forecast uses the same profile in a new baseline, `seasonal_average` (the 12-week average with the season on top), which competes in the backtest of steady products only with two years of history (pipeline 1.1.0). [ADR 0139](../../docs/adr/0139-temporadas-por-perfil-anual-y-conjunto-fijo-de-evaluacion.md) explains the method and its thresholds.
+
+## Evaluation of the suggestions (F5-15)
+`src/pos_analytics/evaluation/data/v1/` holds a fixed, synthetic evaluation set: three invented businesses (a three-year hardware store with six planted seasons, a busy Saturday and tickets with three planted combos plus one below the margin; a two-year store with two seasons and growth; a 30-week store where the only right answer about seasons is «not enough history») and `truth.json` with the expected answers. `generate.py` writes it with a fixed seed, and a test checks that it gives the same bytes again. A new set is a new folder (`v2`), never an edit of `v1`. No real store data is in it.
+
+```bash
+uv run pos-evaluate                    # score the code and compare it with reference.json; exit 1 on regression
+uv run pos-evaluate --write-reference  # only when a change moves the scores on purpose; commit it in the same PR
+```
+
+| Metric | Means | May move |
+| --- | --- | --- |
+| `forecast.wape`, `forecast.mae_units` | Miss of the pipeline trained at two cut weeks, over the next 4 weeks | +0.01, +0.15 units |
+| `forecast.wape_vs_naive` | Its WAPE over that of repeating the last week | +0.02, never over 1.0 |
+| `combos.precision`, `combos.recall` | Planted pairs among the combos found, and found among the planted | −0.05 |
+| `combos.below_margin_left_out` | The pair below the margin is never shown | always 1.0 |
+| `seasons.precision`, `seasons.recall` | Planted seasonal products found | −0.05 |
+| `seasons.peak_week_error`, `seasons.lead_week_error` | Weeks off in the start of the peak and in the lead | +1 week |
+| `seasons.insufficient_history_said` | The 30-week store is told «not enough history» | always 1.0 |
+
+Everything is deterministic, so the pytest suite also requires the scores to equal `reference.json` exactly; CI runs it in the existing Python job. Scoring takes about a minute.
 
 ## Sources (F5-01, F5-02)
 Every command and endpoint reads through the same `SalesSource` interface, and every adapter returns the same frames for one tenant only. `--source` picks the adapter by its shape:
