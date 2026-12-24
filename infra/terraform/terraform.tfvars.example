@@ -21,3 +21,12 @@ cloudflare_account_id    = "your-cloudflare-account-id"
 # Resend. The Resend key itself goes only in $env:TF_VAR_resend_smtp_api_key, never here.
 # panel_url         = "https://panel.example.com"
 # auth_email_sender = "no-reply@example.com"
+
+# Panel and self-invoicing portal (F0-20, ADR 0130, step 22 of docs/despliegue-en-la-nube.md). Without panel_url
+# the panel lives at its run.app address. The publishable key and the Turnstile site key are public; the Turnstile
+# secret goes only in $env:TF_VAR_turnstile_secret_key.
+# web_enabled                    = true
+# panel_supabase_publishable_key = "sb_publishable_..."
+# panel_turnstile_site_key       = "0x4AAAAAAA..."
+# panel_forward_ip_enabled       = false
+# core_facturapi_enabled         = true

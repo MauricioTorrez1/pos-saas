@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   description: 'Administra el catálogo y tu tienda desde cualquier navegador.',
 };
 
+// Every page reads its settings from the environment of the running server (Cloud Run, ADR 0130), so none is
+// rendered at build time, where those settings do not exist and must never be baked in.
+export const dynamic = 'force-dynamic';
+
 export const viewport: Viewport = {
   colorScheme: 'light dark',
 };

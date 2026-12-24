@@ -58,6 +58,9 @@ In `/invoices`, an invoice paid later (PPD) shows what is still owed and «Regis
 ## Self-invoicing portal
 `/factura` is public: the proxy lets it through without a session ([ADR 0091](../../docs/adr/0091-portal-de-autofactura.md)). The buyer types the code and the total of the ticket (the QR of the ticket fills the code with `?codigo=`), then the fiscal data, checked with the SAT rules in `src/lib/self-invoice/fiscal.ts` before anything is sent, and accepts the privacy notice at `/factura/aviso-de-privacidad`. Each request first solves the core's bot challenge in the browser with Web Crypto; Server Actions call the core from the server and limit each visitor address (30 challenges per 10 minutes, 10 invoices per hour). `/factura/archivo?tipo=pdf|xml&enlace=` downloads the files through the signed link.
 
+## Production
+The panel and the self-invoicing portal run as one Cloud Run service, `pos-web`, from the standalone image of [`Dockerfile`](Dockerfile) (build it from the repository root: `docker build --file apps/web/Dockerfile --tag pos-web .`). The **Deploy web** workflow rolls out each merge that touches `apps/web` after the owner approves the `production` environment. Settings come from the environment of Cloud Run and the session secret from Secret Manager, never from the image ([ADR 0130](../../docs/adr/0130-panel-y-portal-de-autofactura-en-cloud-run.md); step 22 of [`docs/despliegue-en-la-nube.md`](../../docs/despliegue-en-la-nube.md)).
+
 ## Layout
 | Path | Contents |
 | --- | --- |

@@ -23,6 +23,8 @@ locals {
     },
     # Only once the owner added a version: Cloud Run refuses a revision whose secret has none.
     var.core_invitations_enabled ? { SUPABASE_SECRET_KEY = google_secret_manager_secret.core_supabase_secret_key.secret_id } : {},
+    # The Facturapi test key, for the panel and the self-invoicing portal (F2-01, ADR 0130). Same rule as above.
+    var.core_facturapi_enabled ? { FACTURAPI_API_KEY = google_secret_manager_secret.core_facturapi_api_key.secret_id } : {},
   )
 }
 
@@ -120,6 +122,7 @@ resource "google_cloud_run_v2_service" "core" {
     google_secret_manager_secret_iam_member.runtime_reads_db_url,
     google_secret_manager_secret_iam_member.runtime_reads_db_password,
     google_secret_manager_secret_iam_member.runtime_reads_supabase_secret_key,
+    google_secret_manager_secret_iam_member.runtime_reads_facturapi_api_key,
   ]
 }
 

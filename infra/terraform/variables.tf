@@ -206,3 +206,69 @@ variable "core_invitations_enabled" {
   type        = bool
   default     = false
 }
+
+variable "core_facturapi_enabled" {
+  description = "Turn on after adding the Facturapi TEST key (sk_test_...) to the core-facturapi-api-key secret with gcloud (step 22). Cloud Run then gives the core FACTURAPI_API_KEY, so the panel and the self-invoicing portal can stamp test invoices. The live key waits for the accountant's review (ADR 0130)."
+  type        = bool
+  default     = false
+}
+
+# --- Panel and self-invoicing portal (F0-20, F2-01, ADR 0130) -------------------------------------------
+
+variable "web_enabled" {
+  description = "Turn on after adding a version to the panel-session-secret secret with gcloud (step 22). Creates the Cloud Run service of the panel and the self-invoicing portal."
+  type        = bool
+  default     = false
+}
+
+variable "web_service_name" {
+  description = "Name of the Cloud Run service of the panel. It is part of its run.app address."
+  type        = string
+  default     = "pos-web"
+}
+
+variable "web_initial_image" {
+  description = "Image of the first revision only. Later revisions come from the Deploy web workflow, so Terraform ignores the image after creation."
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}
+
+variable "web_max_instances" {
+  description = "Upper bound of panel instances. A family store never needs more than one; the cap keeps a traffic spike inside the free tier."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.web_max_instances >= 1 && var.web_max_instances <= 5
+    error_message = "web_max_instances must be between 1 and 5."
+  }
+}
+
+variable "web_memory" {
+  description = "Memory of each panel instance. The standalone Next.js server idles near 100 MB."
+  type        = string
+  default     = "512Mi"
+}
+
+variable "panel_supabase_publishable_key" {
+  description = "Publishable key of the Supabase project (sb_publishable_...). It identifies the project and grants nothing on its own, so it may live in terraform.tfvars."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.panel_supabase_publishable_key == "" || startswith(var.panel_supabase_publishable_key, "sb_publishable_")
+    error_message = "panel_supabase_publishable_key must be a publishable key (sb_publishable_...), never a secret key."
+  }
+}
+
+variable "panel_turnstile_site_key" {
+  description = "Public site key of the Cloudflare Turnstile widget of the panel. Set it together with TF_VAR_turnstile_secret_key, which turns the CAPTCHA on in Supabase (step 22)."
+  type        = string
+  default     = ""
+}
+
+variable "panel_forward_ip_enabled" {
+  description = "Turn on after adding the Supabase secret key `panel` to the panel-supabase-secret-key secret. The panel then forwards each visitor's IP, so one attacker cannot use up everyone's sign-in limit. Its version is the seventh active one, past the free tier (about 0.06 USD a month)."
+  type        = bool
+  default     = false
+}

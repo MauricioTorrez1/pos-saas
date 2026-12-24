@@ -8,12 +8,12 @@ locals {
   # The iss claim of every access token and the base of its JWKS (ADR 0115, update of 2026-12-21).
   supabase_auth_issuer = "https://${supabase_project.main.id}.supabase.co/auth/v1"
 
-  # The panel in production, when it exists, plus the panel in local development. Supabase only redirects
-  # (invitation, password reset, e-mail change) to an address on this list.
+  # The panel in production, when it exists (its run.app address or panel_url, web.tf), plus the panel in local
+  # development. Supabase only redirects (invitation, password reset, e-mail change) to an address on this list.
   auth_local_panel_url = "http://localhost:3000"
-  auth_site_url        = var.panel_url != "" ? var.panel_url : local.auth_local_panel_url
+  auth_site_url        = local.panel_public_url != "" ? local.panel_public_url : local.auth_local_panel_url
   auth_redirect_urls = compact([
-    var.panel_url != "" ? "${var.panel_url}/**" : "",
+    local.panel_public_url != "" ? "${local.panel_public_url}/**" : "",
     "${local.auth_local_panel_url}/**",
   ])
 
@@ -91,9 +91,9 @@ locals {
     smtp_max_frequency = 60
   } : {}
 
-  # Cloudflare Turnstile (ADR 0115). It stays off until the panel sends a captcha token (AUTH-04): turned on
-  # earlier, Supabase would reject every sign-in.
-  auth_captcha_settings = var.turnstile_secret_key != "" ? {
+  # Cloudflare Turnstile (ADR 0115). It stays off until the panel shows the widget, that is, until the panel has
+  # its site key (web.tf, ADR 0130): turned on earlier, Supabase would reject every sign-in.
+  auth_captcha_settings = var.turnstile_secret_key != "" && var.panel_turnstile_site_key != "" ? {
     security_captcha_enabled  = true
     security_captcha_provider = "turnstile"
     security_captcha_secret   = var.turnstile_secret_key

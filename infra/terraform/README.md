@@ -7,6 +7,7 @@ Production infrastructure of the core at $0 a month ([ADR 0081](../../docs/adr/0
 | `gcp.tf` | APIs, Artifact Registry with cleanup, runtime and deployer service accounts, Workload Identity Federation for GitHub Actions |
 | `secrets.tf` | Secret Manager entries for the database URL and the `pos_app` password, readable only by the runtime account |
 | `cloud_run.tf` | The `pos-core` service: min 0 / max 2 instances, CPU only during requests, startup and liveness probes |
+| `web.tf` | The `pos-web` service of the panel and the self-invoicing portal, its image repository (one image), runtime account and empty secrets, created once `web_enabled` is true ([ADR 0130](../../docs/adr/0130-panel-y-portal-de-autofactura-en-cloud-run.md)) |
 | `supabase.tf` | The Supabase project and both generated database passwords |
 | `supabase_auth.tf` | Supabase Auth: invitation only, confirmed e-mail, 12+ character passwords with every character class, TOTP, 10-minute tokens, optional Resend SMTP and Turnstile ([ADR 0118](../../docs/adr/0118-supabase-auth-en-terraform-hook-y-validacion-del-nucleo.md)) |
 | `scripts/Enable-SupabaseEs256Key.ps1` | One-time switch to an ES256 signing key, which the provider cannot declare |
@@ -26,7 +27,7 @@ No file holds a credential. Each provider reads its own from the environment of 
 
 Two optional secrets of Supabase Auth are Terraform variables marked `sensitive` and come only from the environment: `TF_VAR_resend_smtp_api_key` (SMTP password) and `TF_VAR_turnstile_secret_key` (captcha, from AUTH-04).
 
-The `pos_analytics` password is the exception: Terraform creates its secret without a version and the owner adds the value with `gcloud secrets versions add`, so it never reaches the state.
+The `pos_analytics` password, the panel session secret, the optional panel Supabase key and the Facturapi test key are the exception: Terraform creates their secrets without a version and the owner adds the values with `gcloud secrets versions add`, so they never reach the state.
 
 The other database passwords are generated with `random_password` and land in the state, which is why the state never goes to Git (`*.tfstate` and `*.tfvars` are ignored, and the `Sensitive files` check enforces it).
 
