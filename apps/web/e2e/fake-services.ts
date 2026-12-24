@@ -8,7 +8,7 @@
  * The real Supabase Auth is covered by the core's tests and by the manual check in apps/web/README.md.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { handleAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
+import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
 import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
@@ -162,6 +162,9 @@ const server = createServer(async (request, response) => {
     if (handleAnalytics(request, url, { ...catalogContext, tenantId: TENANT_ID, scenario: control.analytics })) {
       return;
     }
+    if (await handlePricingSettings(request, url, catalogContext)) {
+      return;
+    }
     if (await handleUsers(request, url, usersIo)) {
       return;
     }
@@ -195,6 +198,7 @@ const server = createServer(async (request, response) => {
         resetSelfInvoice();
         resetSupabase();
         resetUsers();
+        resetAnalytics();
       }
       if (supabaseFactor) {
         resetSupabase(true);

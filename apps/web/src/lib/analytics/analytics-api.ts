@@ -6,6 +6,7 @@ import type {
   AnalyticsFailure,
   AnalyticsResult,
   RawAbcReport,
+  RawComboReport,
   RawDemandForecast,
   RawModelHealth,
   RawSlowMoverReport,
@@ -23,11 +24,13 @@ const NAME_PAGE_SIZE = 100;
 const DETAIL_REASONS: Record<string, AnalyticsFailure> = {
   no_forecast: 'not_trained',
   no_history: 'no_history',
+  combos_not_configured: 'no_source',
   owner_only: 'forbidden',
 };
 
 const MESSAGES: Record<AnalyticsFailure, string> = {
   not_configured: 'El servicio de analítica no está configurado en este panel.',
+  no_source: 'La analítica todavía no puede leer los tickets de venta: falta configurar su fuente de datos.',
   not_trained: 'Tu negocio todavía no tiene un pronóstico: el primer entrenamiento corre cada semana.',
   no_history: 'Todavía no hay ventas suficientes para este análisis.',
   forbidden: 'Solo el dueño puede ver el análisis de su negocio.',
@@ -40,6 +43,12 @@ export interface AnalyticsApi {
   modelHealth(): Promise<AnalyticsResult<RawModelHealth>>;
   abcClassification(metric: 'gross_profit' | 'revenue'): Promise<AnalyticsResult<RawAbcReport>>;
   slowMovers(): Promise<AnalyticsResult<RawSlowMoverReport>>;
+  /**
+   * Combos bought together, none below the owner's minimum margin; those with an unknown cost come flagged.
+   *
+   * @param minMarginBasisPoints - The minimum margin the owner stored in the core (1500 is 15 %).
+   */
+  combos(minMarginBasisPoints: number): Promise<AnalyticsResult<RawComboReport>>;
 }
 
 /**
@@ -90,6 +99,8 @@ export function createAnalyticsApi(config: PanelConfig, accessToken: string, fet
     modelHealth: () => call<RawModelHealth>('/model-health'),
     abcClassification: (metric) => call<RawAbcReport>(`/abc-classification?metric=${metric}`),
     slowMovers: () => call<RawSlowMoverReport>(`/slow-movers?explain=true&explain_limit=${EXPLAIN_LIMIT}`, EXPLAIN_TIMEOUT_MS),
+    combos: (minMarginBasisPoints) =>
+      call<RawComboReport>(`/combos?min_margin_bp=${Math.trunc(minMarginBasisPoints)}&include_unknown_cost=true`),
   };
 }
 

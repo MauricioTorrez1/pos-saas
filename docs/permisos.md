@@ -70,6 +70,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /public/self-invoice/files/{kind}` | (public) | Sí | Sí | Sí |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
+| `GET /pricing/settings` | `pricing.settings` | Sí | — | — |
+| `PUT /pricing/settings` | `pricing.settings` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
@@ -94,6 +96,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `invoice.issue` | Emitir una factura |
 | `invoice.cancel` | Cancelar una factura ante el SAT |
 | `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
+| `pricing.settings` | Ver y cambiar los ajustes de precios del negocio, como el margen mínimo que debe respetar cualquier combo sugerido (ADR 0136) |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |

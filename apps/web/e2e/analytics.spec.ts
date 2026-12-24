@@ -77,3 +77,37 @@ test('a manager cannot open the analysis', async ({ page }) => {
   await page.goto('/analytics');
   await expect(page.getByRole('heading', { name: 'Análisis', level: 1 })).toHaveCount(0);
 });
+
+test('the owner sees the combos within their stored margin and the ones that still lack a cost', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/analytics?tab=combos');
+
+  const combo = page.getByTestId('combo-row');
+  await expect(combo).toHaveCount(1);
+  await expect(combo.first()).toContainText('Taladro percutor 1/2 + Cable calibre 12');
+  await expect(combo.first()).toContainText('Se compraron juntos en 10 tickets (2.5 % de tus 400 tickets).');
+  await expect(combo.first()).toContainText('el 75.0 % también llevó');
+  await expect(combo.first()).toContainText('5.0 veces más');
+  await expect(combo.first()).toContainText('$515.00');
+  await expect(combo.first()).toContainText('30.09 %');
+  await expect(combo.first()).toContainText('$423.53');
+  await expect(combo.first()).toContainText('$91.47 (17.76 %)');
+  await expect(page.getByTestId('combos-unknown-cost')).toContainText('1 combo no se puede sugerir');
+  await page.getByText('Ver los combos sin costo (1)').click();
+  await expect(page.getByTestId('combo-unknown-cost')).toContainText('Pegamento blanco 1 L + Cable calibre 12');
+
+  // Raising the minimum above the combo's margin hides it, and the margin stays stored.
+  const margin = page.getByLabel('Margen mínimo (%)');
+  await expect(margin).toHaveValue('15');
+  await margin.fill('35');
+  await page.getByRole('button', { name: 'Guardar margen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Margen mínimo guardado: 35 %.' })).toBeVisible();
+  await expect(page.getByTestId('combo-row')).toHaveCount(0);
+  await expect(page.getByTestId('combos-below-margin')).toContainText('1 par se vende junto');
+  await page.reload();
+  await expect(page.getByLabel('Margen mínimo (%)')).toHaveValue('35');
+
+  await page.getByLabel('Margen mínimo (%)').fill('95');
+  await page.getByRole('button', { name: 'Guardar margen' }).click();
+  await expect(page.getByTestId('margin-form').getByRole('alert')).toContainText('entre 0 y 90');
+});

@@ -258,7 +258,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 13 de 20 tareas hechas · ⚠️ 7 faltan (32 h)
+✅ 14 de 21 tareas hechas · ⚠️ 7 faltan (32 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
@@ -280,7 +280,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-18 · Reentrenamiento semanal** (4 h) _(En revisión, ADR 0124)_: un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
 - ✅ **F5-19 · Pantalla «Análisis» del panel** (4 h) _(En revisión)_: el dueño ve en el panel web el pronóstico por producto con buscador, la clasificación ABC por utilidad o venta con su rotación, los productos de lento movimiento con su explicación en español y una tarjeta de salud del modelo (campeón contra método simple, WAPE, semanas de historia y último entrenamiento). Solo el dueño y solo su negocio: el panel llama a la analítica desde su servidor con el token de la sesión.
 - ✅ **F5-20 · API de analítica en la nube** (3 h) _(En revisión, ADR 0133)_: servicio privado de Cloud Run `pos-analytics` que escala a cero y solo el panel puede invocar (*ID token* en `X-Serverless-Authorization`); reutiliza la imagen, el secreto y el *bucket* del reentrenamiento; workflow **Deploy analytics**. Falta que el dueño haga el paso 23 de `docs/despliegue-en-la-nube.md`.
+- ✅ **F5-21 · Combos y margen mínimo en el panel** (3 h) _(En revisión, ADR 0136)_: el dueño guarda su margen mínimo en el núcleo (auditado, solo él) y ve en «Análisis» → «Combos» los pares que se compran juntos explicados en español, con su precio sin IVA y el precio más bajo que respeta el margen; los que no tienen costo se cuentan y se listan para capturarlo en la caja.
 
 ## Total
 
-✅ 134 de 199 tareas hechas (582 h de 881 h) · ⚠️ 65 faltan (299 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 135 de 200 tareas hechas (585 h de 884 h) · ⚠️ 65 faltan (299 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
