@@ -4,9 +4,10 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification` and `GET /slow-movers` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification`, `GET /slow-movers` and `GET /combos` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
+| `src/pos_analytics/baskets/` | Products bought together and the minimum-margin filter of their combos |
 | `src/pos_analytics/explanations/` | Spanish explanations of each suggestion, by Claude with checked figures or by templates |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
@@ -98,13 +99,31 @@ uv run pos-analytics slow-movers --tenant <tenant-id> --source /path/to/pos.db -
 
 The tests use invented products of several tenants. [ADR 0116](../../docs/adr/0116-abc-rotacion-y-lento-movimiento.md) explains the boundaries, ties, missing costs and exclusions.
 
+## Combos: bought together, never below the minimum margin (F5-04, F5-06)
+A basket is one completed sale with the products it kept after returns (a sale given back whole never counts). For every pair of products the analysis counts the tickets that hold both and gives:
+
+- **support**: share of all tickets that hold both;
+- **confidence** A→B and B→A: of the tickets with one product, the share that also holds the other;
+- **lift**: how many times more often the pair appears than if both were bought independently (1 is chance).
+
+A pair becomes a combo with at least 5 tickets together, a lift of 1.2 or more and a confidence of 0.1 or more in either direction, over the last 180 days; inactive and sample products are left out. Nothing is random, so the same tickets always give the same combos in the same order, and each business gets its own.
+
+Each combo is one sale unit of each product. Its price is what the business actually charged before VAT for those units in the window; its cost is the cost the register uses today. The **minimum-margin filter** (margin = (price − cost) / price, in basis points) keeps only combos that respect the owner's minimum (15 % by default) and says how far the combo may drop: `min_price_cents` (rounded up to the cent, so the limit itself respects the minimum), `max_discount_cents` and `max_discount_bp`. A combo with a product of unknown cost is never valued at zero: it is left out and counted in `summary.left_out.unknown_cost`, or listed with `margin_status: "unknown_cost"` when asked. Python only proposes; the owner decides any discount when approving it (F5-08).
+
+```bash
+uv run pos-analytics combos --tenant <tenant-id> --source /path/to/pos.db --days 180 --min-margin 20
+uv run pos-analytics combos --tenant <tenant-id> --source /path/to/pos.db --min-baskets 3 --include-unknown-cost
+```
+
+`GET /combos?days=180&min_baskets=5&min_lift=1.2&min_confidence=0.1&min_margin_bp=2000&include_unknown_cost=false` answers only the owner, for the business of their token, from `ANALYTICS_SOURCE` or `ANALYTICS_REGISTER_DB` (503 `combos_not_configured` without either, 404 `no_history` without tickets in the window). The dbt marts add sales up per day, so they cannot tell tickets apart and are refused; use the core or a register database. [ADR 0134](../../docs/adr/0134-combos-por-pares-con-lift-y-filtro-de-margen.md) explains the choice of pairs with lift over Apriori or FP-Growth, and the filter.
+
 ## Sources (F5-01, F5-02)
 Every command and endpoint reads through the same `SalesSource` interface, and every adapter returns the same frames for one tenant only. `--source` picks the adapter by its shape:
 
 | `--source` | Adapter | Reads |
 | --- | --- | --- |
 | `postgres://pos_analytics@host:5432/postgres` | `PostgresSalesSource` | The core's PostgreSQL, with the read-only role `pos_analytics` and the password in `ANALYTICS_DB_PASSWORD` |
-| `warehouse.duckdb` or `duckdb://<path>` | `DbtMartSource` | The dbt marts. Sales and products only: it has no inventory ledger yet |
+| `warehouse.duckdb` or `duckdb://<path>` | `DbtMartSource` | The dbt marts. Sales and products only: it has no inventory ledger nor ticket lines yet |
 | any other path | `RegisterSqliteSource` | A copy of the register database (`pos.db`) |
 
 ```bash

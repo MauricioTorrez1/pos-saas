@@ -1,4 +1,4 @@
-"""Command line of the analysis: `pos-analytics abc|slow-movers ...` (ADR 0116) and `pos-analytics extract ...` (ADR 0123)."""
+"""Command line of the analysis: `pos-analytics abc|slow-movers ...` (ADR 0116), `combos` (ADR 0134) and `extract` (ADR 0123)."""
 
 import argparse
 import json
@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from pos_analytics.baskets.report import DEFAULT_MIN_MARGIN_BP, ComboConfig, build_combo_report
+from pos_analytics.baskets.rules import RuleConfig
 from pos_analytics.explanations.explainer import build_explainer
 from pos_analytics.explanations.names import NameSource, NoNames, RegisterProductNames
 from pos_analytics.explanations.rows import DEFAULT_EXPLAIN_LIMIT, explain_abc, explain_slow_movers
@@ -33,6 +35,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     if options.command == "extract":
         return _extract(options)
+    if options.command == "combos":
+        return _combos(options)
     as_of = options.as_of or date.today()
     try:
         source = open_source(options.source)
@@ -70,6 +74,26 @@ def _extract(options: argparse.Namespace) -> int:
     return 0
 
 
+def _combos(options: argparse.Namespace) -> int:
+    """Propose combos of one tenant and print the summary and the combos as JSON."""
+    try:
+        config = ComboConfig(
+            RuleConfig(
+                days=options.days, min_baskets_together=options.min_baskets,
+                min_confidence=options.min_confidence, min_lift=options.min_lift,
+            ),
+            min_margin_bp=_basis_points(options.min_margin),
+            include_unknown_cost=options.include_unknown_cost,
+        )
+        report = build_combo_report(options.tenant, open_source(options.source), options.as_of or date.today(), config)
+    except (SourceError, TenantMismatchError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    body = {"summary": report.summary, "combos": frame_rows(report.combos, options.limit)}
+    print(json.dumps(body, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _name_source(spec: str) -> NameSource:
     """Read product names from a register database; other sources carry no names yet, so none are known."""
     if "://" in spec or spec.endswith(".duckdb"):
@@ -97,11 +121,13 @@ def _parser() -> argparse.ArgumentParser:
     extract.add_argument("--warehouse", required=True, help="the DuckDB file dbt builds, e.g. warehouse.duckdb")
     abc = commands.add_parser("abc", help="ABC by contribution, XYZ by variability, and inventory turnover")
     slow = commands.add_parser("slow-movers", help="products with stock and no sale in N days")
-    for command in (abc, slow):
+    combos = commands.add_parser("combos", help="pairs bought together, none below the minimum margin")
+    for command in (abc, slow, combos):
         command.add_argument("--tenant", required=True, help="tenant id; only its rows are read")
         command.add_argument("--source", required=True, help="pos.db copy, warehouse .duckdb, or postgres://user@host/db (password in ANALYTICS_DB_PASSWORD)")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD; today by default")
         command.add_argument("--limit", type=int, help="print only the first rows")
+    for command in (abc, slow):
         command.add_argument(
             "--explain", action="store_true", help="explain the first rows in Spanish (Claude with ANTHROPIC_API_KEY, else templates)"
         )
@@ -112,6 +138,16 @@ def _parser() -> argparse.ArgumentParser:
     abc.add_argument("--days", type=int, default=90, help="days of the window (default 90)")
     abc.add_argument("--a-share", type=float, default=80.0, help="cumulative %% of class A (default 80)")
     abc.add_argument("--b-share", type=float, default=15.0, help="%% of class B after A (default 15)")
+    combos.add_argument("--days", type=int, default=180, help="days of tickets to read (default 180)")
+    combos.add_argument("--min-baskets", type=int, default=5, help="fewest tickets with both products (default 5)")
+    combos.add_argument("--min-confidence", type=float, default=0.1, help="fewest confidence, 0 to 1 (default 0.1)")
+    combos.add_argument("--min-lift", type=float, default=1.2, help="fewest lift, 1 or more (default 1.2)")
+    combos.add_argument(
+        "--min-margin", type=float, default=DEFAULT_MIN_MARGIN_BP / 100, help="owner's minimum margin in %% (default 15)"
+    )
+    combos.add_argument(
+        "--include-unknown-cost", action="store_true", help="also list, flagged, combos with a product of unknown cost"
+    )
     slow.add_argument("--windows", type=_windows, default=list(DEFAULT_WINDOWS), help="idle days, e.g. 60,90,180")
     return parser
 
