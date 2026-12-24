@@ -42,7 +42,6 @@ export function QuantityDialog({ product, onConfirm, onCancel, title, initialTex
   const [text, setText] = useState(initialText);
   // A quantity already typed is a quantity, whatever the product was sold by last time.
   const [mode, setMode] = useState<EntryMode>(() => (initialText === '' ? rememberedEntryMode(product.id) : 'quantity'));
-  const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const reading = mode === 'amount' ? readAmount(text, product) : readQuantity(text, product);
@@ -59,20 +58,15 @@ export function QuantityDialog({ product, onConfirm, onCancel, title, initialTex
     inputRef.current?.focus();
   };
 
+  // The box takes the keyboard in the same step the dialog opens, since a browser does not focus anything inside a closed
+  // dialog: a quantity typed right after the dialog appears is never lost.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog !== null && !dialog.open) {
       dialog.showModal();
     }
-    setIsOpen(true);
+    inputRef.current?.focus();
   }, []);
-
-  // The box takes the keyboard when it appears, and a browser does not focus anything inside a closed dialog.
-  useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus();
-    }
-  }, [isOpen]);
 
   // On the window, so the keys work wherever the focus ended up. It runs after every render to see what is typed.
   useLayoutEffect(() => {
@@ -114,21 +108,19 @@ export function QuantityDialog({ product, onConfirm, onCancel, title, initialTex
           <kbd>F3</kbd> cambia
         </span>
       </div>
-      {isOpen && (
-        <label className="payment-field">
-          <span>{mode === 'amount' ? 'Importe en pesos que pide el cliente' : `Cantidad en ${unitLabel(product.unit)}`}</span>
-          <input
-            ref={inputRef}
-            aria-label={mode === 'amount' ? 'Importe' : 'Cantidad'}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            spellCheck={false}
-            value={text}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setText(keepNumeric(event.target.value, 'decimal'))}
-          />
-        </label>
-      )}
+      <label className="payment-field">
+        <span>{mode === 'amount' ? 'Importe en pesos que pide el cliente' : `Cantidad en ${unitLabel(product.unit)}`}</span>
+        <input
+          ref={inputRef}
+          aria-label={mode === 'amount' ? 'Importe' : 'Cantidad'}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          spellCheck={false}
+          value={text}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setText(keepNumeric(event.target.value, 'decimal'))}
+        />
+      </label>
       {mode === 'amount' && (
         <p className="payment-total">
           <span>Cantidad</span>
