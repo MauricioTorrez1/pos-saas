@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -19,10 +20,11 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The repair orders through the real sync API and a real PostgreSQL (F2-17, F2-19, ADR 0132): an order and each change of
- * state are kept once even when a register resends them, a transition the state machine does not allow or that does not
- * follow the stored state goes to quarantine, a folio belongs to one order, the tables only add rows and are isolated by
- * business, and the contract examples are accepted.
+ * The repair orders through the real sync API and a real PostgreSQL (F2-17, F2-19, ADR 0132; F2-22, F2-23, ADR 0135): an
+ * order and each change of state are kept once even when a register resends them, a transition the state machine does not
+ * allow or that does not follow the stored state goes to quarantine, a folio belongs to one order, a spare part takes its
+ * stock out of the ledger only while the device is repaired, a delivery keeps its charge and warranty when its amounts add
+ * up, the tables only add rows and are isolated by business, and the contract examples are accepted.
  */
 class RepairOrdersTest extends SecuredApiTest {
 
@@ -140,8 +142,79 @@ class RepairOrdersTest extends SecuredApiTest {
     }
 
     @Test
+    void aSparePartTakesItsStockOutOfTheLedgerAndPutsItBack() {
+        Store store = store();
+        UUID order = Uuid7.next();
+        UUID product = Uuid7.next();
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, received(order, "TLAP-RC1-00001")));
+        moveToRepair(store, order);
+
+        ObjectNode used = part(order, product, 2000);
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, used))).containsExactly("accepted");
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, used))).containsExactly("accepted");
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, part(order, product, -500)))).containsExactly("accepted");
+
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_part WHERE tenant_id = ? AND order_id = ?", Integer.class, store.tenant(), order))
+                .isEqualTo(2);
+        assertThat(admin.queryForList("SELECT quantity_milli FROM stock_movement WHERE tenant_id = ? AND product_id = ? AND type = 'repair_part'",
+                Long.class, store.tenant(), product)).containsExactlyInAnyOrder(-2000L, 500L);
+        assertThat(admin.queryForObject("SELECT reason FROM stock_movement WHERE tenant_id = ? AND id = ?", String.class, store.tenant(),
+                UUID.fromString(used.get("partId").asString()))).isEqualTo("Refacción de la reparación TLAP-RC1-00001");
+    }
+
+    @Test
+    void aSparePartGoesToQuarantineWhenTheDeviceIsNotBeingRepairedOrMoreGoesBackThanWasUsed() {
+        Store store = store();
+        UUID order = Uuid7.next();
+        UUID product = Uuid7.next();
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, received(order, "TLAP-RC1-00001")));
+
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, part(order, product, 1000)))).containsExactly("quarantined");
+        moveToRepair(store, order);
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, part(order, product, 1000)));
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, part(order, product, -2000)))).containsExactly("quarantined");
+        assertThat(push(store, operation(RepairOperationRecorder.REPAIR_ORDER_PART_USED, part(Uuid7.next(), product, 1000)))).containsExactly("quarantined");
+
+        assertThat(admin.queryForObject("SELECT count(*) FROM stock_movement WHERE tenant_id = ? AND product_id = ?", Integer.class, store.tenant(), product))
+                .isOne();
+    }
+
+    @Test
+    void aDeliveryKeepsWhatWasChargedAndTheLastDayOfItsWarranty() {
+        Store store = store();
+        UUID order = Uuid7.next();
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, received(order, "TLAP-RC1-00001")));
+        moveToRepair(store, order);
+        push(store, change(order, "in_repair", "ready", null));
+
+        assertThat(push(store, delivered(order, delivery(52000, 0, 52000, 30, "2027-01-25")))).containsExactly("accepted");
+
+        Map<String, Object> stored = admin.queryForMap("""
+                SELECT total_cents, balance_cents, warranty_days, warranty_until::text AS warranty_until FROM repair_delivery
+                WHERE tenant_id = ? AND order_id = ?""", store.tenant(), order);
+        assertThat(stored).containsEntry("total_cents", 52000L).containsEntry("balance_cents", 52000L).containsEntry("warranty_days", 30)
+                .containsEntry("warranty_until", "2027-01-25");
+    }
+
+    @Test
+    void aDeliveryWhoseAmountsDoNotAddUpGoesToQuarantineAndAnOldRegisterDeliversWithoutOne() {
+        Store store = store();
+        UUID order = Uuid7.next();
+        push(store, operation(RepairOperationRecorder.REPAIR_ORDER_RECEIVED, received(order, "TLAP-RC1-00001")));
+        moveToRepair(store, order);
+        push(store, change(order, "in_repair", "ready", null));
+
+        assertThat(push(store, delivered(order, delivery(52000, 0, 40000, 30, "2027-01-25")))).containsExactly("quarantined");
+        assertThat(push(store, delivered(order, delivery(52000, 10000, 42000, 30, "2027-01-25")))).containsExactly("quarantined");
+        assertThat(push(store, change(order, "ready", "delivered", null))).containsExactly("accepted");
+
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_delivery WHERE tenant_id = ?", Integer.class, store.tenant())).isZero();
+        assertThat(changes(store, order)).isEqualTo(5);
+    }
+
+    @Test
     void theTablesOnlyAddRowsAndEnforceRowLevelSecurity() {
-        for (String table : List.of("repair_order", "repair_status_change")) {
+        for (String table : List.of("repair_order", "repair_status_change", "repair_part", "repair_delivery")) {
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'UPDATE')", Boolean.class, table)).as(table).isFalse();
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'DELETE')", Boolean.class, table)).as(table).isFalse();
             assertThat(admin.queryForObject("SELECT has_table_privilege('pos_app', ?, 'INSERT')", Boolean.class, table)).as(table).isTrue();
@@ -157,7 +230,7 @@ class RepairOrdersTest extends SecuredApiTest {
         int pushed = 0;
         for (JsonNode example : cases.get("requests")) {
             String name = example.get("name").asString();
-            if (!name.contains("F2-17") && !name.contains("F2-19")) {
+            if (!name.contains("F2-17") && !name.contains("F2-19") && !name.contains("F2-22")) {
                 continue;
             }
             ObjectNode copy = (ObjectNode) example.get("request").deepCopy();
@@ -166,13 +239,53 @@ class RepairOrdersTest extends SecuredApiTest {
             pushed++;
         }
 
-        assertThat(pushed).isEqualTo(3);
-        assertThat(admin.queryForObject("SELECT count(*) FROM repair_order WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(2);
+        assertThat(pushed).isEqualTo(4);
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_order WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(3);
         assertThat(admin.queryForObject("SELECT count(*) FROM repair_status_change WHERE tenant_id = ?", Integer.class, store.tenant()))
-                .isEqualTo(7);
+                .isEqualTo(12);
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_part WHERE tenant_id = ?", Integer.class, store.tenant())).isEqualTo(3);
+        assertThat(admin.queryForObject("SELECT count(*) FROM repair_delivery WHERE tenant_id = ?", Integer.class, store.tenant())).isOne();
     }
 
     // helpers ---------------------------------------------------------------------------------------------------
+
+    private void moveToRepair(Store store, UUID order) {
+        push(store, change(order, "received", "diagnosing", null));
+        push(store, change(order, "diagnosing", "quoted", 52000L));
+        push(store, change(order, "quoted", "in_repair", null));
+    }
+
+    private ObjectNode part(UUID order, UUID product, long quantityMilli) {
+        ObjectNode payload = json.createObjectNode();
+        payload.put("partId", Uuid7.next().toString());
+        payload.put("orderId", order.toString());
+        payload.put("productId", product.toString());
+        payload.put("productName", "Carbones para taladro");
+        payload.put("unit", "piece");
+        payload.put("quantityMilli", quantityMilli);
+        payload.put("unitPriceE4", 450000);
+        payload.put("usedBy", USER);
+        payload.put("usedAt", "2026-12-24T17:30:00.000Z");
+        return payload;
+    }
+
+    private ObjectNode delivery(long totalCents, long depositCents, long balanceCents, int warrantyDays, String warrantyUntil) {
+        ObjectNode delivery = json.createObjectNode();
+        delivery.put("deliveryId", Uuid7.next().toString());
+        delivery.put("totalCents", totalCents);
+        delivery.put("depositCents", depositCents);
+        delivery.put("balanceCents", balanceCents);
+        delivery.put("cashMovementId", Uuid7.next().toString());
+        delivery.put("warrantyDays", warrantyDays);
+        delivery.put("warrantyUntil", warrantyUntil);
+        return delivery;
+    }
+
+    private ObjectNode delivered(UUID order, ObjectNode delivery) {
+        ObjectNode payload = changePayload(order, "ready", "delivered", null);
+        payload.set("delivery", delivery);
+        return operation(RepairOperationRecorder.REPAIR_ORDER_STATUS_CHANGED, payload);
+    }
 
     private int changes(Store store, UUID order) {
         Integer found = admin.queryForObject("SELECT count(*) FROM repair_status_change WHERE tenant_id = ? AND order_id = ?", Integer.class,

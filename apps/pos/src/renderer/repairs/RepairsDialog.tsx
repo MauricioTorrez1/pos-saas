@@ -2,12 +2,16 @@ import { formatCents } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import type { UserSummary } from '../../shared/auth';
+import type { PosApi } from '../../shared/pos-api';
+import { localDay } from '../../shared/quotes';
 import {
   FINAL_REPAIR_STATUSES,
   REPAIR_ACTION_LABELS,
   REPAIR_STATUS_LABELS,
   REPAIR_TRANSITIONS,
+  warrantyState,
   type ChangeRepairStatusResult,
+  type RepairDelivery,
   type RepairFilter,
   type RepairOrder,
   type RepairsApi,
@@ -18,6 +22,8 @@ import { readTypedCents } from '../checkout/amount-input';
 import { formatSaleMoment } from '../sale/format';
 import { Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
+import { RepairDeliveryForm } from './RepairDeliveryForm';
+import { RepairPartsPanel } from './RepairPartsPanel';
 
 type View = { readonly kind: 'list' } | { readonly kind: 'new' } | { readonly kind: 'detail'; readonly orderId: string };
 
@@ -28,20 +34,24 @@ const FILTER_OPTIONS: readonly { readonly value: RepairFilter; readonly label: s
 
 interface RepairsDialogProps {
   readonly repairsApi: RepairsApi;
+  /** The catalog, to find the spare parts (F2-22). */
+  readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly user: UserSummary;
   readonly onClose: () => void;
 }
 
 /**
  * The panel of the repair orders (F2-17, F2-19): the list with its search by folio, name or phone, the reception of a
- * device, and an order with its history, the changes of state it allows, and its receipt.
+ * device, and an order with its history, the changes of state it allows, its spare parts (F2-22), its delivery with the
+ * charge and the warranty (F2-23), and its receipt.
  *
  * @param props.repairsApi the bridge of the repairs
+ * @param props.posApi the catalog, to find the spare parts
  * @param props.user who is signed in, to know when cancelling needs the PIN of an owner
  * @param props.onClose closes the panel
  * @returns the dialog
  */
-export function RepairsDialog({ repairsApi, user, onClose }: RepairsDialogProps): ReactElement {
+export function RepairsDialog({ repairsApi, posApi, user, onClose }: RepairsDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [info, setInfo] = useState<string | null>(null);
   const goTo = (next: View, text: string | null = null): void => {
@@ -64,7 +74,7 @@ export function RepairsDialog({ repairsApi, user, onClose }: RepairsDialogProps)
           onCancel={() => goTo({ kind: 'list' })}
         />
       )}
-      {view.kind === 'detail' && <RepairDetail repairsApi={repairsApi} orderId={view.orderId} user={user} onBack={() => goTo({ kind: 'list' })} onInfo={setInfo} />}
+      {view.kind === 'detail' && <RepairDetail repairsApi={repairsApi} posApi={posApi} orderId={view.orderId} user={user} onBack={() => goTo({ kind: 'list' })} onInfo={setInfo} />}
     </Modal>
   );
 }
@@ -236,7 +246,8 @@ function RepairReception({ repairsApi, onCreated, onCancel }: RepairReceptionPro
 }
 
 interface RepairDetailProps {
-  readonly repairsApi: Pick<RepairsApi, 'get' | 'changeStatus' | 'print' | 'preview'>;
+  readonly repairsApi: Pick<RepairsApi, 'get' | 'changeStatus' | 'print' | 'preview' | 'usePart' | 'deliver'>;
+  readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly orderId: string;
   readonly user: UserSummary;
   readonly onBack: () => void;
@@ -250,7 +261,7 @@ interface PendingChange {
   readonly pin: string;
 }
 
-function RepairDetail({ repairsApi, orderId, user, onBack, onInfo }: RepairDetailProps): ReactElement {
+function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: RepairDetailProps): ReactElement {
   const [order, setOrder] = useState<RepairOrder | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
@@ -361,7 +372,17 @@ function RepairDetail({ repairsApi, orderId, user, onBack, onInfo }: RepairDetai
         <dd>{order.estimateCents === null ? 'Por definir' : formatCents(order.estimateCents)}</dd>
         <dt>Anticipo</dt>
         <dd>{formatCents(order.depositCents)}</dd>
+        {order.delivery !== null && <DeliveryFacts delivery={order.delivery} />}
       </dl>
+      <RepairPartsPanel
+        order={order}
+        posApi={posApi}
+        repairsApi={repairsApi}
+        onChanged={(changed, text) => {
+          setOrder(changed);
+          onInfo(text);
+        }}
+      />
       <Message text={message} />
       {preview !== null && (
         <figure className="ticket-preview">
@@ -376,7 +397,19 @@ function RepairDetail({ repairsApi, orderId, user, onBack, onInfo }: RepairDetai
           </div>
         </figure>
       )}
-      {pending !== null && (
+      {pending?.toStatus === 'delivered' && (
+        <RepairDeliveryForm
+          order={order}
+          repairsApi={repairsApi}
+          onCancel={() => setPending(null)}
+          onDelivered={(delivered, printed) => {
+            setOrder(delivered);
+            setPending(null);
+            onInfo(`La orden ${delivered.folio} quedó «${REPAIR_STATUS_LABELS.delivered}».${printed ? ' Se imprimió el comprobante de entrega.' : ''}`);
+          }}
+        />
+      )}
+      {pending !== null && pending.toStatus !== 'delivered' && (
         <section className="quote-cancel" aria-label={REPAIR_ACTION_LABELS[pending.toStatus]}>
           {pending.toStatus === 'quoted' && (
             <Field label="Presupuesto" value={pending.estimate} onChange={(estimate) => setPending({ ...pending, estimate })} numeric="decimal" autoFocus maxLength={12} />
@@ -434,6 +467,33 @@ function RepairDetail({ repairsApi, orderId, user, onBack, onInfo }: RepairDetai
       </section>
     </section>
   );
+}
+
+/** What was charged on delivery and until when the repair is guaranteed. */
+function DeliveryFacts({ delivery }: { readonly delivery: RepairDelivery }): ReactElement {
+  const state = warrantyState(delivery, localDay(new Date()));
+  return (
+    <>
+      <dt>Total</dt>
+      <dd>{formatCents(delivery.totalCents)}</dd>
+      <dt>Cobrado al entregar</dt>
+      <dd>{formatCents(delivery.balanceCents)}</dd>
+      <dt>Garantía</dt>
+      <dd>
+        {delivery.warrantyUntil === null
+          ? 'Sin garantía'
+          : `${String(delivery.warrantyDays)} días, hasta el ${formatWarrantyDay(delivery.warrantyUntil)} · ${state === 'active' ? 'Vigente' : 'Vencida'}`}
+      </dd>
+    </>
+  );
+}
+
+const WARRANTY_DAY_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' });
+
+/** Writes `YYYY-MM-DD` as «23 ene 2027», read at noon so no time zone moves it a day. */
+function formatWarrantyDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return WARRANTY_DAY_FORMAT.format(new Date(year, month - 1, date, 12));
 }
 
 /** @returns the message of a change that did not happen, or null when it did */

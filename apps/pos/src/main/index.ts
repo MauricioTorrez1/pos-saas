@@ -397,6 +397,9 @@ async function start(): Promise<void> {
         cash: cashStore,
         audit: new AuditLog(store, LOCAL_TENANT_ID),
         gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+        // A spare part takes its stock out of the ledger; the balance of a delivery enters the drawer (F2-22, F2-23, ADR 0135).
+        catalog,
+        stock: new StockStore(store, LOCAL_TENANT_ID),
       }),
       printer,
       ticketDesign: () => tools.ticketDesign(),

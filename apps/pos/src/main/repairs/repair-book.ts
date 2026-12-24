@@ -1,7 +1,11 @@
 import type { StatementSync } from 'node:sqlite';
 
+import { formatCents, type Unit } from '@pos-saas/money';
+
 import type { UserSummary } from '../../shared/auth';
 import { cardFolioRegisterSegment } from '../../shared/card-folio';
+import { MISC_PRODUCT_ID } from '../../shared/miscellaneous';
+import { addDays, localDay } from '../../shared/quotes';
 import {
   canMoveRepair,
   FINAL_REPAIR_STATUSES,
@@ -13,22 +17,33 @@ import {
   MAX_REPAIR_LONG_TEXT,
   MAX_REPAIR_SERIAL,
   MAX_REPAIRS_LISTED,
+  MAX_WARRANTY_DAYS,
   normalizeRepairPhone,
+  PART_STATUSES,
+  partTotals,
   REPAIR_STATUS_LABELS,
   type ChangeRepairStatusRequest,
   type ChangeRepairStatusResult,
   type CreateRepairRequest,
   type CreateRepairResult,
+  type DeliverRepairRequest,
+  type DeliverRepairResult,
+  type RepairDelivery,
   type RepairOrder,
+  type RepairPart,
   type RepairSearch,
   type RepairStatus,
   type RepairStatusChange,
   type RepairSummary,
+  type UseRepairPartRequest,
+  type UseRepairPartResult,
 } from '../../shared/repairs';
 import type { AuditLog } from '../audit/audit-log';
 import { isRefusal, type OwnerGate } from '../auth/owner-gate';
 import type { CashSessionStore } from '../cash/cash-session-store';
+import type { StockStore } from '../inventory/stock-store';
 import type { LocalStore } from '../local-store/local-store';
+import type { ProductCatalog } from '../local-store/product-catalog';
 import { SyncOutbox } from '../sync/sync-outbox';
 import { uuidV7 } from '../uuid-v7';
 
@@ -56,6 +71,30 @@ interface OrderRow {
   readonly times_printed: number;
 }
 
+interface PartRow {
+  readonly id: string;
+  readonly product_id: string;
+  readonly product_name: string;
+  readonly unit: Unit;
+  readonly quantity_milli: number;
+  readonly unit_price_e4: number;
+  readonly used_by: string;
+  readonly used_by_name: string | null;
+  readonly used_at: string;
+}
+
+interface DeliveryRow {
+  readonly id: string;
+  readonly total_cents: number;
+  readonly deposit_cents: number;
+  readonly balance_cents: number;
+  readonly warranty_days: number;
+  readonly warranty_until: string | null;
+  readonly delivered_by: string;
+  readonly delivered_by_name: string | null;
+  readonly delivered_at: string;
+}
+
 interface ChangeRow {
   readonly id: string;
   readonly from_status: RepairStatus;
@@ -77,6 +116,10 @@ export interface RepairBookDependencies {
   readonly cash: Pick<CashSessionStore, 'findOpen' | 'writeMovement'>;
   readonly audit: Pick<AuditLog, 'record'>;
   readonly gate: Pick<OwnerGate, 'authorize'>;
+  /** The products, to name a spare part and keep its price (F2-22). */
+  readonly catalog: Pick<ProductCatalog, 'findById'>;
+  /** The ledger, where a spare part takes its stock out (F2-22). */
+  readonly stock: Pick<StockStore, 'postWithinTransaction'>;
   readonly now?: () => Date;
 }
 
@@ -101,6 +144,11 @@ export class RepairBook {
   readonly #order: StatementSync;
   readonly #changes: StatementSync;
   readonly #recent: StatementSync;
+  readonly #parts: StatementSync;
+  readonly #partByKey: StatementSync;
+  readonly #insertPart: StatementSync;
+  readonly #delivery: StatementSync;
+  readonly #insertDelivery: StatementSync;
 
   /**
    * @param store the open local database
@@ -125,13 +173,15 @@ export class RepairBook {
         changed_by, authorized_by, changed_at)
       VALUES (?, ?, ?, (SELECT coalesce(max(step), 0) + 1 FROM repair_status_change WHERE order_id = ?), ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    this.#insertPrint = store.prepare('INSERT INTO repair_print (id, tenant_id, order_id, printed_by, printed_at) VALUES (?, ?, ?, ?, ?)');
+    this.#insertPrint = store.prepare('INSERT INTO repair_print (id, tenant_id, order_id, printed_by, printed_at, receipt) VALUES (?, ?, ?, ?, ?, ?)');
     const select = `
       SELECT o.id, o.folio, o.customer_id, o.customer_name, o.customer_phone, o.device, o.serial_number, o.accessories, o.reported_fault,
         o.condition, o.estimate_cents, o.deposit_cents, o.received_by, u.name AS received_by_name, o.received_at,
         coalesce((SELECT c.to_status FROM repair_status_change c WHERE c.order_id = o.id ORDER BY c.step DESC LIMIT 1), 'received') AS status,
         (SELECT c.estimate_cents FROM repair_status_change c WHERE c.order_id = o.id AND c.to_status = 'quoted' ORDER BY c.step DESC LIMIT 1) AS quoted_cents,
-        (SELECT count(*) FROM repair_print p WHERE p.order_id = o.id) AS times_printed
+        -- Once delivered, the receipt is the one of the delivery, so only its own copies count as reprints (F2-23).
+        (SELECT count(*) FROM repair_print p WHERE p.order_id = o.id
+          AND p.receipt = CASE WHEN EXISTS (SELECT 1 FROM repair_delivery d WHERE d.order_id = o.id) THEN 'delivery' ELSE 'reception' END) AS times_printed
       FROM repair_order o LEFT JOIN app_user u ON u.id = o.received_by
       WHERE o.tenant_id = ?`;
     this.#order = store.prepare(`${select} AND o.id = ?`);
@@ -140,6 +190,27 @@ export class RepairBook {
       SELECT c.id, c.from_status, c.to_status, c.estimate_cents, c.note, c.changed_by, u.name AS changed_by_name, c.changed_at
       FROM repair_status_change c LEFT JOIN app_user u ON u.id = c.changed_by
       WHERE c.order_id = ? ORDER BY c.step
+    `);
+    this.#parts = store.prepare(`
+      SELECT p.id, p.product_id, p.product_name, p.unit, p.quantity_milli, p.unit_price_e4, p.used_by, u.name AS used_by_name, p.used_at
+      FROM repair_part p LEFT JOIN app_user u ON u.id = p.used_by
+      WHERE p.order_id = ? ORDER BY p.used_at, p.id
+    `);
+    this.#partByKey = store.prepare('SELECT order_id FROM repair_part WHERE tenant_id = ? AND idempotency_key = ?');
+    this.#insertPart = store.prepare(`
+      INSERT INTO repair_part (id, tenant_id, order_id, idempotency_key, product_id, product_name, unit, quantity_milli, unit_price_e4, used_by, used_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.#delivery = store.prepare(`
+      SELECT d.id, d.total_cents, d.deposit_cents, d.balance_cents, d.warranty_days, d.warranty_until, d.delivered_by, u.name AS delivered_by_name,
+        d.delivered_at
+      FROM repair_delivery d LEFT JOIN app_user u ON u.id = d.delivered_by
+      WHERE d.order_id = ?
+    `);
+    this.#insertDelivery = store.prepare(`
+      INSERT INTO repair_delivery (id, tenant_id, order_id, change_id, total_cents, deposit_cents, balance_cents, cash_movement_id, warranty_days,
+        warranty_until, delivered_by, delivered_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
   }
 
@@ -265,7 +336,8 @@ export class RepairBook {
     if (order === null) {
       return { status: 'not_found' };
     }
-    const problem = this.#transitionProblem(order, request);
+    // A delivery charges the balance and starts the warranty, so it only happens through `deliver` (F2-23).
+    const problem = this.#transitionProblem(order, request) ?? (request.toStatus === 'delivered' ? 'Entrega el equipo con su cobro y su garantía.' : null);
     if (problem !== null) {
       this.#deps.audit.record({
         userId: user.id,
@@ -327,6 +399,147 @@ export class RepairBook {
   }
 
   /**
+   * Puts a spare part into the device, or back on the shelf, while the order is being repaired (F2-22). The part is a row
+   * of only adding, and its stock moves in the same transaction through a `repair_part` movement of the ledger: out when it
+   * is used, back in when it is put back. A product can not go back more than was used in this order. Sending the same
+   * idempotency key again changes nothing.
+   *
+   * @param request the order, the product and the signed quantity in thousandths
+   * @param user who does it
+   * @returns `recorded` with the order, or why not
+   */
+  usePart(request: UseRepairPartRequest, user: UserSummary): UseRepairPartResult {
+    const repeated = this.#partByKey.get(this.#tenantId, request.idempotencyKey) as { order_id: string } | undefined;
+    if (repeated !== undefined) {
+      return { status: 'recorded', order: this.get(repeated.order_id)! };
+    }
+    const order = this.get(request.orderId);
+    if (order === null) {
+      return { status: 'not_found' };
+    }
+    if (!PART_STATUSES.includes(order.status)) {
+      return { status: 'invalid', message: `Las refacciones se agregan mientras la orden está «${REPAIR_STATUS_LABELS.in_repair}» o «${REPAIR_STATUS_LABELS.waiting_part}».` };
+    }
+    if (!Number.isSafeInteger(request.quantityMilli) || request.quantityMilli === 0) {
+      return { status: 'invalid', message: 'Escribe cuánto se usó de la refacción.' };
+    }
+    const product = request.productId === MISC_PRODUCT_ID ? null : this.#deps.catalog.findById(request.productId, { includeInactive: true });
+    if (product === null) {
+      return { status: 'invalid', message: 'Esa refacción no está en el catálogo.' };
+    }
+    if (product.unit === 'piece' && request.quantityMilli % 1000 !== 0) {
+      return { status: 'invalid', message: `${product.name} se usa por piezas completas.` };
+    }
+    const used = partTotals(order.parts).find((total) => total.productId === product.id)?.quantityMilli ?? 0;
+    if (used + request.quantityMilli < 0) {
+      return { status: 'invalid', message: `No se puede regresar más ${product.name} de lo que se usó en esta orden.` };
+    }
+    const partId = uuidV7();
+    const usedAt = this.#now().toISOString();
+    this.#store.transaction(() => {
+      this.#insertPart.run(partId, this.#tenantId, order.id, request.idempotencyKey, product.id, product.name, product.unit, request.quantityMilli,
+        product.unitPriceE4, user.id, usedAt);
+      this.#deps.stock.postWithinTransaction([{ productId: product.id, type: 'repair_part', quantityMilli: -request.quantityMilli, source: 'repair_part', sourceId: partId }]);
+      this.#outbox.enqueue(
+        'repair_order.part_used',
+        { partId, orderId: order.id, productId: product.id, productName: product.name, unit: product.unit, quantityMilli: request.quantityMilli,
+          unitPriceE4: product.unitPriceE4, usedBy: user.id, usedAt },
+        usedAt,
+      );
+      this.#deps.audit.record({
+        userId: user.id,
+        action: request.quantityMilli > 0 ? 'repair.part_used' : 'repair.part_returned',
+        entity: 'repair_order',
+        entityId: order.id,
+        detail: `${order.folio}: ${product.name} ${String(request.quantityMilli)} thousandths`,
+      });
+    });
+    return { status: 'recorded', order: this.get(order.id)! };
+  }
+
+  /**
+   * Hands a ready device over (F2-23): the order moves to `delivered`, the balance (the total less the deposit) enters the
+   * open drawer as a cash entry, and the warranty runs from today for the days given. Everything goes in one transaction
+   * and to the core as one change of state that carries its delivery.
+   *
+   * @param request the order, what it costs in all, the days of warranty and a note
+   * @param user who hands it over
+   * @returns `delivered` with the order, or why not
+   */
+  deliver(request: DeliverRepairRequest, user: UserSummary): DeliverRepairResult {
+    const order = this.get(request.orderId);
+    if (order === null) {
+      return { status: 'not_found' };
+    }
+    if (order.status !== 'ready') {
+      this.#deps.audit.record({
+        userId: user.id,
+        action: 'repair.transition_denied',
+        entity: 'repair_order',
+        entityId: order.id,
+        detail: `${order.folio}: delivery refused while ${order.status}`,
+      });
+      return { status: 'invalid', message: `Solo se entrega una orden «${REPAIR_STATUS_LABELS.ready}»; esta está «${REPAIR_STATUS_LABELS[order.status]}».` };
+    }
+    const { totalCents, warrantyDays } = request;
+    if (!Number.isSafeInteger(totalCents) || totalCents < 0) {
+      return { status: 'invalid', message: 'Escribe cuánto cuesta la reparación.' };
+    }
+    if (totalCents < order.depositCents) {
+      return { status: 'invalid', message: `El total no puede ser menor que el anticipo de ${formatCents(order.depositCents)}.` };
+    }
+    if (!Number.isSafeInteger(warrantyDays) || warrantyDays < 0 || warrantyDays > MAX_WARRANTY_DAYS) {
+      return { status: 'invalid', message: `La garantía va de 0 a ${String(MAX_WARRANTY_DAYS)} días.` };
+    }
+    const note = cleanOptional(request.note, MAX_REPAIR_LONG_TEXT);
+    if (note === undefined) {
+      return { status: 'invalid', message: `La nota llega a ${String(MAX_REPAIR_LONG_TEXT)} caracteres.` };
+    }
+    const balanceCents = totalCents - order.depositCents;
+    const session = balanceCents > 0 ? this.#deps.cash.findOpen() : null;
+    if (balanceCents > 0 && session === null) {
+      return { status: 'cash_closed' };
+    }
+    const now = this.#now();
+    const deliveredAt = now.toISOString();
+    const warrantyUntil = warrantyDays === 0 ? null : addDays(localDay(now), warrantyDays);
+    const changeId = uuidV7();
+    const deliveryId = uuidV7();
+    this.#store.transaction(() => {
+      const cashMovementId =
+        session === null ? null : this.#deps.cash.writeMovement(session.id, 'in', balanceCents, `Cobro de reparación ${order.folio}`, user.id, null);
+      this.#insertChange.run(changeId, this.#tenantId, order.id, order.id, order.status, 'delivered', null, note, null, user.id, null, deliveredAt);
+      this.#insertDelivery.run(deliveryId, this.#tenantId, order.id, changeId, totalCents, order.depositCents, balanceCents, cashMovementId, warrantyDays,
+        warrantyUntil, user.id, deliveredAt);
+      this.#outbox.enqueue(
+        'repair_order.status_changed',
+        {
+          changeId,
+          orderId: order.id,
+          fromStatus: order.status,
+          toStatus: 'delivered',
+          estimateCents: null,
+          note,
+          cashMovementId: null,
+          changedBy: user.id,
+          authorizedBy: null,
+          changedAt: deliveredAt,
+          delivery: { deliveryId, totalCents, depositCents: order.depositCents, balanceCents, cashMovementId, warrantyDays, warrantyUntil },
+        },
+        deliveredAt,
+      );
+      this.#deps.audit.record({
+        userId: user.id,
+        action: 'repair.delivered',
+        entity: 'repair_order',
+        entityId: order.id,
+        detail: `${order.folio}: total ${String(totalCents)}, deposit ${String(order.depositCents)}, charged ${String(balanceCents)} cents; warranty ${String(warrantyDays)} days`,
+      });
+    });
+    return { status: 'delivered', order: this.get(order.id)! };
+  }
+
+  /**
    * Notes that the receipt of an order was printed, to mark the next copies as reprints.
    *
    * @param orderId the order
@@ -340,7 +553,7 @@ export class RepairBook {
     }
     const now = this.#now().toISOString();
     this.#store.transaction(() => {
-      this.#insertPrint.run(uuidV7(), this.#tenantId, orderId, userId, now);
+      this.#insertPrint.run(uuidV7(), this.#tenantId, orderId, userId, now, order.delivery === null ? 'reception' : 'delivery');
       this.#deps.audit.record({ userId, action: 'repair.printed', entity: 'repair_order', entityId: orderId, detail: `${order.folio}, print ${String(order.timesPrinted + 1)}` });
     });
     return { order, isReprint: order.timesPrinted > 0 };
@@ -400,7 +613,37 @@ export class RepairBook {
       receivedAt: row.received_at,
       timesPrinted: row.times_printed,
       history,
+      parts: (this.#parts.all(row.id) as unknown as PartRow[]).map(
+        (part): RepairPart => ({
+          id: part.id,
+          productId: part.product_id,
+          productName: part.product_name,
+          unit: part.unit,
+          quantityMilli: part.quantity_milli,
+          unitPriceE4: part.unit_price_e4,
+          usedBy: part.used_by,
+          usedByName: part.used_by_name ?? 'Usuario',
+          usedAt: part.used_at,
+        }),
+      ),
+      delivery: this.#toDelivery(this.#delivery.get(row.id) as DeliveryRow | undefined),
     };
+  }
+
+  #toDelivery(row: DeliveryRow | undefined): RepairDelivery | null {
+    return row === undefined
+      ? null
+      : {
+          id: row.id,
+          totalCents: row.total_cents,
+          depositCents: row.deposit_cents,
+          balanceCents: row.balance_cents,
+          warrantyDays: row.warranty_days,
+          warrantyUntil: row.warranty_until,
+          deliveredBy: row.delivered_by,
+          deliveredByName: row.delivered_by_name ?? 'Usuario',
+          deliveredAt: row.delivered_at,
+        };
   }
 }
 

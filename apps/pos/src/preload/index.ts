@@ -206,7 +206,7 @@ const quotesApi: QuotesApi = {
   markConverted: (request) => ipcRenderer.invoke(QUOTE_CHANNELS.markConverted, request),
 };
 
-/** The repair orders of the workshop (F2-17, F2-19). */
+/** The repair orders of the workshop (F2-17, F2-19), their spare parts (F2-22) and their delivery (F2-23). */
 const repairsApi: RepairsApi = {
   list: (search) => ipcRenderer.invoke(REPAIR_CHANNELS.list, search),
   get: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.get, orderId),
@@ -214,6 +214,8 @@ const repairsApi: RepairsApi = {
   changeStatus: (request) => ipcRenderer.invoke(REPAIR_CHANNELS.changeStatus, request),
   preview: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.preview, orderId),
   print: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.print, orderId),
+  usePart: (request) => ipcRenderer.invoke(REPAIR_CHANNELS.usePart, request),
+  deliver: (request) => ipcRenderer.invoke(REPAIR_CHANNELS.deliver, request),
 };
 
 /** The ticket of each cash cut (E1-69). */

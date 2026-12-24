@@ -67,3 +67,41 @@ describe('screen boundary', () => {
     expect(reachesMainProcess(app, 'react')).toBe(false);
   });
 });
+
+/** Matches the imports that load code when the file runs: not `import type`, and not `export type … from`. */
+const RUNTIME_IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gmu;
+
+/**
+ * Lists every file the preload loads when it runs, following its relative imports, with the packages each one loads.
+ *
+ * @returns each package import as `file imports package`
+ */
+function preloadPackageImports(): { readonly files: string[]; readonly packages: string[] } {
+  const seen = new Set<string>();
+  const packages: string[] = [];
+  const visit = (file: string): void => {
+    if (seen.has(file)) {
+      return;
+    }
+    seen.add(file);
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(RUNTIME_IMPORT)) {
+      if (specifier!.startsWith('.')) {
+        visit(`${resolve(dirname(file), specifier!)}.ts`);
+      } else {
+        packages.push(`${relative(SOURCE_ROOT, file)} imports ${specifier!}`);
+      }
+    }
+  };
+  visit(join(SOURCE_ROOT, 'preload', 'index.ts'));
+  return { files: [...seen].map((file) => relative(SOURCE_ROOT, file)), packages };
+}
+
+describe('preload boundary', () => {
+  it('loads no package but Electron, because a sandboxed preload can not require one and the screen would not start', () => {
+    const { files, packages } = preloadPackageImports();
+
+    // Guards against a scan that finds nothing and passes for that reason.
+    expect(files).toContain(join('shared', 'repairs.ts'));
+    expect(packages.filter((line) => !line.endsWith(' imports electron'))).toEqual([]);
+  });
+});

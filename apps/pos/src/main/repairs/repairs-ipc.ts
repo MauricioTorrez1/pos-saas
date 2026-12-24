@@ -7,18 +7,22 @@ import {
   type ChangeRepairStatusResult,
   type CreateRepairRequest,
   type CreateRepairResult,
+  type DeliverRepairRequest,
+  type DeliverRepairResult,
   type PrintRepairResult,
   type RepairFilter,
   type RepairOrder,
   type RepairSearch,
   type RepairSummary,
+  type UseRepairPartRequest,
+  type UseRepairPartResult,
 } from '../../shared/repairs';
 import { renderParts } from '../checkout/ticket/ticket';
 import { DeviceError } from '../hardware/device-error';
 import type { PrinterProvider } from '../hardware/printer-provider';
 import type { AnswerSignedInWithUser } from '../missing/missing-items-ipc';
 import type { RepairBook } from './repair-book';
-import { composeRepairTicket } from './repair-ticket';
+import { composeRepairDeliveryTicket, composeRepairTicket } from './repair-ticket';
 
 /** The longest text the bridge takes; the book checks the real limits and answers in words. */
 const MAX_FIELD_LENGTH = 600;
@@ -112,6 +116,47 @@ export function parseChangeRepairStatusRequest(value: unknown): ChangeRepairStat
   };
 }
 
+function whole(value: unknown, what: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new TypeError(`Expected ${what} as a whole number`);
+  }
+  return value;
+}
+
+/**
+ * Reads a spare part as the screen sent it.
+ *
+ * @param value anything
+ * @returns the request
+ * @throws TypeError if it is not shaped as one
+ */
+export function parseUseRepairPartRequest(value: unknown): UseRepairPartRequest {
+  const { orderId, idempotencyKey, productId, quantityMilli } = record(value);
+  return {
+    orderId: requireId(orderId),
+    idempotencyKey: requireId(idempotencyKey),
+    productId: requireId(productId),
+    quantityMilli: whole(quantityMilli, 'a quantity in thousandths'),
+  };
+}
+
+/**
+ * Reads a delivery as the screen sent it.
+ *
+ * @param value anything
+ * @returns the request
+ * @throws TypeError if it is not shaped as one
+ */
+export function parseDeliverRepairRequest(value: unknown): DeliverRepairRequest {
+  const { orderId, totalCents, warrantyDays, note } = record(value);
+  return {
+    orderId: requireId(orderId),
+    totalCents: whole(totalCents, 'an amount in cents'),
+    warrantyDays: whole(warrantyDays, 'the days of warranty'),
+    note: optionalText(note),
+  };
+}
+
 /**
  * Reads a search of the list.
  *
@@ -125,6 +170,13 @@ export function parseRepairSearch(value: unknown): RepairSearch {
     throw new TypeError('Expected a text and a filter to search for');
   }
   return { text: query, filter: filter as RepairFilter };
+}
+
+/** The receipt an order prints now: the one of its delivery once it was delivered, or the one of its reception. */
+function composeReceipt(order: RepairOrder, businessName: string, design: TicketDesign, isReprint: boolean): ReturnType<typeof composeRepairTicket> {
+  return order.delivery === null
+    ? composeRepairTicket(order, businessName, design, isReprint)
+    : composeRepairDeliveryTicket(order, order.delivery, businessName, design, isReprint);
 }
 
 function center(line: string, width: number): string {
@@ -152,10 +204,12 @@ export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, {
   answerSignedIn(REPAIR_CHANNELS.get, (value): RepairOrder | null => book.get(requireId(value)));
   answerSignedIn(REPAIR_CHANNELS.create, (value, user): CreateRepairResult => book.create(parseCreateRepairRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.changeStatus, (value, user): ChangeRepairStatusResult => book.changeStatus(parseChangeRepairStatusRequest(value), user));
+  answerSignedIn(REPAIR_CHANNELS.usePart, (value, user): UseRepairPartResult => book.usePart(parseUseRepairPartRequest(value), user));
+  answerSignedIn(REPAIR_CHANNELS.deliver, (value, user): DeliverRepairResult => book.deliver(parseDeliverRepairRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.preview, (value): string[] => {
     const order = requireOrder(requireId(value));
     const design = ticketDesign();
-    return composeRepairTicket(order, businessName(), design, order.timesPrinted > 0).map((part) =>
+    return composeReceipt(order, businessName(), design, order.timesPrinted > 0).map((part) =>
       part.align === 'center' ? center(part.text, ticketLineWidth(design, part.big)) : part.text,
     );
   });
@@ -168,7 +222,7 @@ export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, {
     const printed = book.recordPrint(orderId, user.id)!;
     const design = ticketDesign();
     try {
-      await printer.print(renderParts(() => composeRepairTicket(printed.order, businessName(), design, printed.isReprint), design, 1));
+      await printer.print(renderParts(() => composeReceipt(printed.order, businessName(), design, printed.isReprint), design, 1));
       return { status: 'printed' };
     } catch (error) {
       return { status: 'failed', message: error instanceof DeviceError ? error.message : String(error) };

@@ -2073,4 +2073,65 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a change of a repair is never removed'); END;
     `,
   },
+  {
+    version: 46,
+    name: 'create_repair_parts_and_deliveries',
+    // F2-22 and F2-23 (ADR 0135). A spare part put into a repaired device is a row of only adding, and it takes the stock
+    // out through a `repair_part` movement of the ledger; a part put back is another row with a negative quantity. The
+    // delivery keeps what was charged, the deposit already received and the warranty, and names the change of state to
+    // `delivered` that it belongs to. The balance enters the drawer as a cash entry, like the deposit.
+    sql: `
+      DROP TRIGGER stock_movement_has_known_type;
+      CREATE TRIGGER stock_movement_has_known_type BEFORE INSERT ON stock_movement
+      WHEN NEW.type NOT IN ('opening_balance', 'sale', 'return', 'adjustment', 'waste', 'purchase', 'repair_part')
+      BEGIN SELECT RAISE(ABORT, 'unknown stock movement type'); END;
+
+      CREATE TABLE repair_part (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES repair_order (id),
+        idempotency_key TEXT NOT NULL,
+        product_id TEXT NOT NULL REFERENCES product (id),
+        product_name TEXT NOT NULL CHECK (length(trim(product_name)) > 0),
+        unit TEXT NOT NULL,
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli <> 0),
+        unit_price_e4 INTEGER NOT NULL CHECK (unit_price_e4 >= 0),
+        used_by TEXT NOT NULL,
+        used_at TEXT NOT NULL,
+        UNIQUE (tenant_id, idempotency_key)
+      ) STRICT;
+
+      CREATE INDEX repair_part_by_order ON repair_part (order_id);
+
+      CREATE TABLE repair_delivery (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL UNIQUE REFERENCES repair_order (id),
+        change_id TEXT NOT NULL UNIQUE REFERENCES repair_status_change (id),
+        total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+        deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+        balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+        cash_movement_id TEXT,
+        warranty_days INTEGER NOT NULL CHECK (warranty_days BETWEEN 0 AND 365),
+        warranty_until TEXT CHECK (warranty_until IS NULL OR warranty_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        delivered_by TEXT NOT NULL,
+        delivered_at TEXT NOT NULL,
+        CHECK (balance_cents = total_cents - deposit_cents),
+        CHECK ((balance_cents > 0) = (cash_movement_id IS NOT NULL)),
+        CHECK ((warranty_days > 0) = (warranty_until IS NOT NULL))
+      ) STRICT;
+
+      -- Each copy says which receipt it was, so the first copy of the delivery is not marked as a reprint.
+      ALTER TABLE repair_print ADD COLUMN receipt TEXT NOT NULL DEFAULT 'reception' CHECK (receipt IN ('reception', 'delivery'));
+
+      CREATE TRIGGER repair_part_is_append_only_update BEFORE UPDATE ON repair_part
+      BEGIN SELECT RAISE(ABORT, 'a spare part of a repair is never edited'); END;
+      CREATE TRIGGER repair_part_is_append_only_delete BEFORE DELETE ON repair_part
+      BEGIN SELECT RAISE(ABORT, 'a spare part of a repair is never removed'); END;
+      CREATE TRIGGER repair_delivery_is_append_only_update BEFORE UPDATE ON repair_delivery
+      BEGIN SELECT RAISE(ABORT, 'a delivery of a repair is never edited'); END;
+      CREATE TRIGGER repair_delivery_is_append_only_delete BEFORE DELETE ON repair_delivery
+      BEGIN SELECT RAISE(ABORT, 'a delivery of a repair is never removed'); END;
+    `,
+  },
 ];
