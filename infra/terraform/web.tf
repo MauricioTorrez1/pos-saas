@@ -25,7 +25,7 @@ locals {
     },
     var.panel_turnstile_site_key != "" ? { PANEL_TURNSTILE_SITE_KEY = var.panel_turnstile_site_key } : {},
     # The analytics API behind «Análisis» and the paper catalogs (F5-19, E1-53). Without it those screens say they
-    # are not configured; the analytics service itself is not deployed yet (ADR 0129).
+    # are not configured; the analytics service itself is not deployed yet (ADR 0130).
     var.panel_analytics_api_url != "" ? { PANEL_ANALYTICS_API_URL = var.panel_analytics_api_url } : {},
   )
 
