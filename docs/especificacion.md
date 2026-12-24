@@ -60,7 +60,7 @@ Un sistema de punto de venta profesional, que cobra con o sin internet, construi
 ## 6. Stack
 | Capa | Tecnología |
 | --- | --- |
-| Núcleo | Java 21 + Spring Boot 4.1, monolito modular |
+| Núcleo | Java 21 + Spring Boot 4.2, monolito modular |
 | Analítica e IA | Python + FastAPI, Polars, scikit-learn, API de Claude |
 | Caja | Electron + React + TypeScript + SQLite |
 | Web | React / Next.js |

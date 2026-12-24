@@ -28,7 +28,7 @@ Al terminar la tarea E1-38 vuelve el modo mentor.
 - `docs/adr/` — decisiones de arquitectura. No cambies una decisión sin un ADR nuevo.
 
 ## Stack
-- Núcleo: Java 21 + Spring Boot 4.1 (monolito modular, Spring Modulith), PostgreSQL 16, Flyway.
+- Núcleo: Java 21 + Spring Boot 4.2 (monolito modular, Spring Modulith), PostgreSQL 16, Flyway.
 - Analítica e IA: Python 3.12 + FastAPI, Polars, scikit-learn, API de Claude.
 - Caja: Electron + React + TypeScript + SQLite.
 - Web: React / Next.js + TypeScript.
