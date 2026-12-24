@@ -150,7 +150,7 @@ uv run pos-evaluate --write-reference  # only when a change moves the scores on 
 | `seasons.peak_week_error`, `seasons.lead_week_error` | Weeks off in the start of the peak and in the lead | +1 week |
 | `seasons.insufficient_history_said` | The 30-week store is told «not enough history» | always 1.0 |
 
-Everything is deterministic, so the pytest suite also requires the scores to equal `reference.json` exactly; CI runs it in the existing Python job. Scoring takes about a minute.
+Everything is deterministic, so the pytest suite also requires the scores to match `reference.json` within 0.005 (the floating point of the challenger differs slightly between Windows and Linux); CI runs it in the existing Python job. Scoring takes about a minute.
 
 ## Sources (F5-01, F5-02)
 Every command and endpoint reads through the same `SalesSource` interface, and every adapter returns the same frames for one tenant only. `--source` picks the adapter by its shape:

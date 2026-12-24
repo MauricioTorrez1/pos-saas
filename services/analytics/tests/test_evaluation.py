@@ -38,9 +38,12 @@ def test_the_current_code_does_not_regress_on_the_set(current: EvaluationReport)
     assert result.passed, result.reasons
 
 
-def test_the_scores_are_the_committed_reference_exactly(current: EvaluationReport) -> None:
-    # The set and the code are deterministic: any move means the reference must be updated on purpose.
-    assert current.metrics == reference()
+def test_the_scores_match_the_committed_reference(current: EvaluationReport) -> None:
+    # The set and the code are deterministic; only the floating point of the challenger differs a little between
+    # Windows and Linux. Any larger move means the reference must be updated on purpose.
+    assert current.metrics.keys() == reference().keys()
+    for name, value in reference().items():
+        assert current.metrics[name] == pytest.approx(value, abs=0.005), name
 
 
 def test_the_forecast_beats_the_naive_one_and_seasons_are_honest(current: EvaluationReport) -> None:
