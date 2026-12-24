@@ -14,6 +14,9 @@ locals {
   # What people open: a custom domain once panel_url is set (ADR 0081), otherwise the run.app address.
   panel_public_url = var.panel_url != "" ? var.panel_url : (var.web_enabled ? local.web_default_url : "")
 
+  # The analytics API of analytics_api.tf once it exists; otherwise an address the owner set by hand, or nothing.
+  analytics_api_url = var.analytics_api_enabled ? google_cloud_run_v2_service.analytics_api[0].uri : var.panel_analytics_api_url
+
   web_plain_env = merge(
     {
       PANEL_BASE_URL                 = local.panel_public_url
@@ -25,8 +28,9 @@ locals {
     },
     var.panel_turnstile_site_key != "" ? { PANEL_TURNSTILE_SITE_KEY = var.panel_turnstile_site_key } : {},
     # The analytics API behind «Análisis» and the paper catalogs (F5-19, E1-53). Without it those screens say they
-    # are not configured; the analytics service itself is not deployed yet (ADR 0130).
-    var.panel_analytics_api_url != "" ? { PANEL_ANALYTICS_API_URL = var.panel_analytics_api_url } : {},
+    # are not configured. The private service of analytics_api.tf also needs the panel's ID token (ADR 0133).
+    local.analytics_api_url != "" ? { PANEL_ANALYTICS_API_URL = local.analytics_api_url } : {},
+    var.analytics_api_enabled ? { PANEL_ANALYTICS_CLOUD_RUN_AUTH = "true" } : {},
   )
 
   web_secret_env = merge(

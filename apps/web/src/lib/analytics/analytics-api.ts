@@ -1,6 +1,7 @@
 import type { PanelConfig } from '../config';
 import { createCoreCaller } from '../catalog/core-api';
 import type { ProductPage } from '../catalog/types';
+import { analyticsServiceHeaders } from './service-identity';
 import type {
   AnalyticsFailure,
   AnalyticsResult,
@@ -67,8 +68,9 @@ export function createAnalyticsApi(config: PanelConfig, accessToken: string, fet
       return { ok: false, status: 503, reason: 'not_configured', message: MESSAGES.not_configured };
     }
     try {
+      const serviceHeaders = await analyticsServiceHeaders(config, fetcher);
       const response = await fetcher(new URL(path, config.analyticsApiUrl), {
-        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+        headers: { ...serviceHeaders, Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
         cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
       });

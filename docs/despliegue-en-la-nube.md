@@ -757,13 +757,56 @@ gcloud artifacts repositories list --location us-east1 --format "table(name,size
 3. Abre **Personas**: debe aparecer el dueño con «(tú)».
 4. Abre `<web_url>/factura` en una ventana privada (sin sesión): debe verse el portal. Con el código de un ticket de una venta de prueba, factúralo con un RFC de prueba de Facturapi: la factura sale **sin valor fiscal** porque la llave es de prueba.
 
-**«Análisis» todavía no funciona en la nube.** La pantalla de F5-19 y la lectura de catálogos en papel leen la API de analítica, que aún no se despliega como servicio (solo existe el job del paso 19). Mientras tanto dicen «no está configurado». Cuando exista, pon su dirección en `panel_analytics_api_url` y aplica.
+**«Análisis» en la nube** necesita la API de analítica como servicio: es el paso 23.
 
 **Opcional: IP real de cada visitante.** Sin la llave secreta `panel`, todos los visitantes comparten el límite de intentos de Supabase. Con pocas personas no importa; cuando haya más, crea la llave `panel` (paso 18), agrégala a `panel-supabase-secret-key` igual que la de Facturapi en el punto 3, pon `panel_forward_ip_enabled = true` y aplica. Es la séptima versión activa de Secret Manager: unos 0.06 USD al mes.
 
 **Si un secreto se filtra o lo rotas:** agrega una versión nueva como en el punto 3, despliega una revisión nueva (Actions > **Deploy web** o **Deploy** > *Run workflow*) y **destruye la versión vieja** (`gcloud secrets versions destroy <número> --secret=<secreto>`) para no pasar de las 6 versiones activas gratis. Rotar `panel-session-secret` cierra todas las sesiones del panel.
 
 **Para pasar a facturas reales** (solo cuando la contadora lo apruebe): agrega la llave `sk_live_` como versión nueva de `core-facturapi-api-key`, destruye la de prueba y despliega el núcleo.
+
+## 23. API de analítica en la nube (F5-19)
+La pantalla «Análisis» del panel y la lectura de catálogos en papel leen la API de analítica (`services/analytics`). Este paso la despliega como un servicio de Cloud Run **privado** que escala a cero (ADR 0133): nadie en internet puede llamarlo, solo el panel. Reutiliza la imagen, el secreto `analytics-db-password` y el *bucket* del job del paso 19, así que no agrega versiones de Secret Manager ni ocupa más Artifact Registry. Necesitas los pasos 19 (imagen subida y contraseña en el secreto) y 22 (panel en la nube).
+
+**1. Enciende el servicio.** En `infra/terraform/terraform.tfvars`, con `analytics_job_image` ya puesto desde el paso 19, agrega la línea y deja `panel_analytics_api_url` vacío:
+
+```hcl
+analytics_api_enabled = true
+```
+
+Aplica y revisa el plan antes de escribir `yes`: debe crear `pos-analytics` (servicio y cuenta `pos-analytics-api`), sus permisos y cambiar la revisión del panel (`PANEL_ANALYTICS_API_URL` y `PANEL_ANALYTICS_CLOUD_RUN_AUTH`). **No** debe aparecer ningún `allUsers` para `pos-analytics`.
+
+```powershell
+terraform -chdir=infra/terraform apply
+```
+
+**2. Comprueba que es privado.** Sin token, Cloud Run debe responder 403:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}" "$(terraform -chdir=infra/terraform output -raw analytics_api_url)/health"
+```
+
+**3. Configura GitHub** para el workflow **Deploy analytics** (las variables de Workload Identity, región y proyecto ya existen del paso 12). `GCP_ANALYTICS_RETRAIN_JOB` es el job del paso 19: el workflow lo mueve a cada imagen nueva, porque el repositorio guarda una sola. Si todavía no encendiste el job (`retrain_enabled`), salta esa variable y ponla cuando lo enciendas.
+
+```powershell
+gh variable set GCP_ANALYTICS_SERVICE --body (terraform -chdir=infra/terraform output -raw analytics_api_service_name)
+```
+
+```powershell
+gh variable set GCP_ANALYTICS_ARTIFACT_REPOSITORY --body (terraform -chdir=infra/terraform output -raw analytics_artifact_registry_repository)
+```
+
+```powershell
+gh variable set GCP_ANALYTICS_RETRAIN_JOB --body (terraform -chdir=infra/terraform output -raw forecast_retrain_job)
+```
+
+**4. Primer despliegue.** Actions > **Deploy analytics** > *Run workflow* y aprueba en `production`. La prueba de humo espera 200 en `/health` con el token del *deployer*, 401 en `/model-health` sin token del dueño y 403 sin ningún token. Si falla, el tráfico regresa a la revisión anterior y el job no cambia de imagen.
+
+**5. Prueba en el panel.** Entra como dueño a `<web_url>/analytics`. Debe verse la tarjeta **Salud del modelo**: si el job del paso 19 ya corrió, con la fecha del entrenamiento; si no, «todavía no tiene un pronóstico». La primera carga puede tardar unos 15 s (arranque en frío de las dos apps).
+
+**6. Revisa el tamaño** como en el punto 6 del paso 22: tras cada despliegue la imagen anterior de `pos-analytics` vive hasta una semana, así que la suma puede pasar unos días de 500 MB por centavos.
+
+**Lo que queda fuera:** sin `ANTHROPIC_API_KEY` las explicaciones de «Lento movimiento» salen de plantillas ($0) y la lectura de catálogos en papel dice que falta la llave (sería la séptima versión activa de Secret Manager). La caja no usa esta API en la nube: sigue con su analítica local.
 
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.

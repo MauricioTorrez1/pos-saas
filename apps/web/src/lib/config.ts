@@ -45,6 +45,11 @@ export interface PanelConfig {
   sessionSecret: string;
   /** Address of the analytics service, which reads catalog photos (E1-53). `null` hides that screen's button. */
   analyticsApiUrl: URL | null;
+  /**
+   * The analytics service is a private Cloud Run service: every call also carries an ID token of the panel's
+   * service account (ADR 0133). Off outside Google Cloud.
+   */
+  analyticsCloudRunAuth: boolean;
 }
 
 /** Thrown when a required setting is missing or malformed. The message never includes a value. */
@@ -122,5 +127,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PanelConfig {
     coreApiUrl: requireUrl(env, 'PANEL_CORE_API_URL'),
     sessionSecret,
     analyticsApiUrl: env.PANEL_ANALYTICS_API_URL ? requireUrl(env, 'PANEL_ANALYTICS_API_URL') : null,
+    analyticsCloudRunAuth: env.PANEL_ANALYTICS_CLOUD_RUN_AUTH === 'true',
   };
 }

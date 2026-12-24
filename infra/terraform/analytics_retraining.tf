@@ -184,6 +184,17 @@ resource "google_cloud_run_v2_job" "forecast_retrain" {
     }
   }
 
+  lifecycle {
+    # Once the analytics API is deployed, the Deploy analytics workflow moves the job to each new image: the
+    # repository keeps only one, so the job's old tag would disappear (ADR 0133). analytics_job_image then only
+    # names the first image.
+    ignore_changes = [
+      template[0].template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
   depends_on = [
     google_project_service.required,
     google_secret_manager_secret_iam_member.analytics_job_reads_db_password,

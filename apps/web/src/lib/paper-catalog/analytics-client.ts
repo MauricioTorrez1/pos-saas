@@ -1,3 +1,4 @@
+import { analyticsServiceHeaders } from '../analytics/service-identity';
 import type { PanelConfig } from '../config';
 import type { ProposedRow } from './rows';
 
@@ -44,9 +45,15 @@ export async function readCatalogPage(
     return { status: 'error', httpStatus: 503, message: 'El lector de catálogos no está configurado.' };
   }
   try {
+    const serviceHeaders = await analyticsServiceHeaders(config, fetcher);
     const response = await fetcher(new URL('/catalog-pages/read', config.analyticsApiUrl), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': mediaType, Accept: 'application/json' },
+      headers: {
+        ...serviceHeaders,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': mediaType,
+        Accept: 'application/json',
+      },
       body: photo,
       cache: 'no-store',
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
