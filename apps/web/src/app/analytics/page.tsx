@@ -2,23 +2,28 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AbcSection } from '@/components/analytics/abc-section';
+import { CombosSection } from '@/components/analytics/combos-section';
 import { ForecastSection } from '@/components/analytics/forecast-section';
+import { MarginForm } from '@/components/analytics/margin-form';
 import { ModelHealthCard } from '@/components/analytics/model-health-card';
 import { SlowMoversSection } from '@/components/analytics/slow-movers-section';
 import { createAnalyticsApi, readProductNames, type AnalyticsApi } from '@/lib/analytics/analytics-api';
-import { toAbcRows, toForecastRows, toModelHealth, toSlowMoverRows, type NameLookup } from '@/lib/analytics/mapping';
+import { toAbcRows, toComboRows, toForecastRows, toModelHealth, toSlowMoverRows, type NameLookup } from '@/lib/analytics/mapping';
+import { createPricingSettingsApi, readMinMargin, type PricingSettingsApi } from '@/lib/analytics/pricing-settings-api';
 import type { AnalyticsResult } from '@/lib/analytics/types';
 import { getConfig, requireSession } from '@/lib/server';
+import { marginAction } from './margin-actions';
 
 export const metadata: Metadata = { title: 'Análisis' };
 export const dynamic = 'force-dynamic';
 
-type Tab = 'forecast' | 'abc' | 'slow';
+type Tab = 'forecast' | 'abc' | 'slow' | 'combos';
 
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'forecast', label: 'Pronóstico' },
   { id: 'abc', label: 'ABC' },
   { id: 'slow', label: 'Lento movimiento' },
+  { id: 'combos', label: 'Combos' },
 ];
 
 interface AnalyticsPageProps {
@@ -56,6 +61,7 @@ function Failure({ result }: { result: Extract<AnalyticsResult<unknown>, { ok: f
  * @param namesPromise - Product names, read from the core in parallel.
  * @param query - Product search of the forecast.
  * @param metric - Metric of the ABC.
+ * @param pricing - Client of the core's pricing settings, for the minimum margin of the combos.
  */
 async function renderTab(
   tab: Tab,
@@ -63,7 +69,11 @@ async function renderTab(
   namesPromise: Promise<NameLookup>,
   query: string,
   metric: 'gross_profit' | 'revenue',
+  pricing: PricingSettingsApi,
 ): Promise<ReactNode> {
+  if (tab === 'combos') {
+    return renderCombos(api, namesPromise, pricing);
+  }
   if (tab === 'forecast') {
     const [result, names] = await Promise.all([api.demandForecast(), namesPromise]);
     return result.ok ? (
@@ -93,6 +103,32 @@ async function renderTab(
 }
 
 /**
+ * The «Combos» tab: the minimum margin stored in the core goes to the analytics service, which hides every combo
+ * below it (ADR 0134, ADR 0136). The margin form shows even when the analysis cannot run yet.
+ */
+async function renderCombos(
+  api: AnalyticsApi,
+  namesPromise: Promise<NameLookup>,
+  pricing: PricingSettingsApi,
+): Promise<ReactNode> {
+  const margin = await readMinMargin(pricing);
+  const [result, names] = await Promise.all([api.combos(margin.basisPoints), namesPromise]);
+  const form = <MarginForm action={marginAction} basisPoints={margin.basisPoints} stored={margin.stored} />;
+  return result.ok ? (
+    <CombosSection
+      summary={result.data.summary}
+      rows={toComboRows(result.data.combos, names, result.data.summary.baskets)}
+      marginForm={form}
+    />
+  ) : (
+    <div className="stack stack--wide">
+      {form}
+      <Failure result={result} />
+    </div>
+  );
+}
+
+/**
  * «Análisis», only for the owner: the analytics service's results for their own business. Every call leaves from this
  * server with the session token, and the service takes the tenant from that token, never from the request.
  */
@@ -104,9 +140,10 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   const session = await requireSession();
   const config = getConfig();
   const api = createAnalyticsApi(config, session.accessToken);
+  const pricing = createPricingSettingsApi(config, session.accessToken);
 
   const names = readProductNames(config, session.accessToken);
-  const [health, body] = await Promise.all([api.modelHealth(), renderTab(tab, api, names, query, metric)]);
+  const [health, body] = await Promise.all([api.modelHealth(), renderTab(tab, api, names, query, metric, pricing)]);
 
   return (
     <>

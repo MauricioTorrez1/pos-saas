@@ -30,6 +30,8 @@ public enum Permission {
     INVOICE_CANCEL("invoice.cancel", Role.OWNER),
     /** Change the invoicing settings of the business, which decide a fiscal rule (ADR 0093). */
     INVOICE_SETTINGS("invoice.settings", Role.OWNER),
+    /** Read and change the pricing settings of the business, such as the minimum margin of combos (ADR 0136). */
+    PRICING_SETTINGS("pricing.settings", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */

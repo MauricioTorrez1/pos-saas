@@ -1,9 +1,12 @@
 import { formatCents } from '../invoicing/messages';
+import { formatBasisPoints } from './margin';
 import type {
   AbcRowView,
+  ComboView,
   ForecastRow,
   ModelHealthView,
   RawAbcRow,
+  RawComboRow,
   RawDemandForecast,
   RawModelHealth,
   RawSlowMoverRow,
@@ -238,4 +241,48 @@ export function toSlowMoverRows(rows: RawSlowMoverRow[], names: NameLookup): Slo
       explanationByModel: row.explanation?.source === 'model',
     };
   });
+}
+
+/** A share between 0 and 1 as a percentage with one decimal, such as `0.153` → `15.3 %`. Not money. */
+function formatShare(share: number): string {
+  return `${(share * 100).toFixed(1)} %`;
+}
+
+/**
+ * Turns the combos into cards whose figures read in plain Spanish: how often the pair shares a ticket (support), how
+ * often one brings the other (confidence, the stronger direction) and how far above chance that is (lift).
+ *
+ * @param rows - `combos` of `GET /combos`; the ones with an unknown cost come flagged and go last.
+ * @param names - Product names by id.
+ * @param baskets - Tickets in the window, to say what share of them held the pair.
+ */
+export function toComboRows(rows: RawComboRow[], names: NameLookup, baskets: number): ComboView[] {
+  const views = rows.map((row): ComboView => {
+    const first = productName(names, row.product_a);
+    const second = productName(names, row.product_b);
+    const forward = row.confidence_a_to_b >= row.confidence_b_to_a;
+    const [from, to, confidence] = forward
+      ? [first, second, row.confidence_a_to_b]
+      : [second, first, row.confidence_b_to_a];
+    const unknownCost = row.margin_status === 'unknown_cost' || row.min_price_cents === null;
+    return {
+      key: `${row.product_a}:${row.product_b}`,
+      first: { productId: row.product_a, name: first, price: formatCents(row.price_a_cents) },
+      second: { productId: row.product_b, name: second, price: formatCents(row.price_b_cents) },
+      together:
+        `Se compraron juntos en ${row.baskets_together} ${row.baskets_together === 1 ? 'ticket' : 'tickets'}` +
+        (baskets > 0 ? ` (${formatShare(row.support)} de tus ${baskets} tickets).` : '.'),
+      confidence: `De los tickets con ${from}, el ${formatShare(confidence)} también llevó ${to}.`,
+      lift: `Se compran juntos ${row.lift.toFixed(1)} veces más de lo que daría la casualidad.`,
+      price: formatCents(row.combo_price_cents),
+      margin: row.margin_bp === null ? null : formatBasisPoints(row.margin_bp),
+      minPrice: unknownCost || row.min_price_cents === null ? null : formatCents(row.min_price_cents),
+      maxDiscount:
+        unknownCost || row.max_discount_cents === null || row.max_discount_bp === null
+          ? null
+          : `${formatCents(row.max_discount_cents)} (${formatBasisPoints(row.max_discount_bp)})`,
+      unknownCost,
+    };
+  });
+  return [...views.filter((view) => !view.unknownCost), ...views.filter((view) => view.unknownCost)];
 }

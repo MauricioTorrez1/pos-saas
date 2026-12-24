@@ -4,6 +4,8 @@
  *
  * The scenario `short_history` mirrors the store today (4 weeks, baselines only, no slow movers yet); `ready` has a
  * longer history, a challenger that won a segment and slow movers with explanations; `untrained` answers 404.
+ * `/combos` gives one combo with a known cost, whose margin (30.09 %) passes or not the margin asked, and one without
+ * cost. The core's `/pricing/settings` lives here too, because only the combos read it.
  */
 import type { IncomingMessage } from 'node:http';
 import { putProduct } from './fake-core.ts';
@@ -19,6 +21,14 @@ export function seedAnalyticsCatalog(): void {
   putProduct(DRILL, 'Taladro percutor 1/2', 'piece');
   putProduct(GLUE, 'Pegamento blanco 1 L', 'liter');
   putProduct(CABLE, 'Cable calibre 12', 'meter');
+}
+
+/** The minimum margin the fake core stores, in basis points. */
+let minMarginBp = 1_500;
+
+/** Forgets the stored minimum margin. */
+export function resetAnalytics(): void {
+  minMarginBp = 1_500;
 }
 
 interface AnalyticsIo {
@@ -129,13 +139,78 @@ function slowMovers(ready: boolean, url: URL) {
   };
 }
 
+/** One combo row with the margin math of the service: whole cents and basis points (ADR 0134). */
+function comboRow(productA: string, productB: string, priceA: number, priceB: number, cost: number | null, min: number) {
+  const price = priceA + priceB;
+  const margin = cost === null ? null : Math.floor(((price - cost) * 10_000) / price);
+  const lowest = cost === null ? null : Math.ceil((cost * 10_000) / (10_000 - min));
+  const status = margin === null ? 'unknown_cost' : margin >= min ? 'ok' : 'below_minimum';
+  return {
+    product_a: productA, product_b: productB, baskets_together: 10, baskets_a: 15, baskets_b: 12, support: 0.025,
+    confidence_a_to_b: 0.6, confidence_b_to_a: 0.75, lift: 5, price_a_cents: priceA, cost_a_cents: null, price_b_cents: priceB,
+    cost_b_cents: null, combo_price_cents: price, combo_cost_cents: cost, margin_status: status, margin_bp: margin,
+    min_price_cents: lowest, max_discount_cents: lowest === null ? null : price - lowest,
+    max_discount_bp: lowest === null ? null : Math.floor(((price - lowest) * 10_000) / price),
+  };
+}
+
+function combos(tenantId: string, url: URL) {
+  const min = Number(url.searchParams.get('min_margin_bp') ?? 1_500);
+  const flagged = url.searchParams.get('include_unknown_cost') === 'true';
+  const rows = [comboRow(DRILL, CABLE, 50_000, 1_500, 36_000, min), comboRow(GLUE, CABLE, 7_056, 1_500, null, min)];
+  const shown = rows.filter((row) => row.margin_status === 'ok' || (flagged && row.margin_status === 'unknown_cost'));
+  const count = (status: string) => rows.filter((row) => row.margin_status === status).length;
+  return {
+    summary: {
+      tenant_id: tenantId,
+      window: { start: '2026-06-27', end: '2026-12-24', days: 180 },
+      thresholds: { min_baskets_together: 5, min_confidence: 0.1, min_lift: 1.2, min_margin_bp: min },
+      baskets: 400, multi_product_baskets: 120, pairs_counted: 30, associated_pairs: 2, combos: shown.length,
+      left_out: { below_minimum: count('below_minimum'), unknown_cost: flagged ? 0 : count('unknown_cost') },
+      flagged_unknown_cost: flagged ? count('unknown_cost') : 0,
+    },
+    combos: shown,
+  };
+}
+
+/**
+ * Answers the core's `GET` and `PUT /pricing/settings`: only the owner, between 0 and 9000 basis points (ADR 0136).
+ *
+ * @returns `true` when it answered.
+ */
+export async function handlePricingSettings(
+  request: IncomingMessage,
+  url: URL,
+  io: Pick<AnalyticsIo, 'role' | 'send'> & { readBody: () => Promise<string> },
+): Promise<boolean> {
+  if (url.pathname !== '/pricing/settings' || (request.method !== 'GET' && request.method !== 'PUT')) {
+    return false;
+  }
+  if (io.role === null) {
+    io.send(401);
+  } else if (io.role !== 'owner') {
+    io.send(403);
+  } else if (request.method === 'GET') {
+    io.send(200, { minMarginBasisPoints: minMarginBp });
+  } else {
+    const { minMarginBasisPoints } = JSON.parse(await io.readBody()) as { minMarginBasisPoints?: unknown };
+    if (!Number.isInteger(minMarginBasisPoints) || (minMarginBasisPoints as number) < 0 || (minMarginBasisPoints as number) > 9_000) {
+      io.send(422, { code: 'invalid_setting' });
+    } else {
+      minMarginBp = minMarginBasisPoints as number;
+      io.send(200, { minMarginBasisPoints: minMarginBp });
+    }
+  }
+  return true;
+}
+
 /**
  * Answers the analytics endpoints of the «Análisis» screen, or says the path is not one of them.
  *
  * @returns `true` when it answered.
  */
 export function handleAnalytics(request: IncomingMessage, url: URL, io: AnalyticsIo): boolean {
-  const paths = ['/model-health', '/demand-forecast', '/abc-classification', '/slow-movers'];
+  const paths = ['/model-health', '/demand-forecast', '/abc-classification', '/slow-movers', '/combos'];
   if (request.method !== 'GET' || !paths.includes(url.pathname)) {
     return false;
   }
@@ -154,6 +229,8 @@ export function handleAnalytics(request: IncomingMessage, url: URL, io: Analytic
     io.send(200, health(io.tenantId, ready));
   } else if (url.pathname === '/demand-forecast') {
     io.send(200, forecast(io.tenantId, ready));
+  } else if (url.pathname === '/combos') {
+    io.send(200, combos(io.tenantId, url));
   } else if (url.pathname === '/abc-classification') {
     io.send(200, abc(url));
   } else {

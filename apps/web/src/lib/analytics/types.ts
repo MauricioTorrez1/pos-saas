@@ -125,13 +125,55 @@ export interface RawSlowMoverReport {
   products: RawSlowMoverRow[];
 }
 
+export interface RawComboRow {
+  product_a: string;
+  product_b: string;
+  baskets_together: number;
+  baskets_a: number;
+  baskets_b: number;
+  support: number;
+  confidence_a_to_b: number;
+  confidence_b_to_a: number;
+  lift: number;
+  price_a_cents: number;
+  price_b_cents: number;
+  combo_price_cents: number;
+  combo_cost_cents: number | null;
+  margin_status: 'ok' | 'below_minimum' | 'unknown_cost';
+  margin_bp: number | null;
+  min_price_cents: number | null;
+  max_discount_cents: number | null;
+  max_discount_bp: number | null;
+}
+
+/** Body of `GET /combos` (F5-04, F5-06, ADR 0134). */
+export interface RawComboReport {
+  summary: {
+    window: { start: string; end: string; days: number };
+    thresholds: { min_baskets_together: number; min_confidence: number; min_lift: number; min_margin_bp: number };
+    baskets: number;
+    multi_product_baskets: number;
+    associated_pairs: number;
+    combos: number;
+    left_out: { below_minimum: number; unknown_cost: number };
+    flagged_unknown_cost: number;
+  };
+  combos: RawComboRow[];
+}
+
 /** Outcome of a call to the analytics service: the body, or a message the owner can read. */
 export type AnalyticsResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; reason: AnalyticsFailure; message: string };
 
 /** Why a call failed, so the screen can show an empty state instead of an error when it is just early. */
-export type AnalyticsFailure = 'not_configured' | 'not_trained' | 'no_history' | 'forbidden' | 'unavailable';
+export type AnalyticsFailure =
+  | 'not_configured'
+  | 'no_source'
+  | 'not_trained'
+  | 'no_history'
+  | 'forbidden'
+  | 'unavailable';
 
 /** One row of the forecast table. */
 export interface ForecastRow {
@@ -191,4 +233,34 @@ export interface SlowMoverView {
   missingCost: boolean;
   explanation: string | null;
   explanationByModel: boolean;
+}
+
+/** One product of a combo, with the link where its cost is captured. */
+export interface ComboProductView {
+  productId: string;
+  name: string;
+  /** Price of one unit before VAT, as the business actually charged it. */
+  price: string;
+}
+
+/** One suggested combo, every figure already in plain Spanish. */
+export interface ComboView {
+  key: string;
+  first: ComboProductView;
+  second: ComboProductView;
+  /** «Se compraron juntos en 12 tickets (1.5 % de tus tickets).» */
+  together: string;
+  /** «De los tickets con A, el 60 % también llevó B.» — the stronger direction. */
+  confidence: string;
+  /** «Se compran juntos 4.2 veces más de lo que daría la casualidad.» */
+  lift: string;
+  /** Sum of both prices before VAT. */
+  price: string;
+  /** Margin of that price, or `null` when a cost is unknown. */
+  margin: string | null;
+  /** Lowest price that keeps the owner's margin, or `null` when a cost is unknown. */
+  minPrice: string | null;
+  /** Most the owner could take off, in money and in percent, or `null` when a cost is unknown. */
+  maxDiscount: string | null;
+  unknownCost: boolean;
 }

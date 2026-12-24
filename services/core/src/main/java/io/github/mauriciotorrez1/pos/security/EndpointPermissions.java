@@ -75,6 +75,8 @@ public final class EndpointPermissions {
             open(GET, "/public/self-invoice/files/{kind}"),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
+            requires(GET, "/pricing/settings", Permission.PRICING_SETTINGS),
+            requires(PUT, "/pricing/settings", Permission.PRICING_SETTINGS),
             requires(GET, "/customers", Permission.CUSTOMER_READ),
             requires(POST, "/customers", Permission.CUSTOMER_WRITE),
             requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),
