@@ -53,13 +53,20 @@ check_dashboard_is_provisioned() {
   echo "OK: dashboard $DASHBOARD_UID is provisioned from the repository files."
 }
 
+# Asks each data source for its health until it answers, because a store can pass its container health check a moment
+# before it can answer a query (Loki waits for its ring), and one early question would fail a healthy stack.
 check_data_sources() {
-  local uid
+  local uid deadline
   for uid in "${DATA_SOURCES[@]}"; do
-    if ! answer_contains '"status":"OK"' "/api/datasources/uid/$uid/health"; then
-      echo "ERROR: Grafana cannot reach data source $uid." >&2
-      exit 1
-    fi
+    deadline=$((SECONDS + SEARCH_LIMIT_SECONDS))
+    until answer_contains '"status":"OK"' "/api/datasources/uid/$uid/health"; do
+      if ((SECONDS >= deadline)); then
+        echo "ERROR: Grafana cannot reach data source $uid within $SEARCH_LIMIT_SECONDS seconds." >&2
+        docker compose --profile observability logs --tail=30 "$uid" >&2
+        exit 1
+      fi
+      sleep "$RETRY_SECONDS"
+    done
     echo "OK: data source $uid answers."
   done
 }

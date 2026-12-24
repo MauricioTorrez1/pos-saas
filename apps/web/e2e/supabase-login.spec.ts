@@ -168,6 +168,8 @@ test('a forgotten password is reset from the e-mail link', async ({ page }) => {
   await control(page, { persona: 'cashier' });
   await page.goto('/auth/sign-in');
   await page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).click();
+  // The sign-in page has an e-mail box too: until the reset page replaces it, a fill would land in the old one.
+  await expect(page.getByRole('heading', { name: 'Restablecer contraseña' })).toBeVisible();
   await page.locator('input[name="email"]').fill(EMAIL);
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
   await expect(notice(page)).toContainText('Si ese correo tiene una cuenta');

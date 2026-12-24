@@ -62,6 +62,8 @@ test('sets a minimum in F10, chooses Monday, and on a Monday answers Sí and No 
   // A supplier for the orders.
   await page.keyboard.press('Shift+F11');
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+  // The keys wait while the orders are being read, so F3 waits for the list.
+  await expect(orders).toContainText('Todavía no has hecho ningún pedido.');
   await page.keyboard.press('F3');
   await page.getByRole('textbox', { name: 'Nombre del proveedor' }).fill('Ferretera del Centro');
   await page.keyboard.press('F2');

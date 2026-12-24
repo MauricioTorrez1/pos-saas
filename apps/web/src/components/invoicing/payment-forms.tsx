@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useCallback, useRef } from 'react';
 import { cancellationLabel, formatCents, mayAskToCancel } from '@/lib/invoicing/messages';
 import {
   EMPTY_PAYMENT_STATE,
@@ -34,15 +34,22 @@ interface PaymentFormProps {
  * other answer the next payment gets a new id.
  */
 export function PaymentForm({ action, invoiceId, folio, balanceCents }: PaymentFormProps) {
-  const [state, formAction, pending] = useActionState(action, EMPTY_PAYMENT_STATE);
-  const [paymentId, setPaymentId] = useState<string | null>(null);
-
-  // Drawn after mounting, so the server render and the browser agree, and redrawn after every settled answer.
-  useEffect(() => {
-    if (!state.keepPaymentId) {
-      setPaymentId(uuidv7());
-    }
-  }, [state]);
+  // The id of the payment being stamped; null once an answer settles it, so the next submit draws a new one.
+  const paymentIdRef = useRef<string | null>(null);
+  // Drawn when the form is sent, not when it renders: the server render needs none, and the id an answer leaves is
+  // decided before the button can be clicked again, so a quick second click never reuses or skips it.
+  const submitWithPaymentId = useCallback(
+    async (previous: PaymentActionState, data: FormData): Promise<PaymentActionState> => {
+      const paymentId = paymentIdRef.current ?? uuidv7();
+      paymentIdRef.current = paymentId;
+      data.set('paymentId', paymentId);
+      const result = await action(previous, data);
+      paymentIdRef.current = result.keepPaymentId ? paymentId : null;
+      return result;
+    },
+    [action],
+  );
+  const [state, formAction, pending] = useActionState(submitWithPaymentId, EMPTY_PAYMENT_STATE);
 
   const amountId = `amount-${invoiceId}`;
   return (
@@ -50,7 +57,6 @@ export function PaymentForm({ action, invoiceId, folio, balanceCents }: PaymentF
       <summary>Registrar pago</summary>
       <form action={formAction} className="form">
         <input type="hidden" name="invoiceId" value={invoiceId} />
-        <input type="hidden" name="paymentId" value={paymentId ?? ''} />
         <div className="field">
           <label htmlFor={amountId}>Importe recibido (pesos)</label>
           <input
@@ -79,7 +85,7 @@ export function PaymentForm({ action, invoiceId, folio, balanceCents }: PaymentF
           <input id={`paid-on-${invoiceId}`} name="paidOn" type="date" />
         </div>
         <div className="form__actions">
-          <button type="submit" className="button" disabled={pending || paymentId === null}>
+          <button type="submit" className="button" disabled={pending}>
             {pending ? 'Timbrando…' : 'Timbrar el complemento de pago'}
           </button>
         </div>

@@ -1,5 +1,5 @@
 import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
-import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
@@ -290,7 +290,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   }, [sale.lines.length, fromQuote]);
   const search = useProductSearch(posApi, showCatalogFailure);
 
-  useEffect(() => {
+  // The keys of the sale (F4, F10…) are read in the lookup box. A layout effect gives it the focus in the same step the
+  // last dialog closes: a passive effect runs after the paint, and a key pressed in between would land nowhere and be lost.
+  useLayoutEffect(() => {
     if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
       inputRef.current?.focus();
     }

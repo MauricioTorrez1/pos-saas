@@ -368,7 +368,6 @@ test('gives the piece of nails the same code as the kilo, and the scan asks «¿
   const question = page.getByRole('dialog', { name: '¿Kilo o pieza?' });
   await expect(question).toContainText('Kilo');
   await expect(question).toContainText('Pieza');
-  await page.waitForTimeout(100);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: `¿Cuánto ${nailsName}?` }).getByRole('textbox', { name: 'Cantidad' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -378,11 +377,13 @@ test('gives the piece of nails the same code as the kilo, and the scan asks «¿
   await page.keyboard.type(NAILS_CODE);
   await page.keyboard.press('Enter');
   await expect(question).toBeVisible();
-  await page.waitForTimeout(100);
   await page.keyboard.press('ArrowDown');
+  await expect(question.getByRole('option', { selected: true })).toContainText('Pieza');
+  // Two keys closer than a scanner's gap (50 ms) are a scan, which the picker ignores: a person pauses between them.
   await page.waitForTimeout(100);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: `¿Cuántas de ${nailsName}? (Pieza)` })).toBeVisible();
+  // The quantity is typed once the box has the keyboard, the way the cashier sees the cursor in it.
+  await expect(page.getByRole('dialog', { name: `¿Cuántas de ${nailsName}? (Pieza)` }).getByRole('textbox', { name: 'Cantidad' })).toBeFocused();
   await page.keyboard.type('25');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('table')).toContainText('25 × Pieza (0.300 kg)');
