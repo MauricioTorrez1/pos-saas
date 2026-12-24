@@ -20,6 +20,7 @@ import polars as pl
 import psycopg
 
 from .sources import (
+    BASKET_SCHEMA,
     DEMAND_SCHEMA,
     MEXICO_CITY_UTC_OFFSET_HOURS,
     MOVEMENT_SCHEMA,
@@ -65,7 +66,7 @@ WITH refunded AS (
       AND coalesce(f.total_cents, 0) < s.total_cents
 )
 SELECT
-    sl.tenant_id::text AS tenant_id,
+    sl.tenant_id::text AS tenant_id,{{sale_column}}
     sl.product_id::text AS product_id,
     sl.unit,
     cs.day,
@@ -74,9 +75,9 @@ FROM sale_line sl
 JOIN counted_sale cs ON cs.id = sl.sale_id
 LEFT JOIN returned rt ON rt.sale_line_id = sl.id
 WHERE sl.tenant_id = %(tenant)s
-GROUP BY sl.tenant_id, sl.product_id, sl.unit, cs.day
+GROUP BY sl.tenant_id, sl.product_id, sl.unit, cs.day{{sale_order}}
 HAVING sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) > 0
-ORDER BY cs.day, sl.product_id
+ORDER BY cs.day, sl.product_id{{sale_order}}
 """
 
 # The returned share of a line's subtotal, rounded half up in integers: subtotal x returned / sold. numeric keeps
@@ -85,6 +86,15 @@ _REVENUE_COLUMN = """,
     sum(sl.subtotal_cents
         - div(2 * sl.subtotal_cents::numeric * coalesce(rt.quantity_milli, 0) + sl.quantity_milli,
               2 * sl.quantity_milli))::bigint AS revenue_cents"""
+
+def _demand_sql(*, revenue: str = "", by_sale: bool = False) -> str:
+    """Build the demand query, with the revenue before VAT when asked and kept apart per sale with `by_sale`."""
+    return _DEMAND_SQL.format(
+        revenue=revenue,
+        sale_column="\n    sl.sale_id::text AS sale_id," if by_sale else "",
+        sale_order=", sl.sale_id" if by_sale else "",
+    )
+
 
 # The cost the owner typed (ADR 0121), else the last stock entry with a cost, else null: never zero.
 _PRODUCTS_SQL = f"""
@@ -193,7 +203,7 @@ class PostgresSalesSource:
         Raises:
             SourceError: When the database cannot be read or the tenant is not a UUID.
         """
-        return self._frame(tenant_id, _DEMAND_SQL.format(revenue=""), DEMAND_SCHEMA)
+        return self._frame(tenant_id, _demand_sql(), DEMAND_SCHEMA)
 
     def sold_lines(self, tenant_id: str) -> pl.DataFrame:
         """Read what one tenant sold per product and local day, with its revenue before VAT.
@@ -207,7 +217,21 @@ class PostgresSalesSource:
         Raises:
             SourceError: When the database cannot be read or the tenant is not a UUID.
         """
-        return self._frame(tenant_id, _DEMAND_SQL.format(revenue=_REVENUE_COLUMN), SOLD_SCHEMA)
+        return self._frame(tenant_id, _demand_sql(revenue=_REVENUE_COLUMN), SOLD_SCHEMA)
+
+    def basket_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Read what one tenant sold per ticket and product, as `RegisterSqliteSource.basket_lines` does (ADR 0134).
+
+        Args:
+            tenant_id: The business whose tickets are read.
+
+        Returns:
+            One row per sale and product with the columns of `BASKET_SCHEMA`.
+
+        Raises:
+            SourceError: When the database cannot be read or the tenant is not a UUID.
+        """
+        return self._frame(tenant_id, _demand_sql(revenue=_REVENUE_COLUMN, by_sale=True), BASKET_SCHEMA)
 
     def products(self, tenant_id: str) -> pl.DataFrame:
         """Read the catalog of one tenant with the best cost the core knows.

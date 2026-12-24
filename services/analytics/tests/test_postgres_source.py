@@ -422,7 +422,7 @@ def sorted_frame(frame: pl.DataFrame) -> pl.DataFrame:
 # Parity ----------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("method", ["daily_demand", "sold_lines", "stock_movements", "products"])
+@pytest.mark.parametrize("method", ["daily_demand", "sold_lines", "basket_lines", "stock_movements", "products"])
 @pytest.mark.parametrize("tenant", [TENANT_A, TENANT_B])
 def test_the_core_gives_the_same_frames_as_the_register(
     core_source: PostgresSalesSource, register_db: Path, method: str, tenant: str

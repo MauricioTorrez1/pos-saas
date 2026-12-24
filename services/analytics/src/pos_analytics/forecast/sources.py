@@ -38,6 +38,18 @@ MOVEMENT_SCHEMA: Final = {
 
 SOLD_SCHEMA: Final = {**DEMAND_SCHEMA, "revenue_cents": pl.Int64}
 
+# One row per product of one ticket (F5-04, ADR 0134): the same net quantities and revenue as `SOLD_SCHEMA`, kept apart
+# per sale so the analysis can tell which products were bought together.
+BASKET_SCHEMA: Final = {
+    "tenant_id": pl.String,
+    "sale_id": pl.String,
+    "product_id": pl.String,
+    "unit": pl.String,
+    "day": pl.Date,
+    "quantity_milli": pl.Int64,
+    "revenue_cents": pl.Int64,
+}
+
 # Mexico City has kept UTC-6 all year since 2022, the same fixed offset the register uses for its business days.
 MEXICO_CITY_UTC_OFFSET_HOURS: Final = -6
 
@@ -115,7 +127,7 @@ WITH refunded AS (
       AND coalesce(f.total_cents, 0) < s.total_cents
 )
 SELECT
-    sl.tenant_id,
+    sl.tenant_id,{sale_column}
     sl.product_id,
     sl.unit,
     CAST(strptime(substr(cs.moment, 1, 19), '%Y-%m-%dT%H:%M:%S') + to_hours(CAST($offset AS BIGINT)) AS DATE) AS day,
@@ -126,7 +138,7 @@ LEFT JOIN returned rt ON rt.sale_line_id = sl.id
 WHERE sl.tenant_id = $tenant
 GROUP BY ALL
 HAVING sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) > 0
-ORDER BY day, sl.product_id
+ORDER BY day, sl.product_id{sale_order}
 """
 
 
@@ -220,6 +232,25 @@ class RegisterSqliteSource:
         )
         return pl.DataFrame(rows, schema=SOLD_SCHEMA, orient="row")
 
+    def basket_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Read what one tenant sold per ticket and product, net of returns, with its revenue before VAT.
+
+        The same sales and returns count as in `sold_lines`; a product given back whole leaves its ticket.
+
+        Args:
+            tenant_id: The business whose tickets are read.
+
+        Returns:
+            One row per sale and product with the columns of `BASKET_SCHEMA`.
+
+        Raises:
+            SourceError: When the file is missing or is not a register database.
+        """
+        rows = self._fetch(
+            tenant_id, _SALES_TABLES, lambda tables: _sold_sql(has_moves="sale_day_current" in tables, by_sale=True)
+        )
+        return pl.DataFrame(rows, schema=BASKET_SCHEMA, orient="row")
+
     def _fetch(self, tenant_id: str, required: set[str], build_sql: Callable[[set[str]], str]) -> list[tuple[object, ...]]:
         """Run one query of one tenant against the register database, read-only."""
         if not self._path.is_file():
@@ -310,15 +341,23 @@ _REVENUE_COLUMN = """,
              // (2 * sl.quantity_milli)) AS BIGINT) AS revenue_cents"""
 
 
-def _demand_sql(*, has_moves: bool, revenue: str = "") -> str:
-    """Build the demand query, with the moves of sales between days when the schema has them (migration 39)."""
+def _demand_sql(*, has_moves: bool, revenue: str = "", by_sale: bool = False) -> str:
+    """Build the demand query, with the moves of sales between days when the schema has them (migration 39).
+
+    With `by_sale` the rows are also kept apart per sale, for the analysis of tickets (ADR 0134).
+    """
+    sale_column = "\n    sl.sale_id," if by_sale else ""
+    sale_order = ", sl.sale_id" if by_sale else ""
     if has_moves:
         return _DEMAND_SQL.format(
-            moment=_MOMENT_WITH_MOVES, moves_join="LEFT JOIN reg.sale_day_current dc ON dc.sale_id = s.id", revenue=revenue
+            moment=_MOMENT_WITH_MOVES, moves_join="LEFT JOIN reg.sale_day_current dc ON dc.sale_id = s.id", revenue=revenue,
+            sale_column=sale_column, sale_order=sale_order,
         )
-    return _DEMAND_SQL.format(moment=_MOMENT_WITHOUT_MOVES, moves_join="", revenue=revenue)
+    return _DEMAND_SQL.format(
+        moment=_MOMENT_WITHOUT_MOVES, moves_join="", revenue=revenue, sale_column=sale_column, sale_order=sale_order
+    )
 
 
-def _sold_sql(*, has_moves: bool) -> str:
-    """Build the query of sold quantities with their revenue before VAT."""
-    return _demand_sql(has_moves=has_moves, revenue=_REVENUE_COLUMN)
+def _sold_sql(*, has_moves: bool, by_sale: bool = False) -> str:
+    """Build the query of sold quantities with their revenue before VAT, per day or per sale and day."""
+    return _demand_sql(has_moves=has_moves, revenue=_REVENUE_COLUMN, by_sale=by_sale)

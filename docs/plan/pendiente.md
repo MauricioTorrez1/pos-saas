@@ -258,14 +258,14 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 9 de 18 tareas hechas · ⚠️ 9 faltan (41 h)
+✅ 13 de 20 tareas hechas · ⚠️ 7 faltan (32 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
 - ✅ **F5-03 · Lento movimiento** (5 h) _(En revisión)_: se detectan productos sin rotación con inventario alto.
-- ⚠️ **F5-04 · Se compran juntos** (6 h): se proponen combos por asociación.
+- ✅ **F5-04 · Se compran juntos** (6 h) _(En revisión, ADR 0134)_: se proponen combos de dos productos comprados en el mismo ticket, con soporte, confianza y lift, por negocio y sin azar.
 - ⚠️ **F5-05 · Temporadas** (4 h): se anticipan temporadas con historial.
-- ⚠️ **F5-06 · Filtro de margen** (3 h): ninguna sugerencia rompe el margen mínimo.
+- ✅ **F5-06 · Filtro de margen** (3 h) _(En revisión, ADR 0134)_: ningún combo se muestra bajo el margen mínimo del dueño; cada uno dice hasta cuánto puede bajar, y los que tienen un producto sin costo se excluyen o se marcan, nunca con costo cero.
 - ✅ **F5-07 · Explicación con Claude** (5 h) _(En revisión, ADR 0120)_: cada sugerencia (lento, ABC o semana del pronóstico) trae dos o tres frases en español y los lentos un texto de publicación sin precio. Claude Haiku 5.5 solo redacta las cifras ya calculadas; si una cifra no coincide se usa una plantilla. Sin `ANTHROPIC_API_KEY` todo sale de plantillas y cuesta $0.
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
 - ⚠️ **F5-09 · Medición de resultados** (5 h): se compara lo esperado contra lo ocurrido.
@@ -283,4 +283,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 129 de 198 tareas hechas (562 h de 878 h) · ⚠️ 69 faltan (316 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 132 de 199 tareas hechas (574 h de 881 h) · ⚠️ 67 faltan (307 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

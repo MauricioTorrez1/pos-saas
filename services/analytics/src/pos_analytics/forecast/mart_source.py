@@ -97,6 +97,17 @@ class DbtMartSource:
         """
         raise SourceError("the dbt marts have no inventory ledger yet; use the core or a register database")
 
+    def basket_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Refuse: the marts add sales up per day, so they no longer know which products shared a ticket.
+
+        Args:
+            tenant_id: The business whose tickets were asked for.
+
+        Raises:
+            SourceError: Always, so the analysis of tickets never reads a day as if it were one ticket.
+        """
+        raise SourceError("the dbt marts have no ticket lines; use the core or a register database")
+
     def _frame(self, tenant_id: str, sql: str, schema: Mapping[str, pl.DataType | type[pl.DataType]]) -> pl.DataFrame:
         """Run one query of one tenant against the warehouse, read-only."""
         if not self._path.is_file():
