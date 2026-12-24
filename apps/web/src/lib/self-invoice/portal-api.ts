@@ -60,7 +60,22 @@ async function problemOf(response: Response): Promise<PortalProblem> {
   }
 }
 
-async function call<T>(coreApiUrl: URL, path: string, init: RequestInit, fetcher: typeof fetch): Promise<PortalResult<T>> {
+/**
+ * Calls a public endpoint of the core from the panel's server and turns its answer into a result. The self-invoicing
+ * portal and the repair status page (ADR 0137) share it.
+ *
+ * @param coreApiUrl the address of the core
+ * @param path the endpoint
+ * @param init the method and body
+ * @param fetcher HTTP client; tests pass a fake
+ * @returns the body of a success, or the refusal by its `code`
+ */
+export async function callPublicCore<T>(
+  coreApiUrl: URL,
+  path: string,
+  init: RequestInit,
+  fetcher: typeof fetch = fetch,
+): Promise<PortalResult<T>> {
   try {
     const response = await fetcher(new URL(path, coreApiUrl), {
       ...init,
@@ -84,7 +99,7 @@ async function call<T>(coreApiUrl: URL, path: string, init: RequestInit, fetcher
  * @param fetcher HTTP client; tests pass a fake
  */
 export function fetchChallenge(coreApiUrl: URL, fetcher: typeof fetch = fetch): Promise<PortalResult<Challenge>> {
-  return call<Challenge>(coreApiUrl, '/public/self-invoice/challenge', { method: 'GET' }, fetcher);
+  return callPublicCore<Challenge>(coreApiUrl, '/public/self-invoice/challenge', { method: 'GET' }, fetcher);
 }
 
 /**
@@ -103,7 +118,7 @@ export function lookupTicket(
   solved: SolvedChallenge,
   fetcher: typeof fetch = fetch,
 ): Promise<PortalResult<PortalTicket>> {
-  return call<PortalTicket>(
+  return callPublicCore<PortalTicket>(
     coreApiUrl,
     '/public/self-invoice/lookup',
     { method: 'POST', body: JSON.stringify({ code, totalCents, ...solved }) },
@@ -136,5 +151,5 @@ export function issueInvoice(
     privacyNoticeAccepted: true,
     receiver: { ...receiver, email: receiver.email === '' ? null : receiver.email },
   };
-  return call<PortalInvoice>(coreApiUrl, '/public/self-invoice', { method: 'POST', body: JSON.stringify(body) }, fetcher);
+  return callPublicCore<PortalInvoice>(coreApiUrl, '/public/self-invoice', { method: 'POST', body: JSON.stringify(body) }, fetcher);
 }

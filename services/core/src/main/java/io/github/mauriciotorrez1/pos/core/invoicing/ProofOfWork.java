@@ -18,10 +18,11 @@ import org.springframework.stereotype.Component;
  * The bot check of the public portal (ADR 0091), run by the core itself instead of a third-party CAPTCHA. The core
  * hands out a signed challenge; the browser must find a nonce whose {@code SHA-256(challenge + ":" + nonce)} starts
  * with a number of zero bits. That costs a person's browser about a second and makes every automated request cost
- * the same, while the core checks it with one hash. A challenge expires and works once.
+ * the same, while the core checks it with one hash. A challenge expires and works once. The public status page of a
+ * repair (F2-24, ADR 0137) uses the same check, so it is part of this module's API.
  */
 @Component
-class ProofOfWork {
+public class ProofOfWork {
 
     /** How long a challenge may be solved and used. */
     static final Duration LIFETIME = Duration.ofMinutes(5);
@@ -57,7 +58,7 @@ class ProofOfWork {
      * @param challenge the text to hash, signed and with its expiry inside
      * @param bits how many leading zero bits the hash must have
      */
-    record Challenge(String challenge, int bits) {
+    public record Challenge(String challenge, int bits) {
     }
 
     /**
@@ -65,7 +66,7 @@ class ProofOfWork {
      *
      * @return the challenge and its difficulty
      */
-    Challenge issue() {
+    public Challenge issue() {
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
         String payload = clock.instant().plus(LIFETIME).getEpochSecond() + "." + bits + "." + BASE64.encodeToString(nonce);
@@ -79,7 +80,7 @@ class ProofOfWork {
      * @param solution the nonce the browser found
      * @return whether the challenge is the core's, still valid, unused and solved
      */
-    boolean redeem(String challenge, String solution) {
+    public boolean redeem(String challenge, String solution) {
         if (challenge == null || solution == null || solution.isEmpty() || solution.length() > MAX_NONCE_LENGTH) {
             return false;
         }
@@ -150,7 +151,7 @@ class ProofOfWork {
     }
 
     /** Thrown when the portal is flooded beyond what the core keeps track of. */
-    static class TooManyRequestsException extends RuntimeException {
+    public static class TooManyRequestsException extends RuntimeException {
 
         TooManyRequestsException() {
             super("Too many self-invoicing requests");

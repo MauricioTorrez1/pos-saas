@@ -3,13 +3,14 @@
  *
  * Supabase Auth comes from `fake-supabase.ts` (under `/auth/v1`). This file serves `GET /me` like the core, the
  * catalog endpoints of the core from `fake-core.ts`, the photo reader and the «Análisis» endpoints of the analytics
- * service (`fake-analytics.ts`) and the
- * self-invoice portal. The tests steer it through `POST /__control` and read what happened from `GET /__stats`.
+ * service (`fake-analytics.ts`), the self-invoice portal and the status page of a repair (`fake-repair-status.ts`).
+ * The tests steer it through `POST /__control` and read what happened from `GET /__stats`.
  * The real Supabase Auth is covered by the core's tests and by the manual check in apps/web/README.md.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
 import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
 import { handleUsers, resetUsers, usersStatsOf } from './fake-users.ts';
@@ -180,6 +181,9 @@ const server = createServer(async (request, response) => {
       readBody: () => readBody(request),
     };
     if (await handleSelfInvoice(request, url, portalIo)) {
+      return;
+    }
+    if (await handleRepairStatus(request, url, portalIo)) {
       return;
     }
     if (url.pathname === '/__control' && request.method === 'POST') {

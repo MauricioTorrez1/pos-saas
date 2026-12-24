@@ -68,6 +68,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /public/self-invoice/lookup` | (public) | Sí | Sí | Sí |
 | `POST /public/self-invoice` | (public) | Sí | Sí | Sí |
 | `GET /public/self-invoice/files/{kind}` | (public) | Sí | Sí | Sí |
+| `GET /public/repair-status/challenge` | (public) | Sí | Sí | Sí |
+| `POST /public/repair-status/lookup` | (public) | Sí | Sí | Sí |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
 | `GET /pricing/settings` | `pricing.settings` | Sí | — | — |
@@ -117,6 +119,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 - Una persona desactivada, o con sesión pero sin registro en el negocio, no puede llamar nada protegido; solo `GET /me`.
 - `POST /registers/enroll` no pide sesión: el código de enrolamiento es la credencial, dura 15 minutos y sirve una sola vez.
 - Los cuatro `/public/self-invoice/**` no piden sesión: son el portal de autofactura (ADR 0091). Cada búsqueda y cada timbrado piden un reto anti-bots resuelto, el código del ticket y su total; la descarga usa un enlace firmado que dura un día.
+- Los dos `/public/repair-status/**` no piden sesión: son la consulta pública de una reparación (ADR 0137). Cada consulta pide un reto anti-bots resuelto, el folio y el teléfono del cliente, y solo devuelve el estado y sus fechas.
 - Cinco PIN incorrectos seguidos bloquean ese PIN cinco minutos.
 - Las cajas se identifican con su credencial de dispositivo, no con estos roles: `POST /sync/push` y `GET /sync/pull` solo los abre una caja enrolada (ninguna persona, ni el dueño) y una caja dada de baja deja de enviar.
 

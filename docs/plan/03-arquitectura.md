@@ -92,6 +92,8 @@ Base: `https://api.<dominio>/api/v1`. El token OIDC define `tenant_id`; la caja 
 | `POST /invoices/global` | Factura global de un periodo | Factura | E1 |
 | `POST /invoices/{id}/cancel` | Cancelar | Estado | E1 |
 | `GET /reports/sales` | Reporte de ventas | Agregados | E1 |
+| `GET /public/self-invoice/challenge`, `POST /public/self-invoice/lookup`, `POST /public/self-invoice` | Portal de autofactura sin sesión (ADR 0091) | Ticket, factura | F2 |
+| `GET /public/repair-status/challenge`, `POST /public/repair-status/lookup` | Consulta pública de una reparación con folio y teléfono (ADR 0137) | Estado y fechas | F2 |
 
 ## 5. Sincronización sin internet
 La venta se guarda primero en SQLite, junto con una fila en `sync_outbox`, dentro de la misma transacción.

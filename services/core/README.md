@@ -247,6 +247,14 @@ A buyer invoices their own ticket without a session ([ADR 0091](../../docs/adr/0
 | `GET /public/self-invoice/files/{pdf\|xml}?link=` | The file of the invoice as an attachment |
 
 `SELF_INVOICE_SECRET` (32+ characters) signs the challenges and the links; `SELF_INVOICE_POW_BITS` sets the difficulty (16). Answers are `no-store` and never echo fiscal data except the provider's refusal to the caller who sent it.
+
+### Repair status page (`/public/repair-status`)
+A customer checks the state of their repair without a session ([ADR 0137](../../docs/adr/0137-consulta-publica-del-estado-de-una-reparacion.md), F2-24). The folio is a counter, so the phone the customer left proves the order is theirs. A transaction with no business pinned sees only the orders whose folio it set in `app.repair_lookup_folio` (policy `repair_order_public_lookup`, V40); the core compares the last 10 digits of the phone in constant time, pins the business of the one order that matches and reads its states under the usual isolation.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /public/repair-status/challenge` | The same signed bot challenge as the self-invoicing portal |
+| `POST /public/repair-status/lookup` | `{"folio","phone","challenge","solution"}` returns `folio`, `status`, `receivedAt`, `updatedAt`, `history` (state and date of each change) and `warrantyUntil`. Never a name, phone, device, note or amount. An unknown folio and a wrong phone both answer `404 repair_not_found`; 5 failures lock the folio for an hour (`429`), whether it exists or not; 60 lookups a minute in all (`repair-status.lookups-per-minute`). A body without one of its four fields gets `400 invalid_request`; a missing, wrong or spent challenge `403 challenge_failed` |
 ### Payment complements (`/invoices/{id}/payments`)
 An invoice paid later is issued with `"paymentMethod": "PPD"` in `POST /invoices` (payment form `99`). Each payment received against it stamps a CFDI of type P ([ADR 0095](../../docs/adr/0095-complementos-de-pago.md)).
 
