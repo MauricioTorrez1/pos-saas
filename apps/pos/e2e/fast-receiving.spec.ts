@@ -81,11 +81,9 @@ async function addSupplierWithCode(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /Ferretera del Centro/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
-  // The order list may still be loading when it comes back, so Esc is pressed again until the dialog closes.
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  // The order list is read again on the way back, and Esc closes it meanwhile.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Scans a code into the panel the way the scanner does: the code and Enter. */
@@ -180,19 +178,19 @@ test('an order typed with the cost with VAT shows the right costs, the stock and
   await page.keyboard.type('58');
   await page.keyboard.press('Enter');
   await expect(missingCosts.getByRole('note')).toHaveText(`Guardé el costo de «${HAMMER_NAME}»: $50.00 sin IVA.`);
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(missingCosts).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  // The keys wait while the next product without a cost is looked for; the hammer leaves the screen once it is found.
+  await expect(missingCosts.getByRole('heading', { name: HAMMER_NAME })).toHaveCount(0);
+  // Esc ends the round and goes back to the list, and the next Esc closes it while the list is read again.
+  await page.keyboard.press('Escape');
+  await expect(missingCosts.getByRole('region', { name: 'Colocar costo' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(missingCosts).toHaveCount(0);
 
   // The owner orders two hammers and types in the order the cost as it is read, with VAT.
-  await expect(async () => {
-    if ((await orderDialog.count()) === 0) {
-      await page.keyboard.press('Shift+F11');
-    }
-    await expect(page.getByRole('button', { name: /Pedido nuevo/ })).toBeEnabled({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
-  await page.getByRole('button', { name: /Pedido nuevo/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Buscar producto' })).toBeFocused();
+  await page.keyboard.press('Shift+F11');
+  await expect(page.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+  await page.keyboard.press('F2');
   await expect(page.getByRole('heading', { name: 'Pedido nuevo' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Buscar producto para el pedido' }).fill('mar-16');
   await page.keyboard.press('Enter');
@@ -205,10 +203,11 @@ test('an order typed with the cost with VAT shows the right costs, the stock and
   await expect(orderDialog).toContainText('¿Marcar como enviado?');
   await page.keyboard.press('F4');
   await expect(orderDialog).toContainText('PED-0001 quedó como enviado');
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(orderDialog).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  // Esc goes back to the list of orders, and the next one closes it while the list is read again.
+  await page.keyboard.press('Escape');
+  await expect(orderDialog.getByRole('heading', { name: 'Pedido al proveedor' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(orderDialog).toHaveCount(0);
 
   // Receiving the order shows the cost of F10 in each box, not the cost with VAT as if it had none.
   await chooseFromMenu(page, 'Inventario', 'Recibir mercancía');

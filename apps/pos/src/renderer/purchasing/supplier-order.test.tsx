@@ -166,6 +166,23 @@ describe('the order screen (E1-44)', () => {
     expect(screen.getByRole('button', { name: /Proveedores/ })).toBeTruthy();
   });
 
+  it('keeps its keys working while the list is still being read: F3 opens the suppliers and Esc closes', async () => {
+    // The list never arrives, the way it is still on its way when a quick hand presses the key.
+    const pending = new Promise<never>(() => undefined);
+    const onClose = vi.fn();
+    const api = apiWith({ listOrders: vi.fn(() => pending), listSuppliers: vi.fn(() => pending) });
+    const { unmount } = render(<SupplierOrderDialog api={api} isOwner onClose={onClose} />);
+    await waitFor(() => expect(api.listOrders).toHaveBeenCalled());
+
+    press('Escape');
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+
+    render(<SupplierOrderDialog api={apiWith({ listOrders: vi.fn(() => pending) })} isOwner onClose={vi.fn()} />);
+    press('F3');
+    expect(await screen.findByRole('heading', { name: 'Proveedores' })).toBeTruthy();
+  });
+
   it('lists the orders with their folio, state and total, and reopens one', async () => {
     const api = apiWith({
       listOrders: vi.fn(() =>

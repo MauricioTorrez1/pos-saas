@@ -119,12 +119,11 @@ test('offers to link a new product to the item of a list with its code: «Sí» 
   ]);
 
   // The owner adds the box of nails by hand, types its code, and says «No»: nothing of the list is used.
+  // The keys of the sale are read in the lookup box, which takes the focus back as the form closes.
+  await expect(page.getByRole('combobox', { name: 'Buscar producto' })).toBeFocused();
   await page.keyboard.press('Delete');
-  // The sale screen ignores keys while it is still busy with the product just added; F5 is pressed until the form opens.
-  await expect(async () => {
-    await page.keyboard.press('F5');
-    await expect(page.getByRole('heading', { name: 'Producto nuevo' })).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press('F5');
+  await expect(page.getByRole('heading', { name: 'Producto nuevo' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Código de barras' }).fill('CJ-10');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog').last()).toContainText('Este código pertenece a «CLAVO 2 PULG CAJA»');
