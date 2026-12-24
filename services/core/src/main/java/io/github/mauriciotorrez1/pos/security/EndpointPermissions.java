@@ -42,6 +42,8 @@ public final class EndpointPermissions {
             requires(DELETE, "/products/{id}", Permission.PRODUCT_WRITE),
             requires(PATCH, "/products/{id}/price", Permission.PRICE_CHANGE),
             requires(POST, "/imports/catalog", Permission.CATALOG_IMPORT),
+            requires(POST, "/imports/catalog/workbook", Permission.CATALOG_IMPORT),
+            requires(POST, "/imports/catalog/workbook/sheets", Permission.CATALOG_IMPORT),
             requires(POST, "/price-changes", Permission.PRICE_CHANGE),
             requires(POST, "/labels", Permission.PRODUCT_READ),
             requires(GET, "/discrepancies", Permission.DISCREPANCY_VIEW),

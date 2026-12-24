@@ -21,8 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Loads products from a CSV file, such as the one Eleventa exports (RF-005, ADR 0062). Each row is checked and saved
- * on its own, so two bad rows out of a thousand leave 998 products and a report of the two. A product is known by its
+ * Loads products from a CSV file, such as the one Eleventa exports (RF-005, ADR 0062), or from a sheet of an Excel
+ * workbook (F4-12, ADR 0139). Each row is checked and saved on its own, so two bad rows out of a thousand leave 998 products and a report of the two. A product is known by its
  * code: loading the same file again creates nothing new.
  */
 @Service
@@ -68,6 +68,35 @@ public class CatalogImport {
         this.transaction = transaction;
     }
 
+    /** Rows with something written that a sheet shows before the owner picks its columns. */
+    static final int PREVIEW_ROWS = 6;
+
+    /** The fields of a product that a column of the file can fill, in the order the panel shows them. */
+    public static final List<String> FIELDS = List.of("code", "name", "price", "unit", "tax", "satProductKey",
+            "satUnitKey");
+
+    private static final Set<String> REQUIRED = Set.of("code", "name", "price");
+
+    /**
+     * One row of the file, already as text.
+     *
+     * @param line  the line of the CSV or the row number of the sheet, as the owner sees it
+     * @param cells the text of each column, from the first
+     */
+    public record SourceRow(int line, List<String> cells) {
+    }
+
+    /**
+     * One sheet of a workbook, for the owner to pick it and say which column is which.
+     *
+     * @param name      the name of the sheet on its tab
+     * @param hidden    whether the sheet is hidden in Excel
+     * @param rows      the first rows with something written, the titles first
+     * @param suggested the column of each field found by its title, by the names of {@link #FIELDS}
+     */
+    public record SheetPreview(String name, boolean hidden, List<SourceRow> rows, Map<String, Integer> suggested) {
+    }
+
     /** A row that was not loaded, with the line of the file and why, in Spanish for the owner. */
     public record RowError(int line, String reason) {
     }
@@ -93,6 +122,14 @@ public class CatalogImport {
         public UnreadableFileException(String message) {
             super(message);
         }
+
+        /**
+         * @param message why the file cannot be read, in Spanish for the owner
+         * @param cause   what the reader found, for the logs
+         */
+        public UnreadableFileException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     /**
@@ -106,27 +143,69 @@ public class CatalogImport {
      * @throws UnreadableFileException if the file is empty, too long, or lacks the code, the name or the price
      */
     public Report load(UUID actorId, boolean maySetPrices, String csv, boolean dryRun) {
-        List<List<String>> table = CsvTable.parse(csv);
-        if (table.isEmpty()) {
-            throw new UnreadableFileException("El archivo está vacío.");
+        List<List<String>> parsed = CsvTable.parse(csv);
+        List<SourceRow> table = new ArrayList<>(parsed.size());
+        for (int index = 0; index < parsed.size(); index++) {
+            table.add(new SourceRow(index + 1, parsed.get(index)));
         }
         if (table.size() - 1 > MAX_ROWS) {
             throw new UnreadableFileException("El archivo trae más de " + MAX_ROWS + " filas. Divídelo en partes.");
         }
-        List<String> header = table.get(0).stream().map(CatalogImport::normalize).toList();
-        Map<String, Integer> columns = new HashMap<>();
-        TITLES.forEach((field, aliases) -> {
-            for (int index = 0; index < header.size(); index++) {
-                if (aliases.contains(header.get(index))) {
-                    columns.putIfAbsent(field, index);
-                }
-            }
-        });
-        if (!columns.containsKey("code") || !columns.containsKey("name") || !columns.containsKey("price")) {
+        return loadRows(actorId, maySetPrices, table, null, dryRun);
+    }
+
+    /**
+     * Lists the sheets of an Excel workbook with their first rows and the columns their titles suggest, so the owner
+     * can pick the sheet and check the columns before anything is loaded.
+     *
+     * @param workbook the bytes of the {@code .xlsx} file
+     * @return the sheets, in the order of their tabs
+     * @throws UnreadableFileException if the file is not a safe {@code .xlsx} (ADR 0139)
+     */
+    public List<SheetPreview> previewWorkbook(byte[] workbook) {
+        return CatalogWorkbook.preview(workbook, PREVIEW_ROWS, CatalogWorkbook.Limits.DEFAULT).stream()
+                .map(sheet -> new SheetPreview(sheet.name(), sheet.hidden(), sheet.rows(),
+                        sheet.rows().isEmpty() ? Map.of() : Map.copyOf(columnsByTitle(sheet.rows().get(0).cells()))))
+                .toList();
+    }
+
+    /**
+     * Loads the products of one sheet of an Excel workbook, with the same checks and report as a CSV file. The line
+     * of each row in the report is its row number in Excel.
+     *
+     * @param actorId      who imports, for the audit entries
+     * @param maySetPrices whether that person may set prices (RF-008)
+     * @param workbook     the bytes of the {@code .xlsx} file
+     * @param sheet        the name of the sheet; its first row with something written holds the titles
+     * @param columns      the column of each field, by the names of {@link #FIELDS}; empty to find them by title
+     * @param dryRun       whether to only check the sheet and say what would happen
+     * @return what was loaded and what was not
+     * @throws UnreadableFileException if the file is not a safe {@code .xlsx}, lacks the sheet, has too many rows or
+     *                                 the columns do not name the code, the name and the price
+     */
+    public Report loadWorkbook(UUID actorId, boolean maySetPrices, byte[] workbook, String sheet,
+                               Map<String, Integer> columns, boolean dryRun) {
+        List<SourceRow> table = CatalogWorkbook.readSheet(workbook, sheet, MAX_ROWS, CatalogWorkbook.Limits.DEFAULT);
+        return loadRows(actorId, maySetPrices, table, columns.isEmpty() ? null : columns, dryRun);
+    }
+
+    private Report loadRows(UUID actorId, boolean maySetPrices, List<SourceRow> table, Map<String, Integer> chosen,
+                            boolean dryRun) {
+        if (table.isEmpty()) {
+            throw new UnreadableFileException("El archivo está vacío.");
+        }
+        List<String> titles = table.get(0).cells();
+        Map<String, Integer> columns = chosen == null ? columnsByTitle(titles) : checkedColumns(chosen, titles.size());
+        if (!columns.keySet().containsAll(REQUIRED)) {
             throw new UnreadableFileException("Faltan columnas en la primera fila. Escribe los títulos así: "
                     + "Código del producto, Nombre del producto, Precio de venta.");
         }
-        List<String> ignored = table.get(0).stream().filter(title -> NOT_LOADED.contains(normalize(title))).toList();
+        List<String> ignored = new ArrayList<>();
+        for (int index = 0; index < titles.size(); index++) {
+            if (NOT_LOADED.contains(normalize(titles.get(index))) && !columns.containsValue(index)) {
+                ignored.add(titles.get(index));
+            }
+        }
 
         int created = 0;
         int alreadyThere = 0;
@@ -134,8 +213,8 @@ public class CatalogImport {
         List<RowError> invalid = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int index = 1; index < table.size(); index++) {
-            int line = index + 1;
-            List<String> row = table.get(index);
+            int line = table.get(index).line();
+            List<String> row = table.get(index).cells();
             String code = cell(row, columns.get("code"));
             try {
                 NewProduct product = read(row, columns, maySetPrices);
@@ -159,8 +238,8 @@ public class CatalogImport {
                 alreadyThere++;
             }
         }
-        Report report = new Report(table.size() - 1, created, alreadyThere, pricesSkipped, List.copyOf(invalid), ignored,
-                dryRun);
+        Report report = new Report(table.size() - 1, created, alreadyThere, pricesSkipped, List.copyOf(invalid),
+                List.copyOf(ignored), dryRun);
         if (!dryRun && created > 0) {
             transaction.executeWithoutResult(status -> auditLog.record(new AuditEntry(actorId, "catalog.imported",
                     "catalog_import", Uuid7.next(), null, "{\"rows\":" + report.rowsRead() + ",\"created\":"
@@ -168,6 +247,38 @@ public class CatalogImport {
                     + report.invalid().size() + "}")));
         }
         return report;
+    }
+
+    /** Finds each field by the title of its column; the first column with a known title wins. */
+    private static Map<String, Integer> columnsByTitle(List<String> titles) {
+        List<String> header = titles.stream().map(CatalogImport::normalize).toList();
+        Map<String, Integer> columns = new HashMap<>();
+        TITLES.forEach((field, aliases) -> {
+            for (int index = 0; index < header.size(); index++) {
+                if (aliases.contains(header.get(index))) {
+                    columns.putIfAbsent(field, index);
+                }
+            }
+        });
+        return columns;
+    }
+
+    /** Checks the columns the owner picked: known fields, columns that exist, and no column used twice. */
+    private static Map<String, Integer> checkedColumns(Map<String, Integer> chosen, int width) {
+        Set<Integer> used = new HashSet<>();
+        for (Map.Entry<String, Integer> entry : chosen.entrySet()) {
+            if (!FIELDS.contains(entry.getKey())) {
+                throw new UnreadableFileException("No se conoce el campo «" + entry.getKey() + "».");
+            }
+            if (entry.getValue() < 0 || entry.getValue() >= width) {
+                throw new UnreadableFileException("La columna elegida para «" + entry.getKey()
+                        + "» no tiene título en la primera fila de la hoja.");
+            }
+            if (!used.add(entry.getValue())) {
+                throw new UnreadableFileException("Elegiste la misma columna para dos campos. Cada columna llena un solo campo.");
+            }
+        }
+        return chosen;
     }
 
     private NewProduct read(List<String> row, Map<String, Integer> columns, boolean maySetPrices) {

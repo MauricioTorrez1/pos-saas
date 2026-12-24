@@ -38,6 +38,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `DELETE /products/{id}` | `product.write` | Sí | Sí | — |
 | `PATCH /products/{id}/price` | `price.change` | Sí | — | — |
 | `POST /imports/catalog` | `catalog.import` | Sí | Sí | — |
+| `POST /imports/catalog/workbook` | `catalog.import` | Sí | Sí | — |
+| `POST /imports/catalog/workbook/sheets` | `catalog.import` | Sí | Sí | — |
 | `POST /price-changes` | `price.change` | Sí | — | — |
 | `POST /labels` | `product.read` | Sí | Sí | Sí |
 | `GET /discrepancies` | `discrepancy.view` | Sí | Sí | — |

@@ -25,6 +25,7 @@
     <!-- Each Spring Modulith line pairs with one Spring Boot line: 2.1.x goes with 4.1.x. -->
     <spring-modulith.version>2.2.0</spring-modulith.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
+    <fastexcel-reader.version>0.20.4</fastexcel-reader.version>
     <openpdf.version>3.0.5</openpdf.version>
     <zxing.version>3.6.0</zxing.version>
   </properties>
@@ -126,6 +127,14 @@
           <artifactId>brotli4j</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+
+    <!-- Reads the catalog from an .xlsx workbook (F4-12, ADR 0139): streams the sheet, never evaluates formulas.
+         The core checks the ZIP before handing it over (CatalogWorkbook). -->
+    <dependency>
+      <groupId>org.dhatim</groupId>
+      <artifactId>fastexcel-reader</artifactId>
+      <version>${fastexcel-reader.version}</version>
     </dependency>
 
     <!-- Validates each operation of a batch against the shared JSON Schema of packages/contracts (ADR 0046). -->
