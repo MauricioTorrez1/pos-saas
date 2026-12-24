@@ -276,6 +276,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-16 · Costo y existencia inicial en el núcleo** (4 h) _(En revisión, ADR 0121)_: el núcleo guarda los productos que la caja crea y edita, con el costo tecleado y su historial, y la existencia inicial como entrada del libro; la analítica usa ese costo.
 - ✅ **F5-17 · Extractor del núcleo a la bodega** (4 h) _(En revisión, ADR 0123)_: un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
 - ✅ **F5-18 · Reentrenamiento semanal** (4 h) _(En revisión, ADR 0124)_: un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
+- ✅ **F5-19 · Pantalla «Análisis» del panel** (4 h) _(En revisión)_: el dueño ve en el panel web el pronóstico por producto con buscador, la clasificación ABC por utilidad o venta con su rotación, los productos de lento movimiento con su explicación en español y una tarjeta de salud del modelo (campeón contra método simple, WAPE, semanas de historia y último entrenamiento). Solo el dueño y solo su negocio: el panel llama a la analítica desde su servidor con el token de la sesión.
 
 ## Total
 

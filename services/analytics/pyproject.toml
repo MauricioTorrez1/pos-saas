@@ -8,14 +8,14 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1,<2",
     "duckdb>=2.0.1,<3",
-    "fastapi>=0.162,<0.163",
+    "fastapi>=0.162,<0.169",
     "httpx2>=2.16,<3",
     "joblib>=1.5,<2",
     "numpy>=2.5,<3",
     "polars>=2.2,<3",
     "psycopg[binary]>=3.3,<4",
     "scikit-learn>=1.10,<2",
-    "uvicorn>=0.54,<0.55",
+    "uvicorn>=0.54,<0.59",
 ]
 
 [project.scripts]
@@ -28,7 +28,7 @@ dev = [
     "testcontainers[postgres]>=4.15,<5",
 ]
 # Only the dbt image installs this group, because dbt runs in Docker.
-dbt = ["dbt-oss==2.0.11"]
+dbt = ["dbt-oss==2.0.15"]
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14"]

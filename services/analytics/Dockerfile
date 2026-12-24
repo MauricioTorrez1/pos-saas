@@ -1,7 +1,7 @@
 # Builds the two images of the analytics profile: the API and the dbt command line.
 # Both install the versions in uv.lock, and neither needs uv at run time.
 
-FROM ghcr.io/astral-sh/uv:0.13.7-python3.12-trixie-slim@sha256:d4a752dd52f42e0c508bb0b6a912f15922bb32e42f66af30671c3fdc0d759f21 AS builder
+FROM ghcr.io/astral-sh/uv:0.14.0-python3.12-trixie-slim@sha256:fd279291e8bc9a27f105c097ecb4827625ef874b142a214bad13304dbeaaab91 AS builder
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
@@ -15,7 +15,7 @@ RUN uv sync --locked --no-dev --no-editable
 FROM builder AS dbt-builder
 RUN uv sync --locked --only-group dbt
 
-FROM python:3.12.16-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30 AS runtime
+FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runtime
 RUN useradd --uid 10001 --create-home app
 ENV PATH=/app/.venv/bin:$PATH
 WORKDIR /app

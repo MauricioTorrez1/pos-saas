@@ -2,11 +2,13 @@
  * A tiny stand-in for the core, the analytics service and Supabase Auth, used only by the Playwright tests.
  *
  * Supabase Auth comes from `fake-supabase.ts` (under `/auth/v1`). This file serves `GET /me` like the core, the
- * catalog endpoints of the core from `fake-core.ts`, the photo reader of the analytics service and the
+ * catalog endpoints of the core from `fake-core.ts`, the photo reader and the «Análisis» endpoints of the analytics
+ * service (`fake-analytics.ts`) and the
  * self-invoice portal. The tests steer it through `POST /__control` and read what happened from `GET /__stats`.
  * The real Supabase Auth is covered by the core's tests and by the manual check in apps/web/README.md.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { handleAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
 import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
@@ -25,9 +27,17 @@ interface Control {
   /** Lifetime of the access tokens of a sign-in. */
   loginTtl: number;
   coreStatus: number | null;
+  /** What the fake analytics service of the «Análisis» screen answers. */
+  analytics: AnalyticsScenario;
 }
 
-const defaults = (): Control => ({ persona: 'owner', accessTtl: 300, loginTtl: 300, coreStatus: null });
+const defaults = (): Control => ({
+  persona: 'owner',
+  accessTtl: 300,
+  loginTtl: 300,
+  coreStatus: null,
+  analytics: 'short_history',
+});
 
 let control = defaults();
 let stats = { pagesRead: 0 };
@@ -149,6 +159,9 @@ const server = createServer(async (request, response) => {
         response.end(body);
       },
     };
+    if (handleAnalytics(request, url, { ...catalogContext, tenantId: TENANT_ID, scenario: control.analytics })) {
+      return;
+    }
     if (await handleUsers(request, url, usersIo)) {
       return;
     }
@@ -167,7 +180,9 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (url.pathname === '/__control' && request.method === 'POST') {
-      const { reset, seed, supabaseFactor, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+      const { reset, seed, supabaseFactor, analyticsCatalog, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+        /** Puts the products of the fake analysis in the catalog, so the screen names them. */
+        analyticsCatalog?: boolean;
         reset?: boolean;
         seed?: { count: number; prefix: string; price: string };
         /** Gives the Supabase test account a verified TOTP factor. */
@@ -183,6 +198,9 @@ const server = createServer(async (request, response) => {
       }
       if (supabaseFactor) {
         resetSupabase(true);
+      }
+      if (analyticsCatalog) {
+        seedAnalyticsCatalog();
       }
       if (seed) {
         seedProducts(seed.count, seed.prefix, seed.price);
