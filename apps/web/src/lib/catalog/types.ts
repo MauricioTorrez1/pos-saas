@@ -86,6 +86,36 @@ export interface ImportReport {
   dryRun: boolean;
 }
 
+/** Fields of a product that a column of an Excel sheet can fill, in the order the import screen shows them. */
+export const WORKBOOK_FIELDS = ['code', 'name', 'price', 'unit', 'tax', 'satProductKey', 'satUnitKey'] as const;
+
+/** One of {@link WORKBOOK_FIELDS}. */
+export type WorkbookField = (typeof WORKBOOK_FIELDS)[number];
+
+/** The column, from 0, that fills each field; a field without a column is left out. */
+export type WorkbookColumns = Partial<Record<WorkbookField, number>>;
+
+/** A row of a sheet as text, with its row number in Excel. */
+export interface WorkbookRow {
+  line: number;
+  cells: string[];
+}
+
+/** One sheet of a workbook, as `POST /imports/catalog/workbook/sheets` answers it. */
+export interface WorkbookSheet {
+  name: string;
+  hidden: boolean;
+  /** The first rows with something written; the first one holds the titles. */
+  rows: WorkbookRow[];
+  /** The columns the titles suggest. */
+  suggested: WorkbookColumns;
+}
+
+/** Answer of `POST /imports/catalog/workbook/sheets`. */
+export interface WorkbookSheets {
+  sheets: WorkbookSheet[];
+}
+
 /** Roundings of a bulk price change. */
 export const ROUNDINGS = ['cent', 'half_peso', 'peso'] as const;
 

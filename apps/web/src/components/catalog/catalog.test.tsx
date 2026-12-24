@@ -3,13 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PRICE_CHANGE, type PriceChangeState, type ProductFormState } from '@/lib/catalog/action-state';
 import { productFormFromProduct } from '@/lib/catalog/product-form';
-import type { ImportReport, Product } from '@/lib/catalog/types';
+import type { ImportReport, Product, WorkbookSheet } from '@/lib/catalog/types';
 import { ImportReportView } from './import-report';
 import { Pagination } from './pagination';
 import { PriceChangePanel } from './price-change-panel';
 import { PricePreview } from './price-preview';
 import { ProductForm } from './product-form';
 import { ProductTable } from './product-table';
+import { WorkbookMapping } from './workbook-mapping';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -187,5 +188,64 @@ describe('PriceChangePanel', () => {
 
     await waitFor(() => expect(screen.getByText(/cambiaron 2 precios/)).toBeTruthy());
     expect(action.mock.calls.map(([, data]) => data.get('intent'))).toEqual(['preview', 'apply']);
+  });
+});
+
+describe('WorkbookMapping', () => {
+  const sheets: WorkbookSheet[] = [
+    { name: 'Notas', hidden: false, rows: [{ line: 1, cells: ['Lista de precios'] }], suggested: {} },
+    {
+      name: 'Productos',
+      hidden: true,
+      rows: [
+        { line: 1, cells: ['Clave', 'Artículo', 'Público'] },
+        { line: 2, cells: ['0075010000001', 'Martillo', '135.5'] },
+      ],
+      suggested: { code: 0 },
+    },
+  ];
+
+  function renderMapping(columns: Record<string, number>, problem: string | null) {
+    const onColumns = vi.fn();
+    const onSheet = vi.fn();
+    const onCheck = vi.fn();
+    render(
+      <WorkbookMapping
+        sheets={sheets}
+        sheetIndex={1}
+        columns={columns}
+        problem={problem}
+        pending={false}
+        onSheet={onSheet}
+        onColumns={onColumns}
+        onCheck={onCheck}
+      />,
+    );
+    return { onColumns, onSheet, onCheck };
+  }
+
+  it('shows the first rows with their Excel row numbers and keeps leading zeros', () => {
+    renderMapping({ code: 0 }, 'Elige la columna de: Nombre del producto, Precio de venta.');
+
+    expect(screen.getByRole('option', { name: 'Productos (oculta)' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '0075010000001' })).toBeTruthy();
+    expect(screen.getByText('Elige la columna de: Nombre del producto, Precio de venta.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '2. Revisar archivo' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('maps a column to a field and lets the owner check once nothing is missing', () => {
+    const { onColumns, onCheck, onSheet } = renderMapping({ code: 0, name: 1 }, null);
+
+    fireEvent.change(screen.getByLabelText('Precio de venta *'), { target: { value: '2' } });
+    expect(onColumns).toHaveBeenCalledWith({ code: 0, name: 1, price: 2 });
+
+    fireEvent.change(screen.getByLabelText('Nombre del producto *'), { target: { value: '' } });
+    expect(onColumns).toHaveBeenLastCalledWith({ code: 0 });
+
+    fireEvent.change(screen.getByLabelText('Hoja'), { target: { value: '0' } });
+    expect(onSheet).toHaveBeenCalledWith(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '2. Revisar archivo' }));
+    expect(onCheck).toHaveBeenCalled();
   });
 });

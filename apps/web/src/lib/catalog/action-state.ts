@@ -1,5 +1,5 @@
 import type { FieldErrors } from './product-form';
-import type { ImportReport, PriceChangeRequest, PriceChangeResult } from './types';
+import type { ImportReport, PriceChangeRequest, PriceChangeResult, WorkbookSheet } from './types';
 
 /** What the product form shows after a submit. */
 export interface ProductFormState {
@@ -29,6 +29,12 @@ export interface ImportState {
 
 /** State of the import screen before a file is checked. */
 export const EMPTY_IMPORT: ImportState = { report: null, error: null };
+
+/** What the import screen learns about an Excel workbook before the owner picks its sheet and columns. */
+export interface WorkbookInspection {
+  sheets: WorkbookSheet[];
+  error: string | null;
+}
 
 /** What the bulk price change screen shows. */
 export interface PriceChangeState {

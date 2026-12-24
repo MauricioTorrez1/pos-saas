@@ -8,11 +8,13 @@ import {
   type PriceChangeState,
   type PriceFormState,
   type ProductFormState,
+  type WorkbookInspection,
 } from '@/lib/catalog/action-state';
 import { failureMessage, type CoreResult } from '@/lib/catalog/core-api';
 import { isZeroAmount, parseDecimalInput, parsePercentInput } from '@/lib/catalog/decimal-text';
 import { parseProductForm, productFormFromData } from '@/lib/catalog/product-form';
 import { ROUNDINGS, type PriceChangeRequest, type Product, type Rounding } from '@/lib/catalog/types';
+import { MAX_WORKBOOK_BYTES, columnsFromForm, columnsProblem, isWorkbook } from '@/lib/catalog/workbook';
 import { getCoreApi } from '@/lib/server';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,6 +133,10 @@ export async function deleteProductAction(productId: string): Promise<{ error: s
  * report; only when the owner confirms does it send the same text again to load it.
  */
 export async function importCatalogAction(_previous: ImportState, data: FormData): Promise<ImportState> {
+  const workbook = data.get('workbook');
+  if (workbook instanceof Blob) {
+    return importWorkbook(workbook, data);
+  }
   const csv = field(data, 'csv');
   if (!csv.trim()) {
     return { report: null, error: 'Elige un archivo CSV con tus productos.' };
@@ -143,6 +149,75 @@ export async function importCatalogAction(_previous: ImportState, data: FormData
   const result = await api.importCatalog(csv, dryRun);
   if (!result.ok) {
     // A 400 here is a file that cannot be read at all; the core explains why in Spanish.
+    const message = result.status === 400 && result.detail ? result.detail : failureMessage(result, 'No se pudo leer el archivo.');
+    return { report: null, error: message };
+  }
+  if (!dryRun) {
+    revalidatePath('/catalog');
+  }
+  return { report: result.data, error: null };
+}
+
+/**
+ * Reads the bytes of an uploaded workbook, or says why they cannot be sent to the core.
+ *
+ * @returns The bytes, or a sentence for the owner.
+ */
+async function workbookBytes(workbook: Blob): Promise<ArrayBuffer | string> {
+  if (workbook.size === 0) {
+    return 'Elige un libro de Excel con tus productos.';
+  }
+  if (workbook.size > MAX_WORKBOOK_BYTES) {
+    return 'El archivo pesa más de 5 MB. Divídelo en partes.';
+  }
+  const bytes = await workbook.arrayBuffer();
+  if (!isWorkbook(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength)))) {
+    return 'El archivo no es un libro de Excel .xlsx.';
+  }
+  return bytes;
+}
+
+/**
+ * Lists the sheets of an Excel workbook with `POST /imports/catalog/workbook/sheets`, so the owner picks the sheet
+ * and its columns before anything is checked (F4-12). Nothing is saved.
+ */
+export async function inspectWorkbookAction(data: FormData): Promise<WorkbookInspection> {
+  const workbook = data.get('workbook');
+  if (!(workbook instanceof Blob)) {
+    return { sheets: [], error: 'Elige un libro de Excel con tus productos.' };
+  }
+  const bytes = await workbookBytes(workbook);
+  if (typeof bytes === 'string') {
+    return { sheets: [], error: bytes };
+  }
+  const api = await getCoreApi();
+  const result = await api.inspectWorkbook(bytes);
+  if (!result.ok) {
+    const message = result.status === 400 && result.detail ? result.detail : failureMessage(result, 'No se pudo leer el archivo.');
+    return { sheets: [], error: message };
+  }
+  if (result.data.sheets.length === 0) {
+    return { sheets: [], error: 'El libro no tiene hojas.' };
+  }
+  return { sheets: result.data.sheets, error: null };
+}
+
+/** Checks or loads one sheet of a workbook with the columns of the form, as the CSV path does with its text. */
+async function importWorkbook(workbook: Blob, data: FormData): Promise<ImportState> {
+  const bytes = await workbookBytes(workbook);
+  if (typeof bytes === 'string') {
+    return { report: null, error: bytes };
+  }
+  const sheet = field(data, 'sheet');
+  const columns = columnsFromForm((name) => field(data, name));
+  const problem = sheet ? columnsProblem(columns) : 'Elige la hoja con tus productos.';
+  if (problem) {
+    return { report: null, error: problem };
+  }
+  const dryRun = field(data, 'mode') !== 'load';
+  const api = await getCoreApi();
+  const result = await api.importWorkbook(bytes, sheet, columns, dryRun);
+  if (!result.ok) {
     const message = result.status === 400 && result.detail ? result.detail : failureMessage(result, 'No se pudo leer el archivo.');
     return { report: null, error: message };
   }

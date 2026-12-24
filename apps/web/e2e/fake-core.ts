@@ -266,6 +266,70 @@ async function importCatalog(url: URL, context: CoreContext): Promise<void> {
   return context.send(200, report);
 }
 
+/**
+ * The sheets the fake core says every workbook has. It does not unzip the file: it only checks that it is a ZIP, as
+ * the real core does first. The rows match services/core/src/test/resources/catalog/xlsx/catalogo.xlsx in spirit:
+ * a code with leading zeros, a hidden sheet, a price that is an Excel error.
+ */
+const WORKBOOK_SHEETS = [
+  { name: 'Notas', hidden: false, rows: [{ line: 1, cells: ['Lista de precios'] }], suggested: {} },
+  {
+    name: 'Productos',
+    hidden: false,
+    rows: [
+      { line: 1, cells: ['Clave', 'Artículo', 'Público', 'Existencia'] },
+      { line: 2, cells: ['0075010000001', 'Libro martillo', '135.5', '4'] },
+      { line: 4, cells: ['LIB-04', 'Libro pinzas', '19.99', ''] },
+      { line: 6, cells: ['LIB-06', 'Libro precio con error', '#N/A', ''] },
+    ],
+    suggested: {},
+  },
+];
+
+async function inspectWorkbook(context: CoreContext): Promise<void> {
+  if (!(await context.readBody()).startsWith('PK')) {
+    return context.send(400, { detail: 'El archivo no es un libro de Excel .xlsx.' });
+  }
+  return context.send(200, { sheets: WORKBOOK_SHEETS });
+}
+
+async function importWorkbook(url: URL, context: CoreContext): Promise<void> {
+  await context.readBody();
+  const sheet = WORKBOOK_SHEETS.find((candidate) => candidate.name === url.searchParams.get('sheet'));
+  if (!sheet) {
+    return context.send(400, { detail: 'El archivo no tiene esa hoja.' });
+  }
+  const column = (field: string) => Number(url.searchParams.get(field) ?? -1);
+  const [code, name, price] = [column('code'), column('name'), column('price')];
+  if (code < 0 || name < 0 || price < 0) {
+    return context.send(400, { detail: 'Faltan columnas en la primera fila.' });
+  }
+  const dryRun = url.searchParams.get('dryRun') === 'true';
+  const maySetPrices = context.role === 'owner';
+  const rows = sheet.rows.slice(1);
+  const report = { rowsRead: rows.length, created: 0, alreadyThere: 0, pricesSkipped: 0, invalid: [] as { line: number; reason: string }[], ignoredColumns: ['Existencia'], dryRun };
+  for (const row of rows) {
+    const parsedPrice = priceE4(row.cells[price] ?? '');
+    const rowCode = row.cells[code] ?? '';
+    if (parsedPrice === null || parsedPrice === 0n) {
+      report.invalid.push({ line: row.line, reason: 'El precio de venta no es un número válido: usa hasta 4 decimales, sin letras.' });
+    } else if (codeOwner(rowCode)) {
+      report.alreadyThere += 1;
+    } else {
+      report.created += 1;
+      if (!maySetPrices) report.pricesSkipped += 1;
+      if (!dryRun) {
+        const product = blank();
+        product.name = row.cells[name] ?? '';
+        product.codes = [{ code: rowCode, kind: 'barcode' }];
+        product.priceE4 = maySetPrices ? parsedPrice : 0n;
+        products.set(product.id, product);
+      }
+    }
+  }
+  return context.send(200, report);
+}
+
 const STEPS: Record<string, bigint> = { cent: 100n, half_peso: 5_000n, peso: 10_000n };
 
 async function changePrices(context: CoreContext): Promise<void> {
@@ -303,7 +367,7 @@ async function changePrices(context: CoreContext): Promise<void> {
  * @returns `true` when it handled the request.
  */
 export async function handleCatalog(request: IncomingMessage, url: URL, context: CoreContext): Promise<boolean> {
-  const isCatalog = url.pathname === '/products' || url.pathname.startsWith('/products/') || url.pathname === '/imports/catalog' || url.pathname === '/price-changes';
+  const isCatalog = url.pathname === '/products' || url.pathname.startsWith('/products/') || url.pathname === '/imports/catalog' || url.pathname.startsWith('/imports/catalog/workbook') || url.pathname === '/price-changes';
   if (!isCatalog) {
     return false;
   }
@@ -327,6 +391,10 @@ export async function handleCatalog(request: IncomingMessage, url: URL, context:
     await createProduct(request, context);
   } else if (url.pathname === '/imports/catalog' && request.method === 'POST') {
     await importCatalog(url, context);
+  } else if (url.pathname === '/imports/catalog/workbook/sheets' && request.method === 'POST') {
+    await inspectWorkbook(context);
+  } else if (url.pathname === '/imports/catalog/workbook' && request.method === 'POST') {
+    await importWorkbook(url, context);
   } else if (url.pathname === '/price-changes' && request.method === 'POST') {
     await changePrices(context);
   } else {

@@ -233,6 +233,12 @@ p {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 
+/* Inside a .stack, which aligns its children to the start, a grid takes the whole width to fit its columns. */
+.grid--fill {
+  justify-self: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
 .panel {
   padding: 24px;
   background: var(--surface);
