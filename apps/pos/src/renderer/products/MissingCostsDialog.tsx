@@ -12,6 +12,7 @@ import { costBoxesOf, EMPTY_COST_BOXES, readCostBoxes, typeCostWithoutVat, typeC
 
 /** The most products the list draws at once; the walk-through still visits all of them. */
 const LISTED_LIMIT = 200;
+const LIST_FAILED = 'No se pudo leer la lista de productos sin costo. Cierra y vuelve a abrir; si sigue fallando, reinicia la caja.';
 
 /** The bridge the review needs: the list, and the same reading and saving as the product panel (F10). */
 export type MissingCostsProductApi = Pick<ProductAdminApi, 'getProductDetail' | 'updateProduct'> & Required<Pick<ProductAdminApi, 'listMissingCosts'>>;
@@ -212,9 +213,8 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
     }
     setWalk(null);
     setDetail(null);
-    run(async () => {
-      await readList();
-    });
+    // Reading the list again is not an action: Esc closes the dialog meanwhile instead of being dropped.
+    readList().catch(() => setMessage(LIST_FAILED));
   };
 
   const useSuggestion = (): void => {

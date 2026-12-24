@@ -11,6 +11,8 @@ import { EquivalentProducts } from './EquivalentProducts';
 import { PriceComparator } from './PriceComparator';
 import { PriceListScreen } from './PriceListScreen';
 
+const LIST_FAILED = 'No se pudo leer la lista de proveedores. Regresa y vuelve a entrar; si sigue fallando, reinicia la caja.';
+
 /** What is typed in the boxes of one code. */
 interface CodeBoxes {
   readonly supplierCode: string;
@@ -116,9 +118,10 @@ function SupplierList({ api, isOwner, onChanged, onBack, onCodes, onPrices, onCo
 
   const load = async (): Promise<void> => setSuppliers(await api.listSuppliers(true));
 
-  // The list is read once, when the screen opens.
+  // The list is read once, when the screen opens. Reading it is not an action, so the keys (F2 to save, Esc…) are not
+  // paused meanwhile: a pause dropped the F2 of a cashier who typed the name before the list arrived.
   useEffect(() => {
-    run(load);
+    load().catch(() => setMessage(LIST_FAILED));
   }, []);
 
   const fill = (supplier: Supplier | null): void => {

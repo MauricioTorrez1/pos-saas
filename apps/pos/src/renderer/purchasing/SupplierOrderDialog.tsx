@@ -1,11 +1,11 @@
 import { formatCents } from '@pos-saas/money';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import type { OrderReviewApi } from '../../shared/order-review';
 import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
 import { formatFolio, type PurchaseOrderSummary, type PurchasingApi, type Supplier } from '../../shared/supplier-order';
 import { formatSaleMoment } from '../sale/format';
-import { Message, useAction } from '../ui/form-parts';
+import { Message } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { CycleCountScreen } from './CycleCountScreen';
@@ -16,6 +16,8 @@ import { PayablesScreen } from './PayablesScreen';
 import { ReceiveOrderScreen } from './ReceiveOrderScreen';
 import { ReorderReportScreen } from './ReorderReportScreen';
 import { SupplierManager } from './SupplierManager';
+
+const LOAD_FAILED = 'No se pudo leer la lista de pedidos. Cierra y vuelve a abrir; si sigue fallando, reinicia la caja.';
 
 /** The state of an order in the list, with how far a sent one arrived (F2-13). */
 function orderStateLabel(order: PurchaseOrderSummary): string {
@@ -69,14 +71,28 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, reviewApi, onSta
   const [view, setView] = useState<View>(initialOrderId === undefined ? { kind: 'list' } : { kind: 'order', orderId: initialOrderId });
   const [orders, setOrders] = useState<readonly PurchaseOrderSummary[] | null>(null);
   const [suppliers, setSuppliers] = useState<readonly Supplier[] | null>(null);
-  const { isBusy, message, run } = useAction();
+  const [message, setMessage] = useState<string | null>(null);
+  const latestLoad = useRef(0);
 
-  const load = (): void =>
-    run(async () => {
-      const [loadedOrders, loadedSuppliers] = await Promise.all([api.listOrders(), api.listSuppliers(false)]);
-      setOrders(loadedOrders);
-      setSuppliers(loadedSuppliers);
-    });
+  // Reading the list is not an action: the keys of the list (F3 to F8, Esc) work while it is read, and only F2 waits for
+  // the suppliers. A pause here dropped a key pressed as soon as the title showed, and nothing happened for the cashier.
+  const load = (): void => {
+    const thisLoad = latestLoad.current + 1;
+    latestLoad.current = thisLoad;
+    setMessage(null);
+    Promise.all([api.listOrders(), api.listSuppliers(false)])
+      .then(([loadedOrders, loadedSuppliers]) => {
+        if (latestLoad.current === thisLoad) {
+          setOrders(loadedOrders);
+          setSuppliers(loadedSuppliers);
+        }
+      })
+      .catch(() => {
+        if (latestLoad.current === thisLoad) {
+          setMessage(LOAD_FAILED);
+        }
+      });
+  };
 
   useEffect(load, []);
 
@@ -98,7 +114,6 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, reviewApi, onSta
           Escape: onClose,
         }
       : {},
-    isBusy,
   );
 
   return (
@@ -149,7 +164,7 @@ export function SupplierOrderDialog({ api, catalogApi, isOwner, reviewApi, onSta
                 {orders.map((order) => (
                   <tr key={order.id}>
                     <td>
-                      <button type="button" className="button" disabled={isBusy} onClick={() => setView({ kind: 'order', orderId: order.id })}>
+                      <button type="button" className="button" onClick={() => setView({ kind: 'order', orderId: order.id })}>
                         {formatFolio(order.folio)}
                       </button>
                     </td>
