@@ -150,6 +150,8 @@ test('saves the illustrated report of the business as one PDF after a sale (E1-5
   await openDashboard(page);
   const dashboard = page.locator('dialog[aria-labelledby="dashboard-title"]');
   await expect(dashboard.getByRole('heading', { name: 'Resumen del negocio' })).toBeVisible();
+  // F5 saves nothing while the figures are still being calculated, so it waits for them.
+  await expect(dashboard.getByLabel('Indicadores del periodo')).toContainText('Ventas totales (con IVA)$116.00');
 
   // The window to choose where to save is the one of Windows, so the test answers it with a path.
   const reportPath = join(userDataDir, 'reporte-del-negocio.pdf');
