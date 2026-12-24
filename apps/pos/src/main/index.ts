@@ -29,6 +29,7 @@ import { DaySalesExporter } from './reports/day-sales-ipc';
 import { DaySalesService } from './reports/day-sales-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
+import { RepairBook } from './repairs/repair-book';
 import { AccountBook } from './customers/account-book';
 import { ClubBook } from './club/club-book';
 import { CustomerBook } from './customers/customer-book';
@@ -382,6 +383,20 @@ async function start(): Promise<void> {
         catalog,
         audit: new AuditLog(store, LOCAL_TENANT_ID),
         authorizeOwnerPin: (pin) => auth.authorizeWithOwnerPin(pin),
+      }),
+      printer,
+      ticketDesign: () => tools.ticketDesign(),
+      businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
+    },
+    // A repair folio shares the prefix of the card folio and its register segment, with its own series and counter; a
+    // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0129).
+    repairs: {
+      book: new RepairBook(store, LOCAL_TENANT_ID, {
+        folioPrefix: () => cardFolios.prefix(),
+        registerCode: () => cloud.registerCode(),
+        cash: cashStore,
+        audit: new AuditLog(store, LOCAL_TENANT_ID),
+        gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
       }),
       printer,
       ticketDesign: () => tools.ticketDesign(),

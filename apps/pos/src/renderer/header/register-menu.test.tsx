@@ -15,7 +15,7 @@ describe('the menus of the top bar (E1-67)', () => {
     const slots = buildMenuSlots(() => true);
 
     expect(slots.map((slot) => (slot.kind === 'menu' ? `${slot.label}: ${slot.entries.map((entry) => entry.label).join(', ')}` : slot.entry.label))).toEqual([
-      'Venta: Ventas, Devolución, Cotizaciones, Apartados',
+      'Venta: Ventas, Devolución, Cotizaciones, Apartados, Reparaciones',
       'Clientes: Clientes, Por cobrar, Club de maestros',
       'Inventario: Faltantes, Pedido a proveedor, Productos sin costo, Recibir mercancía',
       'Caja',

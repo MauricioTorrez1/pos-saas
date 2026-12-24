@@ -116,6 +116,8 @@ interface SaleScreenProps {
   readonly onOpenMissingCosts?: () => void;
   /** Opens the panel of the quotes (F2-07). Without it, its key does nothing. */
   readonly onOpenQuotes?: () => void;
+  /** Opens the panel of the repair orders (F2-17). Without it, its key does nothing. */
+  readonly onOpenRepairs?: () => void;
   /** Opens the list of customers (E1-67). Without it, its key does nothing. */
   readonly onOpenCustomers?: () => void;
   /** Opens the layaways (E1-67). Without it, its key does nothing. */
@@ -185,7 +187,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
@@ -761,6 +763,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         return;
       case 'quotes':
         onOpenQuotes?.();
+        return;
+      case 'repairs':
+        onOpenRepairs?.();
         return;
       case 'customers':
         onOpenCustomers?.();

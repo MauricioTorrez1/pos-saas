@@ -1,0 +1,85 @@
+import { formatCents } from '@pos-saas/money';
+
+import { REPAIR_STATUS_LABELS, type RepairOrder } from '../../shared/repairs';
+import { ticketLineWidth, withCurrency, type TicketDesign } from '../../shared/register-tools';
+import { fit, rule, twoColumns, type TicketPart } from '../checkout/ticket/ticket';
+
+const MOMENT_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Printed at the foot of every receipt, so the customer keeps it. */
+export const REPAIR_RECEIPT_FOOT = ['Conserve este comprobante', 'para recoger su equipo.'] as const;
+
+/**
+ * Lays out the receipt of a repair order as the ticket printer prints it, with the design of the owner: the same paper,
+ * font and letters as a sale ticket, under the heading «ORDEN DE REPARACIÓN» and with the folio in big letters (ADR 0129).
+ *
+ * @param order the order, whole
+ * @param businessName the name printed at the top when the design has none
+ * @param design how the ticket looks
+ * @param isReprint whether it was printed before
+ * @returns every line in order
+ */
+export function composeRepairTicket(order: RepairOrder, businessName: string, design: TicketDesign, isReprint: boolean): TicketPart[] {
+  const width = ticketLineWidth(design);
+  const centered = (text: string, bold = false): TicketPart => ({ text: fit(text, width), align: 'center', bold, big: false });
+  const left = (text: string): TicketPart => ({ text, align: 'left', bold: false, big: false });
+  const money = (amountCents: number): string => withCurrency(formatCents(amountCents), design.currency);
+  const labelled = (label: string, value: string): TicketPart[] => wrap(`${label}: ${value}`, width).map(left);
+  const name = design.businessName.trim() === '' ? businessName : design.businessName.trim();
+  const parts: TicketPart[] = [centered(name, true)];
+  design.headerLines.filter((line) => line.trim() !== '').forEach((line) => parts.push(centered(line)));
+  parts.push(
+    centered('ORDEN DE REPARACIÓN', true),
+    { text: fit(order.folio, ticketLineWidth(design, true)), align: 'center', bold: true, big: true },
+    centered(MOMENT_FORMAT.format(new Date(order.receivedAt))),
+  );
+  if (isReprint) {
+    parts.push(centered('REIMPRESIÓN'), centered(`Estado: ${REPAIR_STATUS_LABELS[order.status]}`));
+  }
+  parts.push(left(rule(width)));
+  parts.push(...labelled('Cliente', order.customerName), ...labelled('Teléfono', order.customerPhone));
+  parts.push(left(rule(width)));
+  parts.push(...labelled('Equipo', order.device));
+  if (order.serialNumber !== null) {
+    parts.push(...labelled('Serie', order.serialNumber));
+  }
+  if (order.accessories !== null) {
+    parts.push(...labelled('Deja', order.accessories));
+  }
+  parts.push(...labelled('Falla', order.reportedFault));
+  if (order.condition !== null) {
+    parts.push(...labelled('Llega con', order.condition));
+  }
+  parts.push(left(rule(width)));
+  parts.push(left(twoColumns('Presupuesto', order.estimateCents === null ? 'Por definir' : money(order.estimateCents), width)));
+  parts.push(left(twoColumns('Anticipo', money(order.depositCents), width)));
+  parts.push(left(rule(width)));
+  parts.push(...labelled('Recibió', order.receivedByName));
+  REPAIR_RECEIPT_FOOT.forEach((text) => parts.push(centered(text)));
+  return parts;
+}
+
+/** Breaks a long text into lines of the paper, between words when it can. */
+function wrap(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const word of text.split(/\s+/u)) {
+    const candidate = current === '' ? word : `${current} ${word}`;
+    if ([...candidate].length <= width) {
+      current = candidate;
+      continue;
+    }
+    if (current !== '') {
+      lines.push(current);
+    }
+    current = word;
+    while ([...current].length > width) {
+      lines.push([...current].slice(0, width).join(''));
+      current = [...current].slice(width).join('');
+    }
+  }
+  if (current !== '') {
+    lines.push(current);
+  }
+  return lines;
+}

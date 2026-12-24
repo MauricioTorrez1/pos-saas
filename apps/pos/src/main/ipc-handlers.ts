@@ -70,6 +70,7 @@ import type { MissingCostProduct } from '../shared/missing-costs';
 import type { MissingCostReader } from './products/missing-cost-reader';
 import { registerMissingItemsHandlers, type MissingItemsServices } from './missing/missing-items-ipc';
 import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
+import { registerRepairHandlers, type RepairServices } from './repairs/repairs-ipc';
 import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
 import type { CustomerBook } from './customers/customer-book';
 import { registerCustomerHandlers } from './customers/customers-ipc';
@@ -117,6 +118,8 @@ export interface IpcServices {
   readonly missingItems: MissingItemsServices;
   /** The quotes of the store (F2-07). */
   readonly quotes: QuoteServices;
+  /** The repair orders of the workshop (F2-17, F2-19); absent in tests that do not use them. */
+  readonly repairs?: RepairServices;
   /** The customers (F2-04); absent in tests that do not use them. */
   readonly customers?: CustomerBook;
   /** The customer accounts and the layaways (F2-08, F2-09, F2-10); absent in tests that do not use them. */
@@ -163,7 +166,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -293,6 +296,9 @@ export function registerIpcHandlers(
   registerToolsHandlers(answerSignedIn, (message) => new NotAllowedError(message), tools);
   registerMissingItemsHandlers(answerSignedIn, (message) => new NotAllowedError(message), missingItems);
   registerQuoteHandlers(answerSignedIn, quotes);
+  if (repairs !== undefined) {
+    registerRepairHandlers(answerSignedIn, repairs);
+  }
   if (customers !== undefined) {
     registerCustomerHandlers(answerSignedIn, customers);
   }

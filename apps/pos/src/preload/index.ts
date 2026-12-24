@@ -8,6 +8,7 @@ import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
+import { REPAIR_CHANNELS, type RepairsApi } from '../shared/repairs';
 import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CLUB_CHANNELS, type ClubApi } from '../shared/club';
@@ -205,6 +206,16 @@ const quotesApi: QuotesApi = {
   markConverted: (request) => ipcRenderer.invoke(QUOTE_CHANNELS.markConverted, request),
 };
 
+/** The repair orders of the workshop (F2-17, F2-19). */
+const repairsApi: RepairsApi = {
+  list: (search) => ipcRenderer.invoke(REPAIR_CHANNELS.list, search),
+  get: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.get, orderId),
+  create: (request) => ipcRenderer.invoke(REPAIR_CHANNELS.create, request),
+  changeStatus: (request) => ipcRenderer.invoke(REPAIR_CHANNELS.changeStatus, request),
+  preview: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.preview, orderId),
+  print: (orderId) => ipcRenderer.invoke(REPAIR_CHANNELS.print, orderId),
+};
+
 /** The ticket of each cash cut (E1-69). */
 const cutTicketApi: CutTicketApi = {
   getSettings: () => ipcRenderer.invoke(CUT_TICKET_CHANNELS.getSettings),
@@ -315,6 +326,7 @@ contextBridge.exposeInMainWorld('missing', missingApi);
 contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
+contextBridge.exposeInMainWorld('repairs', repairsApi);
 contextBridge.exposeInMainWorld('cutTicket', cutTicketApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);

@@ -195,9 +195,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F2-14 · Cuentas por pagar** (4 h) _(En revisión)_: cada recepción abre un saldo con IVA que vence según el crédito, con antigüedad, estado de cuenta y pagos en efectivo de la caja o por transferencia.
 - ✅ **F2-15 · Comparativo de proveedores** (3 h) _(Cubierta por E1-52)_: se compara el costo de cada proveedor por unidad del producto.
 - ✅ **F2-16 · Conteos cíclicos y reorden** (5 h) _(En revisión)_: un conteo ciego por búsqueda, clase A, al azar o lo bajo crea ajustes al aprobarse, y los mínimos y máximos se guardan en bloque.
-- ⚠️ **F2-17 · Orden de reparación y folio** (5 h): un equipo recibido obtiene un folio.
+- ✅ **F2-17 · Orden de reparación y folio** (5 h) _(En revisión)_: un equipo recibido obtiene un folio `TLAP-RC1-00001` sin internet, con comprobante impreso.
 - ⚠️ **F2-18 · Fotos de recepción** (4 h): las fotos se guardan fuera de la base de datos y con acceso privado.
-- ⚠️ **F2-19 · Estados de reparación** (3 h): solo se permiten transiciones válidas.
+- ✅ **F2-19 · Estados de reparación** (3 h) _(En revisión)_: solo se permiten transiciones válidas, en la caja y en el núcleo.
 - ⚠️ **F2-20 · WhatsApp Cloud API** (6 h): el sistema envía avisos con plantillas aprobadas.
 - ⚠️ **F2-21 · Aprobación por WhatsApp** (4 h): el cliente aprueba o rechaza su cotización de reparación.
 - ⚠️ **F2-22 · Refacciones** (3 h): las piezas usadas descuentan inventario.

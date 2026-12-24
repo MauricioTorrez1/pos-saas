@@ -10,6 +10,7 @@ import type { CatalogExportApi } from '../shared/catalog-export';
 import type { ExpensesApi } from '../shared/expenses';
 import type { MissingItemsApi } from '../shared/missing-items';
 import type { QuotesApi } from '../shared/quotes';
+import type { RepairsApi } from '../shared/repairs';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
 import type { ReceivingApi } from '../shared/fast-receiving';
@@ -34,6 +35,7 @@ import { usePendingSales } from './recovery/use-pending-sales';
 import { MissingItemsDialog } from './missing/MissingItemsDialog';
 import { MissingCostsDialog, missingCostsApiOf } from './products/MissingCostsDialog';
 import { QuotesDialog, type ReadyQuote } from './quotes/QuotesDialog';
+import { RepairsDialog } from './repairs/RepairsDialog';
 import { CustomersDialog } from './customers/CustomersDialog';
 import type { CustomersApi } from '../shared/customers';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
@@ -138,6 +140,8 @@ interface AppProps {
   readonly expensesApi?: ExpensesApi;
   /** The quotes (F2-07). Without it, the register offers no quotes. */
   readonly quotesApi?: QuotesApi;
+  /** The repair orders (F2-17, F2-19). Without it, the register offers no repairs. */
+  readonly repairsApi?: RepairsApi;
   readonly customersApi?: CustomersApi;
   /** The customer accounts (F2-09, F2-10). Without it, nobody buys on credit. */
   readonly accountsApi?: AccountsApi;
@@ -165,6 +169,7 @@ interface AppProps {
  * @param props.expensesApi bridge for the operating expenses, when the register offers them
  * @param props.catalogExportApi bridge to export the whole catalog, when the register offers it
  * @param props.quotesApi bridge for the quotes, when the register offers them
+ * @param props.repairsApi bridge for the repair orders, when the register offers them
  * @param props.customersApi bridge for the customers, when the register offers them
  * @param props.accountsApi bridge for the customer accounts
  * @param props.layawaysApi bridge for the layaways
@@ -172,7 +177,7 @@ interface AppProps {
  * @param props.cloudApi bridge to connect the register to the cloud
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -270,6 +275,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(toolsApi === undefined ? {} : { toolsApi })}
       {...(expensesApi === undefined ? {} : { expensesApi })}
       {...(quotesApi === undefined ? {} : { quotesApi })}
+      {...(repairsApi === undefined ? {} : { repairsApi })}
       {...(customersApi === undefined ? {} : { customersApi })}
       {...(accountsApi === undefined ? {} : { accountsApi })}
       {...(layawaysApi === undefined ? {} : { layawaysApi })}
@@ -304,6 +310,7 @@ interface RegisterScreenProps {
   readonly toolsApi?: ToolsApi;
   readonly expensesApi?: ExpensesApi;
   readonly quotesApi?: QuotesApi;
+  readonly repairsApi?: RepairsApi;
   readonly customersApi?: CustomersApi;
   readonly accountsApi?: AccountsApi;
   readonly layawaysApi?: LayawaysApi;
@@ -322,7 +329,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -343,6 +350,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   // What the log of missing items opened with: null while it is closed.
   const [missingFor, setMissingFor] = useState<string | null>(null);
   const [isViewingQuotes, setIsViewingQuotes] = useState(false);
+  const [isViewingRepairs, setIsViewingRepairs] = useState(false);
   // The quote taken to the register, until the sale screen rings it up.
   const [incomingQuote, setIncomingQuote] = useState<ReadyQuote | null>(null);
   // The products without cost and their walk-through (E1-76), opened from «Inventario» or its key.
@@ -440,6 +448,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const openMissingCosts = useCallback(() => setIsReviewingCosts(missingCostsApi !== undefined), [missingCostsApi]);
   const closeMissingCosts = useCallback(() => setIsReviewingCosts(false), []);
   const openQuotes = useCallback(() => setIsViewingQuotes(quotesApi !== undefined), [quotesApi]);
+  const openRepairs = useCallback(() => setIsViewingRepairs(repairsApi !== undefined), [repairsApi]);
   const [isViewingCustomers, setIsViewingCustomers] = useState(false);
   const [isViewingLayaways, setIsViewingLayaways] = useState(false);
   const [isViewingReceivables, setIsViewingReceivables] = useState(false);
@@ -498,6 +507,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       salesHistory: toolsApi !== undefined,
       returns: true,
       quotes: quotesApi !== undefined,
+      repairs: repairsApi !== undefined,
       layaways: layawaysApi !== undefined,
       customers: customersApi !== undefined,
       receivables: accountsApi !== undefined && isOwner,
@@ -514,7 +524,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       signOut: true,
     };
     return buildMenuSlots((action) => offered[action] === true);
-  }, [toolsApi, quotesApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, canReceive, dashboardApi, isOwner]);
+  }, [toolsApi, quotesApi, repairsApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, canReceive, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
@@ -524,6 +534,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     salesHistory: openSales,
     returns: openReturns,
     quotes: openQuotes,
+    repairs: openRepairs,
     layaways: openLayaways,
     customers: openCustomers,
     receivables: openReceivables,
@@ -610,7 +621,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingRepairs || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -623,6 +634,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(catalogApi === undefined ? {} : { catalogApi })}
         {...(missingApi === undefined ? {} : { onOpenMissingItems: openMissing })}
         {...(missingCostsApi === undefined ? {} : { onOpenMissingCosts: openMissingCosts })}
+        {...(repairsApi === undefined ? {} : { onOpenRepairs: openRepairs })}
         {...(quotesApi === undefined ? {} : { onOpenQuotes: openQuotes, incomingQuote, onIncomingQuoteTaken: takeIncomingQuote, onQuoteSold: markQuoteSold })}
         {...(customersApi === undefined ? {} : { customersApi, user, onOpenCustomers: openCustomers })}
         {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
@@ -714,6 +726,9 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       )}
       {isViewingQuotes && !hasPendingSales && quotesApi !== undefined && (
         <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
+      )}
+      {isViewingRepairs && !hasPendingSales && repairsApi !== undefined && (
+        <RepairsDialog repairsApi={repairsApi} user={user} onClose={() => setIsViewingRepairs(false)} />
       )}
       {isReturning && !hasPendingSales && <ReturnDialog posApi={posApi} user={user} onReturned={refreshCash} onClose={closeReturns} initialFolio={saleFolio} />}
       {exitCut !== undefined && !hasPendingSales && cash !== null && (

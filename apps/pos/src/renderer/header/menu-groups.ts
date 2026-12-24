@@ -26,6 +26,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { action: 'returns', group: 'sale', label: 'Devolución' },
   { action: 'quotes', group: 'sale', label: 'Cotizaciones' },
   { action: 'layaways', group: 'sale', label: 'Apartados' },
+  { action: 'repairs', group: 'sale', label: 'Reparaciones' },
   { action: 'customers', group: 'customers', label: 'Clientes' },
   { action: 'receivables', group: 'customers', label: 'Por cobrar' },
   { action: 'club', group: 'customers', label: 'Club de maestros' },

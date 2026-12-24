@@ -1998,4 +1998,79 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX payment_local_folio ON payment (tenant_id, local_folio) WHERE local_folio IS NOT NULL;
     `,
   },
+  {
+    version: 45,
+    name: 'create_repair_orders',
+    // F2-17 and F2-19 (ADR 0129). A device left at the workshop gets a folio of this register (TLAP-RC1-00001) and moves
+    // through the states of its repair. The order, each change of state and each printed receipt only add rows: the state
+    // of an order is the target of its last change, or 'received' while it has none. The folio is unique in the business
+    // and its dashes keep it apart from the card folio of migration 44.
+    sql: `
+      CREATE TABLE repair_order (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        folio TEXT NOT NULL CHECK (
+          length(folio) = 14
+          AND folio GLOB '[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]-R[A-Z0-9][A-Z0-9]-[0-9][0-9][0-9][0-9][0-9]'
+        ),
+        idempotency_key TEXT NOT NULL,
+        customer_id TEXT,
+        customer_name TEXT NOT NULL CHECK (length(trim(customer_name)) BETWEEN 1 AND 120),
+        customer_phone TEXT NOT NULL CHECK (length(customer_phone) BETWEEN 10 AND 15 AND customer_phone NOT GLOB '*[^0-9]*'),
+        device TEXT NOT NULL CHECK (length(trim(device)) BETWEEN 1 AND 120),
+        serial_number TEXT CHECK (serial_number IS NULL OR length(trim(serial_number)) BETWEEN 1 AND 60),
+        accessories TEXT CHECK (accessories IS NULL OR length(trim(accessories)) BETWEEN 1 AND 200),
+        reported_fault TEXT NOT NULL CHECK (length(trim(reported_fault)) BETWEEN 1 AND 500),
+        condition TEXT CHECK (condition IS NULL OR length(trim(condition)) BETWEEN 1 AND 500),
+        estimate_cents INTEGER CHECK (estimate_cents IS NULL OR estimate_cents >= 0),
+        deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+        cash_movement_id TEXT,
+        received_by TEXT NOT NULL,
+        received_at TEXT NOT NULL,
+        UNIQUE (tenant_id, folio),
+        UNIQUE (tenant_id, idempotency_key),
+        CHECK ((deposit_cents > 0) = (cash_movement_id IS NOT NULL)),
+        CHECK (estimate_cents IS NULL OR deposit_cents <= estimate_cents)
+      ) STRICT;
+
+      CREATE INDEX repair_order_by_received ON repair_order (tenant_id, received_at);
+
+      CREATE TABLE repair_status_change (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES repair_order (id),
+        step INTEGER NOT NULL CHECK (step >= 1),
+        from_status TEXT NOT NULL CHECK (from_status IN ('received', 'diagnosing', 'quoted', 'in_repair', 'waiting_part', 'ready')),
+        to_status TEXT NOT NULL CHECK (to_status IN ('diagnosing', 'quoted', 'in_repair', 'waiting_part', 'ready', 'delivered', 'returned', 'cancelled')),
+        estimate_cents INTEGER CHECK (estimate_cents IS NULL OR estimate_cents >= 0),
+        note TEXT CHECK (note IS NULL OR length(trim(note)) BETWEEN 1 AND 500),
+        cash_movement_id TEXT,
+        changed_by TEXT NOT NULL,
+        authorized_by TEXT,
+        changed_at TEXT NOT NULL,
+        UNIQUE (order_id, step),
+        CHECK ((to_status = 'quoted') = (estimate_cents IS NOT NULL)),
+        CHECK (cash_movement_id IS NULL OR to_status = 'cancelled')
+      ) STRICT;
+
+      CREATE TABLE repair_print (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES repair_order (id),
+        printed_by TEXT NOT NULL,
+        printed_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX repair_print_by_order ON repair_print (order_id);
+
+      CREATE TRIGGER repair_order_is_append_only_update BEFORE UPDATE ON repair_order
+      BEGIN SELECT RAISE(ABORT, 'a repair order is never edited'); END;
+      CREATE TRIGGER repair_order_is_append_only_delete BEFORE DELETE ON repair_order
+      BEGIN SELECT RAISE(ABORT, 'a repair order is never removed'); END;
+      CREATE TRIGGER repair_status_change_is_append_only_update BEFORE UPDATE ON repair_status_change
+      BEGIN SELECT RAISE(ABORT, 'a change of a repair is never edited'); END;
+      CREATE TRIGGER repair_status_change_is_append_only_delete BEFORE DELETE ON repair_status_change
+      BEGIN SELECT RAISE(ABORT, 'a change of a repair is never removed'); END;
+    `,
+  },
 ];
