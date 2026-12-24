@@ -41,7 +41,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`, pasos 1 a 12), a $0 al mes:
 
 - ✅ **Núcleo** en Cloud Run (`pos-core`, `us-east1`): `/actuator/health` responde `UP`; sin sesión responde 401, como debe.
-- ✅ **Base de datos** en Supabase Free: 29 migraciones (v29), RLS activo y `pos_app` con su contraseña.
+- ✅ **Base de datos** en Supabase Free: RLS activo y `pos_app` con su contraseña. En producción corre hasta la V35; `main` ya llega a la V41 (V36 a V41 esperan tu aprobación del Deploy).
 - ✅ **Despliegue automático** (`Deploy`): con tu aprobación en el entorno `production`; el primero salió verde con `e9e0b00`.
 - ✅ **Respaldo diario** (`Backups`, 03:17): `pg_dump` cifrado con tu llave post-cuántica y subido a R2; el primero es `daily/pos-saas-2026-12-14T210828-0600.dump.age`.
 - ✅ **Monitoreo** (`Uptime`, cada hora) y **alerta de presupuesto** en la cuenta de facturación.
@@ -51,7 +51,10 @@ Pendiente de operación (tú, sin código):
 - ⚠️ **Urgente: cerrar el Data API de Supabase** (SEC-01, [ADR 0129](../adr/0129-esquema-public-cerrado-al-data-api-de-supabase.md)): Supabase avisó el 2026-12-20 de `rls_disabled_in_public`. El código ya está (migración V36 y Terraform); falta que apagues **Enable Data API** en el tablero, apruebes el Deploy con V36, corras `terraform apply` y confirmes en Advisors → Security Advisor que el aviso ya no sale (paso 21 de `docs/despliegue-en-la-nube.md`).
 - ✅ **Simulacro de restauración** (paso 13): aprobado el 2026-12-19 con el respaldo real (52 tablas, 51 políticas, 30 migraciones). El siguiente toca en marzo de 2027.
 - ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
-- ⚠️ **Caja 0.2.35 en la tienda**: abrirla una sola vez (ADR 0108) y recorrer la lista de pruebas de `progreso.md`.
+- ⚠️ **Aprobar el Deploy del núcleo** más reciente (trae V36 seguridad, V37 y V38 reparaciones, V39 margen mínimo, V40 consulta pública y V41 cobro y garantía de reparaciones). Va antes de instalar la caja 0.2.42.
+- ⚠️ **Caja 0.2.42 en la tienda** (`apps/pos/dist/Caja Setup 0.2.42.exe`): instalarla después del Deploy, abrirla una sola vez (ADR 0108) y recorrer las listas de pruebas de `progreso.md` (E1-83 a E1-85 y F2-17 a F2-25).
+- ⚠️ **Panel en la nube** (paso 22): Turnstile, dos `terraform apply`, secretos con `gcloud`, **Deploy web** y vincular al primer dueño. Enciende el panel, `/factura` y `/reparacion`.
+- ⚠️ **Analítica en la nube** (paso 23, después del 19 y del 22): `analytics_api_enabled = true`, `apply`, variables de GitHub y **Deploy analytics**. Enciende «Salud del modelo» y «Combos».
 - ⚠️ **Revisión con el contador** de la factura global (E1-32) y los motivos de cancelación (E1-33).
 
 Falta para que la nube sirva a la tienda (por planear como tareas):
@@ -75,7 +78,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Entrega 1 · Reemplazar a Eleventa
 
-✅ 77 de 78 tareas hechas · ⚠️ 1 falta (2 h)
+✅ 82 de 83 tareas hechas · ⚠️ 1 falta (2 h)
 
 - ✅ **E1-01 · Esqueleto de la caja en Electron** (4 h): la caja abre con React y TypeScript, con la pantalla separada del proceso principal.
 - ✅ **E1-02 · SQLite local y migraciones** (4 h): la caja crea y actualiza su base local al arrancar.
@@ -177,7 +180,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 21 de 26 tareas hechas · ⚠️ 5 faltan (22 h)
+✅ 23 de 26 tareas hechas · ⚠️ 3 faltan (14 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
@@ -286,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 138 de 202 tareas hechas (594 h de 890 h) · ⚠️ 64 faltan (296 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 154 de 207 tareas hechas (658 h de 909 h) · ⚠️ 53 faltan (251 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
