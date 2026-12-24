@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mauriciotorrez1.pos.core.CoreApplication;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -12,8 +13,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Walks every table of the schema, so a new table without row-level security breaks CI (ADR 0004).
- * Nothing here is a list of table names: the catalog is the source of truth.
+ * Walks every table of the schema, so a new table without row-level security breaks CI (ADR 0004, ADR 0129).
+ * Nothing here is a list of business table names: the catalog is the source of truth. Only the two infrastructure
+ * tables, the Flyway history and the Modulith outbox, skip the tenant policy; they get their own checks.
  */
 @SpringBootTest(classes = CoreApplication.class)
 @Import(PostgresTestConfiguration.class)
@@ -31,6 +33,46 @@ class RowLevelSecurityCoverageTest {
     @Test
     void thereAreBusinessTablesToCheck() {
         assertThat(admin.queryForList(BUSINESS_TABLES, String.class)).contains("tenant", "branch", "register", "app_user");
+    }
+
+    @Test
+    void everyTableOfPublicEnablesRowLevelSecurityWithoutExceptions() {
+        // The Supabase Data API exposes public, so even infrastructure tables need it (ADR 0129).
+        List<String> unprotected = admin.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
+                ORDER BY c.relname
+                """, String.class);
+
+        assertThat(unprotected).as("tables of public without ENABLE ROW LEVEL SECURITY").isEmpty();
+    }
+
+    @Test
+    void theOutboxIsForcedAndOnlyTheApplicationRoleHasAPolicy() {
+        Map<String, Object> outbox = admin.queryForMap("""
+                SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.event_publication'::regclass
+                """);
+        List<String> policyRoles = admin.queryForList("""
+                SELECT DISTINCT unnest(roles)::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'event_publication'
+                """, String.class);
+
+        assertThat(outbox).containsEntry("relrowsecurity", true).containsEntry("relforcerowsecurity", true);
+        assertThat(policyRoles).containsExactly("pos_app");
+    }
+
+    @Test
+    void theFlywayHistoryHasNoPolicySoOnlyItsOwnerSeesIt() {
+        Map<String, Object> history = admin.queryForMap("""
+                SELECT c.relrowsecurity, c.relforcerowsecurity, pg_get_userbyid(c.relowner) AS owner
+                FROM pg_class c WHERE c.oid = 'public.flyway_schema_history'::regclass
+                """);
+        Integer policies = admin.queryForObject("""
+                SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'flyway_schema_history'
+                """, Integer.class);
+
+        assertThat(history).containsEntry("relrowsecurity", true).containsEntry("relforcerowsecurity", false)
+                .containsEntry("owner", admin.queryForObject("SELECT current_user", String.class));
+        assertThat(policies).isZero();
     }
 
     @Test

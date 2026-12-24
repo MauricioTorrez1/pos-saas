@@ -100,8 +100,17 @@ locals {
   } : {}
 }
 
+# One settings resource per project: the provider keys it by the project ref, so the Data API lives here too.
 resource "supabase_settings" "auth" {
   project_ref = supabase_project.main.id
+
+  # The Data API (PostgREST) exposes no schema (ADR 0129). Nothing in this system uses it: the register and the panel
+  # talk to the core, and Supabase Auth does not need it. The provider has no switch for "Enable Data API", so this
+  # points PostgREST at the placeholder schema the dashboard itself writes when that switch is off. The schema does
+  # not exist, so no table is reachable whatever the grants; migration V36 also revokes every grant of the API roles.
+  api = jsonencode({
+    db_schema = "pg_pgrst_no_exposed_schemas"
+  })
 
   # A sensitive variable inside makes the whole value sensitive, so the plan shows "(sensitive value)" once the
   # SMTP key or the Turnstile secret is set. Review those changes with `terraform show -json` if needed.

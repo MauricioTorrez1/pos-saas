@@ -631,6 +631,30 @@ docker run --rm -v C:\respaldos:/work -e PGHOST -e PGPORT -e PGUSER -e PGPASSWOR
    El CSV tiene datos personales: déjalo en `C:\respaldos`, nunca en el repositorio ni en un chat, y bórralo cuando termines.
 4. **Si alguien pierde su teléfono con el TOTP**, sigue [recuperar-segundo-factor.md](recuperar-segundo-factor.md): identidad confirmada en persona y `scripts/remove-totp-factor.sh`.
 
+## 21. El Data API de Supabase, cerrado (SEC-01)
+Supabase avisó el 2026-12-20 de `rls_disabled_in_public`: dos tablas de `public` sin RLS quedaban al alcance de cualquiera con la URL del proyecto a través del Data API ([ADR 0129](adr/0129-esquema-public-cerrado-al-data-api-de-supabase.md)). Nada de este sistema usa el Data API.
+
+1. **Ya mismo, en el tablero** (no espera al despliegue): Supabase → proyecto `pos-saas` → menú izquierdo **Integrations** → **Data API** (o directo `https://supabase.com/dashboard/project/<ref>/integrations/data_api/overview`) → apaga **Enable Data API** y confirma. Si en **Settings** de esa misma integración ves **Automatically expose new tables**, apágalo también.
+2. **Aprueba el Deploy del núcleo** que corre la migración **V36** (Actions → Deploy → *Review deployments* → *Approve*).
+3. **Aplica Terraform** para que el Data API apagado quede declarado:
+
+```powershell
+terraform -chdir=infra/terraform plan
+```
+
+   El plan debe cambiar solo `supabase_settings.auth` (el bloque `api` con `db_schema = "pg_pgrst_no_exposed_schemas"`). Si muestra algo más, detente y avísame. Si está bien:
+
+```powershell
+terraform -chdir=infra/terraform apply
+```
+
+4. **Confirma en Advisors:** Supabase → proyecto → **Advisors** → **Security Advisor** → **Rerun linter** (o *Refresh*). `rls_disabled_in_public` («RLS Disabled in Public») ya no debe aparecer para `event_publication` ni para `flyway_schema_history`. Puede quedar un aviso informativo de «RLS Enabled No Policy» para `flyway_schema_history`: es a propósito, solo su dueño la lee.
+5. **Comprueba que el API no responde** (la llave publicable no es secreta; está en Settings → API Keys). Debe responder un error, nunca filas:
+
+```powershell
+curl.exe -s "https://<ref>.supabase.co/rest/v1/event_publication?select=id&limit=1" -H "apikey: <llave publicable>"
+```
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Rotar la contraseña de `pos_analytics`:** repite el `ALTER ROLE` del paso 8 y agrega la nueva con `gcloud secrets versions add analytics-db-password --data-file=-`. Después desactiva la versión anterior (`gcloud secrets versions disable <número> --secret analytics-db-password`) para no pasar de las 6 versiones activas gratis. El job lee `latest` en cada corrida.
