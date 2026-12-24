@@ -741,7 +741,7 @@ gh variable set GCP_WEB_SERVICE --body (terraform -chdir=infra/terraform output 
 gh variable set GCP_WEB_ARTIFACT_REPOSITORY --body (terraform -chdir=infra/terraform output -raw web_artifact_registry_repository)
 ```
 
-Después Actions > **Deploy web** > *Run workflow* y aprueba `production`. El job construye la imagen, la despliega y pide `/auth/sign-in` y `/factura`; si alguna no da 200, regresa el tráfico a la revisión anterior. Desde aquí cada fusión que toque `apps/web` pide tu aprobación igual que el núcleo.
+Después Actions > **Deploy web** > *Run workflow* y aprueba `production`. El job construye la imagen, la despliega y pide `/auth/sign-in`, `/factura` y `/reparacion`; si alguna no da 200, regresa el tráfico a la revisión anterior. Desde aquí cada fusión que toque `apps/web` pide tu aprobación igual que el núcleo.
 
 **6. Revisa el tamaño.** Los tres repositorios comparten los 0.5 GB gratis de Artifact Registry; la suma de `sizeBytes` debe quedar por debajo de 500 000 000 (se espera ~440 MB: núcleo ~170, analítica ~210, panel ~60):
 
@@ -756,6 +756,7 @@ gcloud artifacts repositories list --location us-east1 --format "table(name,size
 2. Inicia sesión con el correo y la contraseña del dueño, escribe el código de 6 dígitos de tu app de autenticación y llegas a `/dashboard`, con tu negocio y el rol `owner`. Si dice que el núcleo no responde, espera unos segundos: estaba dormido (arranque en frío) y vuelve a cargar.
 3. Abre **Personas**: debe aparecer el dueño con «(tú)».
 4. Abre `<web_url>/factura` en una ventana privada (sin sesión): debe verse el portal. Con el código de un ticket de una venta de prueba, factúralo con un RFC de prueba de Facturapi: la factura sale **sin valor fiscal** porque la llave es de prueba.
+5. Abre `<web_url>/reparacion` en la misma ventana privada (F2-24, [ADR 0137](adr/0137-consulta-publica-del-estado-de-una-reparacion.md)): con el folio de una orden de reparación ya sincronizada y el teléfono que se capturó debe verse su estado; con otro teléfono, «No encontramos una reparación con ese folio y ese teléfono». No necesita variables ni secretos nuevos: usa `SELF_INVOICE_SECRET` del núcleo y la misma dirección del núcleo que `/factura`, y requiere el Deploy del núcleo con V40.
 
 **«Análisis» en la nube** necesita la API de analítica como servicio: es el paso 23.
 

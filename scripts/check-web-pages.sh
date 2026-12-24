@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Asks a deployed panel for its sign-in page and the self-invoicing portal until both answer 200 (ADR 0130). The
-# panel scales to zero, so the first answer may wait for a cold start; three minutes cover it. Neither page needs
-# a session or calls the core on GET, so a 200 proves the server starts with its settings (a missing or short
-# session secret answers 500).
+# Asks a deployed panel for its sign-in page, the self-invoicing portal and the repair status page until each answers
+# 200 (ADR 0130, ADR 0137). The panel scales to zero, so the first answer may wait for a cold start; three minutes cover
+# it. No page needs a session or calls the core on GET, so a 200 proves the server starts with its settings (a missing
+# or short session secret answers 500).
 # Usage: scripts/check-web-pages.sh <base url of the panel>
 
 set -euo pipefail
 
 readonly BASE_URL="${1:?Usage: $0 <base url of the panel>}"
 readonly ATTEMPTS="${WEB_ATTEMPTS:-18}"
-readonly PAGES=("/auth/sign-in" "/factura")
+readonly PAGES=("/auth/sign-in" "/factura" "/reparacion")
 
 page_answers() {
   local url="$1" code

@@ -73,6 +73,9 @@ public final class EndpointPermissions {
             open(POST, "/public/self-invoice/lookup"),
             open(POST, "/public/self-invoice"),
             open(GET, "/public/self-invoice/files/{kind}"),
+            // The status page of a repair (ADR 0137): no session; a solved bot challenge plus the folio and the phone.
+            open(GET, "/public/repair-status/challenge"),
+            open(POST, "/public/repair-status/lookup"),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
             requires(GET, "/pricing/settings", Permission.PRICING_SETTINGS),
