@@ -6,7 +6,7 @@ forecast of their own business. The endpoint reads the stored `forecast.json`; i
 
 import os
 from pathlib import Path
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -65,6 +65,41 @@ class SegmentChoice(BaseModel):
     reason: str
     baseline_wape: float | None
     challenger_wape: float | None
+
+
+class SegmentHealth(BaseModel):
+    """How the champion of a segment compares with its best baseline in the backtest.
+
+    Attributes:
+        segment: The demand segment.
+        products: How many products fall in it.
+        champion: The method that serves it: `challenger` or the name of a baseline.
+        reason: Why it won, for example `insufficient_history` or `baseline_not_beaten`.
+        baseline_method: The best baseline of the segment.
+        baseline_wape: Its backtest WAPE, when it could be measured.
+        challenger_wape: The challenger's backtest WAPE, when it was trained and measured.
+    """
+
+    segment: str
+    products: int
+    champion: str
+    reason: str
+    baseline_method: str
+    baseline_wape: float | None
+    challenger_wape: float | None
+
+
+class ModelHealthResponse(BaseModel):
+    """What an owner checks about the published forecast model of their business (ADR 0114, ADR 0124)."""
+
+    tenant_id: str
+    model_version: str
+    trained_at: str
+    history_weeks: int
+    min_history_weeks: int
+    insufficient_history: bool
+    products: int
+    segments: list[SegmentHealth]
 
 
 class DemandForecastResponse(BaseModel):
@@ -155,6 +190,65 @@ def read_demand_forecast(
         segments=[SegmentChoice(**segment) for segment in metadata["segments"]],
         products=products,
     )
+
+
+@router.get("/model-health")
+def read_model_health(
+    caller: Annotated[CallerCheck, Depends(require_owner)],
+    artifacts_root: Annotated[Path, Depends(get_artifacts_root)],
+) -> ModelHealthResponse:
+    """Return how the published model of the caller's business was made and how it did in the backtest.
+
+    It reads only the `metadata.json` of the latest version: the champion and the baseline of each segment, their WAPE,
+    the weeks of history and the day of the last training.
+
+    Args:
+        caller: Proof that the caller is an owner, with the tenant the core gave.
+        artifacts_root: Where the forecasts live.
+
+    Returns:
+        The health of the model.
+
+    Raises:
+        HTTPException: 404 when the business was never trained.
+    """
+    tenant_id = caller.tenant_id or ""
+    metadata = _published_metadata(artifacts_root, tenant_id)
+    return ModelHealthResponse(
+        tenant_id=tenant_id,
+        model_version=metadata["model_version"],
+        trained_at=metadata["trained_at"],
+        history_weeks=metadata["training_window"]["weeks"],
+        min_history_weeks=metadata["config"]["min_history_weeks"],
+        insufficient_history=metadata["insufficient_history"],
+        products=metadata["products"],
+        segments=[
+            SegmentHealth(
+                segment=item["segment"],
+                products=item["products"],
+                champion=item["method"],
+                reason=item["reason"],
+                baseline_method=item["baseline_method"],
+                baseline_wape=item["baseline_wape"],
+                challenger_wape=item["challenger_wape"],
+            )
+            for item in metadata["segments"]
+        ],
+    )
+
+
+def _published_metadata(artifacts_root: Path, tenant_id: str) -> dict[str, Any]:
+    """Read the `metadata.json` of the tenant's published version, or answer 404 when there is none of its own."""
+    try:
+        version_dir = latest_version_dir(artifacts_root, tenant_id)
+    except InvalidTenantError as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no_forecast") from error
+    if version_dir is None or not (version_dir / METADATA_FILE).is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no_forecast")
+    metadata = read_json(version_dir / METADATA_FILE)
+    if metadata.get("tenant_id") != tenant_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no_forecast")
+    return metadata
 
 
 def _explain_products(

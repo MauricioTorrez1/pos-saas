@@ -20,6 +20,13 @@ describe('canAccess', () => {
     expect(canAccess('/settings', 'cashier')).toBe(false);
   });
 
+  it('lets only the owner open the analysis of the business', () => {
+    expect(canAccess('/analytics', 'owner')).toBe(true);
+    expect(canAccess('/analytics', 'manager')).toBe(false);
+    expect(canAccess('/analytics', 'cashier')).toBe(false);
+    expect(canAccess('/analytics', null)).toBe(false);
+  });
+
   it('lets only the owner change prices in bulk, like price.change in the core', () => {
     expect(canAccess('/catalog/price-changes', 'owner')).toBe(true);
     expect(canAccess('/catalog/price-changes', 'manager')).toBe(false);
