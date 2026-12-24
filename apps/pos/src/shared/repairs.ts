@@ -3,6 +3,9 @@
  * states of its repair. The register creates the order offline and sends it to the core with every change of state.
  */
 
+// Only types from the money package: the preload imports this file and can not load another package (ADR 0135).
+import type { Unit } from '@pos-saas/money';
+
 import type { OwnerRefused } from './accounts';
 
 /** Every state of a repair order, in the order a repair usually goes through them. */
@@ -49,6 +52,13 @@ export const REPAIR_ACTION_LABELS: Readonly<Record<RepairStatus, string>> = {
 
 /** The states where nothing else can happen to an order. */
 export const FINAL_REPAIR_STATUSES: readonly RepairStatus[] = ['delivered', 'returned', 'cancelled'];
+
+/** The states where a spare part can be put into the device or back on the shelf (F2-22, ADR 0135). */
+export const PART_STATUSES: readonly RepairStatus[] = ['in_repair', 'waiting_part'];
+
+/** The warranty the screen offers on delivery, in days; the person may change it (F2-23, ADR 0135). */
+export const DEFAULT_WARRANTY_DAYS = 30;
+export const MAX_WARRANTY_DAYS = 365;
 
 export const MAX_REPAIR_CUSTOMER_NAME = 120;
 export const MIN_REPAIR_PHONE_DIGITS = 10;
@@ -160,6 +170,48 @@ export interface RepairStatusChange {
   readonly changedAt: string;
 }
 
+/** One spare part put into the device (positive quantity) or back on the shelf (negative), as the order lists it. */
+export interface RepairPart {
+  readonly id: string;
+  readonly productId: string;
+  readonly productName: string;
+  readonly unit: Unit;
+  /** In thousandths of the unit: positive when it was used, negative when it went back to the shelf. */
+  readonly quantityMilli: number;
+  /** The price with VAT the product had then, in ten-thousandths of a peso; only a reference for the charge. */
+  readonly unitPriceE4: number;
+  readonly usedBy: string;
+  readonly usedByName: string;
+  readonly usedAt: string;
+}
+
+/** What a part adds up to in an order, once the ones put back are taken off. */
+export interface RepairPartTotal {
+  readonly productId: string;
+  readonly productName: string;
+  readonly unit: Unit;
+  readonly quantityMilli: number;
+  readonly unitPriceE4: number;
+}
+
+/** How a repaired device was handed over: what was charged and until when the repair is guaranteed. */
+export interface RepairDelivery {
+  readonly id: string;
+  /** What the repair costs in all, in cents. */
+  readonly totalCents: number;
+  /** The deposit received with the device, already in an earlier cut. */
+  readonly depositCents: number;
+  /** What was charged on delivery: the total less the deposit. */
+  readonly balanceCents: number;
+  /** Zero for no warranty. */
+  readonly warrantyDays: number;
+  /** The last day of the warranty, `YYYY-MM-DD`, or null without one. */
+  readonly warrantyUntil: string | null;
+  readonly deliveredBy: string;
+  readonly deliveredByName: string;
+  readonly deliveredAt: string;
+}
+
 /** A repair order, whole. */
 export interface RepairOrder {
   readonly id: string;
@@ -179,8 +231,51 @@ export interface RepairOrder {
   readonly receivedBy: string;
   readonly receivedByName: string;
   readonly receivedAt: string;
+  /** Copies of its current receipt: the one of the reception, or the one of the delivery once it was delivered. */
   readonly timesPrinted: number;
   readonly history: readonly RepairStatusChange[];
+  /** Every part used or put back, oldest first (F2-22). */
+  readonly parts: readonly RepairPart[];
+  /** How it was handed over, once it was (F2-23). */
+  readonly delivery: RepairDelivery | null;
+}
+
+/**
+ * Adds up the parts of an order by product, taking off the ones put back. A product whose parts all went back is left out.
+ *
+ * @param parts the parts of the order, as it lists them
+ * @returns one total per product still in the device, in the order each was first used
+ */
+export function partTotals(parts: readonly RepairPart[]): RepairPartTotal[] {
+  const totals = new Map<string, RepairPartTotal>();
+  for (const part of parts) {
+    const current = totals.get(part.productId);
+    totals.set(part.productId, {
+      productId: part.productId,
+      productName: part.productName,
+      unit: part.unit,
+      quantityMilli: (current?.quantityMilli ?? 0) + part.quantityMilli,
+      unitPriceE4: current?.unitPriceE4 ?? part.unitPriceE4,
+    });
+  }
+  return [...totals.values()].filter((total) => total.quantityMilli > 0);
+}
+
+/** Whether the warranty of a delivered order still covers it on a day. */
+export type WarrantyState = 'none' | 'active' | 'expired';
+
+/**
+ * Tells whether a delivery is still under warranty. The warranty covers its whole last day.
+ *
+ * @param delivery how the order was handed over, or null when it was not
+ * @param today the day to ask about, `YYYY-MM-DD`
+ * @returns `none` without warranty, `active` through its last day, or `expired` after it
+ */
+export function warrantyState(delivery: Pick<RepairDelivery, 'warrantyUntil'> | null, today: string): WarrantyState {
+  if (delivery?.warrantyUntil == null) {
+    return 'none';
+  }
+  return today <= delivery.warrantyUntil ? 'active' : 'expired';
 }
 
 /** One row of the list. */
@@ -230,6 +325,38 @@ export type ChangeRepairStatusResult =
   | { readonly status: 'cash_closed' }
   | OwnerRefused;
 
+/** A spare part the person puts into the device, or back on the shelf. */
+export interface UseRepairPartRequest {
+  readonly orderId: string;
+  /** A UUID the screen creates once per part. Sending it again does not take the stock out twice. */
+  readonly idempotencyKey: string;
+  readonly productId: string;
+  /** In thousandths of the unit of the product: positive to use it, negative to put it back. */
+  readonly quantityMilli: number;
+}
+
+export type UseRepairPartResult =
+  | { readonly status: 'recorded'; readonly order: RepairOrder }
+  | { readonly status: 'not_found' }
+  | { readonly status: 'invalid'; readonly message: string };
+
+/** The handing over of a repaired device: what it costs in all and how long it is guaranteed. */
+export interface DeliverRepairRequest {
+  readonly orderId: string;
+  /** What the repair costs in all, in cents; the deposit is taken off it. */
+  readonly totalCents: number;
+  /** From 0 (none) to {@link MAX_WARRANTY_DAYS}. */
+  readonly warrantyDays: number;
+  readonly note: string | null;
+}
+
+export type DeliverRepairResult =
+  | { readonly status: 'delivered'; readonly order: RepairOrder }
+  | { readonly status: 'not_found' }
+  | { readonly status: 'invalid'; readonly message: string }
+  /** There is a balance to charge and no cash session is open to receive it. */
+  | { readonly status: 'cash_closed' };
+
 export type PrintRepairResult = { readonly status: 'printed' } | { readonly status: 'no_printer' } | { readonly status: 'failed'; readonly message: string };
 
 /** The channels between the screen and the main process. */
@@ -240,6 +367,8 @@ export const REPAIR_CHANNELS = {
   changeStatus: 'repairs:change-status',
   preview: 'repairs:preview',
   print: 'repairs:print',
+  usePart: 'repairs:use-part',
+  deliver: 'repairs:deliver',
 } as const;
 
 /** The bridge of the repairs. Anyone signed in receives and moves orders; cancelling one needs an owner. */
@@ -251,4 +380,8 @@ export interface RepairsApi {
   /** @returns the lines of the receipt, as the ticket printer would print them */
   preview(orderId: string): Promise<string[]>;
   print(orderId: string): Promise<PrintRepairResult>;
+  /** Puts a spare part into the device or back on the shelf, and moves the stock with it (F2-22). */
+  usePart(request: UseRepairPartRequest): Promise<UseRepairPartResult>;
+  /** Hands a ready device over: charges the balance in cash and records the warranty (F2-23). */
+  deliver(request: DeliverRepairRequest): Promise<DeliverRepairResult>;
 }

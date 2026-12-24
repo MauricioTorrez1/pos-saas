@@ -53,7 +53,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed", "repair_order.part_used"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -82,7 +82,8 @@
         { "if": { "properties": { "type": { "const": "sale.day_moved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sale_day_moved" } } } },
         { "if": { "properties": { "type": { "const": "cash_cut.revised" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cash_cut_revised" } } } },
         { "if": { "properties": { "type": { "const": "repair_order.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_received" } } } },
-        { "if": { "properties": { "type": { "const": "repair_order.status_changed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_status_changed" } } } }
+        { "if": { "properties": { "type": { "const": "repair_order.status_changed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_status_changed" } } } },
+        { "if": { "properties": { "type": { "const": "repair_order.part_used" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_part_used" } } } }
       ]
     },
 
@@ -645,7 +646,7 @@
       ]
     },
     "repair_order_status_changed": {
-      "description": "A repair order moved from one state to another (F2-19, ADR 0132). fromStatus is the state the register saw, so the core sends to quarantine a change that does not follow the stored state or is not an allowed transition. Moving to quoted carries the estimate; every other change carries null. A cancellation that gave the deposit back names the cash exit in cashMovementId. The core stores each changeId once.",
+      "description": "A repair order moved from one state to another (F2-19, ADR 0132). fromStatus is the state the register saw, so the core sends to quarantine a change that does not follow the stored state or is not an allowed transition. Moving to quoted carries the estimate; every other change carries null. A cancellation that gave the deposit back names the cash exit in cashMovementId. A delivery carries what was charged and the warranty in delivery (F2-23, ADR 0135); a register from before F2-23 delivers without it. The core stores each changeId once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["changeId", "orderId", "fromStatus", "toStatus", "estimateCents", "note", "cashMovementId", "changedBy", "authorizedBy", "changedAt"],
@@ -659,12 +660,50 @@
         "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
         "changedBy": { "$ref": "#/$defs/uuid_v7" },
         "authorizedBy": { "$ref": "#/$defs/nullable_uuid_v7" },
-        "changedAt": { "$ref": "#/$defs/timestamp" }
+        "changedAt": { "$ref": "#/$defs/timestamp" },
+        "delivery": { "$ref": "#/$defs/repair_delivery" }
       },
       "allOf": [
         { "if": { "properties": { "toStatus": { "const": "quoted" } } }, "then": { "properties": { "estimateCents": { "type": "integer" } } }, "else": { "properties": { "estimateCents": { "type": "null" } } } },
-        { "if": { "properties": { "toStatus": { "not": { "const": "cancelled" } } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } } }
+        { "if": { "properties": { "toStatus": { "not": { "const": "cancelled" } } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } } },
+        { "if": { "properties": { "toStatus": { "not": { "const": "delivered" } } } }, "then": { "not": { "required": ["delivery"] } } }
       ]
+    },
+    "repair_delivery": {
+      "description": "How a ready device was handed over (F2-23, ADR 0135): the total of the repair, the deposit received with it, and the balance charged in cash, which entered the drawer as the cash_movement.recorded named by cashMovementId (null when there was no balance). The warranty covers through warrantyUntil, the local day of the delivery plus warrantyDays; none when the days are zero.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deliveryId", "totalCents", "depositCents", "balanceCents", "cashMovementId", "warrantyDays", "warrantyUntil"],
+      "properties": {
+        "deliveryId": { "$ref": "#/$defs/uuid_v7" },
+        "totalCents": { "$ref": "#/$defs/cents" },
+        "depositCents": { "$ref": "#/$defs/cents" },
+        "balanceCents": { "$ref": "#/$defs/cents" },
+        "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "warrantyDays": { "$ref": "#/$defs/days" },
+        "warrantyUntil": { "oneOf": [{ "$ref": "#/$defs/business_date" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "balanceCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } }, "else": { "properties": { "cashMovementId": { "$ref": "#/$defs/uuid_v7" } } } },
+        { "if": { "properties": { "warrantyDays": { "const": 0 } } }, "then": { "properties": { "warrantyUntil": { "type": "null" } } }, "else": { "properties": { "warrantyUntil": { "$ref": "#/$defs/business_date" } } } }
+      ]
+    },
+    "repair_order_part_used": {
+      "description": "A spare part put into a repaired device, or back on the shelf (F2-22, ADR 0135). quantityMilli is positive when it was used and negative when it went back; the stock moves the other way. The register checks that a part only goes back as much as was used; the core checks it again, and stores each partId once. unitPriceE4 is the sale price the product had, only as a reference.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["partId", "orderId", "productId", "productName", "unit", "quantityMilli", "unitPriceE4", "usedBy", "usedAt"],
+      "properties": {
+        "partId": { "$ref": "#/$defs/uuid_v7" },
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "productName": { "$ref": "#/$defs/text" },
+        "unit": { "$ref": "values.schema.json#/$defs/unit" },
+        "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "not": { "const": 0 } },
+        "unitPriceE4": { "$ref": "values.schema.json#/$defs/unit_price_e4", "minimum": 0 },
+        "usedBy": { "$ref": "#/$defs/uuid_v7" },
+        "usedAt": { "$ref": "#/$defs/timestamp" }
+      }
     },
 
     "loyalty_entry_recorded": {

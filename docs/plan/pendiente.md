@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-21 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-24 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -177,7 +177,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 16 de 24 tareas hechas · ⚠️ 8 faltan (33 h)
+✅ 18 de 24 tareas hechas · ⚠️ 6 faltan (25 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
@@ -200,8 +200,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F2-19 · Estados de reparación** (3 h) _(En revisión)_: solo se permiten transiciones válidas, en la caja y en el núcleo.
 - ⚠️ **F2-20 · WhatsApp Cloud API** (6 h): el sistema envía avisos con plantillas aprobadas.
 - ⚠️ **F2-21 · Aprobación por WhatsApp** (4 h): el cliente aprueba o rechaza su cotización de reparación.
-- ⚠️ **F2-22 · Refacciones** (3 h): las piezas usadas descuentan inventario.
-- ⚠️ **F2-23 · Entrega, cobro y garantía** (5 h): al entregar se cobra y se registra la garantía.
+- ✅ **F2-22 · Refacciones** (3 h) _(En revisión, ADR 0135)_: las piezas usadas descuentan inventario con un movimiento `repair_part` del libro, y las que regresan al anaquel lo reponen.
+- ✅ **F2-23 · Entrega, cobro y garantía** (5 h) _(En revisión, ADR 0135)_: al entregar se cobra en efectivo el total menos el anticipo y se registra la garantía con su último día; tarjeta y transferencia quedan para F2-23b.
 - ⚠️ **F2-24 · Consulta pública del folio** (3 h): el cliente consulta el estado de su reparación.
 
 ## Fase 3 · Venta en línea, bot y promociones
@@ -283,4 +283,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 132 de 199 tareas hechas (574 h de 881 h) · ⚠️ 67 faltan (307 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 134 de 199 tareas hechas (582 h de 881 h) · ⚠️ 65 faltan (299 h). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

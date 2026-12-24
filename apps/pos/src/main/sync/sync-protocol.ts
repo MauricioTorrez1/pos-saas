@@ -23,6 +23,7 @@ export const SYNC_OPERATION_TYPES = [
   'cash_cut.revised',
   'repair_order.received',
   'repair_order.status_changed',
+  'repair_order.part_used',
 ] as const;
 
 /** One of the kinds of operation. */
