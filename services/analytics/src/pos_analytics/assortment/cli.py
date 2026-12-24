@@ -1,4 +1,5 @@
-"""Command line of the analysis: `pos-analytics abc|slow-movers ...` (ADR 0116), `combos` (ADR 0134) and `extract` (ADR 0123)."""
+"""Command line of the analysis: `pos-analytics abc|slow-movers ...` (ADR 0116), `combos` (ADR 0134), `seasons` (ADR 0139)
+and `extract` (ADR 0123)."""
 
 import argparse
 import json
@@ -16,6 +17,7 @@ from pos_analytics.forecast.series import TenantMismatchError
 from pos_analytics.forecast.source_factory import open_source
 from pos_analytics.forecast.postgres_source import conninfo_from_url
 from pos_analytics.forecast.sources import SourceError
+from pos_analytics.seasons.detect import build_season_report
 from pos_analytics.warehouse.extract import extract_tenants
 
 from .abc import AbcConfig, build_abc_report
@@ -37,6 +39,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return _extract(options)
     if options.command == "combos":
         return _combos(options)
+    if options.command == "seasons":
+        return _seasons(options)
     as_of = options.as_of or date.today()
     try:
         source = open_source(options.source)
@@ -94,6 +98,18 @@ def _combos(options: argparse.Namespace) -> int:
     return 0
 
 
+def _seasons(options: argparse.Namespace) -> int:
+    """Find the seasonal products of one tenant and print the summary and the products as JSON."""
+    try:
+        report = build_season_report(options.tenant, open_source(options.source), options.as_of or date.today())
+    except (SourceError, TenantMismatchError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    body = {"summary": report.summary, "products": frame_rows(report.products, options.limit)}
+    print(json.dumps(body, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _name_source(spec: str) -> NameSource:
     """Read product names from a register database; other sources carry no names yet, so none are known."""
     if "://" in spec or spec.endswith(".duckdb"):
@@ -122,7 +138,8 @@ def _parser() -> argparse.ArgumentParser:
     abc = commands.add_parser("abc", help="ABC by contribution, XYZ by variability, and inventory turnover")
     slow = commands.add_parser("slow-movers", help="products with stock and no sale in N days")
     combos = commands.add_parser("combos", help="pairs bought together, none below the minimum margin")
-    for command in (abc, slow, combos):
+    seasons = commands.add_parser("seasons", help="seasonal products and their next season; says when history is short")
+    for command in (abc, slow, combos, seasons):
         command.add_argument("--tenant", required=True, help="tenant id; only its rows are read")
         command.add_argument("--source", required=True, help="pos.db copy, warehouse .duckdb, or postgres://user@host/db (password in ANALYTICS_DB_PASSWORD)")
         command.add_argument("--as-of", type=date.fromisoformat, help="day of the run, YYYY-MM-DD; today by default")

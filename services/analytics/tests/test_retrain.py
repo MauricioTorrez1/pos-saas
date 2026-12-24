@@ -26,6 +26,13 @@ from test_postgres_source import (  # noqa: F401 - core_database is a fixture us
 EMPTY_TENANT = "019a4c00-0000-7000-8000-00000000000c"
 
 
+@pytest.fixture(autouse=True)
+def passing_evaluation_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The evaluation gate has its own tests (test_evaluation.py); here it always passes and prints nothing."""
+    passed = SimpleNamespace(result=SimpleNamespace(passed=True, reasons=()))
+    monkeypatch.setattr("pos_analytics.evaluation.retraining.check_before_retraining", lambda *args, **kwargs: passed)
+
+
 def metadata(segments: list[dict[str, Any]], insufficient: bool = False) -> dict[str, Any]:
     """The part of a `metadata.json` the summary reads."""
     return {

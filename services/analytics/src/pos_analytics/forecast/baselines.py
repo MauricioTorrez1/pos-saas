@@ -9,6 +9,8 @@ from typing import Final, Literal
 
 import numpy as np
 
+from pos_analytics.seasons.profile import CYCLE_WEEKS, annual_profile, seasonal_factors, whole_cycles
+
 type Segment = Literal["no_demand", "smooth", "erratic", "intermittent", "lumpy"]
 type BaselineMethod = Callable[[np.ndarray, int], np.ndarray | None]
 
@@ -115,20 +117,41 @@ def tsb(history: np.ndarray, horizon: int) -> np.ndarray:
     return np.full(horizon, probability * size)
 
 
+def seasonal_average(history: np.ndarray, horizon: int) -> np.ndarray | None:
+    """The 12-week average with the product's yearly season on top, when it has one (F5-05, ADR 0139).
+
+    The last 12 weeks are divided by their seasonal index, so a busy month does not raise the level, and each forecast
+    week is multiplied by its own index. A product without a season (or too sparse to tell) gets the plain average.
+
+    Returns:
+        The forecast, or `None` with less than two whole years, where no season can be told from noise.
+    """
+    if whole_cycles(history.size) < 2:
+        return None
+    profile = annual_profile(history)
+    origin = history.size - whole_cycles(history.size) * CYCLE_WEEKS
+    window = min(12, history.size)
+    past = seasonal_factors(profile, np.arange(history.size - window, history.size) - origin)
+    level = float(np.mean(history[-window:] / np.maximum(past, 0.05)))
+    future = seasonal_factors(profile, np.arange(history.size, history.size + horizon) - origin)
+    return level * future
+
+
 BASELINES: Final[dict[str, BaselineMethod]] = {
     "zero": zero,
     "moving_average_4": moving_average_4,
     "moving_average_12": moving_average_12,
     "seasonal_naive": seasonal_naive,
+    "seasonal_average": seasonal_average,
     "croston": croston,
     "tsb": tsb,
 }
 
-# Steady products compare averages and last year's weeks; intermittent ones compare Croston and TSB.
+# Steady products compare averages, last year's weeks and the average with its season; intermittent ones compare Croston and TSB.
 CANDIDATES: Final[dict[Segment, tuple[str, ...]]] = {
     "no_demand": ("zero",),
-    "smooth": ("moving_average_4", "moving_average_12", "seasonal_naive"),
-    "erratic": ("moving_average_4", "moving_average_12", "seasonal_naive"),
+    "smooth": ("moving_average_4", "moving_average_12", "seasonal_naive", "seasonal_average"),
+    "erratic": ("moving_average_4", "moving_average_12", "seasonal_naive", "seasonal_average"),
     "intermittent": ("croston", "tsb"),
     "lumpy": ("croston", "tsb"),
 }

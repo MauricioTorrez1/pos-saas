@@ -1,0 +1,17 @@
+{
+  "eval_set": "v1",
+  "metrics": {
+    "combos.below_margin_left_out": 1.0,
+    "combos.precision": 0.375,
+    "combos.recall": 1.0,
+    "forecast.mae_units": 2.9041,
+    "forecast.naive_wape": 0.266,
+    "forecast.wape": 0.2035,
+    "forecast.wape_vs_naive": 0.7651,
+    "seasons.insufficient_history_said": 1.0,
+    "seasons.lead_week_error": 0.375,
+    "seasons.peak_week_error": 0.375,
+    "seasons.precision": 1.0,
+    "seasons.recall": 1.0
+  }
+}

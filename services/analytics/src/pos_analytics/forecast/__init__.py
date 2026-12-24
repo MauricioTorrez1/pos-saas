@@ -4,4 +4,4 @@ The same versioned code trains one model per business, reading only that busines
 computed; a gradient boosting challenger replaces them in a product segment only when it wins the backtest.
 """
 
-PIPELINE_VERSION = "1.0.0"
+PIPELINE_VERSION = "1.1.0"
