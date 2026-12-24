@@ -17,10 +17,12 @@ export interface FieldProps {
   readonly problem?: string | undefined;
   /** Makes the box take numbers only: an amount or a quantity (`decimal`), or a count or a PIN (`integer`). */
   readonly numeric?: NumericKind;
+  /** Shows the value without letting it change, such as the total of a warranty claim. */
+  readonly readOnly?: boolean;
 }
 
 /** A labeled box. Enter moves to the next box of the form, and never submits it. */
-export function Field({ label, value, onChange, type = 'text', autoFocus = false, hint, maxLength, onEnter, problem, numeric }: FieldProps): ReactElement {
+export function Field({ label, value, onChange, type = 'text', autoFocus = false, hint, maxLength, onEnter, problem, numeric, readOnly = false }: FieldProps): ReactElement {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <label className="payment-field">
@@ -34,6 +36,7 @@ export function Field({ label, value, onChange, type = 'text', autoFocus = false
         spellCheck={false}
         autoFocus={autoFocus}
         maxLength={maxLength}
+        readOnly={readOnly}
         value={value}
         onChange={(event) => onChange(numeric === undefined ? event.target.value : keepNumeric(event.target.value, numeric))}
         aria-invalid={problem === undefined ? undefined : true}

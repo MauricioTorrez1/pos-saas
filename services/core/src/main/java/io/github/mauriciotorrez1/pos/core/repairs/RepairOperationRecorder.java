@@ -6,6 +6,7 @@ import io.github.mauriciotorrez1.pos.ingest.Payload;
 import io.github.mauriciotorrez1.pos.ingest.RegisterOperation;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -22,7 +23,9 @@ import tools.jackson.databind.JsonNode;
  * the shape. An order, a change or a part that the core already has, by its own id, is skipped, so a register that resends
  * it with another opId does not repeat it. A change whose starting state is not the stored one, or that the state machine
  * does not allow, goes to quarantine and is logged; so does a part of an order that is not being repaired, a part put back
- * beyond what was used, and a delivery whose amounts do not add up.
+ * beyond what was used, and a delivery whose amounts do not add up. A delivery carries its payments in cash, card or transfer
+ * (F2-23b), and a warranty claim names the delivered order it is the warranty of and is delivered without a charge (F2-25,
+ * ADR 0138).
  */
 @Component
 class RepairOperationRecorder implements OperationRecorder {
@@ -35,8 +38,9 @@ class RepairOperationRecorder implements OperationRecorder {
 
     private static final String INSERT_ORDER = """
             INSERT INTO repair_order (id, op_id, register_id, folio, customer_id, customer_name, customer_phone, device, serial_number,
-                accessories, reported_fault, condition, estimate_cents, deposit_cents, cash_movement_id, received_by, received_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                accessories, reported_fault, condition, estimate_cents, deposit_cents, cash_movement_id, received_by, received_at,
+                warranty_of_order_id, warranty_authorized_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (tenant_id, id) DO NOTHING
             """;
     private static final String FOLIO_OWNER = "SELECT id FROM repair_order WHERE folio = ?";
@@ -55,6 +59,13 @@ class RepairOperationRecorder implements OperationRecorder {
             """;
     private static final String ORDER_DEPOSIT = "SELECT deposit_cents FROM repair_order WHERE id = ?";
     private static final String ORDER_FOLIO = "SELECT folio FROM repair_order WHERE id = ?";
+    private static final String ORDER_CLAIMS_WARRANTY = "SELECT warranty_of_order_id IS NOT NULL FROM repair_order WHERE id = ?";
+    private static final String ORDER_DELIVERED = "SELECT count(*) FROM repair_delivery WHERE order_id = ?";
+    private static final String INSERT_PAYMENT = """
+            INSERT INTO repair_payment (id, op_id, register_id, delivery_id, method, amount_cents, reference, local_folio, cash_movement_id,
+                recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """;
     private static final String INSERT_DELIVERY = """
             INSERT INTO repair_delivery (id, op_id, register_id, order_id, change_id, total_cents, deposit_cents, balance_cents,
                 cash_movement_id, warranty_days, warranty_until, delivered_by, delivered_at)
@@ -110,12 +121,32 @@ class RepairOperationRecorder implements OperationRecorder {
         if (estimateCents != null && depositCents > estimateCents) {
             throw rejected("The deposit of " + folio + " is above its estimate");
         }
+        WarrantyClaim claim = warrantyClaim(payload.get("warrantyOf"), folio, depositCents);
         jdbc.update(INSERT_ORDER, orderId, operation.opId(), operation.registerId(), folio, Payload.nullableUuid(payload, "customerId"),
                 Payload.text(payload, "customerName"), Payload.text(payload, "customerPhone"), Payload.text(payload, "device"),
                 Payload.nullableText(payload, "serialNumber"), Payload.nullableText(payload, "accessories"),
                 Payload.text(payload, "reportedFault"), Payload.nullableText(payload, "condition"), estimateCents, depositCents,
                 Payload.nullableUuid(payload, "cashMovementId"), Payload.uuid(payload, "receivedBy"),
-                Payload.moment(payload, "receivedAt"));
+                Payload.moment(payload, "receivedAt"), claim == null ? null : claim.orderId(), claim == null ? null : claim.authorizedBy());
+    }
+
+    /**
+     * Reads the order a warranty claim is the warranty of (F2-25, ADR 0138). The register already checked the warranty with
+     * its own clock, or an owner opened it anyway; the core only checks that the original was delivered and that the claim
+     * brings no deposit.
+     */
+    private WarrantyClaim warrantyClaim(JsonNode warrantyOf, String folio, long depositCents) {
+        if (warrantyOf == null || warrantyOf.isNull()) {
+            return null;
+        }
+        UUID originalId = Payload.uuid(warrantyOf, "orderId");
+        if (count(ORDER_DELIVERED, originalId) == 0) {
+            throw rejected("The warranty claim " + folio + " is for a repair order the core has not seen delivered");
+        }
+        if (depositCents != 0) {
+            throw rejected("The warranty claim " + folio + " brings a deposit");
+        }
+        return new WarrantyClaim(originalId, Payload.nullableUuid(warrantyOf, "authorizedBy"));
     }
 
     private void recordChange(RegisterOperation operation) {
@@ -161,10 +192,56 @@ class RepairOperationRecorder implements OperationRecorder {
         if (balanceCents != totalCents - depositCents) {
             throw rejected("The balance of a delivery must be its total less the deposit");
         }
+        if (totalCents != 0 && Boolean.TRUE.equals(jdbc.queryForObject(ORDER_CLAIMS_WARRANTY, Boolean.class, orderId))) {
+            throw rejected("A warranty claim is delivered without a charge");
+        }
+        UUID cashMovementId = Payload.nullableUuid(delivery, "cashMovementId");
+        JsonNode payments = delivery.get("payments");
+        boolean hasPayments = payments != null && !payments.isNull();
+        if (hasPayments) {
+            checkPayments(payments, balanceCents, cashMovementId);
+        } else if ((balanceCents > 0) != (cashMovementId != null)) {
+            // A register from before F2-23b charged the whole balance in cash.
+            throw rejected("A delivery without its payments charges the balance in cash");
+        }
         JsonNode payload = operation.payload();
-        jdbc.update(INSERT_DELIVERY, Payload.uuid(delivery, "deliveryId"), operation.opId(), operation.registerId(), orderId, changeId, totalCents,
-                depositCents, balanceCents, Payload.nullableUuid(delivery, "cashMovementId"), Payload.number(delivery, "warrantyDays"),
-                Payload.nullableDate(delivery, "warrantyUntil"), Payload.uuid(payload, "changedBy"), Payload.moment(payload, "changedAt"));
+        UUID deliveryId = Payload.uuid(delivery, "deliveryId");
+        OffsetDateTime deliveredAt = Payload.moment(payload, "changedAt");
+        jdbc.update(INSERT_DELIVERY, deliveryId, operation.opId(), operation.registerId(), orderId, changeId, totalCents,
+                depositCents, balanceCents, cashMovementId, Payload.number(delivery, "warrantyDays"),
+                Payload.nullableDate(delivery, "warrantyUntil"), Payload.uuid(payload, "changedBy"), deliveredAt);
+        if (hasPayments) {
+            for (JsonNode payment : payments) {
+                jdbc.update(INSERT_PAYMENT, Payload.uuid(payment, "paymentId"), operation.opId(), operation.registerId(), deliveryId,
+                        Payload.text(payment, "method"), Payload.number(payment, "amountCents"), Payload.nullableText(payment, "reference"),
+                        Payload.nullableText(payment, "localFolio"), Payload.nullableUuid(payment, "cashMovementId"), deliveredAt);
+            }
+        }
+    }
+
+    /**
+     * Checks the payments of a delivery (F2-23b, ADR 0138): they add up to the balance, and only the cash one brings the cash
+     * movement, which is the one the delivery names.
+     */
+    private static void checkPayments(JsonNode payments, long balanceCents, UUID cashMovementId) {
+        long paidCents = 0;
+        UUID cashMovementOfPayments = null;
+        for (JsonNode payment : payments) {
+            paidCents = Math.addExact(paidCents, Payload.number(payment, "amountCents"));
+            UUID movement = Payload.nullableUuid(payment, "cashMovementId");
+            if (movement != null) {
+                if (cashMovementOfPayments != null) {
+                    throw rejected("A delivery is paid in cash once");
+                }
+                cashMovementOfPayments = movement;
+            }
+        }
+        if (paidCents != balanceCents) {
+            throw rejected("The payments of a delivery add up to " + paidCents + " but its balance is " + balanceCents);
+        }
+        if (!Objects.equals(cashMovementOfPayments, cashMovementId)) {
+            throw rejected("The cash payment of a delivery must bring the cash movement of the delivery");
+        }
     }
 
     private void recordPart(RegisterOperation operation) {
@@ -224,5 +301,8 @@ class RepairOperationRecorder implements OperationRecorder {
     }
 
     private record StoredStep(int step, String toStatus) {
+    }
+
+    private record WarrantyClaim(UUID orderId, UUID authorizedBy) {
     }
 }

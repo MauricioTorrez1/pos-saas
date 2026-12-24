@@ -1,3 +1,4 @@
+import type { PaymentTender, TransferTender } from '../../shared/payment-plan';
 import { ticketLineWidth, type TicketDesign } from '../../shared/register-tools';
 import {
   isRepairStatus,
@@ -5,6 +6,8 @@ import {
   REPAIR_FILTERS,
   type ChangeRepairStatusRequest,
   type ChangeRepairStatusResult,
+  type ClaimWarrantyRequest,
+  type ClaimWarrantyResult,
   type CreateRepairRequest,
   type CreateRepairResult,
   type DeliverRepairRequest,
@@ -21,6 +24,7 @@ import { renderParts } from '../checkout/ticket/ticket';
 import { DeviceError } from '../hardware/device-error';
 import type { PrinterProvider } from '../hardware/printer-provider';
 import type { AnswerSignedInWithUser } from '../missing/missing-items-ipc';
+import type { CardFolioBook } from '../local-store/card-folio-book';
 import type { RepairBook } from './repair-book';
 import { composeRepairDeliveryTicket, composeRepairTicket } from './repair-ticket';
 
@@ -31,6 +35,8 @@ const MAX_ID_LENGTH = 64;
 /** What the repairs need besides the book: the ticket printer and how the ticket looks. */
 export interface RepairServices {
   readonly book: RepairBook;
+  /** The local folios of the cards, to show the next one before charging a delivery by card (F2-23b). */
+  readonly cardFolios: Pick<CardFolioBook, 'peek'>;
   readonly printer: Pick<PrinterProvider, 'print'> & { isConfigured(): boolean };
   readonly ticketDesign: () => TicketDesign;
   readonly businessName: () => string;
@@ -148,12 +154,70 @@ export function parseUseRepairPartRequest(value: unknown): UseRepairPartRequest 
  * @throws TypeError if it is not shaped as one
  */
 export function parseDeliverRepairRequest(value: unknown): DeliverRepairRequest {
-  const { orderId, totalCents, warrantyDays, note } = record(value);
+  const { orderId, totalCents, warrantyDays, note, payment } = record(value);
   return {
     orderId: requireId(orderId),
     totalCents: whole(totalCents, 'an amount in cents'),
     warrantyDays: whole(warrantyDays, 'the days of warranty'),
     note: optionalText(note),
+    ...(payment === undefined || payment === null ? {} : { payment: parseTender(payment) }),
+  };
+}
+
+/** The most cards or transfers one delivery takes. */
+const MAX_TENDERS = 5;
+const MAX_REFERENCE_LENGTH = 60;
+
+/**
+ * Reads how the balance of a delivery is paid, as the payment form sends it (F2-23b). The book checks that it adds up.
+ *
+ * @param value the cash received, the cards and the transfers
+ * @returns the tender
+ * @throws TypeError if an amount is not a whole number of cents or a list is too long
+ */
+function parseTender(value: unknown): PaymentTender {
+  const { cashReceivedCents, transfers, cards } = record(value);
+  const cash = whole(cashReceivedCents, 'the cash received in cents');
+  if (cash < 0) {
+    throw new TypeError('Expected the cash received in cents');
+  }
+  return { cashReceivedCents: cash, transfers: tenders(transfers), cards: tenders(cards) };
+}
+
+function tenders(value: unknown): TransferTender[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value) || value.length > MAX_TENDERS) {
+    throw new TypeError(`Expected at most ${String(MAX_TENDERS)} cards or transfers`);
+  }
+  return value.map((item) => {
+    const { amountCents, reference } = record(item);
+    const amount = whole(amountCents, 'an amount in cents');
+    if (amount <= 0 || typeof reference !== 'string' || reference.length > MAX_REFERENCE_LENGTH) {
+      throw new TypeError('Expected a card or a transfer with its amount and reference');
+    }
+    return { amountCents: amount, reference };
+  });
+}
+
+/**
+ * Reads a warranty claim (F2-25) sent by the screen.
+ *
+ * @param value the delivered order, the fault, the condition, and whether an owner opens it anyway
+ * @returns the request
+ * @throws TypeError if a field is missing or too long
+ */
+export function parseClaimWarrantyRequest(value: unknown): ClaimWarrantyRequest {
+  const { idempotencyKey, originalOrderId, reportedFault, condition, override, ownerPin } = record(value);
+  const pin = optionalText(ownerPin);
+  return {
+    idempotencyKey: requireId(idempotencyKey),
+    originalOrderId: requireId(originalOrderId),
+    reportedFault: text(reportedFault),
+    condition: optionalText(condition),
+    override: override === true,
+    ...(pin === null ? {} : { ownerPin: pin }),
   };
 }
 
@@ -191,7 +255,7 @@ function center(line: string, width: number): string {
  * @param answerSignedIn registers a channel that needs a person signed in
  * @param services the book, the printer and the design of the ticket
  */
-export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, { book, printer, ticketDesign, businessName }: RepairServices): void {
+export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, { book, cardFolios, printer, ticketDesign, businessName }: RepairServices): void {
   const requireOrder = (orderId: string): RepairOrder => {
     const order = book.get(orderId);
     if (order === null) {
@@ -206,6 +270,8 @@ export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, {
   answerSignedIn(REPAIR_CHANNELS.changeStatus, (value, user): ChangeRepairStatusResult => book.changeStatus(parseChangeRepairStatusRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.usePart, (value, user): UseRepairPartResult => book.usePart(parseUseRepairPartRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.deliver, (value, user): DeliverRepairResult => book.deliver(parseDeliverRepairRequest(value), user));
+  answerSignedIn(REPAIR_CHANNELS.claimWarranty, (value, user): ClaimWarrantyResult => book.claimWarranty(parseClaimWarrantyRequest(value), user));
+  answerSignedIn(REPAIR_CHANNELS.peekCardFolio, (): string => cardFolios.peek());
   answerSignedIn(REPAIR_CHANNELS.preview, (value): string[] => {
     const order = requireOrder(requireId(value));
     const design = ticketDesign();

@@ -7,6 +7,7 @@
 import type { Unit } from '@pos-saas/money';
 
 import type { OwnerRefused } from './accounts';
+import type { PaymentTender } from './payment-plan';
 
 /** Every state of a repair order, in the order a repair usually goes through them. */
 export const REPAIR_STATUSES = ['received', 'diagnosing', 'quoted', 'in_repair', 'waiting_part', 'ready', 'delivered', 'returned', 'cancelled'] as const;
@@ -194,6 +195,21 @@ export interface RepairPartTotal {
   readonly unitPriceE4: number;
 }
 
+/** The ways the balance of a delivery can be paid (F2-23b, ADR 0138): no credit and no points. */
+export const REPAIR_PAYMENT_METHODS = ['cash', 'card_manual', 'transfer'] as const;
+export type RepairPaymentMethod = (typeof REPAIR_PAYMENT_METHODS)[number];
+
+/** One way the balance of a delivery was paid. */
+export interface RepairPayment {
+  readonly id: string;
+  readonly method: RepairPaymentMethod;
+  readonly amountCents: number;
+  /** The folio of the terminal or the reference of the transfer; null in cash. */
+  readonly reference: string | null;
+  /** The local folio of a card (ADR 0126), from the same counter as the card payments of the sales. */
+  readonly localFolio: string | null;
+}
+
 /** How a repaired device was handed over: what was charged and until when the repair is guaranteed. */
 export interface RepairDelivery {
   readonly id: string;
@@ -210,6 +226,16 @@ export interface RepairDelivery {
   readonly deliveredBy: string;
   readonly deliveredByName: string;
   readonly deliveredAt: string;
+  /** How the balance was paid, cash first (F2-23b); empty without a balance. */
+  readonly payments: readonly RepairPayment[];
+}
+
+/** The order a warranty claim is the warranty of (F2-25, ADR 0138). */
+export interface RepairWarrantyOf {
+  readonly orderId: string;
+  readonly folio: string;
+  /** The owner who opened the claim after the warranty had run out, or null while it was in force. */
+  readonly authorizedByName: string | null;
 }
 
 /** A repair order, whole. */
@@ -238,6 +264,8 @@ export interface RepairOrder {
   readonly parts: readonly RepairPart[];
   /** How it was handed over, once it was (F2-23). */
   readonly delivery: RepairDelivery | null;
+  /** The order this one is the warranty of, when it is a warranty claim (F2-25); it is delivered without a charge. */
+  readonly warrantyOf: RepairWarrantyOf | null;
 }
 
 /**
@@ -343,19 +371,53 @@ export type UseRepairPartResult =
 /** The handing over of a repaired device: what it costs in all and how long it is guaranteed. */
 export interface DeliverRepairRequest {
   readonly orderId: string;
-  /** What the repair costs in all, in cents; the deposit is taken off it. */
+  /** What the repair costs in all, in cents; the deposit is taken off it. Zero for a warranty claim. */
   readonly totalCents: number;
   /** From 0 (none) to {@link MAX_WARRANTY_DAYS}. */
   readonly warrantyDays: number;
   readonly note: string | null;
+  /**
+   * How the balance is paid, as the payment form of the sale gives it: cash, cards with the folio of the terminal and
+   * transfers with their reference (F2-23b). Without it, the whole balance is paid in cash.
+   */
+  readonly payment?: PaymentTender;
 }
 
 export type DeliverRepairResult =
-  | { readonly status: 'delivered'; readonly order: RepairOrder }
+  | {
+      readonly status: 'delivered';
+      readonly order: RepairOrder;
+      /** The cash to give back. */
+      readonly changeCents: number;
+      /** The local folio of each card payment, to write on the voucher. */
+      readonly cardFolios: readonly string[];
+    }
   | { readonly status: 'not_found' }
   | { readonly status: 'invalid'; readonly message: string }
   /** There is a balance to charge and no cash session is open to receive it. */
   | { readonly status: 'cash_closed' };
+
+/** A customer brings back a delivered device under its warranty (F2-25, ADR 0138). */
+export interface ClaimWarrantyRequest {
+  /** A UUID the screen creates once per claim. Sending it again returns the same order instead of a second one. */
+  readonly idempotencyKey: string;
+  /** The delivered order the claim is the warranty of. */
+  readonly originalOrderId: string;
+  readonly reportedFault: string;
+  readonly condition: string | null;
+  /** True to open it although the warranty ran out; an owner approves it. */
+  readonly override: boolean;
+  /** The PIN of an owner, when a cashier opens an expired warranty. */
+  readonly ownerPin?: string;
+}
+
+export type ClaimWarrantyResult =
+  | { readonly status: 'created'; readonly order: RepairOrder }
+  | { readonly status: 'not_found' }
+  | { readonly status: 'invalid'; readonly message: string }
+  /** The warranty ran out on `warrantyUntil`, or there was none (null); an owner may open it anyway. */
+  | { readonly status: 'expired'; readonly warrantyUntil: string | null }
+  | OwnerRefused;
 
 export type PrintRepairResult = { readonly status: 'printed' } | { readonly status: 'no_printer' } | { readonly status: 'failed'; readonly message: string };
 
@@ -369,6 +431,8 @@ export const REPAIR_CHANNELS = {
   print: 'repairs:print',
   usePart: 'repairs:use-part',
   deliver: 'repairs:deliver',
+  claimWarranty: 'repairs:claim-warranty',
+  peekCardFolio: 'repairs:peek-card-folio',
 } as const;
 
 /** The bridge of the repairs. Anyone signed in receives and moves orders; cancelling one needs an owner. */
@@ -382,6 +446,10 @@ export interface RepairsApi {
   print(orderId: string): Promise<PrintRepairResult>;
   /** Puts a spare part into the device or back on the shelf, and moves the stock with it (F2-22). */
   usePart(request: UseRepairPartRequest): Promise<UseRepairPartResult>;
-  /** Hands a ready device over: charges the balance in cash and records the warranty (F2-23). */
+  /** Hands a ready device over: charges the balance in cash, by card or by transfer and records the warranty (F2-23, F2-23b). */
   deliver(request: DeliverRepairRequest): Promise<DeliverRepairResult>;
+  /** Opens a new order under the warranty of a delivered one (F2-25). */
+  claimWarranty(request: ClaimWarrantyRequest): Promise<ClaimWarrantyResult>;
+  /** @returns the local folio the next card payment gets, to type it in the terminal before charging */
+  peekCardFolio(): Promise<string>;
 }

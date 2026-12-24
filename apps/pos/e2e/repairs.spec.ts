@@ -157,6 +157,8 @@ interface WorkshopRows {
   readonly partMovements: readonly { type: string; quantity_milli: number }[];
   readonly deliveries: readonly { total_cents: number; deposit_cents: number; balance_cents: number; warranty_days: number; warranty_until: string | null }[];
   readonly cashIn: readonly { amount_cents: number; reason: string }[];
+  readonly payments: readonly { method: string; amount_cents: number; reference: string | null; local_folio: string | null }[];
+  readonly claims: readonly { folio: string; warranty_of: string | null; deposit_cents: number }[];
   readonly outbox: readonly { type: string; payload: string }[];
 }
 
@@ -170,6 +172,10 @@ async function readWorkshop(register: ElectronApplication, databasePath: string)
         partMovements: database.prepare("SELECT type, quantity_milli FROM stock_movement WHERE source = 'repair_part' ORDER BY occurred_at, id").all(),
         deliveries: database.prepare('SELECT total_cents, deposit_cents, balance_cents, warranty_days, warranty_until FROM repair_delivery').all(),
         cashIn: database.prepare("SELECT amount_cents, reason FROM cash_movement WHERE kind = 'in' AND reason LIKE '%reparación%' ORDER BY recorded_at, id").all(),
+        payments: database.prepare('SELECT method, amount_cents, reference, local_folio FROM repair_payment ORDER BY recorded_at, id').all(),
+        claims: database
+          .prepare('SELECT o.folio, w.folio AS warranty_of, o.deposit_cents FROM repair_order o LEFT JOIN repair_order w ON w.id = o.warranty_of_order_id ORDER BY o.folio')
+          .all(),
         outbox: database.prepare("SELECT type, payload FROM sync_outbox WHERE type LIKE 'repair_order.%' ORDER BY device_seq").all(),
       } as unknown as WorkshopRows;
     } finally {
@@ -233,14 +239,21 @@ test('takes a spare part out of the stock, puts one back, and delivers the devic
   await panel(page).getByRole('button', { name: 'Entregar al cliente' }).click();
   const delivery = panel(page).getByRole('region', { name: 'Entregar al cliente' });
   await expect(delivery.getByRole('textbox', { name: 'Total de la reparación' })).toHaveValue('520');
-  await expect(delivery.getByLabel('A cobrar en efectivo', { exact: true })).toHaveText('$320.00');
-  await delivery.getByRole('textbox', { name: 'Paga con (efectivo)' }).fill('500');
-  await expect(delivery.getByLabel('Cambio', { exact: true })).toHaveText('$180.00');
+  await expect(delivery.getByLabel('Saldo a cobrar', { exact: true })).toHaveText('$320.00');
   await expect(delivery.getByRole('textbox', { name: 'Garantía (días)' })).toHaveValue('30');
-  await delivery.getByRole('button', { name: 'Cobrar y entregar' }).click();
+  await delivery.getByRole('button', { name: 'Continuar al cobro' }).click();
+  const charge = panel(page).getByRole('region', { name: 'Cobrar la reparación' });
+  await charge.getByRole('textbox', { name: 'Efectivo recibido' }).fill('500');
+  await expect(charge.getByRole('status', { name: 'Estado del cobro' })).toHaveText('Cambio $180.00');
+  // Esc goes back to the total instead of closing the panel, and the total is kept.
+  await page.keyboard.press('Escape');
+  await expect(delivery.getByRole('textbox', { name: 'Total de la reparación' })).toHaveValue('520');
+  await delivery.getByRole('button', { name: 'Continuar al cobro' }).click();
+  await charge.getByRole('textbox', { name: 'Efectivo recibido' }).fill('500');
+  await charge.getByRole('button', { name: 'Cobrar y entregar' }).click();
 
   await expect(heading).toContainText('Entregado');
-  await expect(panel(page)).toContainText(`La orden ${folio} quedó «Entregado».`);
+  await expect(panel(page)).toContainText(`La orden ${folio} quedó «Entregado». Cambio $180.00.`);
   await expect(panel(page).locator('.repair-facts').first()).toContainText('Vigente');
   await panel(page).getByRole('button', { name: 'Ver e imprimir comprobante' }).click();
   const preview = panel(page).getByLabel('Vista del comprobante', { exact: true });
@@ -265,4 +278,76 @@ test('takes a spare part out of the stock, puts one back, and delivers the devic
   expect(rows.outbox.filter(({ type }) => type === 'repair_order.part_used')).toHaveLength(4);
   const delivered = rows.outbox.map(({ payload }) => JSON.parse(payload) as { toStatus?: string; delivery?: { balanceCents: number } }).find(({ toStatus }) => toStatus === 'delivered');
   expect(delivered?.delivery?.balanceCents).toBe(32_000);
+});
+
+async function bringToReady(page: Page, estimate: string): Promise<void> {
+  const heading = panel(page).getByRole('heading', { level: 3 });
+  for (const [action, target] of [['Empezar diagnóstico', 'En diagnóstico'], ['Registrar presupuesto', 'Cotizado'], ['Aprobado: reparar', 'En reparación'], ['Marcar listo', 'Listo']] as const) {
+    await panel(page).getByRole('button', { name: action }).click();
+    if (target === 'Cotizado') {
+      await panel(page).getByRole('textbox', { name: 'Presupuesto', exact: true }).fill(estimate);
+    }
+    await panel(page).getByRole('button', { name: `Confirmar: ${target}` }).click();
+    await expect(heading).toContainText(target);
+  }
+}
+
+test('charges a repair by card with its local folio and opens a warranty claim at no charge, only once (F2-23b, F2-25)', async ({ userDataDir, launch }) => {
+  test.setTimeout(90_000);
+  const { databasePath } = testSalePaths(userDataDir);
+  const register = await launch();
+  const page = await signInWindow(register);
+
+  await page.keyboard.press('Control+F1');
+  await receiveDevice(page, { name: 'Laura Gómez', phone: '5511223344', device: 'Sierra caladora', fault: 'No corta' });
+  const heading = panel(page).getByRole('heading', { level: 3 });
+  const folio = (await heading.textContent())!.split(' ')[0]!;
+  await bringToReady(page, '350');
+
+  // The whole balance goes to the card: the screen shows the local folio to type in the terminal.
+  await panel(page).getByRole('button', { name: 'Entregar al cliente' }).click();
+  await panel(page).getByRole('button', { name: 'Continuar al cobro' }).click();
+  const charge = panel(page).getByRole('region', { name: 'Cobrar la reparación' });
+  await charge.getByRole('radio', { name: 'Tarjeta' }).click();
+  await expect(charge.getByRole('textbox', { name: 'Tarjeta', exact: true })).toHaveValue('350');
+  await expect(charge.getByLabel('Folio local de la tarjeta')).toContainText(/[A-Z0-9]{6}\d{7}/u);
+  await charge.getByRole('textbox', { name: 'Folio de la terminal' }).fill('A48291');
+  await charge.getByRole('button', { name: 'Cobrar y entregar' }).click();
+  await expect(heading).toContainText('Entregado');
+  await expect(panel(page)).toContainText(/Folio de tarjeta [A-Z0-9]{6}\d{7}\./u);
+  await expect(panel(page).getByLabel('Cobrado al entregar', { exact: true })).toContainText('Tarjeta $350.00');
+
+  // The customer comes back: the order is found by the phone, and the claim opens a new order linked to it.
+  await panel(page).getByRole('button', { name: 'Volver a la lista' }).click();
+  await panel(page).getByRole('combobox', { name: 'Mostrar' }).selectOption('all');
+  await panel(page).getByRole('textbox', { name: 'Buscar por folio, número, cliente, teléfono o equipo' }).fill('5511223344');
+  await panel(page).getByRole('button', { name: folio }).click();
+  await panel(page).getByRole('button', { name: 'Reclamar garantía' }).click();
+  const claim = panel(page).getByRole('region', { name: 'Reclamar garantía' });
+  await expect(claim.getByRole('status', { name: 'Estado de la garantía' })).toContainText('Garantía vigente');
+  await claim.getByRole('textbox', { name: 'Falla que reporta ahora' }).fill('Vuelve a fallar');
+  await claim.getByRole('button', { name: 'Abrir reclamo de garantía' }).click();
+  const claimFolio = folio.replace('00001', '00002');
+  await expect(heading).toContainText(claimFolio);
+  await expect(panel(page)).toContainText(`Reclamo de garantía ${claimFolio} abierto.`);
+  await expect(panel(page).getByLabel('Garantía de', { exact: true })).toContainText(`${folio} · sin cobro`);
+
+  // A second claim of the same warranty is refused while the first one is open.
+  await panel(page).getByRole('button', { name: 'Volver a la lista' }).click();
+  await panel(page).getByRole('combobox', { name: 'Mostrar' }).selectOption('all');
+  await panel(page).getByRole('button', { name: folio }).click();
+  await panel(page).getByRole('button', { name: 'Reclamar garantía' }).click();
+  await claim.getByRole('textbox', { name: 'Falla que reporta ahora' }).fill('Otra vez');
+  await claim.getByRole('button', { name: 'Abrir reclamo de garantía' }).click();
+  await expect(claim).toContainText(`Ya hay un reclamo abierto de esta garantía: ${claimFolio}.`);
+
+  const rows = await readWorkshop(register, databasePath);
+  expect(rows.payments).toEqual([{ method: 'card_manual', amount_cents: 35_000, reference: 'A48291', local_folio: expect.stringMatching(/^[A-Z0-9]{6}\d{7}$/u) }]);
+  expect(rows.cashIn).toEqual([]);
+  expect(rows.claims).toEqual([
+    { folio, warranty_of: null, deposit_cents: 0 },
+    { folio: claimFolio, warranty_of: folio, deposit_cents: 0 },
+  ]);
+  const delivered = rows.outbox.map(({ payload }) => JSON.parse(payload) as { toStatus?: string; delivery?: { payments?: { method: string }[] } }).find(({ toStatus }) => toStatus === 'delivered');
+  expect(delivered?.delivery?.payments?.map(({ method }) => method)).toEqual(['card_manual']);
 });

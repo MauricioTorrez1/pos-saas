@@ -20,8 +20,8 @@ const NO_IDENTITY: CardFolioIdentity = { businessName: () => '', registerCode: (
 /**
  * Gives each card payment its local folio (E1-83, ADR 0126). The prefix is made once from the name of the business and
  * kept in `register_setting`, so renaming the business later does not change it; the owner can change it on purpose.
- * The counter is the highest one this register already gave plus one, read inside the transaction that writes the
- * payment, so two payments never get the same folio, and changing the prefix never starts it again.
+ * The counter is the highest one this register already gave, to a sale or to a repair delivery, plus one, read inside the
+ * transaction that writes the payment, so two payments never get the same folio, and changing the prefix never starts it again.
  */
 export class CardFolioBook {
   readonly #tenantId: string;
@@ -44,10 +44,15 @@ export class CardFolioBook {
     this.#replacePrefix = store.prepare(
       'INSERT INTO register_setting (tenant_id, name, value) VALUES (?, ?, ?) ON CONFLICT (tenant_id, name) DO UPDATE SET value = excluded.value',
     );
-    // The counter is the last seven characters; the prefix and the register before it may have changed over time.
-    this.#highestSequence = store.prepare(
-      'SELECT coalesce(max(CAST(substr(local_folio, 7) AS INTEGER)), 0) AS highest FROM payment WHERE tenant_id = ? AND local_folio IS NOT NULL',
-    );
+    // The counter is the last seven characters; the prefix and the register before it may have changed over time. A card
+    // that paid a repair delivery takes its folio from the same counter as the sales (F2-23b, ADR 0138).
+    this.#highestSequence = store.prepare(`
+      SELECT coalesce(max(CAST(substr(local_folio, 7) AS INTEGER)), 0) AS highest FROM (
+        SELECT local_folio FROM payment WHERE tenant_id = ?1 AND local_folio IS NOT NULL
+        UNION ALL
+        SELECT local_folio FROM repair_payment WHERE tenant_id = ?1 AND local_folio IS NOT NULL
+      )
+    `);
   }
 
   /**

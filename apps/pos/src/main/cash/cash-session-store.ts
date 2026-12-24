@@ -205,6 +205,9 @@ export class CashSessionStore {
         SELECT method, amount_cents FROM account_entry WHERE tenant_id = ?1 AND cash_session_id = ?2 AND kind = 'payment'
         UNION ALL
         SELECT method, amount_cents FROM layaway_payment WHERE tenant_id = ?1 AND cash_session_id = ?2 AND kind = 'payment'
+        UNION ALL
+        -- The card and the transfer of a repair delivery (F2-23b, ADR 0138); its cash entered as a cash movement.
+        SELECT method, amount_cents FROM repair_payment WHERE tenant_id = ?1 AND cash_session_id = ?2 AND method <> 'cash'
       )
     `);
     this.#movementTotals = store.prepare(`

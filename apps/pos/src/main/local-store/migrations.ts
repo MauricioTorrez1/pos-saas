@@ -2134,4 +2134,77 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a delivery of a repair is never removed'); END;
     `,
   },
+  {
+    version: 47,
+    name: 'add_repair_payments_and_warranty_claims',
+    // F2-23b and F2-25 (ADR 0138). The balance of a delivery is paid in cash, by card or by transfer, one row per way of
+    // paying; only cash brings a cash movement, so the delivery keeps a movement only when it has a balance, instead of
+    // always with one. SQLite can not drop a CHECK, so the delivery table is built again with its rows: nothing points to
+    // it yet, and dropping a table fires none of its triggers. A warranty claim is a new order that names the delivered one.
+    sql: `
+      CREATE TABLE repair_delivery_rebuilt (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL UNIQUE REFERENCES repair_order (id),
+        change_id TEXT NOT NULL UNIQUE REFERENCES repair_status_change (id),
+        total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+        deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+        balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+        cash_movement_id TEXT,
+        warranty_days INTEGER NOT NULL CHECK (warranty_days BETWEEN 0 AND 365),
+        warranty_until TEXT CHECK (warranty_until IS NULL OR warranty_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        delivered_by TEXT NOT NULL,
+        delivered_at TEXT NOT NULL,
+        CHECK (balance_cents = total_cents - deposit_cents),
+        CHECK (cash_movement_id IS NULL OR balance_cents > 0),
+        CHECK ((warranty_days > 0) = (warranty_until IS NOT NULL))
+      ) STRICT;
+      INSERT INTO repair_delivery_rebuilt (id, tenant_id, order_id, change_id, total_cents, deposit_cents, balance_cents, cash_movement_id,
+        warranty_days, warranty_until, delivered_by, delivered_at)
+      SELECT id, tenant_id, order_id, change_id, total_cents, deposit_cents, balance_cents, cash_movement_id, warranty_days, warranty_until,
+        delivered_by, delivered_at
+      FROM repair_delivery;
+      DROP TABLE repair_delivery;
+      ALTER TABLE repair_delivery_rebuilt RENAME TO repair_delivery;
+      CREATE TRIGGER repair_delivery_is_append_only_update BEFORE UPDATE ON repair_delivery
+      BEGIN SELECT RAISE(ABORT, 'a delivery of a repair is never edited'); END;
+      CREATE TRIGGER repair_delivery_is_append_only_delete BEFORE DELETE ON repair_delivery
+      BEGIN SELECT RAISE(ABORT, 'a delivery of a repair is never removed'); END;
+
+      CREATE TABLE repair_payment (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        delivery_id TEXT NOT NULL REFERENCES repair_delivery (id),
+        cash_session_id TEXT NOT NULL REFERENCES cash_session (id),
+        method TEXT NOT NULL CHECK (method IN ('cash', 'card_manual', 'transfer')),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        reference TEXT,
+        local_folio TEXT CHECK (
+          local_folio IS NULL OR (
+            length(local_folio) = 13
+            AND local_folio GLOB '[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+          )
+        ),
+        cash_movement_id TEXT,
+        recorded_at TEXT NOT NULL,
+        CHECK ((method = 'cash') = (cash_movement_id IS NOT NULL)),
+        CHECK ((method = 'card_manual') = (local_folio IS NOT NULL)),
+        CHECK ((method = 'cash') = (reference IS NULL))
+      ) STRICT;
+
+      CREATE INDEX repair_payment_by_delivery ON repair_payment (delivery_id);
+      CREATE INDEX repair_payment_by_session ON repair_payment (cash_session_id);
+      -- The card folios of the deliveries come from the same counter as the ones of the sales (ADR 0126).
+      CREATE UNIQUE INDEX repair_payment_local_folio ON repair_payment (tenant_id, local_folio) WHERE local_folio IS NOT NULL;
+
+      CREATE TRIGGER repair_payment_is_append_only_update BEFORE UPDATE ON repair_payment
+      BEGIN SELECT RAISE(ABORT, 'a payment of a repair is never edited'); END;
+      CREATE TRIGGER repair_payment_is_append_only_delete BEFORE DELETE ON repair_payment
+      BEGIN SELECT RAISE(ABORT, 'a payment of a repair is never removed'); END;
+
+      ALTER TABLE repair_order ADD COLUMN warranty_of_order_id TEXT REFERENCES repair_order (id);
+      ALTER TABLE repair_order ADD COLUMN warranty_authorized_by TEXT;
+      CREATE INDEX repair_order_by_warranty_of ON repair_order (warranty_of_order_id) WHERE warranty_of_order_id IS NOT NULL;
+    `,
+  },
 ];

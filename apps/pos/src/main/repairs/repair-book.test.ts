@@ -12,13 +12,20 @@ import type { OwnerAuthorization } from '../auth/auth-service';
 import { OwnerGate } from '../auth/owner-gate';
 import { CashSessionStore } from '../cash/cash-session-store';
 import { StockStore } from '../inventory/stock-store';
+import { CardFolioBook } from '../local-store/card-folio-book';
 import { LocalStore } from '../local-store/local-store';
 import { ProductCatalog } from '../local-store/product-catalog';
 import { SyncOutbox } from '../sync/sync-outbox';
 import { uuidV7 } from '../uuid-v7';
 import { RepairBook } from './repair-book';
 import { composeRepairDeliveryTicket, composeRepairTicket } from './repair-ticket';
-import { parseChangeRepairStatusRequest, parseCreateRepairRequest, parseDeliverRepairRequest, parseUseRepairPartRequest } from './repairs-ipc';
+import {
+  parseChangeRepairStatusRequest,
+  parseClaimWarrantyRequest,
+  parseCreateRepairRequest,
+  parseDeliverRepairRequest,
+  parseUseRepairPartRequest,
+} from './repairs-ipc';
 
 const TENANT = 'tenant-a';
 const OWNER: UserSummary = { id: '0190f0d0-0000-7000-8000-000000000001', name: 'Mauricio', role: 'owner' };
@@ -34,6 +41,8 @@ let stock: StockStore;
 let brushes: string;
 let cable: string;
 let authorize: ReturnType<typeof vi.fn<(pin: string) => OwnerAuthorization>>;
+let cardFolios: CardFolioBook;
+let now: Date;
 
 function newBook(): RepairBook {
   return new RepairBook(store, TENANT, {
@@ -44,7 +53,8 @@ function newBook(): RepairBook {
     gate: new OwnerGate({ authorizeWithOwnerPin: authorize }, audit),
     catalog: new ProductCatalog(store, TENANT),
     stock,
-    now: () => new Date('2026-12-24T16:00:00.000Z'),
+    cardFolios,
+    now: () => now,
   });
 }
 
@@ -70,6 +80,8 @@ beforeEach(() => {
   stock = new StockStore(store, TENANT);
   brushes = addProduct('Carbones para taladro', 'piece', 450_000, 10_000);
   cable = addProduct('Cable THW', 'meter', 125_000, 100_000);
+  cardFolios = new CardFolioBook(store, TENANT, { businessName: () => 'Tlapalería', registerCode: () => registerCode });
+  now = new Date('2026-12-24T16:00:00.000Z');
   book = newBook();
 });
 
@@ -263,7 +275,11 @@ describe('the states of a repair (F2-19)', () => {
 
 /** Moves a new order through the states up to one of them, as the workshop would. */
 function moveTo(target: 'in_repair' | 'ready', overrides: Partial<CreateRepairRequest> = {}): RepairOrder {
-  let order = receive(overrides);
+  return advance(receive(overrides), target);
+}
+
+function advance(received: RepairOrder, target: 'in_repair' | 'ready'): RepairOrder {
+  let order = received;
   const path = [['diagnosing', null], ['quoted', 52_000], ['in_repair', null], ...(target === 'ready' ? [['ready', null] as const] : [])] as const;
   for (const [toStatus, estimateCents] of path) {
     order = (book.changeStatus({ orderId: order.id, fromStatus: order.status, toStatus, estimateCents, note: null }, CASHIER) as { order: RepairOrder }).order;
@@ -412,6 +428,176 @@ describe('the delivery of a repair (F2-23)', () => {
   });
 });
 
+describe('paying the balance by card or transfer (F2-23b)', () => {
+  it('pays part in cash and part by card, gives the card the next local folio of the sales, and the cut expects the card', () => {
+    cash.open(CASHIER.id, 50_000);
+    const order = moveTo('ready', { depositCents: 20_000 });
+
+    const result = book.deliver(
+      { orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null, payment: { cashReceivedCents: 20_000, transfers: [], cards: [{ amountCents: 22_000, reference: ' A48291 ' }] } },
+      CASHIER,
+    );
+
+    expect(result).toMatchObject({ status: 'delivered', changeCents: 10_000, cardFolios: ['TLAPC10000001'] });
+    const delivered = (result as { order: RepairOrder }).order;
+    expect(delivered.delivery!.payments).toEqual([
+      { id: expect.any(String), method: 'cash', amountCents: 10_000, reference: null, localFolio: null },
+      { id: expect.any(String), method: 'card_manual', amountCents: 22_000, reference: 'A48291', localFolio: 'TLAPC10000001' },
+    ]);
+    expect(cash.totals(cash.findOpen()!)).toMatchObject({ cashInCents: 30_000, cardSalesCents: 22_000, transferSalesCents: 0 });
+    expect(cardFolios.peek()).toBe('TLAPC10000002');
+    const queued = outbox().find(({ payload }) => payload.toStatus === 'delivered')!.payload as {
+      delivery: { cashMovementId: string; payments: { method: string; cashMovementId: string | null }[] };
+    };
+    expect(queued.delivery.payments.map(({ method }) => method)).toEqual(['cash', 'card_manual']);
+    expect(queued.delivery.payments[0]!.cashMovementId).toBe(queued.delivery.cashMovementId);
+    expect(queued.delivery.payments[1]!.cashMovementId).toBeNull();
+  });
+
+  it('pays everything by transfer without a cash entry, but still with the drawer open, and prints how it was paid', () => {
+    const order = moveTo('ready');
+    const byTransfer = { cashReceivedCents: 0, transfers: [{ amountCents: 52_000, reference: 'SPEI-778812' }], cards: [] };
+    expect(book.deliver({ orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null, payment: byTransfer }, CASHIER)).toEqual({ status: 'cash_closed' });
+    cash.open(CASHIER.id, 50_000);
+
+    const result = book.deliver({ orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null, payment: byTransfer }, CASHIER) as { order: RepairOrder };
+
+    expect(cash.totals(cash.findOpen()!)).toMatchObject({ cashInCents: 0, transferSalesCents: 52_000 });
+    const queued = outbox().find(({ payload }) => payload.toStatus === 'delivered')!.payload as { delivery: { cashMovementId: string | null } };
+    expect(queued.delivery.cashMovementId).toBeNull();
+    const lines = composeRepairDeliveryTicket(result.order, result.order.delivery!, 'Tlapalería', DEFAULT_TICKET_DESIGN, false).map(({ text }) => text);
+    expect(lines.some((text) => text.startsWith('  Transferencia') && text.endsWith('$520.00'))).toBe(true);
+  });
+
+  it('prints the local folio of a card under its payment', () => {
+    cash.open(CASHIER.id, 50_000);
+    const order = moveTo('ready');
+    const result = book.deliver(
+      { orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null, payment: { cashReceivedCents: 0, transfers: [], cards: [{ amountCents: 52_000, reference: 'A1' }] } },
+      CASHIER,
+    ) as { order: RepairOrder };
+
+    const lines = composeRepairDeliveryTicket(result.order, result.order.delivery!, 'Tlapalería', DEFAULT_TICKET_DESIGN, false).map(({ text }) => text);
+    expect(lines).toContain('  Folio local TLAPC10000001');
+  });
+
+  it('refuses a card without its folio or with a card number, a payment that falls short, and credit, and saves nothing', () => {
+    cash.open(CASHIER.id, 50_000);
+    const order = moveTo('ready');
+    const deliver = (payment: NonNullable<Parameters<RepairBook['deliver']>[0]['payment']>): ReturnType<RepairBook['deliver']> =>
+      book.deliver({ orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null, payment }, CASHIER);
+
+    expect(deliver({ cashReceivedCents: 0, transfers: [], cards: [{ amountCents: 52_000, reference: ' ' }] })).toMatchObject({ status: 'invalid', message: 'Escribe el folio de la terminal.' });
+    expect(deliver({ cashReceivedCents: 0, transfers: [], cards: [{ amountCents: 52_000, reference: ['4111', '1111', '1111', '1111'].join(' ') }] })).toMatchObject({
+      status: 'invalid',
+      message: expect.stringContaining('número de tarjeta'),
+    });
+    expect(deliver({ cashReceivedCents: 10_000, transfers: [], cards: [] })).toMatchObject({ status: 'invalid', message: expect.stringContaining('Faltan $420.00') });
+    expect(deliver({ cashReceivedCents: 0, transfers: [{ amountCents: 52_000, reference: '' }], cards: [] })).toMatchObject({ status: 'invalid', message: expect.stringContaining('referencia') });
+    expect(deliver({ cashReceivedCents: 0, transfers: [], accountCents: 52_000 })).toMatchObject({ status: 'invalid', message: expect.stringContaining('efectivo, con tarjeta') });
+    expect(book.get(order.id)!.status).toBe('ready');
+    expect(store.prepare('SELECT count(*) AS total FROM repair_payment').get()).toEqual({ total: 0 });
+  });
+
+  it('keeps the payments from being edited or removed', () => {
+    cash.open(CASHIER.id, 50_000);
+    const order = moveTo('ready');
+    book.deliver({ orderId: order.id, totalCents: 52_000, warrantyDays: 30, note: null }, CASHIER);
+
+    expect(() => store.prepare('UPDATE repair_payment SET amount_cents = 1').run()).toThrow(/never edited/u);
+    expect(() => store.prepare('DELETE FROM repair_payment').run()).toThrow(/never removed/u);
+  });
+});
+
+describe('a warranty claim (F2-25)', () => {
+  function deliveredOrder(warrantyDays = 30): RepairOrder {
+    const order = moveTo('ready');
+    return (book.deliver({ orderId: order.id, totalCents: 52_000, warrantyDays, note: null }, CASHIER) as { order: RepairOrder }).order;
+  }
+
+  function claim(originalOrderId: string, overrides: Partial<Parameters<RepairBook['claimWarranty']>[0]> = {}, user: UserSummary = CASHIER): ReturnType<RepairBook['claimWarranty']> {
+    return book.claimWarranty({ idempotencyKey: crypto.randomUUID(), originalOrderId, reportedFault: 'Volvió a fallar el switch', condition: null, override: false, ...overrides }, user);
+  }
+
+  beforeEach(() => {
+    cash.open(CASHIER.id, 50_000);
+  });
+
+  it('opens a new order with the next folio and the data of the delivered one, linked to it and with no deposit, while the warranty is in force', () => {
+    const original = deliveredOrder();
+    now = new Date('2027-01-23T23:00:00.000Z');
+
+    const result = claim(original.id);
+
+    expect(result).toMatchObject({
+      status: 'created',
+      order: {
+        folio: 'TLAP-RC1-00002',
+        status: 'received',
+        customerName: original.customerName,
+        device: original.device,
+        depositCents: 0,
+        estimateCents: null,
+        reportedFault: 'Volvió a fallar el switch',
+        warrantyOf: { orderId: original.id, folio: original.folio, authorizedByName: null },
+      },
+    });
+    const queued = outbox().filter(({ type }) => type === 'repair_order.received').at(-1)!.payload;
+    expect(queued).toMatchObject({ depositCents: 0, warrantyOf: { orderId: original.id, authorizedBy: null } });
+    expect(auditActions()).toContain('repair.warranty_claimed');
+    expect(book.get(original.id)!.status).toBe('delivered');
+  });
+
+  it('refuses an expired warranty with its last day, and an owner opens it anyway with the PIN, written in the audit log', () => {
+    const original = deliveredOrder();
+    now = new Date('2027-02-10T18:00:00.000Z');
+
+    expect(claim(original.id)).toEqual({ status: 'expired', warrantyUntil: '2027-01-23' });
+    expect(claim(original.id, { override: true })).toMatchObject({ status: 'authorization_required' });
+    expect(claim(original.id, { override: true, ownerPin: '9999' })).toMatchObject({ status: 'wrong_pin' });
+    const opened = claim(original.id, { override: true, ownerPin: '1234' });
+
+    expect(opened).toMatchObject({ status: 'created', order: { warrantyOf: { folio: original.folio, authorizedByName: 'Mauricio' } } });
+    expect(auditActions()).toEqual(expect.arrayContaining(['repair.warranty_override_denied', 'repair.warranty_override']));
+    const queued = outbox().filter(({ type }) => type === 'repair_order.received').at(-1)!.payload;
+    expect(queued).toMatchObject({ warrantyOf: { orderId: original.id, authorizedBy: OWNER.id } });
+  });
+
+  it('treats a delivery without warranty as expired, and refuses an order not delivered and a second open claim', () => {
+    const noWarranty = deliveredOrder(0);
+    expect(claim(noWarranty.id)).toEqual({ status: 'expired', warrantyUntil: null });
+    const ready = moveTo('ready');
+    expect(claim(ready.id)).toMatchObject({ status: 'invalid', message: expect.stringContaining('Entregado') });
+    const original = deliveredOrder();
+    const first = claim(original.id) as { order: RepairOrder };
+    expect(claim(original.id)).toMatchObject({ status: 'invalid', message: `Ya hay un reclamo abierto de esta garantía: ${first.order.folio}.` });
+    expect(claim(noWarranty.id, { reportedFault: ' ', override: true }, OWNER)).toMatchObject({ status: 'invalid' });
+  });
+
+  it('returns the same claim when the screen sends the same key twice', () => {
+    const original = deliveredOrder();
+    const key = crypto.randomUUID();
+    const first = claim(original.id, { idempotencyKey: key }) as { order: RepairOrder };
+    expect(claim(original.id, { idempotencyKey: key })).toMatchObject({ status: 'created', order: { id: first.order.id } });
+  });
+
+  it('is delivered without a charge, prints its link, and can itself be claimed once delivered with warranty', () => {
+    const original = deliveredOrder();
+    const opened = (claim(original.id) as { order: RepairOrder }).order;
+    const ready = advance(opened, 'ready');
+
+    expect(book.deliver({ orderId: ready.id, totalCents: 10_000, warrantyDays: 30, note: null }, CASHIER)).toMatchObject({
+      status: 'invalid',
+      message: `La garantía de ${original.folio} se entrega sin cobro.`,
+    });
+    const delivered = book.deliver({ orderId: ready.id, totalCents: 0, warrantyDays: 30, note: null }, CASHIER) as { order: RepairOrder };
+    expect(delivered.order.delivery).toMatchObject({ balanceCents: 0, payments: [] });
+    const reception = composeRepairTicket(opened, 'Tlapalería', DEFAULT_TICKET_DESIGN, false).map(({ text }) => text);
+    expect(reception).toEqual(expect.arrayContaining(['RECLAMO DE GARANTÍA', `Garantía de: ${original.folio}`]));
+    expect(claim(delivered.order.id)).toMatchObject({ status: 'created' });
+  });
+});
+
 describe('finding an order', () => {
   it('finds it by the whole folio, its number, the name without accents, the phone or the device, and hides closed orders unless asked', () => {
     const rosa = receive();
@@ -452,5 +638,18 @@ describe('the bridge', () => {
     expect(() => parseUseRepairPartRequest({ orderId: 'x', idempotencyKey: 'k', productId: 'p', quantityMilli: 1.5 })).toThrow(TypeError);
     expect(parseDeliverRepairRequest({ orderId: 'x', totalCents: 52_000, warrantyDays: 30 })).toEqual({ orderId: 'x', totalCents: 52_000, warrantyDays: 30, note: null });
     expect(() => parseDeliverRepairRequest({ orderId: 'x', totalCents: '520', warrantyDays: 30 })).toThrow(TypeError);
+    expect(parseDeliverRepairRequest({ orderId: 'x', totalCents: 52_000, warrantyDays: 30, payment: { cashReceivedCents: 0, cards: [{ amountCents: 52_000, reference: 'A1' }] } })).toMatchObject({
+      payment: { cashReceivedCents: 0, transfers: [], cards: [{ amountCents: 52_000, reference: 'A1' }] },
+    });
+    expect(() =>
+      parseDeliverRepairRequest({ orderId: 'x', totalCents: 52_000, warrantyDays: 30, payment: { cashReceivedCents: 0, cards: [{ amountCents: -1, reference: 'A1' }] } }),
+    ).toThrow(TypeError);
+    expect(parseClaimWarrantyRequest({ idempotencyKey: 'k', originalOrderId: 'o', reportedFault: 'Falla', override: 'yes' })).toEqual({
+      idempotencyKey: 'k',
+      originalOrderId: 'o',
+      reportedFault: 'Falla',
+      condition: null,
+      override: false,
+    });
   });
 });

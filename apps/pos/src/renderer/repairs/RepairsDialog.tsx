@@ -13,6 +13,7 @@ import {
   type ChangeRepairStatusResult,
   type RepairDelivery,
   type RepairFilter,
+  type RepairPaymentMethod,
   type RepairOrder,
   type RepairsApi,
   type RepairStatus,
@@ -22,8 +23,10 @@ import { readTypedCents } from '../checkout/amount-input';
 import { formatSaleMoment } from '../sale/format';
 import { Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
-import { RepairDeliveryForm } from './RepairDeliveryForm';
+import { RepairDeliveryForm, type DeliveryOutcome } from './RepairDeliveryForm';
 import { RepairPartsPanel } from './RepairPartsPanel';
+import { RepairWarrantyClaim } from './RepairWarrantyClaim';
+import { formatWarrantyDay } from './warranty-day';
 
 type View = { readonly kind: 'list' } | { readonly kind: 'new' } | { readonly kind: 'detail'; readonly orderId: string };
 
@@ -43,7 +46,7 @@ interface RepairsDialogProps {
 /**
  * The panel of the repair orders (F2-17, F2-19): the list with its search by folio, name or phone, the reception of a
  * device, and an order with its history, the changes of state it allows, its spare parts (F2-22), its delivery with the
- * charge and the warranty (F2-23), and its receipt.
+ * charge in cash, by card or by transfer and the warranty (F2-23, F2-23b), the claim of its warranty (F2-25), and its receipt.
  *
  * @param props.repairsApi the bridge of the repairs
  * @param props.posApi the catalog, to find the spare parts
@@ -54,13 +57,20 @@ interface RepairsDialogProps {
 export function RepairsDialog({ repairsApi, posApi, user, onClose }: RepairsDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [info, setInfo] = useState<string | null>(null);
+  // While the balance is charged, Esc belongs to the payment form, which goes back to the total.
+  const [isCharging, setIsCharging] = useState(false);
   const goTo = (next: View, text: string | null = null): void => {
     setInfo(text);
     setView(next);
   };
 
   return (
-    <Modal title="Reparaciones" className="repairs" onClose={view.kind === 'list' ? onClose : () => goTo({ kind: 'list' })}>
+    <Modal
+      title="Reparaciones"
+      className="repairs"
+      onKey={(event) => isCharging && event.key === 'Escape'}
+      onClose={view.kind === 'list' ? onClose : () => goTo({ kind: 'list' })}
+    >
       {info !== null && (
         <p className="notice notice-info" role="status">
           {info}
@@ -74,7 +84,19 @@ export function RepairsDialog({ repairsApi, posApi, user, onClose }: RepairsDial
           onCancel={() => goTo({ kind: 'list' })}
         />
       )}
-      {view.kind === 'detail' && <RepairDetail repairsApi={repairsApi} posApi={posApi} orderId={view.orderId} user={user} onBack={() => goTo({ kind: 'list' })} onInfo={setInfo} />}
+      {view.kind === 'detail' && (
+        <RepairDetail
+          key={view.orderId}
+          repairsApi={repairsApi}
+          posApi={posApi}
+          orderId={view.orderId}
+          user={user}
+          onBack={() => goTo({ kind: 'list' })}
+          onOpen={(orderId, text) => goTo({ kind: 'detail', orderId }, text)}
+          onInfo={setInfo}
+          onChargingChange={setIsCharging}
+        />
+      )}
     </Modal>
   );
 }
@@ -246,22 +268,27 @@ function RepairReception({ repairsApi, onCreated, onCancel }: RepairReceptionPro
 }
 
 interface RepairDetailProps {
-  readonly repairsApi: Pick<RepairsApi, 'get' | 'changeStatus' | 'print' | 'preview' | 'usePart' | 'deliver'>;
+  readonly repairsApi: Pick<RepairsApi, 'get' | 'changeStatus' | 'print' | 'preview' | 'usePart' | 'deliver' | 'peekCardFolio' | 'claimWarranty'>;
   readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly orderId: string;
   readonly user: UserSummary;
   readonly onBack: () => void;
+  /** Opens another order, such as the warranty claim just opened, with a line to show above it. */
+  readonly onOpen: (orderId: string, text: string) => void;
   readonly onInfo: (text: string | null) => void;
+  /** Tells the panel while the balance is being charged, so Esc goes back to the total instead of closing. */
+  readonly onChargingChange: (isCharging: boolean) => void;
 }
 
 interface PendingChange {
-  readonly toStatus: RepairStatus;
+  /** A state to move to, or `claim` to open a warranty claim (F2-25). */
+  readonly toStatus: RepairStatus | 'claim';
   readonly estimate: string;
   readonly note: string;
   readonly pin: string;
 }
 
-function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: RepairDetailProps): ReactElement {
+function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onOpen, onInfo, onChargingChange }: RepairDetailProps): ReactElement {
   const [order, setOrder] = useState<RepairOrder | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
@@ -283,9 +310,10 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
 
   const applyChange = (): void =>
     run(async () => {
-      if (pending === null) {
+      if (pending === null || pending.toStatus === 'claim') {
         return;
       }
+      const toStatus = pending.toStatus;
       const estimateCents = pending.toStatus === 'quoted' ? readTypedCents(pending.estimate) : null;
       if (pending.toStatus === 'quoted' && (estimateCents === null || pending.estimate.trim() === '')) {
         setMessage('Escribe el presupuesto, por ejemplo 520 o 520.50.');
@@ -294,7 +322,7 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
       const result = await repairsApi.changeStatus({
         orderId: order.id,
         fromStatus: order.status,
-        toStatus: pending.toStatus,
+        toStatus,
         estimateCents,
         note: pending.note.trim() === '' ? null : pending.note,
         ...(needsOwnerPin ? { ownerPin: pending.pin } : {}),
@@ -346,6 +374,14 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
         </p>
       </header>
       <dl className="repair-facts">
+        {order.warrantyOf !== null && (
+          <>
+            <dt>Garantía de</dt>
+            <dd aria-label="Garantía de">
+              {order.warrantyOf.folio} · sin cobro{order.warrantyOf.authorizedByName === null ? '' : ` · abierta vencida por ${order.warrantyOf.authorizedByName}`}
+            </dd>
+          </>
+        )}
         <dt>Equipo</dt>
         <dd>{order.device}</dd>
         {order.serialNumber !== null && (
@@ -402,15 +438,25 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
           order={order}
           repairsApi={repairsApi}
           onCancel={() => setPending(null)}
-          onDelivered={(delivered, printed) => {
-            setOrder(delivered);
+          onChargingChange={onChargingChange}
+          onDelivered={(outcome) => {
+            setOrder(outcome.order);
             setPending(null);
-            onInfo(`La orden ${delivered.folio} quedó «${REPAIR_STATUS_LABELS.delivered}».${printed ? ' Se imprimió el comprobante de entrega.' : ''}`);
+            onInfo(deliveredText(outcome));
           }}
         />
       )}
-      {pending !== null && pending.toStatus !== 'delivered' && (
-        <section className="quote-cancel" aria-label={REPAIR_ACTION_LABELS[pending.toStatus]}>
+      {pending?.toStatus === 'claim' && (
+        <RepairWarrantyClaim
+          order={order}
+          user={user}
+          repairsApi={repairsApi}
+          onCancel={() => setPending(null)}
+          onClaimed={(claim, printed) => onOpen(claim.id, `Reclamo de garantía ${claim.folio} abierto.${printed ? ' Se imprimió el comprobante.' : ''}`)}
+        />
+      )}
+      {pending !== null && pending.toStatus !== 'delivered' && pending.toStatus !== 'claim' && (
+        <section className="quote-cancel" aria-label={REPAIR_ACTION_LABELS[pending.toStatus as RepairStatus]}>
           {pending.toStatus === 'quoted' && (
             <Field label="Presupuesto" value={pending.estimate} onChange={(estimate) => setPending({ ...pending, estimate })} numeric="decimal" autoFocus maxLength={12} />
           )}
@@ -422,7 +468,7 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
               No cambiar
             </button>
             <button type="button" className={pending.toStatus === 'cancelled' ? 'button button-danger' : 'button button-primary'} disabled={isBusy} onClick={applyChange}>
-              Confirmar: {REPAIR_STATUS_LABELS[pending.toStatus]}
+              Confirmar: {REPAIR_STATUS_LABELS[pending.toStatus as RepairStatus]}
             </button>
           </div>
         </section>
@@ -449,6 +495,19 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
               {REPAIR_ACTION_LABELS[target]}
             </button>
           ))}
+        {order.status === 'delivered' && order.delivery !== null && (
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={isBusy}
+            onClick={() => {
+              setMessage(null);
+              setPending({ toStatus: 'claim', estimate: '', note: '', pin: '' });
+            }}
+          >
+            Reclamar garantía
+          </button>
+        )}
       </div>
       <section className="quote-history" aria-label="Historial de la orden">
         <h4>Historial</h4>
@@ -469,15 +528,38 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onInfo }: Rep
   );
 }
 
-/** What was charged on delivery and until when the repair is guaranteed. */
+const PAYMENT_LABELS: Readonly<Record<RepairPaymentMethod, string>> = { cash: 'Efectivo', card_manual: 'Tarjeta', transfer: 'Transferencia' };
+
+/** What the panel says once a device was handed over: its state, the change, the card folios and the receipt. */
+function deliveredText({ order, printed, changeCents, cardFolios }: DeliveryOutcome): string {
+  const parts = [`La orden ${order.folio} quedó «${REPAIR_STATUS_LABELS.delivered}».`];
+  if (changeCents > 0) {
+    parts.push(`Cambio ${formatCents(changeCents)}.`);
+  }
+  if (cardFolios.length > 0) {
+    parts.push(`Folio de tarjeta ${cardFolios.join(', ')}.`);
+  }
+  if (printed) {
+    parts.push('Se imprimió el comprobante de entrega.');
+  }
+  return parts.join(' ');
+}
+
+/** What was charged on delivery, how it was paid, and until when the repair is guaranteed. */
 function DeliveryFacts({ delivery }: { readonly delivery: RepairDelivery }): ReactElement {
   const state = warrantyState(delivery, localDay(new Date()));
+  const paidWith = delivery.payments
+    .map((payment) => `${PAYMENT_LABELS[payment.method]} ${formatCents(payment.amountCents)}${payment.localFolio === null ? '' : ` (folio ${payment.localFolio})`}`)
+    .join(' · ');
   return (
     <>
       <dt>Total</dt>
       <dd>{formatCents(delivery.totalCents)}</dd>
       <dt>Cobrado al entregar</dt>
-      <dd>{formatCents(delivery.balanceCents)}</dd>
+      <dd aria-label="Cobrado al entregar">
+        {formatCents(delivery.balanceCents)}
+        {paidWith === '' ? '' : ` · ${paidWith}`}
+      </dd>
       <dt>Garantía</dt>
       <dd>
         {delivery.warrantyUntil === null
@@ -486,14 +568,6 @@ function DeliveryFacts({ delivery }: { readonly delivery: RepairDelivery }): Rea
       </dd>
     </>
   );
-}
-
-const WARRANTY_DAY_FORMAT = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' });
-
-/** Writes `YYYY-MM-DD` as «23 ene 2027», read at noon so no time zone moves it a day. */
-function formatWarrantyDay(day: string): string {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  return WARRANTY_DAY_FORMAT.format(new Date(year, month - 1, date, 12));
 }
 
 /** @returns the message of a change that did not happen, or null when it did */
