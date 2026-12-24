@@ -303,7 +303,7 @@ services:
 
   # Keeps its data in SQLite on its own volume, so this profile does not need PostgreSQL.
   n8n:
-    image: n8nio/n8n:2.46.4@sha256:4384b9ff20a78bc1708c35ce7864f84f724611de7801fb36d715998db7c000f1
+    image: n8nio/n8n:2.50.16@sha256:f2531b82433134a65f364167aa6b0e7999475e4b4683a54aedf665aabb75154a
     profiles: [automation]
     environment:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Run bash scripts/create-dev-env.sh to add it to .env}
