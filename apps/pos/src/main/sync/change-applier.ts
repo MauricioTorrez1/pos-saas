@@ -19,6 +19,8 @@ export interface ApplyOutcome {
   readonly suppliersSaved: number;
   /** Customers created or replaced with the copy of the core (F2-04). */
   readonly customersSaved: number;
+  /** Promotion rules created, replaced or removed because the core had a newer state (F3-10). */
+  readonly promotionRulesChanged: number;
   /** The cursor after the page. */
   readonly cursor: string;
 }
@@ -46,6 +48,8 @@ export class ChangeApplier {
   readonly #supplierWithName: StatementSync;
   readonly #saveAccountEntry: StatementSync;
   readonly #saveLoyaltyEntry: StatementSync;
+  readonly #savePromotionRule: StatementSync;
+  readonly #removePromotionRule: StatementSync;
   readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
 
   /**
@@ -117,6 +121,13 @@ export class ChangeApplier {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT DO NOTHING
     `);
+    // A rule from the core wins only with a newer revision, so a page applied twice, or an older copy, changes nothing.
+    this.#savePromotionRule = store.prepare(`
+      INSERT INTO promotion_rule (id, tenant_id, revision, definition, updated_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET revision = excluded.revision, definition = excluded.definition, updated_at = excluded.updated_at
+      WHERE promotion_rule.revision < excluded.revision AND promotion_rule.tenant_id = excluded.tenant_id
+    `);
+    this.#removePromotionRule = store.prepare('DELETE FROM promotion_rule WHERE tenant_id = ? AND id = ?');
     this.#supplierWithName = store.prepare('SELECT id FROM supplier WHERE tenant_id = ? AND name = ? COLLATE NOCASE');
   }
 
@@ -154,7 +165,7 @@ export class ChangeApplier {
       if (isCursorBehind(page.nextCursor, cursor)) {
         throw new SyncProtocolError(`it would move the cursor back from ${cursor} to ${page.nextCursor}`);
       }
-      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0, suppliersSaved: 0, customersSaved: 0 };
+      const totals = { productsSaved: 0, productsRemoved: 0, staffSaved: 0, reviewsSaved: 0, suppliersSaved: 0, customersSaved: 0, promotionRulesChanged: 0 };
       for (const change of page.changes) {
         this.#applyChange(change, totals);
       }
@@ -165,7 +176,7 @@ export class ChangeApplier {
 
   #applyChange(
     change: PullChange,
-    totals: { productsSaved: number; productsRemoved: number; staffSaved: number; reviewsSaved: number; suppliersSaved: number; customersSaved: number },
+    totals: { -readonly [K in Exclude<keyof ApplyOutcome, 'cursor'>]: number },
   ): void {
     if (change.entityType === 'customer') {
       if (change.deleted) {
@@ -210,6 +221,10 @@ export class ChangeApplier {
       );
       return;
     }
+    if (change.entityType === 'promotion_rule') {
+      totals.promotionRulesChanged += this.#applyPromotionRule(change);
+      return;
+    }
     if (change.entityType === 'supplier') {
       // A supplier is given up, never deleted, because sent orders point at it; a tombstone is ignored.
       if (!change.deleted) {
@@ -249,6 +264,16 @@ export class ChangeApplier {
     const { displayName, role, permissions, active } = change.payload;
     this.#saveStaff.run(change.entityId, this.#tenantId, displayName, role, JSON.stringify(permissions), active ? 1 : 0);
     totals.staffSaved += 1;
+  }
+
+  /** Keeps a newer rule of the core, or removes a deleted one. */
+  #applyPromotionRule(change: Extract<PullChange, { entityType: 'promotion_rule' }>): number {
+    if (change.deleted) {
+      return Number(this.#removePromotionRule.run(this.#tenantId, change.entityId).changes);
+    }
+    const { revision, definition } = change.payload;
+    const now = new Date().toISOString();
+    return Number(this.#savePromotionRule.run(change.entityId, this.#tenantId, revision, JSON.stringify(definition), now).changes);
   }
 
   /** Keeps a newer supplier of the core. A name another local supplier has is left alone, so the unique name never breaks. */

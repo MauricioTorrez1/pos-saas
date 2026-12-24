@@ -100,6 +100,15 @@ export interface LoyaltyEntryState {
   readonly valueCents: number | null;
 }
 
+/**
+ * A promotion rule of the business (F3-10, ADR 0141). Its id is the `entityId`. The definition is kept as it arrived: the
+ * evaluator checks it and skips one of a version this register does not know, instead of stopping the pull for it.
+ */
+export interface PromotionRuleState {
+  readonly revision: number;
+  readonly definition: Readonly<Record<string, unknown>>;
+}
+
 /** One change of the feed of the core. A deletion has no state: it is a tombstone. */
 export type PullChange =
   | { readonly seq: number; readonly entityType: 'product'; readonly entityId: string; readonly deleted: false; readonly payload: ProductState }
@@ -115,7 +124,9 @@ export type PullChange =
   | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: false; readonly payload: AccountEntryState }
   | { readonly seq: number; readonly entityType: 'account_entry'; readonly entityId: string; readonly deleted: true }
   | { readonly seq: number; readonly entityType: 'loyalty_entry'; readonly entityId: string; readonly deleted: false; readonly payload: LoyaltyEntryState }
-  | { readonly seq: number; readonly entityType: 'loyalty_entry'; readonly entityId: string; readonly deleted: true };
+  | { readonly seq: number; readonly entityType: 'loyalty_entry'; readonly entityId: string; readonly deleted: true }
+  | { readonly seq: number; readonly entityType: 'promotion_rule'; readonly entityId: string; readonly deleted: false; readonly payload: PromotionRuleState }
+  | { readonly seq: number; readonly entityType: 'promotion_rule'; readonly entityId: string; readonly deleted: true };
 
 /** One page of the feed. */
 export interface PullPage {
@@ -360,13 +371,24 @@ function parseLoyaltyEntry(value: unknown): LoyaltyEntryState {
   };
 }
 
+function parsePromotionRuleState(value: unknown): PromotionRuleState {
+  const body = record(value, 'promotion rule');
+  if (Object.keys(body).length !== 2) {
+    throw new SyncProtocolError('a promotion rule has only its revision and its definition');
+  }
+  return {
+    revision: integer(body.revision, 'promotion rule revision', 1, Number.MAX_SAFE_INTEGER),
+    definition: record(body.definition, 'promotion rule definition'),
+  };
+}
+
 function parseChange(value: unknown, index: number): PullChange {
   const where = `change ${index}`;
   const body = record(value, where);
   const seq = integer(body.seq, `${where} seq`, 1, Number.MAX_SAFE_INTEGER);
   const entityType = oneOf<PullChange['entityType']>(
     body.entityType,
-    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier', 'account_entry', 'loyalty_entry'],
+    ['product', 'staff_member', 'review_resolution', 'customer', 'supplier', 'account_entry', 'loyalty_entry', 'promotion_rule'],
     `${where} entityType`,
   );
   if (typeof body.entityId !== 'string' || !UUID_V7.test(body.entityId)) {
@@ -399,6 +421,9 @@ function parseChange(value: unknown, index: number): PullChange {
   }
   if (entityType === 'loyalty_entry') {
     return { seq, entityType, entityId, deleted: false, payload: parseLoyaltyEntry(body.payload) };
+  }
+  if (entityType === 'promotion_rule') {
+    return { seq, entityType, entityId, deleted: false, payload: parsePromotionRuleState(body.payload) };
   }
   return entityType === 'staff_member'
     ? { seq, entityType, entityId, deleted: false, payload: parseStaffMember(body.payload) }

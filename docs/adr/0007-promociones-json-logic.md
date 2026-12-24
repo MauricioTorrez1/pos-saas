@@ -1,6 +1,6 @@
 # ADR 0007: Promociones con JSON Logic y acciones tipadas
 
-Estado: Aceptada · Fecha: 2026-11-02 · Aplica desde fase 3.
+Estado: Reemplazada en parte por el [ADR 0141](0141-modelo-y-evaluadores-de-promociones.md) (la condición de la versión 1 es tipada, no JSON Logic) · Fecha: 2026-11-02 · Aplica desde fase 3.
 
 ## Contexto
 La misma promoción debe evaluarse igual en la caja (TypeScript) y en el servidor (Java). JSON Logic decide si una regla aplica, pero no reparte un 2x1 o un combo entre líneas.

@@ -27,6 +27,8 @@ public interface ChangePublisher {
     String ACCOUNT_ENTRY = "account_entry";
     /** One movement of the points of a member of the tradesmen club; it never changes (F2-06, ADR 0101). */
     String LOYALTY_ENTRY = "loyalty_entry";
+    /** A promotion rule with its revision and definition; a removed one is a tombstone (F3-10, ADR 0141). */
+    String PROMOTION_RULE = "promotion_rule";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.

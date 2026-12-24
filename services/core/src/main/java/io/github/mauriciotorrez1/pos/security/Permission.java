@@ -32,6 +32,8 @@ public enum Permission {
     INVOICE_SETTINGS("invoice.settings", Role.OWNER),
     /** Read and change the pricing settings of the business, such as the minimum margin of combos (ADR 0136). */
     PRICING_SETTINGS("pricing.settings", Role.OWNER),
+    /** See, create, change and remove the promotion rules, which change what every register charges (ADR 0141). */
+    PROMOTION_MANAGE("promotion.manage", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */

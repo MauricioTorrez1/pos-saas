@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Promotion rule definition, version 1",
+  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Version 1 is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "name", "active", "priority", "stackable", "validFrom", "validUntil", "target", "condition", "action"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "name": {
+      "description": "What the owner calls it, shown on the ticket later (F3-14).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[^\\u0000-\\u0020](?:[^\\u0000-\\u001f]*[^\\u0000-\\u0020])?$"
+    },
+    "active": { "description": "A paused rule is kept but never applies.", "type": "boolean" },
+    "priority": {
+      "description": "Higher wins. Ties go to the larger discount, then to the smaller id.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "stackable": {
+      "description": "Version 1 applies one rule per line, so it is always false. Stacking arrives with the discount distributor (F3-13).",
+      "const": false
+    },
+    "validFrom": { "description": "First business day it applies, in the time zone of the business. Null: since always.", "$ref": "#/$defs/nullable_date" },
+    "validUntil": { "description": "Last business day it applies, included. Null: with no end. Never before validFrom.", "$ref": "#/$defs/nullable_date" },
+    "target": {
+      "description": "Which lines it can apply to.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "productIds"],
+          "properties": {
+            "kind": { "const": "products" },
+            "productIds": { "type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/uuid_v7" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "categoryCodes"],
+          "properties": {
+            "kind": { "const": "categories" },
+            "categoryCodes": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/code" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "brands"],
+          "properties": {
+            "kind": { "const": "brands" },
+            "brands": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/code" } }
+          }
+        }
+      ]
+    },
+    "condition": {
+      "description": "What the sale must have. minQuantityMilli counts every line of the same product together, in its base unit; 0 means any quantity.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minQuantityMilli"],
+      "properties": {
+        "minQuantityMilli": { "type": "integer", "minimum": 0, "maximum": 1000000000000 }
+      }
+    },
+    "action": {
+      "description": "What it does to each line it applies to. The rounding is defined once in ADR 0141: half up, once per line.",
+      "oneOf": [
+        {
+          "description": "A percentage off the line amount, in basis points: 10 % is 1000.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "percentBp"],
+          "properties": {
+            "type": { "const": "percent_off" },
+            "percentBp": { "type": "integer", "minimum": 1, "maximum": 10000 }
+          }
+        },
+        {
+          "description": "An amount off each base unit, with the scale of a unit price (ADR 0011): $20.00 is 200000. Never more than the line.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "amountPerUnitE4"],
+          "properties": {
+            "type": { "const": "amount_off" },
+            "amountPerUnitE4": { "type": "integer", "minimum": 1, "maximum": 1000000000000 }
+          }
+        },
+        {
+          "description": "A new unit price for the line (ADR 0011 scale). A price that is not lower than the current one is no promotion.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "unitPriceE4"],
+          "properties": {
+            "type": { "const": "price_override" },
+            "unitPriceE4": { "type": "integer", "minimum": 0, "maximum": 1000000000000 }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "uuid_v7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "code": {
+      "description": "A category code or a brand, compared exactly: the catalog decides how they are written. No control characters, and no space at either end.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\u0000-\\u0020](?:[^\\u0000-\\u001f]*[^\\u0000-\\u0020])?$"
+    },
+    "nullable_date": {
+      "oneOf": [
+        { "type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
+        { "type": "null" }
+      ]
+    }
+  }
+}
