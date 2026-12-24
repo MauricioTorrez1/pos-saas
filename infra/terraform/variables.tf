@@ -274,7 +274,7 @@ variable "panel_forward_ip_enabled" {
 }
 
 variable "panel_analytics_api_url" {
-  description = "Address of the analytics API the panel reads for «Análisis» (F5-19) and the paper catalogs (E1-53). Empty until that service is deployed: the panel then says those screens are not configured."
+  description = "Address of an analytics API deployed elsewhere, without Cloud Run IAM. Leave it empty when analytics_api_enabled is true: the panel then uses that service. Empty and without that service, the panel says «Análisis» and the paper catalogs are not configured."
   type        = string
   default     = ""
 
@@ -282,4 +282,33 @@ variable "panel_analytics_api_url" {
     condition     = var.panel_analytics_api_url == "" || can(regex("^https://[^/]+$", var.panel_analytics_api_url))
     error_message = "panel_analytics_api_url must be empty or an https:// origin without a path or a trailing slash."
   }
+}
+
+variable "analytics_api_enabled" {
+  description = "Creates the private Cloud Run service of the analytics API and points the panel at it (step 23). Needs analytics_job_image and a version in the analytics-db-password secret, as the retraining job does."
+  type        = bool
+  default     = false
+}
+
+variable "analytics_api_service_name" {
+  description = "Name of the Cloud Run service of the analytics API. It is part of its run.app address."
+  type        = string
+  default     = "pos-analytics"
+}
+
+variable "analytics_api_max_instances" {
+  description = "Upper bound of analytics API instances. One owner reads «Análisis»; the cap keeps a spike inside the free tier."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.analytics_api_max_instances >= 1 && var.analytics_api_max_instances <= 3
+    error_message = "analytics_api_max_instances must be between 1 and 3."
+  }
+}
+
+variable "analytics_api_memory" {
+  description = "Memory of each analytics API instance. Polars, DuckDB and the scikit-learn models of one tenant fit in 1 GiB."
+  type        = string
+  default     = "1Gi"
 }

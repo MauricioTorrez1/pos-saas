@@ -279,6 +279,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-17 · Extractor del núcleo a la bodega** (4 h) _(En revisión, ADR 0123)_: un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
 - ✅ **F5-18 · Reentrenamiento semanal** (4 h) _(En revisión, ADR 0124)_: un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
 - ✅ **F5-19 · Pantalla «Análisis» del panel** (4 h) _(En revisión)_: el dueño ve en el panel web el pronóstico por producto con buscador, la clasificación ABC por utilidad o venta con su rotación, los productos de lento movimiento con su explicación en español y una tarjeta de salud del modelo (campeón contra método simple, WAPE, semanas de historia y último entrenamiento). Solo el dueño y solo su negocio: el panel llama a la analítica desde su servidor con el token de la sesión.
+- ✅ **F5-20 · API de analítica en la nube** (3 h) _(En revisión, ADR 0133)_: servicio privado de Cloud Run `pos-analytics` que escala a cero y solo el panel puede invocar (*ID token* en `X-Serverless-Authorization`); reutiliza la imagen, el secreto y el *bucket* del reentrenamiento; workflow **Deploy analytics**. Falta que el dueño haga el paso 23 de `docs/despliegue-en-la-nube.md`.
 
 ## Total
 

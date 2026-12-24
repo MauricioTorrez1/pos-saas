@@ -1,0 +1,112 @@
+name: Deploy analytics
+
+# A merge to main that touches the analytics service builds its api image and rolls out a new revision of the
+# private analytics API, after the same manual approval in the production environment as the core (ADR 0133).
+# The image repository keeps one image, so the weekly retraining job moves to the same image afterwards.
+# Until the owner sets the repository variables of docs/despliegue-en-la-nube.md (step 23), the job is skipped,
+# not failed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/analytics/**
+      - .github/workflows/deploy-analytics.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One analytics deployment at a time. It never touches the database, so it may run next to the other deployments.
+concurrency:
+  group: deploy-analytics-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the analytics API to production
+    if: >-
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_DEPLOYER_SERVICE_ACCOUNT != '' &&
+      vars.GCP_ANALYTICS_ARTIFACT_REPOSITORY != '' && vars.GCP_ANALYTICS_SERVICE != '' && vars.GCP_REGION != '' &&
+      vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Required reviewers on this environment are the manual approval. The Workload Identity binding of
+    # infra/terraform/gcp.tf only trusts jobs of this environment.
+    environment:
+      name: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ vars.GCP_ANALYTICS_ARTIFACT_REPOSITORY }}/analytics:${{ github.sha }}
+      SERVICE: ${{ vars.GCP_ANALYTICS_SERVICE }}
+      # Optional: empty while the weekly retraining is off.
+      RETRAIN_JOB: ${{ vars.GCP_ANALYTICS_RETRAIN_JOB }}
+      REGION: ${{ vars.GCP_REGION }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A token that lives one hour, issued for this run only. No JSON key exists anywhere.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build --target api --tag "$IMAGE" services/analytics
+          docker push "$IMAGE"
+
+      - name: Remember the revision that serves now
+        id: previous
+        run: |
+          revision="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
+            --format 'value(status.latestReadyRevisionName)')"
+          url="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
+            --format 'value(status.url)')"
+          echo "revision=${revision}" >>"$GITHUB_OUTPUT"
+          echo "url=${url}" >>"$GITHUB_OUTPUT"
+
+      # The image is the only change; env, secrets, the bucket volume, probes and scaling stay as Terraform declared.
+      - name: Roll out the new revision
+        id: deploy
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+          # A rollback pins traffic to one revision; this puts it back on the newest one.
+          gcloud run services update-traffic "$SERVICE" --to-latest --region "$REGION" --project "$PROJECT" --quiet
+
+      # The service is private: the smoke test needs an ID token of the deployer, whose audience is the service.
+      - name: Get an ID token for the service
+        id: identity
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          token_format: id_token
+          id_token_audience: ${{ steps.previous.outputs.url }}
+          id_token_include_email: true
+
+      - name: Smoke test the health and the owner check
+        env:
+          ANALYTICS_URL: ${{ steps.previous.outputs.url }}
+          ID_TOKEN: ${{ steps.identity.outputs.id_token }}
+        run: bash scripts/check-analytics-api.sh "$ANALYTICS_URL"
+
+      # Only after the service passed: the job runs the same image from now on, so the old tag may be cleaned up.
+      - name: Move the retraining job to the same image
+        if: env.RETRAIN_JOB != ''
+        run: gcloud run jobs update "$RETRAIN_JOB" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+
+      - name: Send the traffic back to the previous revision
+        if: failure() && steps.deploy.outcome == 'success' && steps.previous.outputs.revision != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.revision }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-revisions "${PREVIOUS}=100" \
+            --region "$REGION" --project "$PROJECT" --quiet
+          echo "::error::The new revision failed its smoke test; traffic is back on ${PREVIOUS}."

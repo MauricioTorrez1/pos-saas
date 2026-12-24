@@ -97,3 +97,13 @@ output "web_artifact_registry_repository" {
   description = "Docker repository of the panel images (repository variable GCP_WEB_ARTIFACT_REPOSITORY)."
   value       = "${var.gcp_region}-docker.pkg.dev/${var.gcp_project_id}/${google_artifact_registry_repository.web.repository_id}"
 }
+
+output "analytics_api_url" {
+  description = "Address of the private analytics API the panel calls. Empty until analytics_api_enabled is true."
+  value       = var.analytics_api_enabled ? google_cloud_run_v2_service.analytics_api[0].uri : ""
+}
+
+output "analytics_api_service_name" {
+  description = "Cloud Run service the Deploy analytics workflow updates (repository variable GCP_ANALYTICS_SERVICE)."
+  value       = var.analytics_api_service_name
+}

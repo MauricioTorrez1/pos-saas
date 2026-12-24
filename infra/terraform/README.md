@@ -13,6 +13,7 @@ Production infrastructure of the core at $0 a month ([ADR 0081](../../docs/adr/0
 | `scripts/Enable-SupabaseEs256Key.ps1` | One-time switch to an ES256 signing key, which the provider cannot declare |
 | `r2.tf` | The backup bucket and its lifecycle rules (`daily/` 30 days, `monthly/` 365 days) |
 | `analytics_retraining.tf` | Weekly forecast retraining ([ADR 0124](../../docs/adr/0124-reentrenamiento-semanal-en-cloud-run-job.md)): the `pos-analytics` image repository (keeps one image), the artifact bucket, the empty `analytics-db-password` secret, and, with `retrain_enabled`, the `pos-forecast-retrain` Cloud Run Job and its Sunday Cloud Scheduler trigger |
+| `analytics_api.tf` | The private `pos-analytics` Cloud Run service of the analytics API, created once `analytics_api_enabled` is true. It reuses the retraining image, the `analytics-db-password` secret and the forecast bucket (mounted read-only); only the panel's account may invoke it ([ADR 0133](../../docs/adr/0133-api-de-analitica-privada-en-cloud-run.md)) |
 | `budget.tf` | Optional e-mail alert on the first cent charged |
 | `outputs.tf` | Values the runbook copies into GitHub variables and secrets |
 
