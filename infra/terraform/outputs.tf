@@ -82,3 +82,18 @@ output "forecast_retrain_job" {
   description = "Cloud Run Job of the weekly retraining; empty until retrain_enabled is true."
   value       = var.retrain_enabled ? google_cloud_run_v2_job.forecast_retrain[0].name : ""
 }
+
+output "web_url" {
+  description = "Address of the panel; the self-invoicing portal is its /factura page. Empty until web_enabled is true."
+  value       = local.panel_public_url
+}
+
+output "web_service_name" {
+  description = "Cloud Run service the Deploy web workflow updates (repository variable GCP_WEB_SERVICE)."
+  value       = var.web_service_name
+}
+
+output "web_artifact_registry_repository" {
+  description = "Docker repository of the panel images (repository variable GCP_WEB_ARTIFACT_REPOSITORY)."
+  value       = "${var.gcp_region}-docker.pkg.dev/${var.gcp_project_id}/${google_artifact_registry_repository.web.repository_id}"
+}

@@ -1,0 +1,94 @@
+name: Deploy web
+
+# A merge to main that touches the panel builds its image and rolls out a new Cloud Run revision of the panel and
+# the self-invoicing portal, after the same manual approval in the production environment as the core (ADR 0130).
+# Until the owner sets the repository variables of docs/despliegue-en-la-nube.md (step 22), the job is skipped,
+# not failed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One panel deployment at a time. It never touches the database, so it may run next to a core deployment.
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the panel to production
+    if: >-
+      vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_DEPLOYER_SERVICE_ACCOUNT != '' &&
+      vars.GCP_WEB_ARTIFACT_REPOSITORY != '' && vars.GCP_WEB_SERVICE != '' && vars.GCP_REGION != '' &&
+      vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Required reviewers on this environment are the manual approval. The Workload Identity binding of
+    # infra/terraform/gcp.tf only trusts jobs of this environment.
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ vars.GCP_WEB_ARTIFACT_REPOSITORY }}/web:${{ github.sha }}
+      SERVICE: ${{ vars.GCP_WEB_SERVICE }}
+      REGION: ${{ vars.GCP_REGION }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A token that lives one hour, issued for this run only. No JSON key exists anywhere.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build --file apps/web/Dockerfile --tag "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Remember the revision that serves now
+        id: previous
+        run: |
+          revision="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
+            --format 'value(status.latestReadyRevisionName)')"
+          echo "revision=${revision}" >>"$GITHUB_OUTPUT"
+
+      # The image is the only change; env, secrets, probes and scaling stay as Terraform declared them.
+      - name: Roll out the new revision
+        id: deploy
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+          # A rollback pins traffic to one revision; this puts it back on the newest one.
+          gcloud run services update-traffic "$SERVICE" --to-latest --region "$REGION" --project "$PROJECT" --quiet
+          url="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
+            --format 'value(status.url)')"
+          echo "url=${url}" >>"$GITHUB_OUTPUT"
+
+      - name: Smoke test the sign-in page and the portal
+        env:
+          WEB_URL: ${{ steps.deploy.outputs.url }}
+        run: bash scripts/check-web-pages.sh "$WEB_URL"
+
+      - name: Send the traffic back to the previous revision
+        if: failure() && steps.deploy.outcome == 'success' && steps.previous.outputs.revision != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.revision }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-revisions "${PREVIOUS}=100" \
+            --region "$REGION" --project "$PROJECT" --quiet
+          echo "::error::The new revision failed its smoke test; traffic is back on ${PREVIOUS}."

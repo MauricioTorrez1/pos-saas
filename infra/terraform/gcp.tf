@@ -26,7 +26,9 @@ resource "google_project_service" "required" {
 
 # --- Image registry -------------------------------------------------------------------------------------
 
-# The free tier of Artifact Registry is 0.5 GB, so only the latest images stay.
+# The free tier of Artifact Registry is 0.5 GB, shared with the analytics and panel repositories, so only the
+# latest image stays (about 170 MB compressed). A rollback right after a deploy still finds the previous image: the
+# cleanup runs about once a day (ADR 0130).
 resource "google_artifact_registry_repository" "core" {
   repository_id = "pos-core"
   location      = var.gcp_region
@@ -36,10 +38,10 @@ resource "google_artifact_registry_repository" "core" {
   cleanup_policy_dry_run = false
 
   cleanup_policies {
-    id     = "keep-latest-three"
+    id     = "keep-latest-one"
     action = "KEEP"
     most_recent_versions {
-      keep_count = 3
+      keep_count = 1
     }
   }
 

@@ -1,0 +1,15 @@
+# Context of apps/web/Dockerfile (BuildKit reads this file instead of a root .dockerignore). The build context is
+# the repository root, so everything the panel image does not need stays out of it.
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!**/.env.example
+**/playwright-report
+**/test-results
+.git
+services
+infra
+docs
+apps/pos/*
+!apps/pos/package.json

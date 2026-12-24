@@ -488,7 +488,7 @@ terraform -chdir=infra/terraform apply tfplan
 Remove-Item infra\terraform\tfplan
 ```
 
-2. **Cuando despliegues el panel (F0-20)**, crea en Supabase > Settings > API Keys una llave secreta nueva solo para el panel (nómbrala `panel`), para poder revocarla sin tocar otras. Ponla en el gestor de secretos del host del panel, **nunca** en un archivo del repositorio ni en una variable `NEXT_PUBLIC_`. Las variables del panel son:
+2. **Cuando despliegues el panel (F0-20, paso 22)**, crea en Supabase > Settings > API Keys una llave secreta nueva solo para el panel (nómbrala `panel`), para poder revocarla sin tocar otras. Ponla en el gestor de secretos del host del panel, **nunca** en un archivo del repositorio ni en una variable `NEXT_PUBLIC_`. Las variables del panel son:
 
 | Variable | Valor |
 | --- | --- |
@@ -654,6 +654,116 @@ terraform -chdir=infra/terraform apply
 ```powershell
 curl.exe -s "https://<ref>.supabase.co/rest/v1/event_publication?select=id&limit=1" -H "apikey: <llave publicable>"
 ```
+
+## 22. Panel y portal de autofactura en la nube (F0-20, F2-01)
+El panel y el portal de autofactura (`/factura`) son la misma app de Next.js, así que viven en **un** servicio de Cloud Run, `pos-web`, que escala a cero como el núcleo ([ADR 0130](adr/0130-panel-y-portal-de-autofactura-en-cloud-run.md)). Su dirección es `https://pos-web-<número de proyecto>.us-east1.run.app`; Terraform la conoce antes de crear el servicio, así que la pone en el panel y en Supabase Auth en el mismo `apply`. Necesitas haber hecho los pasos 18 y 20 (puntos 1 a 3).
+
+**1. Crea el widget de Turnstile (gratis, sin dominio propio).** Saca el número de proyecto:
+
+```powershell
+gcloud projects describe (gcloud config get-value project) --format "value(projectNumber)"
+```
+
+En el panel de Cloudflare > **Turnstile** > *Add widget*: nombre `pos-panel`, *hostname* `pos-web-<ese número>.us-east1.run.app`, modo **Managed**. Copia la **llave del sitio** (pública) y deja abierta la página para la **llave secreta**.
+
+**2. Primer `apply`: repositorio, secretos vacíos y permisos.** Con `web_enabled` todavía en `false` y los tokens del paso 4 en la ventana:
+
+```powershell
+terraform -chdir=infra/terraform plan -out=tfplan
+```
+
+```powershell
+terraform -chdir=infra/terraform apply tfplan
+```
+
+```powershell
+Remove-Item infra\terraform\tfplan
+```
+
+Debe **crear** el repositorio `pos-web`, la cuenta `pos-web-runtime`, los secretos `panel-session-secret`, `panel-supabase-secret-key` y `core-facturapi-api-key` (vacíos) y sus permisos, y **cambiar en su lugar** la limpieza del repositorio `pos-core`, que ahora guarda una sola imagen.
+
+**3. Pon los secretos desde tu terminal.** Ninguno pasa por el estado de Terraform ni por un chat. El secreto de la cookie de sesión lo genera tu PC; nadie lo ve:
+
+```powershell
+$bytes = [byte[]]::new(48); [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+```
+
+```powershell
+$tmp = New-TemporaryFile; [System.IO.File]::WriteAllText($tmp.FullName, [Convert]::ToBase64String($bytes))
+```
+
+```powershell
+gcloud secrets versions add panel-session-secret --data-file="$($tmp.FullName)"; Remove-Item $tmp; Remove-Variable bytes
+```
+
+La llave de **prueba** de Facturapi (Facturapi > Desarrolladores > API Keys > *Test secret key*, empieza con `sk_test_`). La llave real (`sk_live_`) espera la revisión de la contadora. Se escribe en un archivo temporal y no por tubería, porque en PowerShell 5.1 la tubería agrega un salto de línea que rompería la llave:
+
+```powershell
+$key = Read-Host -AsSecureString "Llave de PRUEBA de Facturapi (sk_test_...)"
+```
+
+```powershell
+$tmp = New-TemporaryFile; [System.IO.File]::WriteAllText($tmp.FullName, [System.Net.NetworkCredential]::new('', $key).Password)
+```
+
+```powershell
+gcloud secrets versions add core-facturapi-api-key --data-file="$($tmp.FullName)"; Remove-Item $tmp; Remove-Variable key
+```
+
+**4. Segundo `apply`: el servicio.** Agrega a `infra/terraform/terraform.tfvars` (la llave publicable está en Supabase > Settings > API Keys; las dos llaves de aquí son públicas):
+
+```hcl
+web_enabled                    = true
+panel_supabase_publishable_key = "sb_publishable_..."
+panel_turnstile_site_key       = "<llave del sitio de Turnstile>"
+core_facturapi_enabled         = true
+```
+
+La llave **secreta** de Turnstile va solo en la ventana, como los tokens del paso 4:
+
+```powershell
+$env:TF_VAR_turnstile_secret_key = Read-Host "Llave secreta de Turnstile"
+```
+
+Aplica con los tres comandos del punto 2. Ahora el plan debe **crear** el servicio `pos-web` (con la imagen de ejemplo de Google) y su permiso público, **cambiar** `pos-core` (agrega `FACTURAPI_API_KEY` desde el secreto) y **cambiar** `supabase_settings.auth` (dirección del panel en `site_url` y en las redirecciones, y la CAPTCHA encendida; sale como *sensitive value*). Anota la dirección:
+
+```powershell
+terraform -chdir=infra/terraform output -raw web_url
+```
+
+**5. Variables de GitHub y primer despliegue.**
+
+```powershell
+gh variable set GCP_WEB_SERVICE --body (terraform -chdir=infra/terraform output -raw web_service_name)
+```
+
+```powershell
+gh variable set GCP_WEB_ARTIFACT_REPOSITORY --body (terraform -chdir=infra/terraform output -raw web_artifact_registry_repository)
+```
+
+Después Actions > **Deploy web** > *Run workflow* y aprueba `production`. El job construye la imagen, la despliega y pide `/auth/sign-in` y `/factura`; si alguna no da 200, regresa el tráfico a la revisión anterior. Desde aquí cada fusión que toque `apps/web` pide tu aprobación igual que el núcleo.
+
+**6. Revisa el tamaño.** Los tres repositorios comparten los 0.5 GB gratis de Artifact Registry; la suma de `sizeBytes` debe quedar por debajo de 500 000 000 (se espera ~440 MB: núcleo ~170, analítica ~210, panel ~60):
+
+```powershell
+gcloud artifacts repositories list --location us-east1 --format "table(name,sizeBytes)"
+```
+
+**7. Vincula al primer dueño** (AUTH-05). Haz el punto 4 del paso 20: invítalo en Supabase > Authentication > Users > *Send invitation*, corre [`infra/supabase/link-first-owner.sql`](../infra/supabase/link-first-owner.sql) en el SQL Editor (debe decir «Owner linked»), y el dueño abre el enlace del correo, que ya lleva a la dirección del punto 4.
+
+**8. Prueba de humo con TOTP.**
+1. Abre la dirección de `web_url` (siempre esa, no la `...-ue.a.run.app`: la cookie de sesión es de un solo host) y entra a `/auth/sign-in`. Debe verse el cuadro de Turnstile.
+2. Inicia sesión con el correo y la contraseña del dueño, escribe el código de 6 dígitos de tu app de autenticación y llegas a `/dashboard`, con tu negocio y el rol `owner`. Si dice que el núcleo no responde, espera unos segundos: estaba dormido (arranque en frío) y vuelve a cargar.
+3. Abre **Personas**: debe aparecer el dueño con «(tú)».
+4. Abre `<web_url>/factura` en una ventana privada (sin sesión): debe verse el portal. Con el código de un ticket de una venta de prueba, factúralo con un RFC de prueba de Facturapi: la factura sale **sin valor fiscal** porque la llave es de prueba.
+
+**«Análisis» todavía no funciona en la nube.** La pantalla de F5-19 y la lectura de catálogos en papel leen la API de analítica, que aún no se despliega como servicio (solo existe el job del paso 19). Mientras tanto dicen «no está configurado». Cuando exista, pon su dirección en `panel_analytics_api_url` y aplica.
+
+**Opcional: IP real de cada visitante.** Sin la llave secreta `panel`, todos los visitantes comparten el límite de intentos de Supabase. Con pocas personas no importa; cuando haya más, crea la llave `panel` (paso 18), agrégala a `panel-supabase-secret-key` igual que la de Facturapi en el punto 3, pon `panel_forward_ip_enabled = true` y aplica. Es la séptima versión activa de Secret Manager: unos 0.06 USD al mes.
+
+**Si un secreto se filtra o lo rotas:** agrega una versión nueva como en el punto 3, despliega una revisión nueva (Actions > **Deploy web** o **Deploy** > *Run workflow*) y **destruye la versión vieja** (`gcloud secrets versions destroy <número> --secret=<secreto>`) para no pasar de las 6 versiones activas gratis. Rotar `panel-session-secret` cierra todas las sesiones del panel.
+
+**Para pasar a facturas reales** (solo cuando la contadora lo apruebe): agrega la llave `sk_live_` como versión nueva de `core-facturapi-api-key`, destruye la de prueba y despliega el núcleo.
 
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.

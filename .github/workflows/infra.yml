@@ -1,6 +1,6 @@
 name: Infrastructure
 
-# Checks the Terraform code and that the core image builds. Nothing here touches a cloud account: there is no
+# Checks the Terraform code and that the core and panel images build. Nothing here touches a cloud account: there is no
 # apply, no plan against real providers, and no credential (ADR 0081). These checks are not required by the
 # branch rules, so the path filter never leaves a pull request waiting for them.
 on:
@@ -10,6 +10,10 @@ on:
       - services/core/**
       - packages/contracts/schemas/**
       - scripts/smoke-core-image.sh
+      - apps/web/**
+      - pnpm-lock.yaml
+      - scripts/smoke-web-image.sh
+      - scripts/check-web-pages.sh
       - .github/workflows/infra.yml
   push:
     branches: [main]
@@ -18,6 +22,10 @@ on:
       - services/core/**
       - packages/contracts/schemas/**
       - scripts/smoke-core-image.sh
+      - apps/web/**
+      - pnpm-lock.yaml
+      - scripts/smoke-web-image.sh
+      - scripts/check-web-pages.sh
       - .github/workflows/infra.yml
 
 permissions:
@@ -65,3 +73,18 @@ jobs:
         run: test "$(docker image inspect --format '{{.Config.User}}' pos-core:ci)" = "core"
       - name: Start the image against a migrated database and check its health
         run: bash scripts/smoke-core-image.sh pos-core:ci
+
+  web-image:
+    name: Web image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image of the panel
+        run: docker build --file apps/web/Dockerfile --tag pos-web:ci .
+      - name: Check that the image runs as a non-root user
+        run: test "$(docker image inspect --format '{{.Config.User}}' pos-web:ci)" = "node"
+      - name: Start the image and check its pages and size
+        run: bash scripts/smoke-web-image.sh pos-web:ci
