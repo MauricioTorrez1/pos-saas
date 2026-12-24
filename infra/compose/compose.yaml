@@ -9,7 +9,7 @@ name: pos-saas
 # No service sets restart, so the stack does not take up RAM until someone starts it.
 services:
   postgres:
-    image: postgres:16.15@sha256:5db6dac2ef5dcff512f4f00a009c3c332b9f2f28f24277175bf3e4a3d02ef83a
+    image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
     profiles: [core]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
@@ -29,7 +29,7 @@ services:
   # One-shot: gives plain PostgreSQL the auth schema and the supabase_auth_admin login that a Supabase project has.
   # It runs on every start and is idempotent, so a volume created before AUTH-06 also gets them.
   supabase-auth-db:
-    image: postgres:16.15@sha256:5db6dac2ef5dcff512f4f00a009c3c332b9f2f28f24277175bf3e4a3d02ef83a
+    image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
     profiles: [core]
     entrypoint: ["sh", "-c"]
     command:
@@ -141,7 +141,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:8.10.3-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     profiles: [core]
     command:
       - redis-server
@@ -163,7 +163,7 @@ services:
       retries: 20
 
   redpanda:
-    image: redpandadata/redpanda:v26.2.6@sha256:8b1076e0d61bfceb66594dc01536427ce0b529f8ead35fdab9763ab6085891ce
+    image: redpandadata/redpanda:v26.3.2@sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd
     profiles: [core]
     # Other containers use redpanda:9092. Programs on this PC use localhost:19092.
     command:
