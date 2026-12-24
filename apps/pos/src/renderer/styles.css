@@ -3132,3 +3132,30 @@ kbd {
     animation: none;
   }
 }
+
+/* Repair orders (F2-17, F2-19): the panel reuses the layout of the quotes. */
+.repairs {
+  width: min(1040px, 96vw);
+}
+
+.repair-reception .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.6rem 1rem;
+}
+
+.repair-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.repair-facts dt {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.repair-facts dd {
+  margin: 0;
+}

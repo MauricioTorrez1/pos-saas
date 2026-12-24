@@ -21,6 +21,8 @@ export const SYNC_OPERATION_TYPES = [
   'loyalty_entry.recorded',
   'sale.day_moved',
   'cash_cut.revised',
+  'repair_order.received',
+  'repair_order.status_changed',
 ] as const;
 
 /** One of the kinds of operation. */

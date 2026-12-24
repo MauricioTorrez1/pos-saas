@@ -53,7 +53,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -80,7 +80,9 @@
         { "if": { "properties": { "type": { "const": "account_payment.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/account_payment_recorded" } } } },
         { "if": { "properties": { "type": { "const": "loyalty_entry.recorded" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry_recorded" } } } },
         { "if": { "properties": { "type": { "const": "sale.day_moved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sale_day_moved" } } } },
-        { "if": { "properties": { "type": { "const": "cash_cut.revised" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cash_cut_revised" } } } }
+        { "if": { "properties": { "type": { "const": "cash_cut.revised" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cash_cut_revised" } } } },
+        { "if": { "properties": { "type": { "const": "repair_order.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_received" } } } },
+        { "if": { "properties": { "type": { "const": "repair_order.status_changed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_status_changed" } } } }
       ]
     },
 
@@ -606,6 +608,63 @@
         "recordedAt": { "$ref": "#/$defs/timestamp" }
       },
       "allOf": [{ "if": { "properties": { "method": { "enum": ["transfer", "card_manual"] } }, "required": ["method"] }, "then": { "properties": { "reference": { "type": "string", "minLength": 1 } } } }]
+    },
+
+    "repair_folio": {
+      "description": "The folio of a repair order (F2-17, ADR 0132): the prefix of the business, R for the repair series, the register and a counter of that register, such as TLAP-RC1-00001. Its dashes keep it apart from card folios and sale folios.",
+      "type": "string",
+      "pattern": "^[A-Z0-9]{4}-R[A-Z0-9]{2}-[0-9]{5}$"
+    },
+    "repair_status": { "enum": ["received", "diagnosing", "quoted", "in_repair", "waiting_part", "ready", "delivered", "returned", "cancelled"] },
+    "optional_short_text": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }, { "type": "null" }] },
+    "optional_long_text": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" }, { "type": "null" }] },
+    "repair_order_received": {
+      "description": "A device a customer left to be repaired (F2-17, ADR 0132). The register gives the folio offline. A cash deposit entered the drawer as the cash_movement.recorded named by cashMovementId, so the cut counts it once; without a deposit there is no movement. The core stores each orderId once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "folio", "customerId", "customerName", "customerPhone", "device", "serialNumber", "accessories", "reportedFault", "condition", "estimateCents", "depositCents", "cashMovementId", "receivedBy", "receivedAt"],
+      "properties": {
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "folio": { "$ref": "#/$defs/repair_folio" },
+        "customerId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+        "customerPhone": { "type": "string", "pattern": "^[0-9]{10,15}$" },
+        "device": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+        "serialNumber": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" }, { "type": "null" }] },
+        "accessories": { "$ref": "#/$defs/optional_short_text" },
+        "reportedFault": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" },
+        "condition": { "$ref": "#/$defs/optional_long_text" },
+        "estimateCents": { "oneOf": [{ "$ref": "#/$defs/cents" }, { "type": "null" }] },
+        "depositCents": { "$ref": "#/$defs/cents" },
+        "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "receivedBy": { "$ref": "#/$defs/uuid_v7" },
+        "receivedAt": { "$ref": "#/$defs/timestamp" }
+      },
+      "allOf": [
+        { "if": { "properties": { "depositCents": { "const": 0 } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } }, "else": { "properties": { "cashMovementId": { "type": "string" } } } }
+      ]
+    },
+    "repair_order_status_changed": {
+      "description": "A repair order moved from one state to another (F2-19, ADR 0132). fromStatus is the state the register saw, so the core sends to quarantine a change that does not follow the stored state or is not an allowed transition. Moving to quoted carries the estimate; every other change carries null. A cancellation that gave the deposit back names the cash exit in cashMovementId. The core stores each changeId once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeId", "orderId", "fromStatus", "toStatus", "estimateCents", "note", "cashMovementId", "changedBy", "authorizedBy", "changedAt"],
+      "properties": {
+        "changeId": { "$ref": "#/$defs/uuid_v7" },
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "fromStatus": { "$ref": "#/$defs/repair_status" },
+        "toStatus": { "$ref": "#/$defs/repair_status" },
+        "estimateCents": { "oneOf": [{ "$ref": "#/$defs/cents" }, { "type": "null" }] },
+        "note": { "$ref": "#/$defs/optional_long_text" },
+        "cashMovementId": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "changedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/nullable_uuid_v7" },
+        "changedAt": { "$ref": "#/$defs/timestamp" }
+      },
+      "allOf": [
+        { "if": { "properties": { "toStatus": { "const": "quoted" } } }, "then": { "properties": { "estimateCents": { "type": "integer" } } }, "else": { "properties": { "estimateCents": { "type": "null" } } } },
+        { "if": { "properties": { "toStatus": { "not": { "const": "cancelled" } } } }, "then": { "properties": { "cashMovementId": { "type": "null" } } } }
+      ]
     },
 
     "loyalty_entry_recorded": {

@@ -233,7 +233,8 @@ describe('the settings the owner keeps', () => {
     const keymap = tools.keymap();
 
     expect([keymap.reprint, keymap.signOut]).toEqual(['Shift+F5', 'Shift+F12']);
-    expect([keymap.quotes, keymap.customers]).toEqual(['Ctrl+F1', 'Ctrl+F2']);
+    // «Reparaciones» (Ctrl+F1 by default, F2-17) comes after «Cotizaciones», which took that spare key first.
+    expect([keymap.quotes, keymap.repairs, keymap.customers]).toEqual(['Ctrl+F1', 'Ctrl+F2', 'Ctrl+F3']);
     expect([keymap.layaways, keymap.reprint === keymap.customers]).toEqual(['Shift+F6', false]);
     expect(new Set(Object.values(keymap)).size).toBe(Object.keys(keymap).length);
   });

@@ -37,7 +37,7 @@ The top bar stays in one row from 1366 px wide ([ADR 0098](../../docs/adr/0098-a
 
 | Menu | Entries |
 | --- | --- |
-| Venta | Ventas `Shift+F4`, Devolución `F4`, Cotizaciones `Shift+F12`, Apartados `Shift+F6` |
+| Venta | Ventas `Shift+F4`, Devolución `F4`, Cotizaciones `Shift+F12`, Apartados `Shift+F6`, Reparaciones `Ctrl+F1` |
 | Clientes | Clientes `Shift+F5`, Por cobrar `Shift+F7` (owner) |
 | Inventario | Faltantes `Shift+F2`, Pedido a proveedor `Shift+F11` |
 | Caja | `F3` |
@@ -253,6 +253,8 @@ Boxes for amounts, quantities and PINs take digits and one decimal point only (`
 - «Imprimir» shows a preview and prints on the ticket printer with the owner's ticket design, under «COTIZACIÓN», with its validity and a foot that says it is not a sale or a tax receipt. From the second print it says «REIMPRESIÓN».
 - «Convertir en venta» rings the quote up on an empty sale. While it is valid, each line goes at its quoted price (a «price for this sale only» when today's differs, with a warning); an expired quote goes at today's prices. Once that sale is collected, the quote becomes `converted` with the sale id.
 - Its author or an owner cancels a quote with a reason; a cashier cancels someone else's quote with the owner PIN. Every step goes to the audit log.
+
+**Reparaciones** (`Ctrl+F1`, or «Venta» in the top bar) receives the devices customers leave at the workshop ([ADR 0132](../../docs/adr/0132-ordenes-de-reparacion-folio-y-estados.md)). Each order gets a folio of this register, also offline: the prefix of the card folio, `R`, the register and its own counter, such as `TLAP-RC1-00001`. It keeps the customer's name and phone, the device, its serial number and accessories, the reported fault, how it arrived, an estimate and a cash deposit, which enters the open drawer as a cash entry so the cut counts it. «Guardar e imprimir» prints the receipt with the folio. An order moves only through the allowed states (received → diagnosing → quoted → in repair ↔ waiting for a part → ready → delivered, plus returned and cancelled); the panel offers only the valid next steps, and the book refuses and audits any other. Cancelling needs the owner's PIN and gives the deposit back in cash. The list finds an order by its folio, its number, the customer's name or phone, or the device. Each order and each change go to the core as `repair_order.received` and `repair_order.status_changed`.
 
 ## Export the catalog
 In Administration, **F12 · Exportar catálogo** saves the whole catalog as a PDF (**F2**), an Excel workbook (**F3**) or a CSV (**F4**), one row per product: status, main and other barcodes, name, unit, suppliers with their codes, cost without and with VAT, price with VAT, VAT, stock from the ledger, gross and net margin, and where the cost comes from ([ADR 0071](../../docs/adr/0071-exportacion-del-catalogo-completo.md)). «Solo activos» (**F5**) starts on; turn it off to include the products that were given up.
