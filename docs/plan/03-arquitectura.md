@@ -31,7 +31,7 @@ flowchart TB
   end
   subgraph cloud["Nube"]
     web["Panel y tienda: Next.js"]
-    core["Núcleo: Java 21, Spring Boot 4.1"]
+    core["Núcleo: Java 21, Spring Boot 4.2"]
     pg[("PostgreSQL 16 con RLS")]
     kc["Supabase Auth"]
     redis[("Redis")]

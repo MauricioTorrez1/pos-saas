@@ -1,6 +1,6 @@
 # ADR 0008: Spring Boot 4.1 en lugar de 3
 
-Estado: Aceptada · Fecha: 2026-11-02 · Modifica la especificación y `CLAUDE.md`.
+Estado: Aceptada; la línea 4.2 la decide el [ADR 0131](0131-spring-boot-4-2-y-modulith-2-2.md) · Fecha: 2026-11-02 · Modifica la especificación y `CLAUDE.md`.
 
 ## Contexto
 Fuentes secundarias indican que el soporte open source de Spring Boot 3.5 terminó el 30 de junio de 2026, y que la línea 4.1 tiene soporte hasta julio de 2027. La página oficial de Spring muestra 4.1.2 como versión actual, pero no pude leer su tabla de fechas.
