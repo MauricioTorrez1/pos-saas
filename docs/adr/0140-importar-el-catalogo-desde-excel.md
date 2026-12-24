@@ -1,4 +1,4 @@
-# ADR 0139: Importar el catálogo desde un libro de Excel (.xlsx)
+# ADR 0140: Importar el catálogo desde un libro de Excel (.xlsx)
 
 Estado: Aceptada · Fecha: 2026-12-24 · Concreta F4-12 (RF-005). Se apoya en los ADR 0011 (dinero en enteros), 0042 (matriz de permisos), 0062 (importación por CSV y su reporte por fila) y 0064 (pantallas del catálogo en el panel).
 

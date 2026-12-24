@@ -1,6 +1,6 @@
 import { WORKBOOK_FIELDS, type WorkbookColumns, type WorkbookField, type WorkbookSheet } from './types';
 
-/** The core refuses workbooks above 5 MB (ADR 0139); the panel says so before sending one. */
+/** The core refuses workbooks above 5 MB (ADR 0140); the panel says so before sending one. */
 export const MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
 
 /** Spanish label of each field, as the owner reads it next to the column picker. */

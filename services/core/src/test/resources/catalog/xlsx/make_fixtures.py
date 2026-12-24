@@ -1,4 +1,4 @@
-"""Writes the small .xlsx workbooks the catalog import tests read (F4-12, ADR 0139).
+"""Writes the small .xlsx workbooks the catalog import tests read (F4-12, ADR 0140).
 
 The files are built by hand from their XML, with the standard library only, so every byte of a fixture can be read
 here: no real store data, and the malicious ones are exactly as malicious as they look. Run it from this folder:

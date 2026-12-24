@@ -129,7 +129,7 @@
       </exclusions>
     </dependency>
 
-    <!-- Reads the catalog from an .xlsx workbook (F4-12, ADR 0139): streams the sheet, never evaluates formulas.
+    <!-- Reads the catalog from an .xlsx workbook (F4-12, ADR 0140): streams the sheet, never evaluates formulas.
          The core checks the ZIP before handing it over (CatalogWorkbook). -->
     <dependency>
       <groupId>org.dhatim</groupId>

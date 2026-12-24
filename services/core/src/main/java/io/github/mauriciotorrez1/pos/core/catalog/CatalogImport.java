@@ -22,7 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Loads products from a CSV file, such as the one Eleventa exports (RF-005, ADR 0062), or from a sheet of an Excel
- * workbook (F4-12, ADR 0139). Each row is checked and saved on its own, so two bad rows out of a thousand leave 998 products and a report of the two. A product is known by its
+ * workbook (F4-12, ADR 0140). Each row is checked and saved on its own, so two bad rows out of a thousand leave 998 products and a report of the two. A product is known by its
  * code: loading the same file again creates nothing new.
  */
 @Service
@@ -160,7 +160,7 @@ public class CatalogImport {
      *
      * @param workbook the bytes of the {@code .xlsx} file
      * @return the sheets, in the order of their tabs
-     * @throws UnreadableFileException if the file is not a safe {@code .xlsx} (ADR 0139)
+     * @throws UnreadableFileException if the file is not a safe {@code .xlsx} (ADR 0140)
      */
     public List<SheetPreview> previewWorkbook(byte[] workbook) {
         return CatalogWorkbook.preview(workbook, PREVIEW_ROWS, CatalogWorkbook.Limits.DEFAULT).stream()

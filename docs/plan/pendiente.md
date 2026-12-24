@@ -248,7 +248,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-09 · Alertas de fraude** (4 h): patrones sospechosos avisan al dueño.
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
 - ⚠️ **F4-11 · Webhooks salientes** (5 h): un negocio recibe eventos firmados.
-- ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0139)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
+- ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0140)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
 - ⚠️ **F4-13 · Recetas e ingredientes** (6 h): vender una crepa de fresa descuenta sus ingredientes.
 - ⚠️ **F4-14 · Modificadores** (5 h): waffles y dorilocos admiten toppings con precio.
 - ⚠️ **F4-15 · Piloto en la heladería** (4 h): la heladería opera con el SaaS.
@@ -263,13 +263,13 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 14 de 21 tareas hechas · ⚠️ 7 faltan (32 h)
+✅ 16 de 21 tareas hechas · ⚠️ 5 faltan (25 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
 - ✅ **F5-03 · Lento movimiento** (5 h) _(En revisión)_: se detectan productos sin rotación con inventario alto.
 - ✅ **F5-04 · Se compran juntos** (6 h) _(En revisión, ADR 0134)_: se proponen combos de dos productos comprados en el mismo ticket, con soporte, confianza y lift, por negocio y sin azar.
-- ⚠️ **F5-05 · Temporadas** (4 h): se anticipan temporadas con historial.
+- ✅ **F5-05 · Temporadas** (4 h) _(En revisión, ADR 0139)_: se detectan los productos de temporada de cada negocio con dos años de historial (fuerza, consistencia, pico, semanas de subida) y se fecha la próxima; con menos historial se dice cuántas semanas faltan en vez de adivinar. `GET /seasons` solo del dueño y `pos-analytics seasons`; el pronóstico suma el método `seasonal_average`.
 - ✅ **F5-06 · Filtro de margen** (3 h) _(En revisión, ADR 0134)_: ningún combo se muestra bajo el margen mínimo del dueño; cada uno dice hasta cuánto puede bajar, y los que tienen un producto sin costo se excluyen o se marcan, nunca con costo cero.
 - ✅ **F5-07 · Explicación con Claude** (5 h) _(En revisión, ADR 0120)_: cada sugerencia (lento, ABC o semana del pronóstico) trae dos o tres frases en español y los lentos un texto de publicación sin precio. Claude Haiku 5.5 solo redacta las cifras ya calculadas; si una cifra no coincide se usa una plantilla. Sin `ANTHROPIC_API_KEY` todo sale de plantillas y cuesta $0.
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
@@ -279,7 +279,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
 - ⚠️ **F5-13 · Balanza y estado de resultados** (6 h): el sistema emite balanza y estado de resultados.
 - ⚠️ **F5-14 · IVA y exportación** (4 h): el contador recibe el IVA y un archivo para su sistema.
-- ⚠️ **F5-15 · Evaluación de sugerencias** (3 h): un conjunto fijo detecta si la calidad empeora.
+- ✅ **F5-15 · Evaluación de sugerencias** (3 h) _(En revisión, ADR 0139)_: un conjunto sintético fijo y versionado califica pronóstico, combos y temporadas con `pos-evaluate` y en CI; el reentrenamiento semanal no publica modelos si el código empeora contra la última corrida aceptada.
 - ✅ **F5-16 · Costo y existencia inicial en el núcleo** (4 h) _(En revisión, ADR 0121)_: el núcleo guarda los productos que la caja crea y edita, con el costo tecleado y su historial, y la existencia inicial como entrada del libro; la analítica usa ese costo.
 - ✅ **F5-17 · Extractor del núcleo a la bodega** (4 h) _(En revisión, ADR 0123)_: un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
 - ✅ **F5-18 · Reentrenamiento semanal** (4 h) _(En revisión, ADR 0124)_: un Cloud Run Job entrena cada semana el pronóstico de cada negocio, gratis, y guarda los modelos en un bucket.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 155 de 207 tareas hechas (662 h de 909 h) · ⚠️ 52 faltan (247 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 157 de 207 tareas hechas (669 h de 909 h) · ⚠️ 50 faltan (240 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

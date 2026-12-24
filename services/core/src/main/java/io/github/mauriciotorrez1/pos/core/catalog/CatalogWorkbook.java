@@ -30,7 +30,7 @@ import org.dhatim.fastexcel.reader.Sheet;
 import org.dhatim.fastexcel.reader.SheetVisibility;
 
 /**
- * Reads the rows of an Excel {@code .xlsx} workbook as text, for the catalog import (F4-12, ADR 0139).
+ * Reads the rows of an Excel {@code .xlsx} workbook as text, for the catalog import (F4-12, ADR 0140).
  *
  * <p>An {@code .xlsx} is a ZIP of XML files, so before the reader sees it the whole ZIP is unpacked once, counting
  * bytes, with the same ZIP library and the same in-memory view the reader uses: a file that unpacks to too much (a

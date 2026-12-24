@@ -13,7 +13,7 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Loading the catalog from an Excel workbook (F4-12, ADR 0139), with the same report as a CSV file (F0-18). */
+/** Loading the catalog from an Excel workbook (F4-12, ADR 0140), with the same report as a CSV file (F0-18). */
 class CatalogWorkbookApiTest extends SecuredApiTest {
 
     private static final MediaType XLSX =

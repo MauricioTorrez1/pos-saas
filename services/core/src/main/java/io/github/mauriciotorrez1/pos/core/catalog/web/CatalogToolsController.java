@@ -85,7 +85,7 @@ class CatalogToolsController {
     }
 
     /**
-     * Loads products from one sheet of an Excel workbook, with the same report as a CSV file (F4-12, ADR 0139). Each
+     * Loads products from one sheet of an Excel workbook, with the same report as a CSV file (F4-12, ADR 0140). Each
      * column parameter is the position, from 0, of the column that fills that field; without any, the columns are
      * found by their titles, as in a CSV file.
      *

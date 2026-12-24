@@ -16,7 +16,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** The reader of .xlsx workbooks and the checks it makes before reading one (F4-12, ADR 0139). */
+/** The reader of .xlsx workbooks and the checks it makes before reading one (F4-12, ADR 0140). */
 class CatalogWorkbookTest {
 
     private static final CatalogWorkbook.Limits LIMITS = CatalogWorkbook.Limits.DEFAULT;

@@ -1,0 +1,80 @@
+{
+  "combos": {
+    "below_margin_pairs": [
+      [
+        "steady-drill-500w",
+        "steady-drill-bits"
+      ]
+    ],
+    "expected_pairs": [
+      [
+        "steady-cement-50kg",
+        "steady-sand-m3"
+      ],
+      [
+        "steady-brush-3in",
+        "steady-paint-white-4l"
+      ],
+      [
+        "steady-pvc-glue",
+        "steady-pvc-pipe-1in"
+      ]
+    ],
+    "tenant_id": "eval-hardware-3y"
+  },
+  "eval_set": "v1",
+  "seasons": {
+    "eval-hardware-3y": {
+      "busiest_weekday": "saturday",
+      "enough_history": true,
+      "seasonal_products": {
+        "christmas-lights": {
+          "lead_weeks": 2,
+          "peak_start_week": 47
+        },
+        "extension-cord": {
+          "lead_weeks": 2,
+          "peak_start_week": 48
+        },
+        "garden-hose": {
+          "lead_weeks": 2,
+          "peak_start_week": 12
+        },
+        "gutter-sealant": {
+          "lead_weeks": 2,
+          "peak_start_week": 20
+        },
+        "school-glue": {
+          "lead_weeks": 2,
+          "peak_start_week": 31
+        },
+        "waterproofing-19l": {
+          "lead_weeks": 2,
+          "peak_start_week": 18
+        }
+      },
+      "weeks": 156
+    },
+    "eval-store-2y": {
+      "busiest_weekday": "saturday",
+      "enough_history": true,
+      "seasonal_products": {
+        "heater-element": {
+          "lead_weeks": 1,
+          "peak_start_week": 49
+        },
+        "roof-sealant": {
+          "lead_weeks": 2,
+          "peak_start_week": 21
+        }
+      },
+      "weeks": 110
+    },
+    "eval-young-30w": {
+      "busiest_weekday": "saturday",
+      "enough_history": false,
+      "seasonal_products": {},
+      "weeks": 30
+    }
+  }
+}
