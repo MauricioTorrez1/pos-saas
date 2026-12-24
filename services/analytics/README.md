@@ -4,7 +4,7 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /abc-classification` and `GET /slow-movers` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification` and `GET /slow-movers` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
 | `src/pos_analytics/explanations/` | Spanish explanations of each suggestion, by Claude with checked figures or by templates |
@@ -53,6 +53,8 @@ uv run pos-forecast predict --tenant <tenant-id> --source /path/to/pos.db --arti
 Each run writes `artifacts/tenants/<tenant-id>/<model-version>/` with `metadata.json` (tenant, model and pipeline version, git sha, training window, features, seed, backtest WAPE per segment and method, and the method chosen per segment with its reason), `forecast.json` (per product and week, in thousandths of its unit, with a range from the backtest error) and `challenger.joblib` when some segment uses it. `latest.json` names the published version. Artifacts hold business data and are ignored by Git.
 
 `GET /demand-forecast` returns the published forecast of the caller's own business: the tenant comes from the core's answer about the owner token, never from the request. Quantities come as `quantity_milli` and as text with three decimals.
+
+`GET /model-health` reads only the `metadata.json` of that same published version, for the owner panel's «Análisis» screen (F5-19): the day of the last training, the weeks of history against the 12 the challenger needs, `insufficient_history`, and per segment the champion against its best baseline with both backtest WAPEs. Same owner-only rule and the same `404 no_forecast` for a business never trained.
 
 | Variable | Purpose |
 | --- | --- |

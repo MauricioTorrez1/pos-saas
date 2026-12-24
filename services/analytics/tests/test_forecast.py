@@ -387,3 +387,57 @@ def test_quantities_are_written_with_three_decimals() -> None:
     assert format_milli(0) == "0.000"
     assert format_milli(12_500) == "12.500"
     assert format_milli(7) == "0.007"
+
+
+# Model health (panel «Análisis»)
+
+
+def ask_health(tenant_id: str) -> tuple[int, dict[str, object]]:
+    app.dependency_overrides[get_identity_verifier] = lambda: FakeVerifier(tenant_id)
+    response = TestClient(app).get("/model-health", headers={"Authorization": "Bearer token"})
+    return response.status_code, response.json()
+
+
+def test_model_health_reports_the_champion_against_the_baseline(trained_root: Path) -> None:
+    status, body = ask_health("tenant-a")
+
+    assert status == 200
+    assert body["tenant_id"] == "tenant-a"
+    assert body["history_weeks"] == 14
+    assert body["min_history_weeks"] == 12
+    assert body["insufficient_history"] is False
+    assert body["trained_at"] == NOW.isoformat()
+    assert body["products"] == 1
+    [segment] = body["segments"]  # type: ignore[misc]
+    assert segment["products"] == 1
+    assert segment["baseline_method"]
+    assert segment["champion"] in {"challenger", segment["baseline_method"]}
+
+
+def test_model_health_says_when_the_history_is_too_short(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = FrameSalesSource(demand("tenant-a", {"drill": [3.0] * 4}))
+    train_tenant("tenant-a", source, tmp_path, as_of=end_of(4), now=NOW)
+    monkeypatch.setenv(ARTIFACTS_VARIABLE, str(tmp_path))
+    try:
+        status, body = ask_health("tenant-a")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert status == 200
+    assert body["history_weeks"] == 4
+    assert body["insufficient_history"] is True
+    assert all(segment["reason"] == "insufficient_history" for segment in body["segments"])  # type: ignore[union-attr]
+    assert all(segment["challenger_wape"] is None for segment in body["segments"])  # type: ignore[union-attr]
+
+
+def test_model_health_never_shows_another_business(trained_root: Path) -> None:
+    assert ask_health("tenant-c") == (404, {"detail": "no_forecast"})
+    status, body = ask_health("tenant-b")
+    assert status == 200
+    assert body["tenant_id"] == "tenant-b"
+
+
+def test_model_health_needs_an_owner_token(trained_root: Path) -> None:
+    app.dependency_overrides[get_identity_verifier] = lambda: FakeVerifier("tenant-a")
+
+    assert TestClient(app).get("/model-health").status_code == 401

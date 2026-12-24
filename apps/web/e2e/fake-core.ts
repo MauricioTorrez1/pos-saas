@@ -66,6 +66,30 @@ export function seedProducts(count: number, prefix: string, price: string): void
   }
 }
 
+/**
+ * Adds one product with a fixed id, so another fake (the analytics service) can name it.
+ *
+ * @param id - The product id.
+ * @param name - Its name.
+ * @param unit - Its unit code.
+ */
+export function putProduct(id: string, name: string, unit: string): void {
+  products.set(id, {
+    id,
+    name,
+    status: 'active',
+    unit,
+    codes: [],
+    presentations: [],
+    priceE4: 10_000n,
+    taxFactor: 'rate',
+    taxRateBp: 1600,
+    satProductKey: null,
+    satUnitKey: null,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 function priceE4(text: string): bigint | null {
   const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text.trim());
   return match ? BigInt(match[1] ?? '0') * 10_000n + BigInt((match[2] ?? '').padEnd(4, '0')) : null;
