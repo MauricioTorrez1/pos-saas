@@ -50,12 +50,22 @@ BASKET_SCHEMA: Final = {
     "revenue_cents": pl.Int64,
 }
 
+# The ticket lines again, with the promotion rule that priced each line, or null (F5-09, ADR 0143). The register
+# writes it as `sale_line.promotion_rule_id` once checkout applies promotions (F3-14); before that the column does
+# not exist and `promotion_lines` raises `PromotionDataUnavailable`.
+PROMOTION_RULE_COLUMN: Final = "promotion_rule_id"
+PROMOTION_LINE_SCHEMA: Final = {**BASKET_SCHEMA, PROMOTION_RULE_COLUMN: pl.String}
+
 # Mexico City has kept UTC-6 all year since 2022, the same fixed offset the register uses for its business days.
 MEXICO_CITY_UTC_OFFSET_HOURS: Final = -6
 
 
 class SourceError(Exception):
     """The source could not be read, or it is not a register database."""
+
+
+class PromotionDataUnavailable(Exception):
+    """The sales carry no promotion rule yet: the register predates F3-14, or the source does not read them."""
 
 
 class SalesSource(Protocol):
@@ -251,6 +261,45 @@ class RegisterSqliteSource:
         )
         return pl.DataFrame(rows, schema=BASKET_SCHEMA, orient="row")
 
+    def promotion_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Read the net ticket lines of one tenant with the promotion rule that priced each line.
+
+        The same sales and returns count as in `basket_lines`; a ticket with the same product under two rules keeps
+        one row per rule.
+
+        Args:
+            tenant_id: The business whose tickets are read.
+
+        Returns:
+            One row per sale, product and rule with the columns of `PROMOTION_LINE_SCHEMA`.
+
+        Raises:
+            SourceError: When the file is missing or is not a register database.
+            PromotionDataUnavailable: When `sale_line` has no `promotion_rule_id` yet.
+        """
+
+        def build_sql(tables: set[str]) -> str:
+            return _sold_sql(has_moves="sale_day_current" in tables, by_sale=True, with_promotion=True)
+
+        if not self._has_promotion_column():
+            raise PromotionDataUnavailable("the register's sale lines carry no promotion rule yet (F3-14)")
+        rows = self._fetch(tenant_id, _SALES_TABLES, build_sql)
+        return pl.DataFrame(rows, schema=PROMOTION_LINE_SCHEMA, orient="row")
+
+    def _has_promotion_column(self) -> bool:
+        """Whether the register's `sale_line` already records the promotion rule of each line."""
+        if not self._path.is_file():
+            raise SourceError(f"the register database does not exist: {self._path.name}")
+        with duckdb.connect() as connection:
+            try:
+                connection.execute("ATTACH ? AS reg (TYPE sqlite, READ_ONLY)", [str(self._path)])
+                rows = connection.execute(
+                    "SELECT column_name FROM duckdb_columns() WHERE database_name = 'reg' AND table_name = 'sale_line'"
+                ).fetchall()
+            except duckdb.Error as error:
+                raise SourceError("the file is not a readable SQLite database") from error
+        return PROMOTION_RULE_COLUMN in {row[0] for row in rows}
+
     def _fetch(self, tenant_id: str, required: set[str], build_sql: Callable[[set[str]], str]) -> list[tuple[object, ...]]:
         """Run one query of one tenant against the register database, read-only."""
         if not self._path.is_file():
@@ -341,12 +390,15 @@ _REVENUE_COLUMN = """,
              // (2 * sl.quantity_milli)) AS BIGINT) AS revenue_cents"""
 
 
-def _demand_sql(*, has_moves: bool, revenue: str = "", by_sale: bool = False) -> str:
+def _demand_sql(*, has_moves: bool, revenue: str = "", by_sale: bool = False, with_promotion: bool = False) -> str:
     """Build the demand query, with the moves of sales between days when the schema has them (migration 39).
 
-    With `by_sale` the rows are also kept apart per sale, for the analysis of tickets (ADR 0134).
+    With `by_sale` the rows are also kept apart per sale, for the analysis of tickets (ADR 0134); with
+    `with_promotion` also per promotion rule, as the last column (ADR 0143).
     """
     sale_column = "\n    sl.sale_id," if by_sale else ""
+    promotion = f",\n    sl.{PROMOTION_RULE_COLUMN}" if with_promotion else ""
+    revenue = revenue + promotion
     sale_order = ", sl.sale_id" if by_sale else ""
     if has_moves:
         return _DEMAND_SQL.format(
@@ -358,6 +410,6 @@ def _demand_sql(*, has_moves: bool, revenue: str = "", by_sale: bool = False) ->
     )
 
 
-def _sold_sql(*, has_moves: bool, by_sale: bool = False) -> str:
+def _sold_sql(*, has_moves: bool, by_sale: bool = False, with_promotion: bool = False) -> str:
     """Build the query of sold quantities with their revenue before VAT, per day or per sale and day."""
-    return _demand_sql(has_moves=has_moves, revenue=_REVENUE_COLUMN, by_sale=by_sale)
+    return _demand_sql(has_moves=has_moves, revenue=_REVENUE_COLUMN, by_sale=by_sale, with_promotion=with_promotion)

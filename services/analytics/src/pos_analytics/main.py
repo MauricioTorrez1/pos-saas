@@ -10,6 +10,7 @@ from pos_analytics.baskets.api import router as baskets_router
 from pos_analytics.catalog_matching.api import router as catalog_matching_router
 from pos_analytics.catalog_pages.api import router as catalog_pages_router
 from pos_analytics.forecast.api import router as forecast_router
+from pos_analytics.outcomes.api import router as outcomes_router
 from pos_analytics.seasons.api import router as seasons_router
 
 app = FastAPI(title="POS Analytics")
@@ -19,6 +20,7 @@ app.include_router(forecast_router)
 app.include_router(assortment_router)
 app.include_router(baskets_router)
 app.include_router(seasons_router)
+app.include_router(outcomes_router)
 
 
 class HealthResponse(BaseModel):

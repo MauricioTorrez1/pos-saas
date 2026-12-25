@@ -22,6 +22,7 @@ dependencies = [
 pos-analytics = "pos_analytics.assortment.cli:main"
 pos-forecast = "pos_analytics.forecast.cli:main"
 pos-evaluate = "pos_analytics.evaluation.cli:main"
+pos-outcomes = "pos_analytics.outcomes.cli:main"
 
 [dependency-groups]
 dev = [

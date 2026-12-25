@@ -263,7 +263,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 16 de 21 tareas hechas · ⚠️ 5 faltan (25 h)
+✅ 17 de 21 tareas hechas · ⚠️ 4 faltan (20 h)
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
@@ -273,7 +273,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-06 · Filtro de margen** (3 h) _(En revisión, ADR 0134)_: ningún combo se muestra bajo el margen mínimo del dueño; cada uno dice hasta cuánto puede bajar, y los que tienen un producto sin costo se excluyen o se marcan, nunca con costo cero.
 - ✅ **F5-07 · Explicación con Claude** (5 h) _(En revisión, ADR 0120)_: cada sugerencia (lento, ABC o semana del pronóstico) trae dos o tres frases en español y los lentos un texto de publicación sin precio. Claude Haiku 5.5 solo redacta las cifras ya calculadas; si una cifra no coincide se usa una plantilla. Sin `ANTHROPIC_API_KEY` todo sale de plantillas y cuesta $0.
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
-- ⚠️ **F5-09 · Medición de resultados** (5 h): se compara lo esperado contra lo ocurrido.
+- ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones esperan `sale_line.promotion_rule_id` de F3-14 y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`.
 - ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
 - ✅ **F5-11 · ABC y rotación** (4 h) _(En revisión)_: se clasifican productos por su aporte.
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 161 de 207 tareas hechas (688 h de 909 h) · ⚠️ 46 faltan (221 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 162 de 207 tareas hechas (693 h de 909 h) · ⚠️ 45 faltan (216 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
