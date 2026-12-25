@@ -99,7 +99,7 @@ class PromotionRulesTest {
         Map<String, ObjectNode> refused = Map.of(
                 "invalid_priority", tenPercent().put("priority", 1001),
                 "stacking_not_supported", tenPercent().put("stackable", true),
-                "unsupported_version", tenPercent().put("schemaVersion", 2),
+                "unsupported_version", tenPercent().put("schemaVersion", 3),
                 "invalid_validity", tenPercent().put("validFrom", "2027-05-31").put("validUntil", "2027-05-01"));
         for (Map.Entry<String, ObjectNode> entry : refused.entrySet()) {
             MvcResult result = create(tenant, "owner", Uuid7.next(), entry.getValue());

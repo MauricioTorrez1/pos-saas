@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.AppliedRule;
 import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.EvaluatedLine;
 import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.Evaluation;
 import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.StoredRule;
@@ -26,7 +27,7 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Runs the promotion cases of packages/contracts, the same ones the register runs in Vitest (F3-12, ADR 0141). */
+/** Runs the promotion cases of packages/contracts, the same ones the register runs in Vitest (F3-12, F3-13, ADR 0141, ADR 0143). */
 class PromotionEvaluationContractTest {
 
     // Strict on purpose: a case with decimals or a misspelled field must fail, not be adjusted.
@@ -59,8 +60,9 @@ class PromotionEvaluationContractTest {
                 evaluation.at(), evaluation.timeZone());
 
         assertThat(result.lines()).containsExactlyElementsOf(evaluation.expectedLines().stream()
-                .map(line -> new EvaluatedLine(line.lineId(), line.ruleId(), line.baseAmountCents(),
-                        line.discountCents(), line.amountCents()))
+                .map(line -> new EvaluatedLine(line.lineId(), line.ruleId(),
+                        line.applied().stream().map(rule -> new AppliedRule(rule.ruleId(), rule.discountCents())).toList(),
+                        line.baseAmountCents(), line.discountCents(), line.amountCents()))
                 .toList());
         assertThat(result.totalDiscountCents()).isEqualTo(evaluation.expectedTotalDiscountCents());
         assertThat(result.skippedRuleIds()).containsExactlyElementsOf(evaluation.expectedSkippedRuleIds());
@@ -138,8 +140,11 @@ class PromotionEvaluationContractTest {
             long quantityMilli, String unit) {
     }
 
-    private record ExpectedLine(String lineId, String ruleId, long baseAmountCents, long discountCents,
-            long amountCents) {
+    private record ExpectedApplied(String ruleId, long discountCents) {
+    }
+
+    private record ExpectedLine(String lineId, String ruleId, List<ExpectedApplied> applied, long baseAmountCents,
+            long discountCents, long amountCents) {
     }
 
     private record EvaluationCase(String name, String at, String timeZone, List<RuleCase> rules, List<LineCase> lines,

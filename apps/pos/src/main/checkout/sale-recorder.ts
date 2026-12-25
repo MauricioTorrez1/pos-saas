@@ -1,5 +1,7 @@
 import type { LineTotals, Quantity } from '@pos-saas/money';
 
+import type { LinePromotion } from '../../shared/promotions';
+
 /**
  * How a customer can pay. A card payment keeps its authorization code or the folio of the terminal, never card data.
  * `card_manual` is a card charged on the standalone terminal, with the folio typed by the cashier (RF-016).
@@ -41,6 +43,12 @@ export interface SaleLineToSave {
   readonly totals: LineTotals;
   /** The package it was sold in, such as «Paquete de 100» of 100 pieces (E1-71). The quantity is still in the base unit. */
   readonly packaging?: { readonly name: string; readonly unitsMilli: number };
+  /**
+   * What the promotions did to the line (F3-14, ADR 0143): its amount before them and each rule with its revision and
+   * discount. `totals` is already after them. Absent for a line promotions may not touch, such as one at a price typed
+   * for this sale, and for every sale before 0.2.44.
+   */
+  readonly promotion?: LinePromotion;
 }
 
 /** A sale with everything that has to be on disk before anything is charged. The ticket layout arrives with E1-13. */

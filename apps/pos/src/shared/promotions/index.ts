@@ -1,7 +1,10 @@
-// The promotions engine of the register (F3-10, F3-11, ADR 0141): pure functions, no database and no UI.
+// The promotions engine of the register (F3-10, F3-11, F3-13, F3-14, ADR 0141, ADR 0143): pure functions, no database
+// and no UI.
 export { businessDateOf } from './business-date';
+export { distributeCents } from './discount-distribution';
 export {
   evaluatePromotions,
+  type AppliedRule,
   type EvaluatedLine,
   type PromotionEvaluation,
   type PromotionLine,
@@ -11,8 +14,20 @@ export {
 export {
   parsePromotionRule,
   PromotionError,
+  type BundleItem,
   type PromotionAction,
   type PromotionErrorCode,
   type PromotionRuleDefinition,
   type PromotionTarget,
+  type VolumeTier,
 } from './promotion-rule';
+export {
+  applySalePromotions,
+  BUSINESS_TIME_ZONE,
+  savingsOf,
+  type AppliedPromotion,
+  type LinePromotion,
+  type PromotableLine,
+  type PromotedLine,
+  type PromotionRuleRecord,
+} from './sale-promotions';

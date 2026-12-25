@@ -720,7 +720,99 @@
     {"name": "A repair balance paid part in cash and part with a card typed in the terminal with its local folio (F2-23b)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004501", "deviceSeq": 8301, "type": "cash_movement.recorded", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"movementId": "0193a5c0-0000-7000-8000-000000004522", "sessionId": "0193a5c0-0000-7000-8000-000000004020", "kind": "in", "amountCents": 12000, "reason": "Cobro de reparación TLAP-RC1-00003", "recordedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": null}}, {"opId": "0193a5c0-0000-7000-8000-000000004502", "deviceSeq": 8302, "type": "repair_order.status_changed", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"changeId": "0193a5c0-0000-7000-8000-000000004505", "orderId": "0193a5c0-0000-7000-8000-000000004003", "fromStatus": "ready", "toStatus": "delivered", "estimateCents": null, "note": null, "cashMovementId": null, "changedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": null, "changedAt": "2026-12-28T17:00:00.000Z", "delivery": {"deliveryId": "0193a5c0-0000-7000-8000-000000004531", "totalCents": 52000, "depositCents": 20000, "balanceCents": 32000, "cashMovementId": "0193a5c0-0000-7000-8000-000000004522", "warrantyDays": 30, "warrantyUntil": "2027-01-27", "payments": [{"paymentId": "0193a5c0-0000-7000-8000-000000004541", "method": "cash", "amountCents": 12000, "reference": null, "localFolio": null, "cashMovementId": "0193a5c0-0000-7000-8000-000000004522"}, {"paymentId": "0193a5c0-0000-7000-8000-000000004542", "method": "card_manual", "amountCents": 20000, "reference": "A48291", "localFolio": "TLAPC10000007", "cashMovementId": null}]}}}]}},
     {"name": "A repair balance paid entirely by transfer, with no cash movement (F2-23b)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004503", "deviceSeq": 8303, "type": "repair_order.status_changed", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"changeId": "0193a5c0-0000-7000-8000-000000004506", "orderId": "0193a5c0-0000-7000-8000-000000004003", "fromStatus": "ready", "toStatus": "delivered", "estimateCents": null, "note": null, "cashMovementId": null, "changedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": null, "changedAt": "2026-12-28T17:00:00.000Z", "delivery": {"deliveryId": "0193a5c0-0000-7000-8000-000000004531", "totalCents": 52000, "depositCents": 20000, "balanceCents": 32000, "cashMovementId": null, "warrantyDays": 30, "warrantyUntil": "2027-01-27", "payments": [{"paymentId": "0193a5c0-0000-7000-8000-000000004543", "method": "transfer", "amountCents": 32000, "reference": "SPEI-778812", "localFolio": null, "cashMovementId": null}]}}}]}},
     {"name": "A warranty claim opened as a new repair order linked to the delivered one (F2-25)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004504", "deviceSeq": 8304, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004004", "folio": "TLAP-RC1-00004", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 0, "cashMovementId": null, "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003", "authorizedBy": null}}}]}},
-    {"name": "A warranty claim opened by an owner after the warranty ran out (F2-25)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004507", "deviceSeq": 8305, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004005", "folio": "TLAP-RC1-00005", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 0, "cashMovementId": null, "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003", "authorizedBy": "0193a5c0-0000-7000-8000-000000000040"}}}]}}
+    {"name": "A warranty claim opened by an owner after the warranty ran out (F2-25)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004507", "deviceSeq": 8305, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004005", "folio": "TLAP-RC1-00005", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 0, "cashMovementId": null, "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003", "authorizedBy": "0193a5c0-0000-7000-8000-000000000040"}}}]}},
+    {
+      "name": "A sale whose lines carry their promotions: a 3x2, a line promotions looked at and gave nothing, and one they could not touch (F3-14)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000002210",
+            "deviceSeq": 7101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-05-15T18:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000002220",
+              "folio": 120,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-05-15T18:00:00.000Z",
+              "subtotalCents": 39656,
+              "taxCents": 6344,
+              "totalCents": 46000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002211",
+                  "lineNumber": 11,
+                  "productId": "0193a5c0-0000-7000-8000-000000002301",
+                  "productName": "Brocha de 3 pulgadas",
+                  "unit": "piece",
+                  "quantityMilli": 3000,
+                  "unitPriceE4": 450000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 7759,
+                  "taxCents": 1241,
+                  "lineTotalCents": 9000,
+                  "promotion": {
+                    "baseAmountCents": 13500,
+                    "discounts": [
+                      {
+                        "ruleId": "0193a5c0-0000-7000-8000-000000002201",
+                        "ruleRevision": 2,
+                        "ruleName": "3x2 en brochas",
+                        "discountCents": 4500
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002212",
+                  "lineNumber": 12,
+                  "productId": "0193a5c0-0000-7000-8000-000000002302",
+                  "productName": "Martillo de uña",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 2500000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 21552,
+                  "taxCents": 3448,
+                  "lineTotalCents": 25000,
+                  "promotion": {
+                    "baseAmountCents": 25000,
+                    "discounts": []
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002213",
+                  "lineNumber": 13,
+                  "productId": "0193a5c0-0000-7000-8000-000000002303",
+                  "productName": "Pinzas a precio de esta venta",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 10345,
+                  "taxCents": 1655,
+                  "lineTotalCents": 12000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002230",
+                  "method": "cash",
+                  "amountCents": 46000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
   ],
   "request_rejections": [
     { "name": "A batch with no operations", "reason": "minItems", "request": { "registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [] } },
@@ -2404,7 +2496,286 @@
     {"name": "A repair balance left on credit", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004512", "deviceSeq": 8312, "type": "repair_order.status_changed", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"changeId": "0193a5c0-0000-7000-8000-000000004507", "orderId": "0193a5c0-0000-7000-8000-000000004003", "fromStatus": "ready", "toStatus": "delivered", "estimateCents": null, "note": null, "cashMovementId": null, "changedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": null, "changedAt": "2026-12-28T17:00:00.000Z", "delivery": {"deliveryId": "0193a5c0-0000-7000-8000-000000004531", "totalCents": 52000, "depositCents": 20000, "balanceCents": 32000, "cashMovementId": null, "warrantyDays": 30, "warrantyUntil": "2027-01-27", "payments": [{"paymentId": "0193a5c0-0000-7000-8000-000000004544", "method": "account", "amountCents": 32000, "reference": null, "localFolio": null, "cashMovementId": null}]}}}]}, "reason": "enum"},
     {"name": "Payments on a delivery with no balance", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004513", "deviceSeq": 8313, "type": "repair_order.status_changed", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"changeId": "0193a5c0-0000-7000-8000-000000004507", "orderId": "0193a5c0-0000-7000-8000-000000004003", "fromStatus": "ready", "toStatus": "delivered", "estimateCents": null, "note": null, "cashMovementId": null, "changedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": null, "changedAt": "2026-12-28T17:00:00.000Z", "delivery": {"deliveryId": "0193a5c0-0000-7000-8000-000000004531", "totalCents": 20000, "depositCents": 20000, "balanceCents": 0, "cashMovementId": null, "warrantyDays": 30, "warrantyUntil": "2027-01-27", "payments": [{"paymentId": "0193a5c0-0000-7000-8000-000000004542", "method": "card_manual", "amountCents": 20000, "reference": "A48291", "localFolio": "TLAPC10000007", "cashMovementId": null}]}}}]}, "reason": "not"},
     {"name": "A warranty claim with a deposit", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004514", "deviceSeq": 8314, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004004", "folio": "TLAP-RC1-00004", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 5000, "cashMovementId": "0193a5c0-0000-7000-8000-000000004523", "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003", "authorizedBy": null}}}]}, "reason": "const"},
-    {"name": "A warranty claim without who authorized it", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004515", "deviceSeq": 8315, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004004", "folio": "TLAP-RC1-00004", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 0, "cashMovementId": null, "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003"}}}]}, "reason": "required"}
+    {"name": "A warranty claim without who authorized it", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000004515", "deviceSeq": 8315, "type": "repair_order.received", "schemaVersion": 1, "occurredAt": "2026-12-28T16:00:00.000Z", "payload": {"orderId": "0193a5c0-0000-7000-8000-000000004004", "folio": "TLAP-RC1-00004", "customerId": null, "customerName": "Rosa Martínez", "customerPhone": "5512345678", "device": "Taladro Truper 1/2\"", "serialNumber": null, "accessories": null, "reportedFault": "Volvió a fallar el switch", "condition": null, "estimateCents": null, "depositCents": 0, "cashMovementId": null, "receivedBy": "0193a5c0-0000-7000-8000-000000000040", "receivedAt": "2026-12-28T16:00:00.000Z", "warrantyOf": {"orderId": "0193a5c0-0000-7000-8000-000000004003"}}}]}, "reason": "required"},
+    {
+      "name": "A promotion that takes nothing off a line",
+      "reason": "minimum",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000002210",
+            "deviceSeq": 7101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-05-15T18:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000002220",
+              "folio": 120,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-05-15T18:00:00.000Z",
+              "subtotalCents": 39656,
+              "taxCents": 6344,
+              "totalCents": 46000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002211",
+                  "lineNumber": 11,
+                  "productId": "0193a5c0-0000-7000-8000-000000002301",
+                  "productName": "Brocha de 3 pulgadas",
+                  "unit": "piece",
+                  "quantityMilli": 3000,
+                  "unitPriceE4": 450000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 7759,
+                  "taxCents": 1241,
+                  "lineTotalCents": 9000,
+                  "promotion": {
+                    "baseAmountCents": 13500,
+                    "discounts": [
+                      {
+                        "ruleId": "0193a5c0-0000-7000-8000-000000002201",
+                        "ruleRevision": 2,
+                        "ruleName": "3x2 en brochas",
+                        "discountCents": 0
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002212",
+                  "lineNumber": 12,
+                  "productId": "0193a5c0-0000-7000-8000-000000002302",
+                  "productName": "Martillo de uña",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 2500000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 21552,
+                  "taxCents": 3448,
+                  "lineTotalCents": 25000,
+                  "promotion": {
+                    "baseAmountCents": 25000,
+                    "discounts": []
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002213",
+                  "lineNumber": 13,
+                  "productId": "0193a5c0-0000-7000-8000-000000002303",
+                  "productName": "Pinzas a precio de esta venta",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 10345,
+                  "taxCents": 1655,
+                  "lineTotalCents": 12000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002230",
+                  "method": "cash",
+                  "amountCents": 46000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A promotion of a line without the revision of its rule",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000002210",
+            "deviceSeq": 7101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-05-15T18:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000002220",
+              "folio": 120,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-05-15T18:00:00.000Z",
+              "subtotalCents": 39656,
+              "taxCents": 6344,
+              "totalCents": 46000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002211",
+                  "lineNumber": 11,
+                  "productId": "0193a5c0-0000-7000-8000-000000002301",
+                  "productName": "Brocha de 3 pulgadas",
+                  "unit": "piece",
+                  "quantityMilli": 3000,
+                  "unitPriceE4": 450000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 7759,
+                  "taxCents": 1241,
+                  "lineTotalCents": 9000,
+                  "promotion": {
+                    "baseAmountCents": 13500,
+                    "discounts": [
+                      {
+                        "ruleId": "0193a5c0-0000-7000-8000-000000002201",
+                        "ruleName": "3x2 en brochas",
+                        "discountCents": 4500
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002212",
+                  "lineNumber": 12,
+                  "productId": "0193a5c0-0000-7000-8000-000000002302",
+                  "productName": "Martillo de uña",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 2500000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 21552,
+                  "taxCents": 3448,
+                  "lineTotalCents": 25000,
+                  "promotion": {
+                    "baseAmountCents": 25000,
+                    "discounts": []
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002213",
+                  "lineNumber": 13,
+                  "productId": "0193a5c0-0000-7000-8000-000000002303",
+                  "productName": "Pinzas a precio de esta venta",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 10345,
+                  "taxCents": 1655,
+                  "lineTotalCents": 12000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002230",
+                  "method": "cash",
+                  "amountCents": 46000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A promotion of a line with a field the contract does not know",
+      "reason": "additionalProperties",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000002210",
+            "deviceSeq": 7101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-05-15T18:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000002220",
+              "folio": 120,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-05-15T18:00:00.000Z",
+              "subtotalCents": 39656,
+              "taxCents": 6344,
+              "totalCents": 46000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002211",
+                  "lineNumber": 11,
+                  "productId": "0193a5c0-0000-7000-8000-000000002301",
+                  "productName": "Brocha de 3 pulgadas",
+                  "unit": "piece",
+                  "quantityMilli": 3000,
+                  "unitPriceE4": 450000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 7759,
+                  "taxCents": 1241,
+                  "lineTotalCents": 9000,
+                  "promotion": {
+                    "baseAmountCents": 13500,
+                    "discounts": [
+                      {
+                        "ruleId": "0193a5c0-0000-7000-8000-000000002201",
+                        "ruleRevision": 2,
+                        "ruleName": "3x2 en brochas",
+                        "discountCents": 4500
+                      }
+                    ],
+                    "couponCode": "MAYO"
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002212",
+                  "lineNumber": 12,
+                  "productId": "0193a5c0-0000-7000-8000-000000002302",
+                  "productName": "Martillo de uña",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 2500000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 21552,
+                  "taxCents": 3448,
+                  "lineTotalCents": 25000,
+                  "promotion": {
+                    "baseAmountCents": 25000,
+                    "discounts": []
+                  }
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002213",
+                  "lineNumber": 13,
+                  "productId": "0193a5c0-0000-7000-8000-000000002303",
+                  "productName": "Pinzas a precio de esta venta",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 10345,
+                  "taxCents": 1655,
+                  "lineTotalCents": 12000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000002230",
+                  "method": "cash",
+                  "amountCents": 46000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
   ],
   "responses": [
     {

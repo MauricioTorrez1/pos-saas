@@ -763,6 +763,28 @@ kbd {
   opacity: 0.85;
 }
 
+/* The promotion a line got and what it saves, under the name of the product (F3-14). */
+.line-promotion {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--success, #1b7f3b);
+}
+
+/* The amount of a line before its promotion, under the amount it is charged now. */
+.line-amount .line-list-price {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.summary-savings dd {
+  color: var(--success, #1b7f3b);
+  font-weight: 700;
+}
+
 /* The total is the one loud thing on the screen: it has to read from across the counter. */
 .sale-summary {
   display: flex;

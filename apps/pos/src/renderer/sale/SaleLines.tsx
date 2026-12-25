@@ -23,7 +23,14 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
 
   return (
     <tr ref={rowRef} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(lineKeyOf(line))}>
-      <td className="line-name">{line.product.name}</td>
+      <td className="line-name">
+        {line.product.name}
+        {line.promotion?.promotions.map((promotion) => (
+          <small key={promotion.ruleId} className="line-promotion">
+            {promotion.ruleName}: ahorras {formatCents(promotion.discountCents)}
+          </small>
+        ))}
+      </td>
       <td className="line-number">
         {line.packaging === undefined ? (
           formatQuantity(line.quantity)
@@ -49,7 +56,14 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
           </small>
         )}
       </td>
-      <td className="line-number line-amount">{formatCents(line.totals.totalCents)}</td>
+      <td className="line-number line-amount">
+        {formatCents(line.totals.totalCents)}
+        {line.promotion !== undefined && line.promotion.promotions.length > 0 && (
+          <small className="line-list-price" aria-label={`Antes ${formatCents(line.promotion.baseAmountCents)}`}>
+            antes {formatCents(line.promotion.baseAmountCents)}
+          </small>
+        )}
+      </td>
     </tr>
   );
 });

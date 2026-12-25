@@ -1,110 +1,666 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Promotion rule definition, version 1",
-  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Version 1 is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schemaVersion", "name", "active", "priority", "stackable", "validFrom", "validUntil", "target", "condition", "action"],
-  "properties": {
-    "schemaVersion": { "const": 1 },
-    "name": {
-      "description": "What the owner calls it, shown on the ticket later (F3-14).",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 120,
-      "pattern": "^[^\\u0000-\\u0020](?:[^\\u0000-\\u001f]*[^\\u0000-\\u0020])?$"
+  "title": "Promotion rule definition, versions 1 and 2",
+  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Each version is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass. Version 2 (ADR 0143) adds groups of lines and stacking; a version 1 rule stays valid and is evaluated by the same rules.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/version_1"
     },
-    "active": { "description": "A paused rule is kept but never applies.", "type": "boolean" },
-    "priority": {
-      "description": "Higher wins. Ties go to the larger discount, then to the smaller id.",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 1000
-    },
-    "stackable": {
-      "description": "Version 1 applies one rule per line, so it is always false. Stacking arrives with the discount distributor (F3-13).",
-      "const": false
-    },
-    "validFrom": { "description": "First business day it applies, in the time zone of the business. Null: since always.", "$ref": "#/$defs/nullable_date" },
-    "validUntil": { "description": "Last business day it applies, included. Null: with no end. Never before validFrom.", "$ref": "#/$defs/nullable_date" },
-    "target": {
-      "description": "Which lines it can apply to.",
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "productIds"],
-          "properties": {
-            "kind": { "const": "products" },
-            "productIds": { "type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/uuid_v7" } }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "categoryCodes"],
-          "properties": {
-            "kind": { "const": "categories" },
-            "categoryCodes": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/code" } }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["kind", "brands"],
-          "properties": {
-            "kind": { "const": "brands" },
-            "brands": { "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": { "$ref": "#/$defs/code" } }
-          }
-        }
-      ]
-    },
-    "condition": {
-      "description": "What the sale must have. minQuantityMilli counts every line of the same product together, in its base unit; 0 means any quantity.",
+    {
+      "$ref": "#/$defs/version_2"
+    }
+  ],
+  "$defs": {
+    "version_1": {
+      "description": "Version 1 (F3-10, ADR 0141): one rule per line, three line actions.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["minQuantityMilli"],
+      "required": [
+        "schemaVersion",
+        "name",
+        "active",
+        "priority",
+        "stackable",
+        "validFrom",
+        "validUntil",
+        "target",
+        "condition",
+        "action"
+      ],
       "properties": {
-        "minQuantityMilli": { "type": "integer", "minimum": 0, "maximum": 1000000000000 }
+        "schemaVersion": {
+          "const": 1
+        },
+        "name": {
+          "description": "What the owner calls it, shown on the ticket later (F3-14).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\u0000-\\u0020](?:[^\\u0000-\\u001f]*[^\\u0000-\\u0020])?$"
+        },
+        "active": {
+          "description": "A paused rule is kept but never applies.",
+          "type": "boolean"
+        },
+        "priority": {
+          "description": "Higher wins. Ties go to the larger discount, then to the smaller id.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "stackable": {
+          "description": "Version 1 applies one rule per line, so it is always false. Stacking arrives with the discount distributor (F3-13).",
+          "const": false
+        },
+        "validFrom": {
+          "description": "First business day it applies, in the time zone of the business. Null: since always.",
+          "$ref": "#/$defs/nullable_date"
+        },
+        "validUntil": {
+          "description": "Last business day it applies, included. Null: with no end. Never before validFrom.",
+          "$ref": "#/$defs/nullable_date"
+        },
+        "target": {
+          "description": "Which lines it can apply to.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "productIds"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "products"
+                },
+                "productIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/uuid_v7"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "categoryCodes"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "categories"
+                },
+                "categoryCodes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/code"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "brands"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "brands"
+                },
+                "brands": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/code"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "condition": {
+          "description": "What the sale must have. minQuantityMilli counts every line of the same product together, in its base unit; 0 means any quantity.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minQuantityMilli"
+          ],
+          "properties": {
+            "minQuantityMilli": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          }
+        },
+        "action": {
+          "description": "What it does to each line it applies to. The rounding is defined once in ADR 0141: half up, once per line.",
+          "oneOf": [
+            {
+              "description": "A percentage off the line amount, in basis points: 10 % is 1000.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "percentBp"
+              ],
+              "properties": {
+                "type": {
+                  "const": "percent_off"
+                },
+                "percentBp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              }
+            },
+            {
+              "description": "An amount off each base unit, with the scale of a unit price (ADR 0011): $20.00 is 200000. Never more than the line.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "amountPerUnitE4"
+              ],
+              "properties": {
+                "type": {
+                  "const": "amount_off"
+                },
+                "amountPerUnitE4": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            {
+              "description": "A new unit price for the line (ADR 0011 scale). A price that is not lower than the current one is no promotion.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "unitPriceE4"
+              ],
+              "properties": {
+                "type": {
+                  "const": "price_override"
+                },
+                "unitPriceE4": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            }
+          ]
+        }
       }
     },
-    "action": {
-      "description": "What it does to each line it applies to. The rounding is defined once in ADR 0141: half up, once per line.",
-      "oneOf": [
-        {
-          "description": "A percentage off the line amount, in basis points: 10 % is 1000.",
+    "version_2": {
+      "description": "Version 2 (F3-13, ADR 0143): version 1 plus a target of every product, buy X pay Y, combos, volume prices, discounts on the sale and rules that stack. A group action (buy_x_pay_y, bundle_price, order_*) counts its own units, so its minQuantityMilli is 0; a combo targets exactly the products of its items; only percent_off, amount_off and the discounts on the sale stack. The code also checks what a schema cannot: pay below buy, steps that ask for more and charge less, and the products of a combo against its target.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "name",
+        "active",
+        "priority",
+        "stackable",
+        "validFrom",
+        "validUntil",
+        "target",
+        "condition",
+        "action"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "name": {
+          "description": "What the owner calls it, shown on the ticket later (F3-14).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\u0000-\\u0020](?:[^\\u0000-\\u001f]*[^\\u0000-\\u0020])?$"
+        },
+        "active": {
+          "description": "A paused rule is kept but never applies.",
+          "type": "boolean"
+        },
+        "priority": {
+          "description": "Higher wins. Ties go to the larger discount, then to the smaller id.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "stackable": {
+          "description": "False: the line takes no other rule that does not stack. True: it applies on top, after every rule that does not stack, over what the line still costs.",
+          "type": "boolean"
+        },
+        "validFrom": {
+          "description": "First business day it applies, in the time zone of the business. Null: since always.",
+          "$ref": "#/$defs/nullable_date"
+        },
+        "validUntil": {
+          "description": "Last business day it applies, included. Null: with no end. Never before validFrom.",
+          "$ref": "#/$defs/nullable_date"
+        },
+        "target": {
+          "description": "Which lines it can apply to; all reaches every line the register lets promotions touch.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "productIds"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "products"
+                },
+                "productIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/uuid_v7"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "categoryCodes"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "categories"
+                },
+                "categoryCodes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/code"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "brands"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "brands"
+                },
+                "brands": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/code"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "all"
+                }
+              }
+            }
+          ]
+        },
+        "condition": {
+          "description": "What the sale must have. minQuantityMilli counts every line of the same product together, in its base unit; 0 means any quantity.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "percentBp"],
+          "required": [
+            "minQuantityMilli"
+          ],
           "properties": {
-            "type": { "const": "percent_off" },
-            "percentBp": { "type": "integer", "minimum": 1, "maximum": 10000 }
+            "minQuantityMilli": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          }
+        },
+        "action": {
+          "description": "What it does. Rounding: half up, once per line (ADR 0141); a discount of a group is spread in whole cents (ADR 0143).",
+          "oneOf": [
+            {
+              "description": "A percentage off the line amount, in basis points: 10 % is 1000.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "percentBp"
+              ],
+              "properties": {
+                "type": {
+                  "const": "percent_off"
+                },
+                "percentBp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              }
+            },
+            {
+              "description": "An amount off each base unit, with the scale of a unit price (ADR 0011): $20.00 is 200000. Never more than the line.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "amountPerUnitE4"
+              ],
+              "properties": {
+                "type": {
+                  "const": "amount_off"
+                },
+                "amountPerUnitE4": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            {
+              "description": "A new unit price for the line (ADR 0011 scale). A price that is not lower than the current one is no promotion.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "unitPriceE4"
+              ],
+              "properties": {
+                "type": {
+                  "const": "price_override"
+                },
+                "unitPriceE4": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            {
+              "description": "A unit price that drops with the quantity of the product in the sale: each step asks for more and charges less.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "tiers"
+              ],
+              "properties": {
+                "type": {
+                  "const": "volume_price"
+                },
+                "tiers": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "minQuantityMilli",
+                      "unitPriceE4"
+                    ],
+                    "properties": {
+                      "minQuantityMilli": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000000000
+                      },
+                      "unitPriceE4": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000000
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "description": "Buy X, pay Y (3x2): whole units in groups of buyQuantity, the dearest first; the last buyQuantity - payQuantity of each group are free.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "buyQuantity",
+                "payQuantity"
+              ],
+              "properties": {
+                "type": {
+                  "const": "buy_x_pay_y"
+                },
+                "buyQuantity": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 1000
+                },
+                "payQuantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999
+                }
+              }
+            },
+            {
+              "description": "A combo: one set of these quantities costs bundlePriceCents, VAT included. The discount is spread over its lines (largest remainder).",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "items",
+                "bundlePriceCents"
+              ],
+              "properties": {
+                "type": {
+                  "const": "bundle_price"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "productId",
+                      "quantityMilli"
+                    ],
+                    "properties": {
+                      "productId": {
+                        "$ref": "#/$defs/uuid_v7"
+                      },
+                      "quantityMilli": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000000000
+                      }
+                    }
+                  }
+                },
+                "bundlePriceCents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            {
+              "description": "A percentage off what the lines of the target add up to, once they reach minOrderCents, spread over them.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "percentBp",
+                "minOrderCents"
+              ],
+              "properties": {
+                "type": {
+                  "const": "order_percent_off"
+                },
+                "percentBp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "minOrderCents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            },
+            {
+              "description": "An amount off what the lines of the target add up to, never more, once they reach minOrderCents, spread over them.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "amountCents",
+                "minOrderCents"
+              ],
+              "properties": {
+                "type": {
+                  "const": "order_amount_off"
+                },
+                "amountCents": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000000000
+                },
+                "minOrderCents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "buy_x_pay_y",
+                      "bundle_price",
+                      "order_percent_off",
+                      "order_amount_off"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "condition": {
+                "properties": {
+                  "minQuantityMilli": {
+                    "const": 0
+                  }
+                }
+              }
+            }
           }
         },
         {
-          "description": "An amount off each base unit, with the scale of a unit price (ADR 0011): $20.00 is 200000. Never more than the line.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "amountPerUnitE4"],
-          "properties": {
-            "type": { "const": "amount_off" },
-            "amountPerUnitE4": { "type": "integer", "minimum": 1, "maximum": 1000000000000 }
+          "if": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "type": {
+                    "const": "bundle_price"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "kind": {
+                    "const": "products"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
           }
         },
         {
-          "description": "A new unit price for the line (ADR 0011 scale). A price that is not lower than the current one is no promotion.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["type", "unitPriceE4"],
-          "properties": {
-            "type": { "const": "price_override" },
-            "unitPriceE4": { "type": "integer", "minimum": 0, "maximum": 1000000000000 }
+          "if": {
+            "properties": {
+              "stackable": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "percent_off",
+                      "amount_off",
+                      "order_percent_off",
+                      "order_amount_off"
+                    ]
+                  }
+                }
+              }
+            }
           }
         }
       ]
-    }
-  },
-  "$defs": {
+    },
     "uuid_v7": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
@@ -118,8 +674,13 @@
     },
     "nullable_date": {
       "oneOf": [
-        { "type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
-        { "type": "null" }
+        {
+          "type": "string",
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        {
+          "type": "null"
+        }
       ]
     }
   }

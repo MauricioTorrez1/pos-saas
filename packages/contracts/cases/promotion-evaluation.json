@@ -21,6 +21,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000001",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -75,6 +76,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000002",
           "rule_id": "0194f000-0000-7000-8000-000000000101",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000101",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -129,6 +136,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000003",
           "rule_id": "0194f000-0000-7000-8000-000000000102",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000102",
+              "discount_cents": 282
+            }
+          ],
           "base_amount_cents": 563,
           "discount_cents": 282,
           "amount_cents": 281
@@ -192,6 +205,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000004",
           "rule_id": "0194f000-0000-7000-8000-000000000103",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000103",
+              "discount_cents": 563
+            }
+          ],
           "base_amount_cents": 11250,
           "discount_cents": 563,
           "amount_cents": 10687
@@ -199,6 +218,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000005",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -253,6 +273,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000006",
           "rule_id": "0194f000-0000-7000-8000-000000000104",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000104",
+              "discount_cents": 6000
+            }
+          ],
           "base_amount_cents": 75000,
           "discount_cents": 6000,
           "amount_cents": 69000
@@ -307,6 +333,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000007",
           "rule_id": "0194f000-0000-7000-8000-000000000105",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000105",
+              "discount_cents": 44
+            }
+          ],
           "base_amount_cents": 563,
           "discount_cents": 44,
           "amount_cents": 519
@@ -361,6 +393,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000008",
           "rule_id": "0194f000-0000-7000-8000-000000000106",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000106",
+              "discount_cents": 25000
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 25000,
           "amount_cents": 0
@@ -415,6 +453,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000009",
           "rule_id": "0194f000-0000-7000-8000-000000000107",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000107",
+              "discount_cents": 530
+            }
+          ],
           "base_amount_cents": 1530,
           "discount_cents": 530,
           "amount_cents": 1000
@@ -469,6 +513,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000010",
           "rule_id": "0194f000-0000-7000-8000-000000000128",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000128",
+              "discount_cents": 107
+            }
+          ],
           "base_amount_cents": 107,
           "discount_cents": 107,
           "amount_cents": 0
@@ -548,6 +598,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000011",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -602,6 +653,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000012",
           "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000109",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -656,6 +713,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000013",
           "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000109",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -710,6 +773,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000014",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -764,6 +828,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000015",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -818,6 +883,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000016",
           "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000109",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -872,6 +943,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000017",
           "rule_id": "0194f000-0000-7000-8000-000000000110",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000110",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -926,6 +1003,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000018",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 25000,
           "discount_cents": 0,
           "amount_cents": 25000
@@ -1005,6 +1083,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000019",
           "rule_id": "0194f000-0000-7000-8000-000000000112",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000112",
+              "discount_cents": 1250
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 1250,
           "amount_cents": 23750
@@ -1084,6 +1168,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000020",
           "rule_id": "0194f000-0000-7000-8000-000000000115",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000115",
+              "discount_cents": 1250
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 1250,
           "amount_cents": 23750
@@ -1163,6 +1253,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000021",
           "rule_id": "0194f000-0000-7000-8000-000000000116",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000116",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -1242,6 +1338,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000022",
           "rule_id": "0194f000-0000-7000-8000-000000000118",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000118",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -1296,6 +1398,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000023",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 138,
           "discount_cents": 0,
           "amount_cents": 138
@@ -1350,6 +1453,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000024",
           "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000120",
+              "discount_cents": 53
+            }
+          ],
           "base_amount_cents": 153,
           "discount_cents": 53,
           "amount_cents": 100
@@ -1413,6 +1522,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000025",
           "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000120",
+              "discount_cents": 27
+            }
+          ],
           "base_amount_cents": 77,
           "discount_cents": 27,
           "amount_cents": 50
@@ -1420,6 +1535,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000026",
           "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000120",
+              "discount_cents": 27
+            }
+          ],
           "base_amount_cents": 77,
           "discount_cents": 27,
           "amount_cents": 50
@@ -1474,6 +1595,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000027",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 107,
           "discount_cents": 0,
           "amount_cents": 107
@@ -1528,6 +1650,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000028",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 4500,
           "discount_cents": 0,
           "amount_cents": 4500
@@ -1582,6 +1705,7 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000029",
           "rule_id": null,
+          "applied": [],
           "base_amount_cents": 0,
           "discount_cents": 0,
           "amount_cents": 0
@@ -1636,6 +1760,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000030",
           "rule_id": "0194f000-0000-7000-8000-000000000123",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000123",
+              "discount_cents": 563
+            }
+          ],
           "base_amount_cents": 563,
           "discount_cents": 563,
           "amount_cents": 0
@@ -1652,7 +1782,7 @@
         {
           "id": "0194f000-0000-7000-8000-000000000124",
           "definition": {
-            "schemaVersion": 2,
+            "schemaVersion": 3,
             "name": "Rule 124",
             "active": true,
             "priority": 10,
@@ -1742,6 +1872,12 @@
         {
           "line_id": "0194f000-0000-7000-9000-000000000031",
           "rule_id": "0194f000-0000-7000-8000-000000000126",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000126",
+              "discount_cents": 2500
+            }
+          ],
           "base_amount_cents": 25000,
           "discount_cents": 2500,
           "amount_cents": 22500
@@ -1752,6 +1888,2606 @@
         "0194f000-0000-7000-8000-000000000124",
         "0194f000-0000-7000-8000-000000000125"
       ]
+    },
+    {
+      "name": "3x2: three brushes of $45.00 pay two, the third is free",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000201",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 201",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000201",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000201",
+              "discount_cents": 4500
+            }
+          ],
+          "base_amount_cents": 13500,
+          "discount_cents": 4500,
+          "amount_cents": 9000
+        }
+      ],
+      "expected_total_discount_cents": 4500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 mixes the products of its target and gives away the cheapest unit of each group",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000202",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 202",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1",
+                "0194f000-0000-7000-8000-0000000000b2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 9000,
+          "discount_cents": 0,
+          "amount_cents": 9000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000202",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000202",
+              "discount_cents": 3000
+            }
+          ],
+          "base_amount_cents": 6000,
+          "discount_cents": 3000,
+          "amount_cents": 3000
+        }
+      ],
+      "expected_total_discount_cents": 3000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 with seven units: two groups give two free units and the seventh pays",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000203",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 203",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1",
+                "0194f000-0000-7000-8000-0000000000b2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 4000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000203",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000203",
+              "discount_cents": 4500
+            }
+          ],
+          "base_amount_cents": 18000,
+          "discount_cents": 4500,
+          "amount_cents": 13500
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000203",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000203",
+              "discount_cents": 3000
+            }
+          ],
+          "base_amount_cents": 9000,
+          "discount_cents": 3000,
+          "amount_cents": 6000
+        }
+      ],
+      "expected_total_discount_cents": 7500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 lines up the dearest first: a $45.00 and two $30.00 brushes give one $30.00 away, the $10.00 extra pays",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000204",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 204",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1",
+                "0194f000-0000-7000-8000-0000000000b2",
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 100000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 1000,
+          "discount_cents": 0,
+          "amount_cents": 1000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000204",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000204",
+              "discount_cents": 3000
+            }
+          ],
+          "base_amount_cents": 6000,
+          "discount_cents": 3000,
+          "amount_cents": 3000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 4500,
+          "discount_cents": 0,
+          "amount_cents": 4500
+        }
+      ],
+      "expected_total_discount_cents": 3000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 with two units only is no group: nothing is free",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000205",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 205",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 9000,
+          "discount_cents": 0,
+          "amount_cents": 9000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 counts only whole units: 2.5 m of cable is two units and no group",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000206",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 206",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b6"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b6",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 125000,
+          "quantity_milli": 2500,
+          "unit": "meter"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 3125,
+          "discount_cents": 0,
+          "amount_cents": 3125
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "3x2 with equal prices gives away the unit of the line that comes last",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000207",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 207",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1",
+                "0194f000-0000-7000-8000-0000000000b2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 6000,
+          "discount_cents": 0,
+          "amount_cents": 6000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000207",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000207",
+              "discount_cents": 3000
+            }
+          ],
+          "base_amount_cents": 3000,
+          "discount_cents": 3000,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 3000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A combo of paint, roller and two tapes at $399.00 spreads $96.00 over its lines by what each one costs",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000210",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 210",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000210",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000210",
+              "discount_cents": 6788
+            }
+          ],
+          "base_amount_cents": 35000,
+          "discount_cents": 6788,
+          "amount_cents": 28212
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000210",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000210",
+              "discount_cents": 1648
+            }
+          ],
+          "base_amount_cents": 8500,
+          "discount_cents": 1648,
+          "amount_cents": 6852
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000210",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000210",
+              "discount_cents": 1164
+            }
+          ],
+          "base_amount_cents": 6000,
+          "discount_cents": 1164,
+          "amount_cents": 4836
+        }
+      ],
+      "expected_total_discount_cents": 9600,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A combo is counted in whole sets: two paints and one roller make one combo, the second paint pays",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000211",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 211",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000211",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000211",
+              "discount_cents": 6788
+            }
+          ],
+          "base_amount_cents": 70000,
+          "discount_cents": 6788,
+          "amount_cents": 63212
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000211",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000211",
+              "discount_cents": 1648
+            }
+          ],
+          "base_amount_cents": 8500,
+          "discount_cents": 1648,
+          "amount_cents": 6852
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000211",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000211",
+              "discount_cents": 1164
+            }
+          ],
+          "base_amount_cents": 9000,
+          "discount_cents": 1164,
+          "amount_cents": 7836
+        }
+      ],
+      "expected_total_discount_cents": 9600,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A combo whose price is not lower than its products gives nothing",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000212",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 212",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 49500
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 35000,
+          "discount_cents": 0,
+          "amount_cents": 35000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 8500,
+          "discount_cents": 0,
+          "amount_cents": 8500
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 6000,
+          "discount_cents": 0,
+          "amount_cents": 6000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A combo with a product missing does not apply",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000213",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 213",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 35000,
+          "discount_cents": 0,
+          "amount_cents": 35000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 8500,
+          "discount_cents": 0,
+          "amount_cents": 8500
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Two combos take each item from its lines in the order of the ticket",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000214",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 214",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000004",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000214",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000214",
+              "discount_cents": 582
+            }
+          ],
+          "base_amount_cents": 3000,
+          "discount_cents": 582,
+          "amount_cents": 2418
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000214",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000214",
+              "discount_cents": 13576
+            }
+          ],
+          "base_amount_cents": 70000,
+          "discount_cents": 13576,
+          "amount_cents": 56424
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000214",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000214",
+              "discount_cents": 1745
+            }
+          ],
+          "base_amount_cents": 9000,
+          "discount_cents": 1745,
+          "amount_cents": 7255
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000004",
+          "rule_id": "0194f000-0000-7000-8000-000000000214",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000214",
+              "discount_cents": 3297
+            }
+          ],
+          "base_amount_cents": 17000,
+          "discount_cents": 3297,
+          "amount_cents": 13703
+        }
+      ],
+      "expected_total_discount_cents": 19200,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The largest remainder breaks a tie with the line that comes first: $1.00 over three equal lines",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000215",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 215",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1",
+                "0194f000-0000-7000-8000-0000000000b2",
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b1",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b2",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000a3",
+                  "quantityMilli": 1000
+                }
+              ],
+              "bundlePriceCents": 29900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 1000000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 1000000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 1000000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000215",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000215",
+              "discount_cents": 34
+            }
+          ],
+          "base_amount_cents": 10000,
+          "discount_cents": 34,
+          "amount_cents": 9966
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000215",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000215",
+              "discount_cents": 33
+            }
+          ],
+          "base_amount_cents": 10000,
+          "discount_cents": 33,
+          "amount_cents": 9967
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000215",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000215",
+              "discount_cents": 33
+            }
+          ],
+          "base_amount_cents": 10000,
+          "discount_cents": 33,
+          "amount_cents": 9967
+        }
+      ],
+      "expected_total_discount_cents": 100,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A volume price: from 10 screws each costs $1.20 instead of $1.53",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000220",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 220",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "volume_price",
+              "tiers": [
+                {
+                  "minQuantityMilli": 10000,
+                  "unitPriceE4": 12000
+                },
+                {
+                  "minQuantityMilli": 50000,
+                  "unitPriceE4": 10000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 12000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000220",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000220",
+              "discount_cents": 396
+            }
+          ],
+          "base_amount_cents": 1836,
+          "discount_cents": 396,
+          "amount_cents": 1440
+        }
+      ],
+      "expected_total_discount_cents": 396,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A volume price takes the highest step reached, adding every line of the product",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000221",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 221",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "volume_price",
+              "tiers": [
+                {
+                  "minQuantityMilli": 10000,
+                  "unitPriceE4": 12000
+                },
+                {
+                  "minQuantityMilli": 50000,
+                  "unitPriceE4": 10000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 30000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 20000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000221",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000221",
+              "discount_cents": 1590
+            }
+          ],
+          "base_amount_cents": 4590,
+          "discount_cents": 1590,
+          "amount_cents": 3000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000221",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000221",
+              "discount_cents": 1060
+            }
+          ],
+          "base_amount_cents": 3060,
+          "discount_cents": 1060,
+          "amount_cents": 2000
+        }
+      ],
+      "expected_total_discount_cents": 2650,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Below the first step a volume price does nothing",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000222",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 222",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "volume_price",
+              "tiers": [
+                {
+                  "minQuantityMilli": 10000,
+                  "unitPriceE4": 12000
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 9000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 1377,
+          "discount_cents": 0,
+          "amount_cents": 1377
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "10% off a sale of $500.00 or more is spread over every line by what it costs",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000230",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 230",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_percent_off",
+              "percentBp": 1000,
+              "minOrderCents": 50000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000230",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000230",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000230",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000230",
+              "discount_cents": 3500
+            }
+          ],
+          "base_amount_cents": 35000,
+          "discount_cents": 3500,
+          "amount_cents": 31500
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000230",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000230",
+              "discount_cents": 107
+            }
+          ],
+          "base_amount_cents": 1071,
+          "discount_cents": 107,
+          "amount_cents": 964
+        }
+      ],
+      "expected_total_discount_cents": 6107,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A discount on the sale below its minimum does not apply",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000231",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 231",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_percent_off",
+              "percentBp": 1000,
+              "minOrderCents": 50000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "$50.00 off the sale is spread in whole cents and adds up exactly",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000232",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 232",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_amount_off",
+              "amountCents": 5000,
+              "minOrderCents": 0
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 125,
+          "unit": "kilogram"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000232",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000232",
+              "discount_cents": 201
+            }
+          ],
+          "base_amount_cents": 1071,
+          "discount_cents": 201,
+          "amount_cents": 870
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000232",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000232",
+              "discount_cents": 106
+            }
+          ],
+          "base_amount_cents": 563,
+          "discount_cents": 106,
+          "amount_cents": 457
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000232",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000232",
+              "discount_cents": 4693
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 4693,
+          "amount_cents": 20307
+        }
+      ],
+      "expected_total_discount_cents": 5000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "An amount off the sale never passes it: $100.00 off a $10.71 sale leaves it free",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000233",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 233",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_amount_off",
+              "amountCents": 10000,
+              "minOrderCents": 0
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000233",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000233",
+              "discount_cents": 1071
+            }
+          ],
+          "base_amount_cents": 1071,
+          "discount_cents": 1071,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 1071,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A discount on the sale that does not stack skips the lines another rule already has",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000234",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 234",
+            "active": true,
+            "priority": 20,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000235",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 235",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_percent_off",
+              "percentBp": 1000,
+              "minOrderCents": 0
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000234",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000234",
+              "discount_cents": 4500
+            }
+          ],
+          "base_amount_cents": 13500,
+          "discount_cents": 4500,
+          "amount_cents": 9000
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000235",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000235",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 7000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A rule that stacks adds to the one that does not, over what the line still costs",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000236",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 236",
+            "active": true,
+            "priority": 20,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000237",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 237",
+            "active": true,
+            "priority": 10,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 500
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000236",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000236",
+              "discount_cents": 2500
+            },
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000237",
+              "discount_cents": 1125
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 3625,
+          "amount_cents": 21375
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000237",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000237",
+              "discount_cents": 54
+            }
+          ],
+          "base_amount_cents": 1071,
+          "discount_cents": 54,
+          "amount_cents": 1017
+        }
+      ],
+      "expected_total_discount_cents": 3679,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A discount on the sale that stacks applies after the 3x2 over what the lines still cost",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000238",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 238",
+            "active": true,
+            "priority": 5,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000239",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 239",
+            "active": true,
+            "priority": 1,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_amount_off",
+              "amountCents": 2000,
+              "minOrderCents": 10000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000238",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000238",
+              "discount_cents": 4500
+            },
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000239",
+              "discount_cents": 529
+            }
+          ],
+          "base_amount_cents": 13500,
+          "discount_cents": 5029,
+          "amount_cents": 8471
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000239",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000239",
+              "discount_cents": 1471
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 1471,
+          "amount_cents": 23529
+        }
+      ],
+      "expected_total_discount_cents": 6500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Two rules that stack apply from the highest priority, then by id",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000241",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 241",
+            "active": true,
+            "priority": 10,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000240",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 240",
+            "active": true,
+            "priority": 10,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 100000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000240",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000240",
+              "discount_cents": 1000
+            },
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000241",
+              "discount_cents": 2400
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 3400,
+          "amount_cents": 21600
+        }
+      ],
+      "expected_total_discount_cents": 3400,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "At one priority a combo goes before the rules of single lines",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000242",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 242",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 5000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000243",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 243",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000243",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000243",
+              "discount_cents": 6788
+            }
+          ],
+          "base_amount_cents": 35000,
+          "discount_cents": 6788,
+          "amount_cents": 28212
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000243",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000243",
+              "discount_cents": 1648
+            }
+          ],
+          "base_amount_cents": 8500,
+          "discount_cents": 1648,
+          "amount_cents": 6852
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000243",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000243",
+              "discount_cents": 1164
+            }
+          ],
+          "base_amount_cents": 6000,
+          "discount_cents": 1164,
+          "amount_cents": 4836
+        }
+      ],
+      "expected_total_discount_cents": 9600,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A higher priority on a single line wins over a lower combo, which then cannot be completed",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000244",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 244",
+            "active": true,
+            "priority": 20,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 500
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000245",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 245",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b3",
+                "0194f000-0000-7000-8000-0000000000b4",
+                "0194f000-0000-7000-8000-0000000000b5"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "bundle_price",
+              "items": [
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b3",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b4",
+                  "quantityMilli": 1000
+                },
+                {
+                  "productId": "0194f000-0000-7000-8000-0000000000b5",
+                  "quantityMilli": 2000
+                }
+              ],
+              "bundlePriceCents": 39900
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 3500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000b4",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 850000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000b5",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 300000,
+          "quantity_milli": 2000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000244",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000244",
+              "discount_cents": 1750
+            }
+          ],
+          "base_amount_cents": 35000,
+          "discount_cents": 1750,
+          "amount_cents": 33250
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 8500,
+          "discount_cents": 0,
+          "amount_cents": 8500
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 6000,
+          "discount_cents": 0,
+          "amount_cents": 6000
+        }
+      ],
+      "expected_total_discount_cents": 1750,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A version 1 rule and a version 2 rule compete by the same priorities",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000246",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 246",
+            "active": true,
+            "priority": 30,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 400000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000247",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 247",
+            "active": true,
+            "priority": 20,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000246",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000246",
+              "discount_cents": 1500
+            }
+          ],
+          "base_amount_cents": 13500,
+          "discount_cents": 1500,
+          "amount_cents": 12000
+        }
+      ],
+      "expected_total_discount_cents": 1500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A target of every product reaches lines with no category and no brand",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000248",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 248",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 250
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 15300,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000248",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000248",
+              "discount_cents": 27
+            }
+          ],
+          "base_amount_cents": 1071,
+          "discount_cents": 27,
+          "amount_cents": 1044
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000248",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000248",
+              "discount_cents": 625
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 625,
+          "amount_cents": 24375
+        }
+      ],
+      "expected_total_discount_cents": 652,
+      "expected_skipped_rule_ids": []
     }
   ],
   "evaluation_rejections": [
@@ -1956,7 +4692,7 @@
     {
       "name": "A later version, whatever its fields",
       "definition": {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "name": "Rule 0",
         "active": true,
         "priority": 10,
@@ -2137,7 +4873,7 @@
       "expected_error": "invalid_priority"
     },
     {
-      "name": "A rule that stacks, which arrives with F3-13",
+      "name": "Version 1 never stacks",
       "definition": {
         "schemaVersion": 1,
         "name": "Rule 0",
@@ -2656,6 +5392,565 @@
         }
       },
       "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a field it does not know, such as a coupon",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        },
+        "couponCode": "MAYO"
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "Version 2: a target of every product with a list",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "Version 2: a 3x2 that pays as many as it buys",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "buy_x_pay_y",
+          "buyQuantity": 3,
+          "payQuantity": 3
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a 3x2 of one unit",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "buy_x_pay_y",
+          "buyQuantity": 1,
+          "payQuantity": 0
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a 3x2 with a minimum quantity",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 3000
+        },
+        "action": {
+          "type": "buy_x_pay_y",
+          "buyQuantity": 3,
+          "payQuantity": 2
+        }
+      },
+      "expected_error": "invalid_condition"
+    },
+    {
+      "name": "Version 2: a 3x2 that stacks",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "buy_x_pay_y",
+          "buyQuantity": 3,
+          "payQuantity": 2
+        }
+      },
+      "expected_error": "stacking_not_supported"
+    },
+    {
+      "name": "Version 2: a new price that stacks",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "price_override",
+          "unitPriceE4": 0
+        }
+      },
+      "expected_error": "stacking_not_supported"
+    },
+    {
+      "name": "Version 2: a combo of one product",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000b3"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "bundle_price",
+          "items": [
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b3",
+              "quantityMilli": 1000
+            }
+          ],
+          "bundlePriceCents": 100
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a combo that names a product twice",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000b3"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "bundle_price",
+          "items": [
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b3",
+              "quantityMilli": 1000
+            },
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b3",
+              "quantityMilli": 2000
+            }
+          ],
+          "bundlePriceCents": 100
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a combo whose target is not its products",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000b3",
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "bundle_price",
+          "items": [
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b3",
+              "quantityMilli": 1000
+            },
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b4",
+              "quantityMilli": 1000
+            },
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b5",
+              "quantityMilli": 2000
+            }
+          ],
+          "bundlePriceCents": 39900
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "Version 2: a combo with a target of every product",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "bundle_price",
+          "items": [
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b3",
+              "quantityMilli": 1000
+            },
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b4",
+              "quantityMilli": 1000
+            },
+            {
+              "productId": "0194f000-0000-7000-8000-0000000000b5",
+              "quantityMilli": 2000
+            }
+          ],
+          "bundlePriceCents": 39900
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "Version 2: a volume price with no steps",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "volume_price",
+          "tiers": []
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a volume price whose steps do not get cheaper",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "volume_price",
+          "tiers": [
+            {
+              "minQuantityMilli": 10000,
+              "unitPriceE4": 12000
+            },
+            {
+              "minQuantityMilli": 50000,
+              "unitPriceE4": 12000
+            }
+          ]
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a volume price whose steps go back in quantity",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "volume_price",
+          "tiers": [
+            {
+              "minQuantityMilli": 50000,
+              "unitPriceE4": 12000
+            },
+            {
+              "minQuantityMilli": 10000,
+              "unitPriceE4": 10000
+            }
+          ]
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a discount on the sale of zero pesos",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_amount_off",
+          "amountCents": 0,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a discount on the sale with no minimum",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "Version 2: a discount on the sale with a minimum quantity",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 1000
+        },
+        "action": {
+          "type": "order_percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_condition"
+    },
+    {
+      "name": "Version 1 has no 3x2",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "buy_x_pay_y",
+          "buyQuantity": 3,
+          "payQuantity": 2
+        }
+      },
+      "expected_error": "unknown_action"
+    },
+    {
+      "name": "Version 1 has no target of every product",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
     }
   ]
 }

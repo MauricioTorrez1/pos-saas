@@ -19,6 +19,7 @@ import type {
   OpenCashResult,
 } from './cash-api';
 import type { PaymentPlan } from './payment-plan';
+import type { PromotionRuleRecord } from './promotions';
 
 /** Channels between the preload bridge and the main process. */
 export const IPC_CHANNELS = {
@@ -67,6 +68,7 @@ export const IPC_CHANNELS = {
   peekCardFolio: 'sales:peek-card-folio',
   printSaleTicket: 'sales:print-ticket',
   listPendingSales: 'sales:list-pending',
+  listPromotionRules: 'sales:list-promotion-rules',
   confirmPendingSale: 'sales:confirm-pending',
   cancelPendingSale: 'sales:cancel-pending',
 } as const;
@@ -525,6 +527,15 @@ ecorded with the new status, or why not
    * @returns the sales, oldest first
    */
   listPendingSales(): Promise<readonly PendingSale[]>;
+
+  /**
+   * Reads the promotion rules this register keeps, so the screen shows each line with its promotion while the sale is
+   * rung up (F3-14, ADR 0143). The main process applies the same rules again when the sale is saved. Optional, so a
+   * screen without it sells at the prices of the catalog.
+   *
+   * @returns the rules with their revisions, or none when they cannot be read
+   */
+  listPromotionRules?(): Promise<readonly PromotionRuleRecord[]>;
 
   /**
    * Confirms that a pending sale was paid, and how. It records the payments but does not open the drawer or print,

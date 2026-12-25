@@ -10,6 +10,8 @@ function taxGroupAmount({ taxRate, taxCents }: TaxGroup): string {
 interface SaleSummaryProps {
   readonly lineCount: number;
   readonly totals: SaleTotals;
+  /** What the promotions took off the sale (F3-14); 0 hides the row. */
+  readonly savedCents?: number;
 }
 
 /**
@@ -17,9 +19,10 @@ interface SaleSummaryProps {
  *
  * @param props.lineCount how many different products the sale has
  * @param props.totals the totals of the sale
+ * @param props.savedCents what the promotions took off the sale
  * @returns the summary
  */
-export function SaleSummary({ lineCount, totals }: SaleSummaryProps): ReactElement {
+export function SaleSummary({ lineCount, totals, savedCents = 0 }: SaleSummaryProps): ReactElement {
   return (
     <aside className="sale-summary" aria-label="Resumen de la venta">
       <div className="price-tag">
@@ -33,6 +36,12 @@ export function SaleSummary({ lineCount, totals }: SaleSummaryProps): ReactEleme
           <dt>Productos</dt>
           <dd>{lineCount}</dd>
         </div>
+        {savedCents > 0 && (
+          <div className="summary-savings">
+            <dt>Ahorro en promociones</dt>
+            <dd>{formatCents(savedCents)}</dd>
+          </div>
+        )}
         <div>
           <dt>Base sin IVA</dt>
           <dd>{formatCents(totals.subtotalCents)}</dd>

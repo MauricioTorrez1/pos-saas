@@ -274,8 +274,19 @@ describe("sync pull response", () => {
   });
 });
 
-/** Definitions that only the code of the evaluators can reject: a JSON Schema cannot compare two dates or know a calendar. */
-const ONLY_THE_CODE_REJECTS = new Set(["A range that ends before it starts", "A day that does not exist"]);
+/**
+ * Definitions that only the code of the evaluators can reject: a JSON Schema cannot compare two dates, know a calendar,
+ * compare two fields or two items of a list, or match a list against another one.
+ */
+const ONLY_THE_CODE_REJECTS = new Set([
+  "A range that ends before it starts",
+  "A day that does not exist",
+  "Version 2: a 3x2 that pays as many as it buys",
+  "Version 2: a combo that names a product twice",
+  "Version 2: a combo whose target is not its products",
+  "Version 2: a volume price whose steps do not get cheaper",
+  "Version 2: a volume price whose steps go back in quantity",
+]);
 
 describe("promotion rule schema", () => {
   test("accepts every rule the evaluations apply, and rejects every rule they skip", () => {

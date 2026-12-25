@@ -249,3 +249,22 @@ describe('the self-invoicing section (F2-01)', () => {
     expect(text).not.toContain('[QR para facturar]');
   });
 });
+
+describe('promotions on the ticket (F3-14)', () => {
+  it('prints each promotion under its line and what the customer saved in all', () => {
+    const brushes = { ...ticketLine('Brocha de 4 pulgadas', 3000, 'piece', 500_000), totalCents: 10_000, promotions: [{ name: '3x2 en brochas', discountCents: 5_000 }] };
+    const { subtotalCents, taxGroups, totalCents } = saleTotals([{ totalCents: 10_000, taxRate: SIXTEEN }]);
+
+    const lines = layoutTicket(aTicket({ lines: [brushes], subtotalCents, taxGroups, totalCents, payments: [{ method: 'cash', amountCents: totalCents, reference: null }] }));
+
+    const promotion = lines.findIndex((line) => line.includes('3x2 en brochas'));
+    expect(promotion).toBeGreaterThan(lines.findIndex((line) => line.includes('Brocha de 4 pulgadas')));
+    expect(lines[promotion]).toMatch(/-\$50\.00$/);
+    expect(lines.some((line) => line.startsWith('Ahorro en promociones') && line.endsWith('$50.00'))).toBe(true);
+    expect(lines.every((line) => [...line].length <= TICKET_COLUMNS)).toBe(true);
+  });
+
+  it('prints no savings line when nothing was on promotion', () => {
+    expect(layoutTicket(aTicket()).some((line) => line.includes('Ahorro en promociones'))).toBe(false);
+  });
+});

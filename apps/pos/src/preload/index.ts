@@ -77,6 +77,7 @@ const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
   peekCardFolio: () => ipcRenderer.invoke(IPC_CHANNELS.peekCardFolio),
   printSaleTicket: (saleId) => ipcRenderer.invoke(IPC_CHANNELS.printSaleTicket, saleId),
   listPendingSales: () => ipcRenderer.invoke(IPC_CHANNELS.listPendingSales),
+  listPromotionRules: () => ipcRenderer.invoke(IPC_CHANNELS.listPromotionRules),
   confirmPendingSale: (request) => ipcRenderer.invoke(IPC_CHANNELS.confirmPendingSale, request),
   cancelPendingSale: (saleId) => ipcRenderer.invoke(IPC_CHANNELS.cancelPendingSale, saleId),
 };

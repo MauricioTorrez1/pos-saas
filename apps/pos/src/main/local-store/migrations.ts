@@ -2225,4 +2225,37 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX promotion_rule_by_tenant ON promotion_rule (tenant_id);
     `,
   },
+  {
+    version: 49,
+    name: 'record_sale_line_promotions',
+    // F3-14 (ADR 0143). What the promotions did to each line: its amount before them, on the line, and each rule it got,
+    // with the revision and name the register applied, in its own table. A line promotions may not touch (a price typed
+    // for this sale, a club list, a package with its own price) has no base, so the core knows not to revalidate it.
+    // Like the lines, they are written once with the pending sale and never change.
+    sql: `
+      ALTER TABLE sale_line ADD COLUMN promotion_base_cents INTEGER CHECK (promotion_base_cents IS NULL OR promotion_base_cents >= line_total_cents);
+
+      CREATE TABLE sale_line_promotion (
+        sale_line_id TEXT NOT NULL REFERENCES sale_line (id),
+        position INTEGER NOT NULL CHECK (position >= 1),
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        rule_id TEXT NOT NULL,
+        rule_revision INTEGER NOT NULL CHECK (rule_revision >= 1),
+        rule_name TEXT NOT NULL CHECK (length(rule_name) > 0),
+        discount_cents INTEGER NOT NULL CHECK (discount_cents > 0),
+        PRIMARY KEY (sale_line_id, position)
+      ) STRICT;
+
+      CREATE INDEX sale_line_promotion_by_sale ON sale_line_promotion (sale_id);
+
+      CREATE TRIGGER sale_line_promotion_only_while_pending BEFORE INSERT ON sale_line_promotion
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'promotions can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_line_promotion_never_changes BEFORE UPDATE ON sale_line_promotion
+      BEGIN SELECT RAISE(ABORT, 'a promotion of a sale line never changes'); END;
+      CREATE TRIGGER sale_line_promotion_is_never_deleted BEFORE DELETE ON sale_line_promotion
+      BEGIN SELECT RAISE(ABORT, 'a promotion of a sale line is never deleted'); END;
+    `,
+  },
 ];

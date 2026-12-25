@@ -1,5 +1,5 @@
 import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
@@ -32,6 +32,8 @@ import { formatQuantity } from './format';
 import { SaleLines } from './SaleLines';
 import { EMPTY_SALE, lineKeyOf, saleReducer, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
+import { promoteSale } from './sale-promotions';
+import { savingsOf, type PromotionRuleRecord } from '../../shared/promotions';
 import { ScanDetector } from './scan-detector';
 import { SearchResults, resultOptionId, SEARCH_RESULTS_ID } from './SearchResults';
 import { useProductSearch } from './use-product-search';
@@ -189,6 +191,26 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  */
 export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
+  // The promotions of the register (F3-14, ADR 0143): read again whenever a sale starts, so a rule that arrived from the
+  // core applies from the next sale on. The main process applies the same rules when the sale is saved.
+  const [promotionRules, setPromotionRules] = useState<readonly PromotionRuleRecord[]>([]);
+  const loadPromotionRules = useCallback((): void => {
+    posApi
+      .listPromotionRules?.()
+      .then(setPromotionRules)
+      .catch(() => setPromotionRules([]));
+  }, [posApi]);
+  const isSaleEmpty = sale.lines.length === 0;
+  useEffect(() => {
+    if (isSaleEmpty) {
+      loadPromotionRules();
+    }
+  }, [isSaleEmpty, loadPromotionRules]);
+  const promoted = useMemo(
+    () => promoteSale(sale.lines, promotionRules, new Date().toISOString(), (error) => console.warn('Promotions could not be applied; the sale goes at its prices', error)),
+    [sale.lines, promotionRules],
+  );
+  const savedCents = promoted.lines.reduce((total, line) => total + savingsOf(line.promotion), 0);
   const [notice, setNotice] = useState<string | null>(null);
   const [detector] = useState(() => new ScanDetector());
   const [savedSale, setSavedSale] = useState<PendingSale | null>(null);
@@ -378,7 +400,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
                     ...(packaging === undefined ? {} : { packagingId: packaging.id }),
                   },
           ),
-          expectedTotalCents: sale.totals.totalCents,
+          expectedTotalCents: promoted.totals.totalCents,
           ...(hasMisc && ownerPin.current !== undefined ? { ownerPin: ownerPin.current } : {}),
           ...(customer === null ? {} : { customerId: customer.id }),
         });
@@ -398,6 +420,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         ownerPin.current = undefined;
         setNotice(describeMiscRefusal(result));
       } else {
+        // A price or a promotion changed while the sale was rung up: the screen reads the rules again before the retry.
+        loadPromotionRules();
         setNotice(CATALOG_CHANGED);
       }
     } catch {
@@ -448,7 +472,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
 
   const cancelSale = (): void => {
     // The entry is best effort: a sale that was never saved must be dropped even if the log cannot be written.
-    toolsApi?.recordSaleCancelled({ lineCount: sale.lines.length, totalCents: sale.totals.totalCents }).catch(() => undefined);
+    toolsApi?.recordSaleCancelled({ lineCount: sale.lines.length, totalCents: promoted.totals.totalCents }).catch(() => undefined);
     setIsCancelling(false);
     ownerPin.current = undefined;
     setFromQuote(null);
@@ -980,9 +1004,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
             )}
           </p>
         )}
-        <SaleLines lines={sale.lines} selectedLineKey={sale.selectedLineKey} onSelect={handleSelectLine} />
+        <SaleLines lines={promoted.lines} selectedLineKey={sale.selectedLineKey} onSelect={handleSelectLine} />
       </section>
-      <SaleSummary lineCount={sale.lines.length} totals={sale.totals} />
+      <SaleSummary lineCount={sale.lines.length} totals={promoted.totals} savedCents={savedCents} />
       {isPickingCustomer && customersApi !== undefined && user !== undefined && (
         <CustomersDialog
           api={customersApi}

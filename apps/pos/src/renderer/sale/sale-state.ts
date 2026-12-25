@@ -2,6 +2,7 @@ import { lineTotals, MoneyError, quantityOf, saleTotals, type LineTotals, type Q
 
 import type { SalePackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
+import type { LinePromotion } from '../../shared/promotions';
 
 const MILLI_PER_UNIT = 1000;
 
@@ -25,6 +26,11 @@ export interface SaleLine {
    * carries the price per base unit of the package. A product sold by the piece and by the package has two lines.
    */
   readonly packaging?: SalePackaging;
+  /**
+   * What the promotions took off the line (F3-14, ADR 0143), set only on the screen by `promoteSale`, never by the
+   * reducer: `totals` is then the amount after them.
+   */
+  readonly promotion?: LinePromotion;
 }
 
 /**

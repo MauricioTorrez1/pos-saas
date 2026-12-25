@@ -1,5 +1,8 @@
 package io.github.mauriciotorrez1.pos.core.sales;
 
+import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck;
+import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedDiscount;
+import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedLine;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountEntryException;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountLedger;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
@@ -10,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +27,8 @@ import tools.jackson.databind.JsonNode;
  * Stores the sales and returns that a register uploads (RF-021, ADR 0046). A completed sale is never
  * edited (ADR 0030): a return is its own record next to the sale. The core checks again what the
  * register already checked, because it cannot trust a client: a sale whose lines or payments do not add
- * up, or a return of more than was sold, goes to quarantine instead of into the books.
+ * up, or a return of more than was sold, goes to quarantine instead of into the books. The promotions of a sale are
+ * checked again with the rules of the core; a different discount is flagged for the owner, never rejected (ADR 0143).
  */
 @Component
 class SalesOperationRecorder implements OperationRecorder {
@@ -37,10 +42,12 @@ class SalesOperationRecorder implements OperationRecorder {
 
     private final JdbcTemplate jdbc;
     private final AccountLedger ledger;
+    private final SalePromotionCheck promotionCheck;
 
-    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger) {
+    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck) {
         this.jdbc = jdbc;
         this.ledger = ledger;
+        this.promotionCheck = promotionCheck;
     }
 
     @Override
@@ -75,16 +82,24 @@ class SalesOperationRecorder implements OperationRecorder {
                 Payload.nullableUuid(sale, "cashSessionId"), Payload.nullableUuid(sale, "cashierId"),
                 completedAt, businessDateOf(sale, completedAt), Payload.number(sale, "subtotalCents"),
                 Payload.number(sale, "taxCents"), Payload.number(sale, "totalCents"), Payload.nullableUuid(sale, "customerId"));
+        List<ClaimedLine> promoted = new ArrayList<>();
         for (JsonNode line : sale.get("lines")) {
+            JsonNode promotion = line.get("promotion");
+            UUID lineId = Payload.uuid(line, "id");
             jdbc.update("""
                     INSERT INTO sale_line (id, sale_id, line_number, product_id, product_name, unit, quantity_milli,
-                                           unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                           unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents,
+                                           promotion_base_cents)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    Payload.uuid(line, "id"), saleId, Payload.number(line, "lineNumber"), Payload.uuid(line, "productId"),
+                    lineId, saleId, Payload.number(line, "lineNumber"), Payload.uuid(line, "productId"),
                     Payload.text(line, "productName"), Payload.text(line, "unit"), Payload.number(line, "quantityMilli"),
                     Payload.number(line, "unitPriceE4"), Payload.text(line, "taxFactor"), (int) Payload.number(line, "taxRateBp"),
-                    Payload.number(line, "subtotalCents"), Payload.number(line, "taxCents"), Payload.number(line, "lineTotalCents"));
+                    Payload.number(line, "subtotalCents"), Payload.number(line, "taxCents"), Payload.number(line, "lineTotalCents"),
+                    promotion == null ? null : Payload.number(promotion, "baseAmountCents"));
+            if (promotion != null) {
+                promoted.add(recordLinePromotions(saleId, line, promotion));
+            }
         }
         for (JsonNode payment : sale.get("payments")) {
             // localFolio is optional in the schema: a register before 0.2.39 does not send it (E1-83, ADR 0126).
@@ -98,6 +113,38 @@ class SalesOperationRecorder implements OperationRecorder {
                         Payload.number(payment, "amountCents"), completedAt.toInstant(), Payload.nullableUuid(sale, "cashierId"));
             }
         }
+        promotionCheck.check(saleId, completedAt, promoted);
+    }
+
+    /**
+     * Stores what the promotions took off a line (F3-14). The register is trusted with the amount the customer paid, but
+     * a line whose discounts do not explain its total is wrong data, so it goes to quarantine like any line that does
+     * not add up. Whether the discount itself is right is for {@link SalePromotionCheck}.
+     */
+    private ClaimedLine recordLinePromotions(UUID saleId, JsonNode line, JsonNode promotion) {
+        UUID lineId = Payload.uuid(line, "id");
+        long base = Payload.number(promotion, "baseAmountCents");
+        List<ClaimedDiscount> discounts = new ArrayList<>();
+        for (JsonNode discount : promotion.get("discounts")) {
+            discounts.add(new ClaimedDiscount(Payload.uuid(discount, "ruleId"), Payload.number(discount, "ruleRevision"),
+                    Payload.number(discount, "discountCents")));
+        }
+        ClaimedLine claimed = new ClaimedLine(lineId, Payload.uuid(line, "productId"), Payload.number(line, "unitPriceE4"),
+                Payload.number(line, "quantityMilli"), Payload.text(line, "unit"), base, discounts);
+        if (base - claimed.discountCents() != Payload.number(line, "lineTotalCents")) {
+            throw new OperationRejectedException("A line does not add up: its price before promotions minus their discounts is not its total");
+        }
+        int position = 0;
+        for (JsonNode discount : promotion.get("discounts")) {
+            ClaimedDiscount stored = discounts.get(position);
+            position++;
+            jdbc.update("""
+                    INSERT INTO sale_line_promotion (sale_line_id, position, sale_id, rule_id, rule_revision, rule_name, discount_cents)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, lineId, position, saleId, stored.ruleId(), stored.ruleRevision(), Payload.text(discount, "ruleName"),
+                    stored.discountCents());
+        }
+        return claimed;
     }
 
     private void chargeToAccount(UUID saleId, UUID customerId, UUID paymentId, long amountCents, Instant completedAt,
