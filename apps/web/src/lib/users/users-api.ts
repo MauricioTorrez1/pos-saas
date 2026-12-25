@@ -6,7 +6,10 @@ import { parseRole, type AppRole } from '../identity';
 export interface UserAccount {
   id: string;
   displayName: string;
+  /** The built-in role, or the base of the custom role. */
   role: AppRole;
+  /** The custom role of the person, or `null` (F4-07, ADR 0142). */
+  customRoleId: string | null;
   active: boolean;
   /** Whether the person has an account of the panel. */
   hasAccount: boolean;

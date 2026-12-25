@@ -12,6 +12,16 @@ Este documento es para que Mauricio lo revise con su familia: quién puede hacer
 
 El técnico de taller todavía no tiene rol propio: llega con el módulo de taller. Mientras tanto, quien repare equipos y no deba tocar precios entra como cajero.
 
+## Roles personalizados (F4-07)
+
+Además de los tres de siempre, el dueño puede crear roles a su medida en el panel, en «Personas» → «Roles» ([ADR 0142](adr/0142-roles-configurables.md)). Por ejemplo, «Cajero de fin de semana», que además ve los reportes, o «Encargado de bodega», que también cambia precios.
+
+- Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
+- Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings` y `customer.erase`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
+- Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
+
 ## Tabla de permisos
 
 Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamarlo; «—» que recibe 403 (y el intento queda en la bitácora). Un endpoint que no está en la tabla se rechaza para todos hasta que alguien decida quién lo puede usar. Los endpoints de productos, importaciones, precios, facturas y reportes se construyen en tareas posteriores; se listan desde ahora para que la familia decida con tiempo.
@@ -26,6 +36,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /users/invitations` | `user.invite` | Sí | — | — |
 | `PUT /users/{id}/role` | `user.role.change` | Sí | — | — |
 | `POST /users/{id}/deactivate` | `user.deactivate` | Sí | — | — |
+| `GET /roles` | `role.manage` | Sí | — | — |
+| `POST /roles` | `role.manage` | Sí | — | — |
+| `PUT /roles/{id}` | `role.manage` | Sí | — | — |
+| `DELETE /roles/{id}` | `role.manage` | Sí | — | — |
 | `PUT /users/{id}/pin` | `pin.set` | Sí | Sí | — |
 | `POST /users/{id}/pin/verify` | `pin.verify` | Sí | Sí | Sí |
 | `POST /registers/enrollment-codes` | `register.enrollment.issue` | Sí | Sí | — |
@@ -109,20 +123,25 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
-| `user.role.change` | Cambiar el rol de una persona |
+| `user.role.change` | Cambiar el rol de una persona, a uno de los tres de siempre o a uno personalizado |
+| `role.manage` | Ver, crear, cambiar y borrar los roles personalizados del negocio (ADR 0142) |
 | `user.deactivate` | Dar de baja a una persona: deja de entrar al panel y su cuenta se borra. La historia de sus ventas se conserva |
 | `pin.set` | Poner o cambiar el PIN de una persona (el encargado solo el de cajeros y el suyo) |
 | `pin.verify` | Comprobar un PIN (el cajero solo el suyo) |
 | `register.enrollment.issue` | Generar el código de un solo uso que registra una caja nueva |
 | `register.revoke` | Dar de baja una caja (perdida, robada o reemplazada): deja de enviar al instante |
+| `customer.read` | Buscar clientes por nombre o teléfono, sin su correo ni sus datos fiscales |
+| `customer.write` | Dar de alta y editar clientes |
+| `customer.private.read` | Ver todo el cliente: su correo, sus datos fiscales y su historial de compras |
+| `customer.erase` | Borrar los datos personales de un cliente que lo pidió (ley de protección de datos). No se puede deshacer |
 | `customer.credit` | Poner o quitar el límite de crédito de un cliente (cuánto se le puede fiar) |
 | `receivables.read` | Ver lo que deben los clientes: la antigüedad de saldos y el estado de cuenta de cada uno |
 
 ## Reglas que no están en la tabla
 
-- Un negocio siempre tiene al menos un dueño activo: el último dueño no puede bajarse el rol (el sistema responde 409).
-- Un cambio de rol y cada acceso denegado quedan en la bitácora de auditoría, que nadie puede editar.
-- El rol se lee de la base de datos en cada petición, no del token de inicio de sesión: un cambio de rol aplica de inmediato.
+- Un negocio siempre tiene al menos un dueño activo: el último dueño no puede bajarse el rol, ni a uno personalizado (el sistema responde 409).
+- Un cambio de rol, cada alta, cambio o baja de un rol personalizado y cada acceso denegado quedan en la bitácora de auditoría, que nadie puede editar.
+- El rol y sus permisos se leen de la base de datos en cada petición, no del token de inicio de sesión: un cambio de rol aplica de inmediato.
 - Una persona desactivada, o con sesión pero sin registro en el negocio, no puede llamar nada protegido; solo `GET /me`.
 - `POST /registers/enroll` no pide sesión: el código de enrolamiento es la credencial, dura 15 minutos y sirve una sola vez.
 - Los cuatro `/public/self-invoice/**` no piden sesión: son el portal de autofactura (ADR 0091). Cada búsqueda y cada timbrado piden un reto anti-bots resuelto, el código del ticket y su total; la descarga usa un enlace firmado que dura un día.
@@ -132,7 +151,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 
 ## Preguntas para la familia
 
-1. ¿El encargado debe poder cambiar precios? Hoy no (RF-008 solo prohíbe al cajero, pero «mínimo privilegio» pide empezar cerrado).
+1. ¿El encargado debe poder cambiar precios? Hoy no (RF-008 solo prohíbe al cajero, pero «mínimo privilegio» pide empezar cerrado). Si la respuesta es sí para alguien en particular, basta con un rol personalizado con `price.change`.
 2. ¿El cajero debe ver reportes de ventas? Hoy no.
 3. ¿Quién cancela facturas? Hoy solo el dueño.
-4. ¿Hace falta un rol de técnico distinto del cajero?
+4. ¿Hace falta un rol de técnico distinto del cajero? Ya se puede crear como rol personalizado.

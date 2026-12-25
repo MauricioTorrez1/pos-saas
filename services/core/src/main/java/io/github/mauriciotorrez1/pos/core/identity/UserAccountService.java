@@ -45,12 +45,15 @@ public class UserAccountService {
      *
      * @param id          the user
      * @param displayName the name shown on screen
-     * @param role        what the user may do: {@code owner}, {@code manager} or {@code cashier}
+     * @param role         what the user may do: {@code owner}, {@code manager} or {@code cashier} (the base of a
+     *                     custom role)
+     * @param customRoleId the custom role of the user, or {@code null} (ADR 0142)
      * @param active      whether the user may still act
      * @param hasAccount  whether the user has an account of the panel
      * @param self        whether the user is the caller, who may not deactivate themself
      */
-    public record UserAccount(UUID id, String displayName, String role, boolean active, boolean hasAccount, boolean self) {
+    public record UserAccount(UUID id, String displayName, String role, UUID customRoleId, boolean active,
+                              boolean hasAccount, boolean self) {
     }
 
     /**
@@ -85,12 +88,13 @@ public class UserAccountService {
      */
     public List<UserAccount> list(AppUser actor) {
         return transaction.execute(status -> jdbc.query("""
-                        SELECT u.id, u.display_name, u.role, u.active, i.auth_user_id IS NOT NULL AS has_account
+                        SELECT u.id, u.display_name, u.role, u.custom_role_id, u.active, i.auth_user_id IS NOT NULL AS has_account
                         FROM app_user u LEFT JOIN auth_identity i ON i.tenant_id = u.tenant_id AND i.app_user_id = u.id
                         ORDER BY u.active DESC, lower(u.display_name), u.id
                         """,
                 (rs, row) -> new UserAccount(rs.getObject("id", UUID.class), rs.getString("display_name"),
-                        rs.getString("role"), rs.getBoolean("active"), rs.getBoolean("has_account"),
+                        rs.getString("role"), rs.getObject("custom_role_id", UUID.class), rs.getBoolean("active"),
+                        rs.getBoolean("has_account"),
                         actor.id().equals(rs.getObject("id", UUID.class)))));
     }
 
@@ -138,7 +142,7 @@ public class UserAccountService {
                         accountId, actor.tenantId(), idempotencyKey);
                 auditLog.record(new AuditEntry(actor.id(), "user.invited", "app_user", idempotencyKey, null,
                         "{\"role\": \"" + role.value() + "\"}"));
-                return new UserAccount(idempotencyKey, name, role.value(), true, true, false);
+                return new UserAccount(idempotencyKey, name, role.value(), null, true, true, false);
             });
             return new Invited(created, false);
         } catch (RuntimeException failure) {

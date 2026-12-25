@@ -38,6 +38,21 @@ class PermissionMatrixTest {
     }
 
     @Test
+    void anOwnerOnlyPermissionBelongsToTheOwnerAloneAndIsNeverGrantable() {
+        for (Permission permission : Permission.values()) {
+            if (permission.ownerOnly()) {
+                assertThat(permission.grantedTo(Role.MANAGER) || permission.grantedTo(Role.CASHIER)).as(permission.id()).isFalse();
+                assertThat(Permission.grantableToCustomRoles()).doesNotContain(permission);
+            } else {
+                assertThat(Permission.grantableToCustomRoles()).contains(permission);
+            }
+        }
+        assertThat(Permission.ROLE_MANAGE.ownerOnly()).isTrue();
+        assertThat(Permission.USER_ROLE_CHANGE.ownerOnly()).isTrue();
+        assertThat(Permission.PROMOTION_MANAGE.ownerOnly()).isTrue();
+    }
+
+    @Test
     void permissionIdsAreUniqueLowercaseNames() {
         Set<String> ids = new HashSet<>();
         for (Permission permission : Permission.values()) {

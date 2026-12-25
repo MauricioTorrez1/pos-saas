@@ -124,7 +124,8 @@ public class PinService {
         return switch (actor.role()) {
             case OWNER -> true;
             case MANAGER -> actor.id().equals(userId) || target == Role.CASHIER;
-            case CASHIER -> false;
+            // Only a custom role based on the cashier that was given pin.set gets here: its own PIN only (ADR 0142).
+            case CASHIER -> actor.id().equals(userId);
         };
     }
 

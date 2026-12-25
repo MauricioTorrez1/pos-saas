@@ -838,3 +838,26 @@ textarea[aria-invalid='true'] {
     text-align: center;
   }
 }
+
+/* Custom roles (F4-07, ADR 0142): one permission per line, and the mark of those only the owner may hold. */
+.role-checklist {
+  display: grid;
+}
+
+.role-checklist .check {
+  display: flex;
+}
+
+.role-checklist input:disabled + label {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.badge--muted {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  background: var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
