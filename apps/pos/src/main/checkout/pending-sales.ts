@@ -39,7 +39,7 @@ export class PendingSales {
    * @param priceHistory the price a product had before its latest change, so a sale that was being rung up when the owner
    * changed a price keeps the price its lines show (ADR 0047). Without it, the catalog price is the only one honored.
    * @param listPricer the price a club member pays with his list (F2-06, ADR 0101). Without it, everyone pays the catalog price.
-   * @param promotions the rules this register keeps and where a failure of them is written (F3-14, ADR 0143). Without it,
+   * @param promotions the rules this register keeps and where a failure of them is written (F3-14, ADR 0144). Without it,
    * no promotion applies.
    */
   constructor(
@@ -190,7 +190,7 @@ export class PendingSales {
 
   #price(request: PendingSaleRequest, overrides: PriceOverride[] = []): SaleToSave | null {
     const lines: SaleLineToSave[] = [];
-    // Whether promotions may touch each line: never one whose price is already special (ADR 0143).
+    // Whether promotions may touch each line: never one whose price is already special (ADR 0144).
     const promotable: boolean[] = [];
     for (const requested of request.lines) {
       if ('miscellaneous' in requested) {
@@ -249,7 +249,7 @@ export class PendingSales {
   }
 
   /**
-   * Applies the promotions in force to the lines they may touch, as the screen did (F3-14, ADR 0143). A failure never
+   * Applies the promotions in force to the lines they may touch, as the screen did (F3-14, ADR 0144). A failure never
    * stops the sale: the lines keep their price and the failure is written down (fail open).
    */
   #promote(lines: readonly SaleLineToSave[], promotable: readonly boolean[]): SaleLineToSave[] {
@@ -344,7 +344,7 @@ interface PriceOverride {
   readonly salePriceE4: number;
 }
 
-/** Where the promotions of a sale come from, and where a failure of them goes (F3-14, ADR 0143). */
+/** Where the promotions of a sale come from, and where a failure of them goes (F3-14, ADR 0144). */
 export interface SalePromotionSource {
   /** @returns the rules this register keeps, with their revisions */
   rules(): readonly PromotionRuleRecord[];

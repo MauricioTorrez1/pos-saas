@@ -10,7 +10,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A promotion as the owner defined it, version 1 (F3-10, ADR 0141) or 2 (F3-13, ADR 0143). Its id travels beside it.
+ * A promotion as the owner defined it, version 1 (F3-10, ADR 0141) or 2 (F3-13, ADR 0144). Its id travels beside it.
  * Only {@link PromotionRuleParser} builds one, so every instance passed the checks the register runs too.
  *
  * @param schemaVersion    1 or 2, written back as it came so a rule keeps its version
@@ -197,7 +197,7 @@ public record PromotionRuleDefinition(int schemaVersion, String name, boolean ac
         }
     }
 
-    /** What a rule does: to each line on its own, or to a group of lines (ADR 0143). */
+    /** What a rule does: to each line on its own, or to a group of lines (ADR 0144). */
     public sealed interface Action {
 
         /**

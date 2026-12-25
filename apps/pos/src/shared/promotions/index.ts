@@ -1,4 +1,4 @@
-// The promotions engine of the register (F3-10, F3-11, F3-13, F3-14, ADR 0141, ADR 0143): pure functions, no database
+// The promotions engine of the register (F3-10, F3-11, F3-13, F3-14, ADR 0141, ADR 0144): pure functions, no database
 // and no UI.
 export { businessDateOf } from './business-date';
 export { distributeCents } from './discount-distribution';

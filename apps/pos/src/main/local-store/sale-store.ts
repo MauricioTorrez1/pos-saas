@@ -338,7 +338,7 @@ export class SaleStore implements SaleRecorder {
           taxCents: line.totals.taxCents,
           lineTotalCents: line.totals.totalCents,
           // Optional in the contract: only a line promotions could touch carries it, so the core revalidates just those
-          // and a core that predates F3-14 is never sent it by an older register (ADR 0143).
+          // and a core that predates F3-14 is never sent it by an older register (ADR 0144).
           ...(line.promotion === undefined
             ? {}
             : {

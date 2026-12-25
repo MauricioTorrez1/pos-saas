@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The core checks again the promotions of every sale it receives (F3-14, ADR 0143), on real PostgreSQL with row-level
+ * The core checks again the promotions of every sale it receives (F3-14, ADR 0144), on real PostgreSQL with row-level
  * security: it stores them on the lines, flags a sale whose discount differs without rejecting it, and quarantines only
  * a line whose discounts do not explain its total.
  */

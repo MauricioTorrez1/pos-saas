@@ -2228,7 +2228,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 49,
     name: 'record_sale_line_promotions',
-    // F3-14 (ADR 0143). What the promotions did to each line: its amount before them, on the line, and each rule it got,
+    // F3-14 (ADR 0144). What the promotions did to each line: its amount before them, on the line, and each rule it got,
     // with the revision and name the register applied, in its own table. A line promotions may not touch (a price typed
     // for this sale, a club list, a package with its own price) has no base, so the core knows not to revalidate it.
     // Like the lines, they are written once with the pending sale and never change.

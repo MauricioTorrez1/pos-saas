@@ -28,7 +28,7 @@ import tools.jackson.databind.JsonNode;
  * edited (ADR 0030): a return is its own record next to the sale. The core checks again what the
  * register already checked, because it cannot trust a client: a sale whose lines or payments do not add
  * up, or a return of more than was sold, goes to quarantine instead of into the books. The promotions of a sale are
- * checked again with the rules of the core; a different discount is flagged for the owner, never rejected (ADR 0143).
+ * checked again with the rules of the core; a different discount is flagged for the owner, never rejected (ADR 0144).
  */
 @Component
 class SalesOperationRecorder implements OperationRecorder {

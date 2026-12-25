@@ -27,7 +27,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Applies the promotions in force to a sale exactly as the register does without internet (F3-12, F3-13, ADR 0141,
- * ADR 0143). First the rules that do not stack: each line gets at most one of them, the highest priority first; at one
+ * ADR 0144). First the rules that do not stack: each line gets at most one of them, the highest priority first; at one
  * priority a rule of a group (3x2, combo, a discount on the sale) goes before the rules of single lines, and among those
  * the larger discount and then the smaller id win. Then the rules that stack, each over what the lines still cost. A
  * discount of a group is spread over its lines in whole cents with {@link DiscountDistribution}. The TypeScript twin is

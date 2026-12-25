@@ -313,7 +313,7 @@ async function start(): Promise<void> {
       return cashierId === undefined || cashSessionId === null ? null : { cashierId, cashSessionId };
     }, { auth, audit: new AuditLog(store, LOCAL_TENANT_ID) }, prices, club, {
       rules: () => readStoredPromotionRules(store, LOCAL_TENANT_ID),
-      // The sale goes on at its prices; the log and the audit say why no promotion applied (F3-14, ADR 0143).
+      // The sale goes on at its prices; the log and the audit say why no promotion applied (F3-14, ADR 0144).
       failed: (error) => {
         console.warn('Promotions could not be applied; the sale goes at its prices', error);
         const userId = auth.currentUser()?.id;

@@ -11,7 +11,7 @@ export interface PromotedSale {
 }
 
 /**
- * Tells whether promotions may touch a line (ADR 0143): never one whose price is already special. A price typed for this
+ * Tells whether promotions may touch a line (ADR 0144): never one whose price is already special. A price typed for this
  * sale, a club list and a package with its own price keep their price, and so does a miscellaneous item. The main
  * process decides the same way when it saves the sale.
  *

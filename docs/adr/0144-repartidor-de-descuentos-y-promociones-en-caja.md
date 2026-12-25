@@ -1,4 +1,4 @@
-# ADR 0143: Repartidor de descuentos, reglas versión 2 y promociones en la caja
+# ADR 0144: Repartidor de descuentos, reglas versión 2 y promociones en la caja
 
 Estado: Aceptada · Fecha: 2026-12-25 · Concreta F3-13 y F3-14. Extiende el [ADR 0141](0141-modelo-y-evaluadores-de-promociones.md) sin cambiar sus decisiones para la versión 1. Se apoya en los ADR 0009 (la caja decide sin internet y el núcleo revalida), 0011 (dinero en enteros), 0023 (IVA incluido, separado una vez por línea), 0030 (una venta completada no se edita) y 0136 (margen mínimo de los combos).
 

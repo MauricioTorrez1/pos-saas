@@ -1,5 +1,5 @@
 /**
- * Spreads a discount over lines in whole cents, so the lines add up to it exactly (F3-13, ADR 0143). The Java twin is
+ * Spreads a discount over lines in whole cents, so the lines add up to it exactly (F3-13, ADR 0144). The Java twin is
  * `DiscountDistribution`, and the shared cases prove both give every line the same cents.
  */
 

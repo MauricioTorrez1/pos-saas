@@ -190,7 +190,7 @@ test('charges a combo at its price and spreads the saving over its lines (F3-13,
 
   await payExactCash(page);
 
-  // $25.00 off $115.00, by largest remainder over $50.00 and $65.00: $10.87 and $14.13 (ADR 0143).
+  // $25.00 off $115.00, by largest remainder over $50.00 and $65.00: $10.87 and $14.13 (ADR 0144).
   expect(await savedLines(register, testSalePaths(userDataDir).databasePath)).toEqual([
     { line_total_cents: 3_913, promotion_base_cents: 5_000, rule_name: 'Combo pintor', discount_cents: 1_087 },
     { line_total_cents: 5_087, promotion_base_cents: 6_500, rule_name: 'Combo pintor', discount_cents: 1_413 },

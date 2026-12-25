@@ -530,7 +530,7 @@ ecorded with the new status, or why not
 
   /**
    * Reads the promotion rules this register keeps, so the screen shows each line with its promotion while the sale is
-   * rung up (F3-14, ADR 0143). The main process applies the same rules again when the sale is saved. Optional, so a
+   * rung up (F3-14, ADR 0144). The main process applies the same rules again when the sale is saved. Optional, so a
    * screen without it sells at the prices of the catalog.
    *
    * @returns the rules with their revisions, or none when they cannot be read

@@ -21,7 +21,7 @@ export interface AppliedPromotion {
 
 /**
  * What the promotions did to a line they could touch. A line that took none still has it, with no promotions, so the
- * core can tell a line that got nothing from a line promotions never looked at (ADR 0143).
+ * core can tell a line that got nothing from a line promotions never looked at (ADR 0144).
  */
 export interface LinePromotion {
   /** The line before promotions: quantity × unit price, rounded half up. */
@@ -39,7 +39,7 @@ export interface PromotableLine {
   readonly taxRate: TaxRate;
   /**
    * False for a line whose price is already special: typed by hand for this sale, a club list, a package with its own
-   * price, or a miscellaneous item. Those keep their price and promotions never touch them (ADR 0143).
+   * price, or a miscellaneous item. Those keep their price and promotions never touch them (ADR 0144).
    */
   readonly promotable: boolean;
 }
@@ -63,7 +63,7 @@ function nameOf(rule: PromotionRuleRecord | undefined): string {
 
 /**
  * Applies the promotions in force to the lines of a sale, the same way on the screen and when the sale is saved (F3-14,
- * ADR 0143). It never stops a sale: any error of a rule or of the evaluator leaves every line at its price and is
+ * ADR 0144). It never stops a sale: any error of a rule or of the evaluator leaves every line at its price and is
  * reported through `onFailure`, because the register must always be able to sell in cash (fail open).
  *
  * @param lines - The lines in the order of the ticket.

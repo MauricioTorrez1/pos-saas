@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Promotion rule definition, versions 1 and 2",
-  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Each version is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass. Version 2 (ADR 0143) adds groups of lines and stacking; a version 1 rule stays valid and is evaluated by the same rules.",
+  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Each version is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass. Version 2 (ADR 0144) adds groups of lines and stacking; a version 1 rule stays valid and is evaluated by the same rules.",
   "oneOf": [
     {
       "$ref": "#/$defs/version_1"
@@ -211,7 +211,7 @@
       }
     },
     "version_2": {
-      "description": "Version 2 (F3-13, ADR 0143): version 1 plus a target of every product, buy X pay Y, combos, volume prices, discounts on the sale and rules that stack. A group action (buy_x_pay_y, bundle_price, order_*) counts its own units, so its minQuantityMilli is 0; a combo targets exactly the products of its items; only percent_off, amount_off and the discounts on the sale stack. The code also checks what a schema cannot: pay below buy, steps that ask for more and charge less, and the products of a combo against its target.",
+      "description": "Version 2 (F3-13, ADR 0144): version 1 plus a target of every product, buy X pay Y, combos, volume prices, discounts on the sale and rules that stack. A group action (buy_x_pay_y, bundle_price, order_*) counts its own units, so its minQuantityMilli is 0; a combo targets exactly the products of its items; only percent_off, amount_off and the discounts on the sale stack. The code also checks what a schema cannot: pay below buy, steps that ask for more and charge less, and the products of a combo against its target.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -358,7 +358,7 @@
           }
         },
         "action": {
-          "description": "What it does. Rounding: half up, once per line (ADR 0141); a discount of a group is spread in whole cents (ADR 0143).",
+          "description": "What it does. Rounding: half up, once per line (ADR 0141); a discount of a group is spread in whole cents (ADR 0144).",
           "oneOf": [
             {
               "description": "A percentage off the line amount, in basis points: 10 % is 1000.",

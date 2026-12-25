@@ -35,7 +35,7 @@ export interface TicketLine {
    */
   readonly countedAs?: { readonly text: string; readonly priceEachE4: number };
   /**
-   * The promotions the line got (F3-14, ADR 0143), each with its name and what it took off. The total of the line is
+   * The promotions the line got (F3-14, ADR 0144), each with its name and what it took off. The total of the line is
    * already after them; absent or empty for a line at its price.
    */
   readonly promotions?: readonly TicketPromotion[];

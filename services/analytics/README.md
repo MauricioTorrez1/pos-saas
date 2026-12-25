@@ -4,12 +4,13 @@ Python service for analytics and AI, with no business rules: the Java core decid
 
 | Path | Contents |
 | --- | --- |
-| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification`, `GET /slow-movers`, `GET /combos` and `GET /seasons` |
+| `src/pos_analytics/` | FastAPI application, with `GET /health`, `POST /catalog-pages/read`, `POST /catalog-matching/group` and `GET /demand-forecast`, `GET /model-health`, `GET /abc-classification`, `GET /slow-movers`, `GET /combos`, `GET /seasons` and `GET /outcomes/forecasts`, `/outcomes/combos`, `/outcomes/promotions` |
 | `src/pos_analytics/forecast/` | Demand forecast per tenant: sources, baselines, challenger, backtest, artifacts and the `pos-forecast` command |
 | `src/pos_analytics/assortment/` | ABC, XYZ, turnover and slow movers per tenant, and the `pos-analytics` command |
 | `src/pos_analytics/baskets/` | Products bought together and the minimum-margin filter of their combos |
 | `src/pos_analytics/seasons/` | Seasonal products, their next season and the busy days of the week |
 | `src/pos_analytics/evaluation/` | The fixed synthetic evaluation set, its scoring, the quality gate and the `pos-evaluate` command |
+| `src/pos_analytics/outcomes/` | What each suggestion expected against what happened: forecasts, combos and promotions, and the `pos-outcomes` command |
 | `src/pos_analytics/explanations/` | Spanish explanations of each suggestion, by Claude with checked figures or by templates |
 | `tests/` | pytest tests of the API |
 | `dbt/` | dbt project that runs on DuckDB |
@@ -151,6 +152,21 @@ uv run pos-evaluate --write-reference  # only when a change moves the scores on 
 | `seasons.insufficient_history_said` | The 30-week store is told «not enough history» | always 1.0 |
 
 Everything is deterministic, so the pytest suite also requires the scores to match `reference.json` within 0.005 (the floating point of the challenger differs slightly between Windows and Linux); CI runs it in the existing Python job. Scoring takes about a minute.
+
+## Outcome of the suggestions (F5-09)
+Compares what each suggestion expected with what then happened, per business, read-only and deterministic:
+
+```bash
+uv run pos-outcomes forecasts  --tenant <tenant-id> --source /path/to/pos.db --artifacts ./artifacts
+uv run pos-outcomes combos     --tenant <tenant-id> --source /path/to/pos.db --suggested-on 2026-11-01 --follow-days 28
+uv run pos-outcomes promotions --tenant <tenant-id> --source /path/to/pos.db --as-of 2026-12-25
+```
+
+- **Forecasts.** Every published version stays in its folder (`<root>/tenants/<tenant>/<version>/forecast.json`), so the folders are the history. Each version is scored on the weeks that have closed since (WAPE, MAE in units per product-week and `wape_vs_naive` against repeating the last week the model saw, as in the evaluation set). `summary.trend` is `improving`, `steady`, `worsening` or `not_enough_versions`. A version with no closed week waits.
+- **Combos.** The combos of `suggested_on` are rebuilt exactly as `/combos` gave them (same thresholds and margin filter) and measured on the tickets of the following `follow_days`: each pair is `held`, `weakened`, `vanished` or `too_few_tickets`, with the suggested and realized lift and attach rate.
+- **Promotions.** Each promotion rule's run (the days it priced sale lines; a line with several rules counts for the first one) is compared with the same number of days just before, for its products, and corrected by the change of the rest of the store (`adjusted_revenue_uplift`); margin before and during, unknown (never zero) when a cost is missing. The register must have the `sale_line_promotion` table, which arrives with F3-14 (migration 49); until then, and with the PostgreSQL and dbt sources, the answer is `status: no_promotion_data` with a message, never a guess.
+
+`GET /outcomes/forecasts`, `GET /outcomes/combos?suggested_on=YYYY-MM-DD` and `GET /outcomes/promotions` answer only the owner, for the business of their token, from `ANALYTICS_SOURCE` or `ANALYTICS_REGISTER_DB` (503 `outcomes_not_configured` without either); the forecasts also need `ANALYTICS_FORECAST_DIR` (404 `no_forecast` when nothing was published). [ADR 0143](../../docs/adr/0143-medicion-de-resultados-de-las-sugerencias.md) explains the method.
 
 ## Sources (F5-01, F5-02)
 Every command and endpoint reads through the same `SalesSource` interface, and every adapter returns the same frames for one tenant only. `--source` picks the adapter by its shape:

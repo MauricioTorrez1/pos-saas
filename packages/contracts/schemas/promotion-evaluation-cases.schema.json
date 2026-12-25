@@ -189,7 +189,7 @@
                 "minimum": 0
               },
               "applied": {
-                "description": "Every rule that took something off the line, in the order they applied (ADR 0143).",
+                "description": "Every rule that took something off the line, in the order they applied (ADR 0144).",
                 "type": "array",
                 "items": {
                   "type": "object",

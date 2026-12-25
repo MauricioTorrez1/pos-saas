@@ -27,7 +27,7 @@ export interface SaleLine {
    */
   readonly packaging?: SalePackaging;
   /**
-   * What the promotions took off the line (F3-14, ADR 0143), set only on the screen by `promoteSale`, never by the
+   * What the promotions took off the line (F3-14, ADR 0144), set only on the screen by `promoteSale`, never by the
    * reducer: `totals` is then the amount after them.
    */
   readonly promotion?: LinePromotion;

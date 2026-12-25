@@ -27,7 +27,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Checks the promotions a register applied to a sale (F3-14, ADR 0143). It evaluates the sale again with the Java twin
+ * Checks the promotions a register applied to a sale (F3-14, ADR 0144). It evaluates the sale again with the Java twin
  * of the register's evaluator and the rules as they stood when the sale was completed. A sale whose discount differs
  * is flagged for the owner and audited; it is never rejected nor rewritten, because the customer already paid what the
  * register charged.

@@ -1,4 +1,4 @@
--- F3-14: the promotions a register applied to a sale, and what the core found when it checked them (ADR 0143).
+-- F3-14: the promotions a register applied to a sale, and what the core found when it checked them (ADR 0144).
 --
 -- A line promotions could touch keeps what it cost before them (promotion_base_cents) and one row per rule that took
 -- something off it. A line promotions never touch (a price typed by hand, a club list, a package with its own price,

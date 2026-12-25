@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Checks a promotion definition, version 1 or 2, exactly as the register does in {@code promotion-rule.ts}: the same
  * checks in the same order, so both give the same {@link PromotionErrorCode} for the same definition (ADR 0141,
- * ADR 0143).
+ * ADR 0144).
  */
 public final class PromotionRuleParser {
 

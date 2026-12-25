@@ -41,7 +41,7 @@ export interface EvaluatedLine {
   readonly lineId: string;
   /** The first rule that applied, or null when none did. */
   readonly ruleId: string | null;
-  /** Every rule that took something off, in the order they applied: the one that does not stack first (ADR 0143). */
+  /** Every rule that took something off, in the order they applied: the one that does not stack first (ADR 0144). */
   readonly applied: readonly AppliedRule[];
   /** The line before any promotion: quantity × unit price, rounded half up (ADR 0011). */
   readonly baseAmountCents: number;
@@ -225,7 +225,7 @@ function buyXPayYShares(action: Extract<PromotionAction, { type: 'buy_x_pay_y' }
 /**
  * A combo at one price: as many whole combos as the lines allow, each item taken from its lines in the order of the
  * ticket. The discount is what those quantities cost minus the combos at their price, spread over the lines in
- * proportion to what each one put in (largest remainder, ADR 0143).
+ * proportion to what each one put in (largest remainder, ADR 0144).
  */
 function bundleShares(action: Extract<PromotionAction, { type: 'bundle_price' }>, lines: readonly WorkLine[]): GroupShare[] {
   let bundles: number | null = null;
@@ -261,7 +261,7 @@ function bundleShares(action: Extract<PromotionAction, { type: 'bundle_price' }>
 
 /**
  * A discount on the sale, or on the lines of a target: a percentage or an amount of what they add up to, once they
- * reach the minimum, spread over them in proportion to what each one costs (largest remainder, ADR 0143).
+ * reach the minimum, spread over them in proportion to what each one costs (largest remainder, ADR 0144).
  */
 function orderShares(
   action: Extract<PromotionAction, { type: 'order_percent_off' | 'order_amount_off' }>,
@@ -401,7 +401,7 @@ function applyStacked(rules: readonly UsableRule[], work: readonly WorkLine[], q
 }
 
 /**
- * Applies the promotions in force to a sale without internet (F3-11, F3-13, ADR 0141, ADR 0143). First the rules that
+ * Applies the promotions in force to a sale without internet (F3-11, F3-13, ADR 0141, ADR 0144). First the rules that
  * do not stack: each line gets at most one of them, the highest priority first; at one priority a rule of a group
  * (3x2, combo, a discount on the sale) goes before the rules of single lines, and among those the larger discount and
  * then the smaller id win. Then the rules that stack, each over what the lines still cost. A discount of a group is

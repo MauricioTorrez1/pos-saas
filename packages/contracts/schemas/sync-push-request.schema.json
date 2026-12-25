@@ -130,7 +130,7 @@
       }
     },
     "line_promotion": {
-      "description": "What the promotions did to a line they could touch (F3-14, ADR 0143): its amount before them and each rule it got, in the order they applied; lineTotalCents is already after them. Only such a line carries it, with an empty list when no rule applied, so the core revalidates exactly those lines with its own evaluator and flags a difference for the owner without changing the sale. A line at a price typed for this sale, a club list, a package with its own price or a miscellaneous item never carries it, and neither does a register before 0.2.44.",
+      "description": "What the promotions did to a line they could touch (F3-14, ADR 0144): its amount before them and each rule it got, in the order they applied; lineTotalCents is already after them. Only such a line carries it, with an empty list when no rule applied, so the core revalidates exactly those lines with its own evaluator and flags a difference for the owner without changing the sale. A line at a price typed for this sale, a club list, a package with its own price or a miscellaneous item never carries it, and neither does a register before 0.2.44.",
       "type": "object",
       "additionalProperties": false,
       "required": ["baseAmountCents", "discounts"],

@@ -44,7 +44,7 @@ export interface SaleLineToSave {
   /** The package it was sold in, such as «Paquete de 100» of 100 pieces (E1-71). The quantity is still in the base unit. */
   readonly packaging?: { readonly name: string; readonly unitsMilli: number };
   /**
-   * What the promotions did to the line (F3-14, ADR 0143): its amount before them and each rule with its revision and
+   * What the promotions did to the line (F3-14, ADR 0144): its amount before them and each rule with its revision and
    * discount. `totals` is already after them. Absent for a line promotions may not touch, such as one at a price typed
    * for this sale, and for every sale before 0.2.44.
    */

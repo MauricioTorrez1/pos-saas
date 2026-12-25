@@ -118,6 +118,41 @@ def mine_pair_rules(lines: pl.DataFrame, config: RuleConfig) -> PairRules:
     return PairRules(ordered.cast(PAIR_SCHEMA), baskets, multi_product_baskets, together.height)
 
 
+def measure_pairs(lines: pl.DataFrame, pairs: pl.DataFrame) -> pl.DataFrame:
+    """Measure given pairs on some tickets with the same counts and ratios as `mine_pair_rules`, without thresholds.
+
+    Used to check, on the tickets after a suggestion, whether its association held (F5-09, ADR 0143).
+
+    Args:
+        lines: Ticket lines of one tenant, with at least `sale_id` and `product_id`.
+        pairs: The pairs to measure, with `product_a` < `product_b`.
+
+    Returns:
+        One row per pair with the columns of `PAIR_SCHEMA`; a pair never seen together has zero counts and lift.
+    """
+    items = lines.select("sale_id", "product_id").unique()
+    baskets = items["sale_id"].n_unique()
+    product_counts = items.group_by("product_id").agg(baskets=pl.len().cast(pl.Int64))
+    wanted = pairs.select("product_a", "product_b").unique()
+    in_pairs = pl.concat([wanted["product_a"], wanted["product_b"]]).unique()
+    candidates = items.filter(pl.col("product_id").is_in(in_pairs.implode()))
+    together = (
+        candidates.join(candidates, on="sale_id", suffix="_b")
+        .filter(pl.col("product_id") < pl.col("product_id_b"))
+        .group_by("product_id", "product_id_b")
+        .agg(baskets_together=pl.len().cast(pl.Int64))
+        .rename({"product_id": "product_a", "product_id_b": "product_b"})
+    )
+    counted = wanted.join(together, on=["product_a", "product_b"], how="left").with_columns(
+        pl.col("baskets_together").fill_null(0)
+    )
+    zero_counts = pl.DataFrame({"product_id": in_pairs}).join(product_counts, on="product_id", how="left").fill_null(0)
+    measured = _measure(counted, zero_counts, baskets).with_columns(
+        [pl.col(name).fill_nan(0.0).fill_null(0.0) for name in ("confidence_a_to_b", "confidence_b_to_a", "lift")]
+    )
+    return measured.select(list(PAIR_SCHEMA)).cast(PAIR_SCHEMA)
+
+
 def _measure(together: pl.DataFrame, product_counts: pl.DataFrame, baskets: int) -> pl.DataFrame:
     """Add the counts of each product and the support, confidences and lift of every pair."""
     counts_a = product_counts.rename({"product_id": "product_a", "baskets": "baskets_a"})

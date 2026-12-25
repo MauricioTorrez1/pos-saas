@@ -27,7 +27,7 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Runs the promotion cases of packages/contracts, the same ones the register runs in Vitest (F3-12, F3-13, ADR 0141, ADR 0143). */
+/** Runs the promotion cases of packages/contracts, the same ones the register runs in Vitest (F3-12, F3-13, ADR 0141, ADR 0144). */
 class PromotionEvaluationContractTest {
 
     // Strict on purpose: a case with decimals or a misspelled field must fail, not be adjusted.

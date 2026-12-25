@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Spreads a discount over lines in whole cents, so the lines add up to it exactly (F3-13, ADR 0143). The TypeScript
+ * Spreads a discount over lines in whole cents, so the lines add up to it exactly (F3-13, ADR 0144). The TypeScript
  * twin is {@code discount-distribution.ts}, and the shared cases prove both give every line the same cents.
  */
 public final class DiscountDistribution {

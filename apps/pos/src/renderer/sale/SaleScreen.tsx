@@ -191,7 +191,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  */
 export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
-  // The promotions of the register (F3-14, ADR 0143): read again whenever a sale starts, so a rule that arrived from the
+  // The promotions of the register (F3-14, ADR 0144): read again whenever a sale starts, so a rule that arrived from the
   // core applies from the next sale on. The main process applies the same rules when the sale is saved.
   const [promotionRules, setPromotionRules] = useState<readonly PromotionRuleRecord[]>([]);
   const loadPromotionRules = useCallback((): void => {

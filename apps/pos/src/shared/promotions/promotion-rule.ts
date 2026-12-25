@@ -1,5 +1,5 @@
 /**
- * The definition of a promotion, versions 1 (F3-10, ADR 0141) and 2 (F3-13, ADR 0143), and the check that the register
+ * The definition of a promotion, versions 1 (F3-10, ADR 0141) and 2 (F3-13, ADR 0144), and the check that the register
  * and the core run alike. The shape is in `packages/contracts/schemas/promotion-rule.schema.json`; the Java twin is
  * `PromotionRuleParser`, and both return the same error code for the same bad definition, as
  * `cases/promotion-evaluation.json` proves.
@@ -56,7 +56,7 @@ export interface BundleItem {
 
 /**
  * What a rule does. The first four act on each line on its own; the last four act on a group of lines and their
- * discount is spread over them (ADR 0143). Version 1 knows only the first three.
+ * discount is spread over them (ADR 0144). Version 1 knows only the first three.
  */
 export type PromotionAction =
   | { readonly type: 'percent_off'; readonly percentBp: number }
@@ -83,7 +83,7 @@ export interface PromotionRuleDefinition {
   readonly priority: number;
   /**
    * False: the line takes no other rule that does not stack. True (version 2 only): it applies on top of what the line
-   * already has, after every rule that does not stack (ADR 0143).
+   * already has, after every rule that does not stack (ADR 0144).
    */
   readonly stackable: boolean;
   /** First business day, `YYYY-MM-DD`, or null for since always. */
