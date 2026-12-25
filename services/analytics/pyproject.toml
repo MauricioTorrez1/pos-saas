@@ -33,7 +33,7 @@ dev = [
 dbt = ["dbt-oss==2.0.15"]
 
 [build-system]
-requires = ["uv_build>=0.13.6,<0.14"]
+requires = ["uv_build>=0.13.6,<0.15"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
