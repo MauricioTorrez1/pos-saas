@@ -1,6 +1,7 @@
 """The effect of each promotion rule on the sales and margin of its products (F5-09, ADR 0143).
 
-A rule's run is the days its id appears on sale lines (`promotion_rule_id`, F3-14). Its products are those sold
+A rule's run is the days it priced sale lines (`sale_line_promotion`, F3-14; a line with several rules counts for the
+first one). Its products are those sold
 under it. Their sales during the run, on every line (promoted or not), are set against the same number of days just
 before the run (the pre-period). The rest of the store over the same two periods is the comparable baseline: when
 the whole business sold 10 % more, a promoted product that sold 10 % more gained nothing, so
@@ -26,6 +27,7 @@ from pos_analytics.forecast.sources import (
     PRODUCT_SCHEMA,
     PROMOTION_LINE_SCHEMA,
     PROMOTION_RULE_COLUMN,
+    PROMOTION_TABLE,
     PromotionDataUnavailable,
 )
 
@@ -125,7 +127,7 @@ def _without_data(tenant_id: str, as_of: date) -> PromotionOutcomeReport:
         "as_of": as_of.isoformat(),
         "status": NO_PROMOTION_DATA,
         "message": NO_DATA_MESSAGE,
-        "expected_column": f"sale_line.{PROMOTION_RULE_COLUMN}",
+        "expected_table": PROMOTION_TABLE,
         "rules": 0,
     }
     return PromotionOutcomeReport([], pl.DataFrame(schema=PRODUCT_COLUMNS), summary)

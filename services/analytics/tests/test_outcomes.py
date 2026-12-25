@@ -413,7 +413,7 @@ def test_without_promotion_data_nothing_is_measured_and_the_report_says_why() ->
     report = measure_promotions("a", sales_only, RUN_START)
 
     assert report.summary["status"] == NO_PROMOTION_DATA
-    assert report.summary["expected_column"] == "sale_line.promotion_rule_id"
+    assert report.summary["expected_table"] == "sale_line_promotion"
     assert "F3-14" in report.summary["message"]
     assert report.rules == [] and report.products.is_empty()
 
@@ -436,16 +436,24 @@ def test_promotion_rows_of_another_tenant_stop_the_measurement() -> None:
 
 
 def register_database(path: Path, *, with_promotions: bool) -> Path:
-    """A register database; with `with_promotions` its sale lines record the promotion rule, as F3-14 will."""
-    promotion_column = ", promotion_rule_id TEXT" if with_promotions else ""
-    promotion_value = ", 'r1'" if with_promotions else ""
+    """A register database; with `with_promotions` it has the `sale_line_promotion` table of F3-14 (migration 49)."""
+    promotions = (
+        """CREATE TABLE sale_line_promotion (sale_line_id TEXT, position INTEGER, tenant_id TEXT, sale_id TEXT,
+                                              rule_id TEXT, rule_revision INTEGER, rule_name TEXT,
+                                              discount_cents INTEGER);
+           INSERT INTO sale_line_promotion VALUES ('l1', 1, 'a', 's1', 'r1', 1, 'Pintura', 100),
+                                                  ('l1', 2, 'a', 's1', 'r2', 1, 'Otra', 0),
+                                                  ('l2', 1, 'b', 's2', 'r9', 1, 'De otro', 100);"""
+        if with_promotions
+        else ""
+    )
     with sqlite3.connect(path) as connection:
         connection.executescript(
             f"""
             CREATE TABLE sale (id TEXT PRIMARY KEY, tenant_id TEXT, status TEXT, total_cents INTEGER,
                                occurred_at TEXT, resolved_at TEXT, business_at TEXT);
             CREATE TABLE sale_line (id TEXT PRIMARY KEY, tenant_id TEXT, sale_id TEXT, product_id TEXT, unit TEXT,
-                                    quantity_milli INTEGER, subtotal_cents INTEGER{promotion_column});
+                                    quantity_milli INTEGER, subtotal_cents INTEGER);
             CREATE TABLE sale_return (id TEXT PRIMARY KEY, tenant_id TEXT, sale_id TEXT, total_cents INTEGER);
             CREATE TABLE sale_return_line (id TEXT PRIMARY KEY, tenant_id TEXT, return_id TEXT, sale_line_id TEXT,
                                            quantity_milli INTEGER);
@@ -458,15 +466,16 @@ def register_database(path: Path, *, with_promotions: bool) -> Path:
             INSERT INTO sale VALUES
                 ('s1', 'a', 'completed', 1000, '2026-07-10T18:00:00Z', '2026-07-10T18:00:00Z', NULL),
                 ('s2', 'b', 'completed', 1000, '2026-07-10T18:00:00Z', '2026-07-10T18:00:00Z', NULL);
-            INSERT INTO sale_line VALUES ('l1', 'a', 's1', 'paint', 'piece', 1000, 900{promotion_value}),
-                                         ('l2', 'b', 's2', 'paint', 'piece', 1000, 900{promotion_value});
+            INSERT INTO sale_line VALUES ('l1', 'a', 's1', 'paint', 'piece', 1000, 900),
+                                         ('l2', 'b', 's2', 'paint', 'piece', 1000, 900);
             INSERT INTO product VALUES ('paint', 'a', 'piece', 60000000, 1, 0);
+            {promotions}
             """
         )
     return path
 
 
-def test_the_register_gives_the_rule_of_each_line_once_it_records_it(tmp_path: Path) -> None:
+def test_the_register_gives_the_first_rule_of_each_line_once_it_records_them(tmp_path: Path) -> None:
     lines = RegisterSqliteSource(register_database(tmp_path / "pos.db", with_promotions=True)).promotion_lines("a")
 
     assert lines.select("sale_id", "product_id", "revenue_cents", "promotion_rule_id").rows() == [

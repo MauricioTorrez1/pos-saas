@@ -50,9 +50,11 @@ BASKET_SCHEMA: Final = {
     "revenue_cents": pl.Int64,
 }
 
-# The ticket lines again, with the promotion rule that priced each line, or null (F5-09, ADR 0143). The register
-# writes it as `sale_line.promotion_rule_id` once checkout applies promotions (F3-14); before that the column does
-# not exist and `promotion_lines` raises `PromotionDataUnavailable`.
+# The ticket lines again, with the promotion rule that priced each line, or null (F5-09, ADR 0143). Since F3-14 the
+# register keeps the rules of each line in `sale_line_promotion` (migration 49), one row per rule in the order they
+# applied; the line counts for its first rule (`position = 1`). Before that migration the table does not exist and
+# `promotion_lines` raises `PromotionDataUnavailable`.
+PROMOTION_TABLE: Final = "sale_line_promotion"
 PROMOTION_RULE_COLUMN: Final = "promotion_rule_id"
 PROMOTION_LINE_SCHEMA: Final = {**BASKET_SCHEMA, PROMOTION_RULE_COLUMN: pl.String}
 
@@ -144,7 +146,7 @@ SELECT
     CAST(sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) AS BIGINT) AS quantity_milli{revenue}
 FROM reg.sale_line sl
 JOIN counted_sale cs ON cs.id = sl.sale_id
-LEFT JOIN returned rt ON rt.sale_line_id = sl.id
+LEFT JOIN returned rt ON rt.sale_line_id = sl.id{promotion_join}
 WHERE sl.tenant_id = $tenant
 GROUP BY ALL
 HAVING sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) > 0
@@ -262,7 +264,7 @@ class RegisterSqliteSource:
         return pl.DataFrame(rows, schema=BASKET_SCHEMA, orient="row")
 
     def promotion_lines(self, tenant_id: str) -> pl.DataFrame:
-        """Read the net ticket lines of one tenant with the promotion rule that priced each line.
+        """Read the net ticket lines of one tenant with the first promotion rule that priced each line.
 
         The same sales and returns count as in `basket_lines`; a ticket with the same product under two rules keeps
         one row per rule.
@@ -275,30 +277,16 @@ class RegisterSqliteSource:
 
         Raises:
             SourceError: When the file is missing or is not a register database.
-            PromotionDataUnavailable: When `sale_line` has no `promotion_rule_id` yet.
+            PromotionDataUnavailable: When the register has no `sale_line_promotion` table yet (before F3-14).
         """
 
         def build_sql(tables: set[str]) -> str:
+            if PROMOTION_TABLE not in tables:
+                raise PromotionDataUnavailable("the register's sale lines carry no promotion rule yet (F3-14)")
             return _sold_sql(has_moves="sale_day_current" in tables, by_sale=True, with_promotion=True)
 
-        if not self._has_promotion_column():
-            raise PromotionDataUnavailable("the register's sale lines carry no promotion rule yet (F3-14)")
         rows = self._fetch(tenant_id, _SALES_TABLES, build_sql)
         return pl.DataFrame(rows, schema=PROMOTION_LINE_SCHEMA, orient="row")
-
-    def _has_promotion_column(self) -> bool:
-        """Whether the register's `sale_line` already records the promotion rule of each line."""
-        if not self._path.is_file():
-            raise SourceError(f"the register database does not exist: {self._path.name}")
-        with duckdb.connect() as connection:
-            try:
-                connection.execute("ATTACH ? AS reg (TYPE sqlite, READ_ONLY)", [str(self._path)])
-                rows = connection.execute(
-                    "SELECT column_name FROM duckdb_columns() WHERE database_name = 'reg' AND table_name = 'sale_line'"
-                ).fetchall()
-            except duckdb.Error as error:
-                raise SourceError("the file is not a readable SQLite database") from error
-        return PROMOTION_RULE_COLUMN in {row[0] for row in rows}
 
     def _fetch(self, tenant_id: str, required: set[str], build_sql: Callable[[set[str]], str]) -> list[tuple[object, ...]]:
         """Run one query of one tenant against the register database, read-only."""
@@ -397,16 +385,22 @@ def _demand_sql(*, has_moves: bool, revenue: str = "", by_sale: bool = False, wi
     `with_promotion` also per promotion rule, as the last column (ADR 0143).
     """
     sale_column = "\n    sl.sale_id," if by_sale else ""
-    promotion = f",\n    sl.{PROMOTION_RULE_COLUMN}" if with_promotion else ""
+    promotion = f",\n    slp.rule_id AS {PROMOTION_RULE_COLUMN}" if with_promotion else ""
     revenue = revenue + promotion
+    promotion_join = (
+        f"\nLEFT JOIN reg.{PROMOTION_TABLE} slp ON slp.sale_line_id = sl.id AND slp.tenant_id = $tenant AND slp.position = 1"
+        if with_promotion
+        else ""
+    )
     sale_order = ", sl.sale_id" if by_sale else ""
     if has_moves:
         return _DEMAND_SQL.format(
             moment=_MOMENT_WITH_MOVES, moves_join="LEFT JOIN reg.sale_day_current dc ON dc.sale_id = s.id", revenue=revenue,
-            sale_column=sale_column, sale_order=sale_order,
+            sale_column=sale_column, sale_order=sale_order, promotion_join=promotion_join,
         )
     return _DEMAND_SQL.format(
-        moment=_MOMENT_WITHOUT_MOVES, moves_join="", revenue=revenue, sale_column=sale_column, sale_order=sale_order
+        moment=_MOMENT_WITHOUT_MOVES, moves_join="", revenue=revenue, sale_column=sale_column, sale_order=sale_order,
+        promotion_join=promotion_join,
     )
 
 
