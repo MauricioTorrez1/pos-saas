@@ -20,7 +20,7 @@ let directory: string;
 let store: LocalStore;
 let sales: SaleStore;
 let rules: PromotionRuleRecord[];
-let failed: ReturnType<typeof vi.fn>;
+let failed: ReturnType<typeof vi.fn<(error: unknown) => void>>;
 let pendingSales: PendingSales;
 let cashSessionId: string;
 
@@ -34,7 +34,7 @@ beforeEach(() => {
   sales = new SaleStore(store, TENANT);
   cashSessionId = new CashSessionStore(store, TENANT).open(uuidV7(), 0);
   rules = [];
-  failed = vi.fn();
+  failed = vi.fn<(error: unknown) => void>();
   pendingSales = newPendingSales({ rules: () => rules, failed });
 });
 
