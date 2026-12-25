@@ -67,7 +67,7 @@ class CatalogToolsController {
             throw new CatalogImport.UnreadableFileException("El archivo es demasiado grande para ser una lista de productos.");
         }
         AppUser actor = actorOf(jwt);
-        CatalogImport.Report result = catalogImport.load(actor.id(), Permission.PRICE_CHANGE.grantedTo(actor.role()), csv, dryRun);
+        CatalogImport.Report result = catalogImport.load(actor.id(), actor.can(Permission.PRICE_CHANGE), csv, dryRun);
         return answer(result, report);
     }
 
@@ -127,7 +127,7 @@ class CatalogToolsController {
         putIfPresent(columns, "satUnitKey", satUnitKey);
         AppUser actor = actorOf(jwt);
         CatalogImport.Report result = catalogImport.loadWorkbook(actor.id(),
-                Permission.PRICE_CHANGE.grantedTo(actor.role()), workbook, sheet, columns, dryRun);
+                actor.can(Permission.PRICE_CHANGE), workbook, sheet, columns, dryRun);
         return answer(result, report);
     }
 

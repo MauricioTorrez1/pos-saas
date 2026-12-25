@@ -29,6 +29,11 @@ public final class EndpointPermissions {
             requires(POST, "/users/invitations", Permission.USER_INVITE),
             requires(PUT, "/users/{id}/role", Permission.USER_ROLE_CHANGE),
             requires(POST, "/users/{id}/deactivate", Permission.USER_DEACTIVATE),
+            // The custom roles of the business (F4-07, ADR 0142): only the owner shapes what others may do.
+            requires(GET, "/roles", Permission.ROLE_MANAGE),
+            requires(POST, "/roles", Permission.ROLE_MANAGE),
+            requires(PUT, "/roles/{id}", Permission.ROLE_MANAGE),
+            requires(DELETE, "/roles/{id}", Permission.ROLE_MANAGE),
             requires(PUT, "/users/{id}/pin", Permission.PIN_SET),
             requires(POST, "/users/{id}/pin/verify", Permission.PIN_VERIFY),
             requires(POST, "/registers/enrollment-codes", Permission.REGISTER_ENROLLMENT_CODE_ISSUE),

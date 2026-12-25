@@ -104,11 +104,15 @@ class UsersController {
      */
     @PutMapping("/{id}/role")
     RoleChange changeRole(@PathVariable UUID id, @RequestBody ChangeRoleRequest request, @AuthenticationPrincipal Jwt jwt) {
-        Role newRole = Role.fromValue(request.role())
-                .orElseThrow(() -> new InvalidRequestDataException("role must be owner, manager or cashier"));
         AppUser actor = currentActor.of(jwt);
-        Role previous = roles.changeRole(actor.id(), id, newRole);
-        return new RoleChange(id, previous.value(), newRole.value());
+        if (request != null && request.roleId() != null) {
+            UserRoleService.Assignment previous = roles.assignCustomRole(actor.id(), id, request.roleId());
+            return RoleChange.of(id, previous, roles.current(id));
+        }
+        Role newRole = Role.fromValue(request == null ? null : request.role())
+                .orElseThrow(() -> new InvalidRequestDataException("role must be owner, manager or cashier, or roleId a custom role"));
+        UserRoleService.Assignment previous = roles.changeRole(actor.id(), id, newRole);
+        return RoleChange.of(id, previous, UserRoleService.Assignment.builtIn(newRole));
     }
 
     /**
@@ -151,19 +155,27 @@ class UsersController {
     /**
      * Body of {@code PUT /users/{id}/role}.
      *
-     * @param role one of {@code owner}, {@code manager} or {@code cashier}
+     * @param role   one of {@code owner}, {@code manager} or {@code cashier}; ignored when {@code roleId} is sent
+     * @param roleId a custom role of the business (ADR 0142)
      */
-    record ChangeRoleRequest(String role) {
+    record ChangeRoleRequest(String role, UUID roleId) {
     }
 
     /**
      * Answer of {@code PUT /users/{id}/role}.
      *
-     * @param userId   the user that changed
-     * @param previous the role before the change
-     * @param role     the role now
+     * @param userId               the user that changed
+     * @param previous             the built-in role before the change (the base of a custom role)
+     * @param previousCustomRoleId the custom role before the change, or null
+     * @param role                 the built-in role now (the base of a custom role)
+     * @param customRoleId         the custom role now, or null
      */
-    record RoleChange(UUID userId, String previous, String role) {
+    record RoleChange(UUID userId, String previous, UUID previousCustomRoleId, String role, UUID customRoleId) {
+
+        static RoleChange of(UUID userId, UserRoleService.Assignment before, UserRoleService.Assignment after) {
+            return new RoleChange(userId, before.role().value(), before.customRoleId(), after.role().value(),
+                    after.customRoleId());
+        }
     }
 
     /**

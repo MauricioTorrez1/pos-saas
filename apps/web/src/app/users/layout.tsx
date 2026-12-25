@@ -12,6 +12,7 @@ export default function UsersLayout({ children }: { children: ReactNode }) {
         </Link>
         <nav className="shell__nav" aria-label="Personas">
           <Link href="/users">Personas</Link>
+          <Link href="/users/roles">Roles</Link>
           <Link href="/catalog">Catálogo</Link>
           <Link href="/customers">Clientes</Link>
         </nav>

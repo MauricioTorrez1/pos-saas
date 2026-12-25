@@ -11,7 +11,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 /**
  * A validated token together with the user it belongs to and what that user may do. The role comes
- * from {@code app_user}, not from the token, so a role change applies on the next request (ADR 0042).
+ * from {@code app_user}, not from the token, so a role change applies on the next request (ADR 0042); the
+ * permissions are those of its custom role when it has one (ADR 0142).
  */
 final class PosAuthentication extends JwtAuthenticationToken {
 
@@ -36,7 +37,7 @@ final class PosAuthentication extends JwtAuthenticationToken {
     private static Collection<GrantedAuthority> authoritiesOf(AppUser user) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority("ROLE_" + user.role().value()));
-        Permission.of(user.role()).forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission.id())));
+        user.permissions().forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission.id())));
         return authorities;
     }
 }

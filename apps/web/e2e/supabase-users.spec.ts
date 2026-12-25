@@ -36,7 +36,7 @@ async function signInAsOwner(page: Page): Promise<void> {
 async function invite(page: Page, email: string, name: string, role: string): Promise<void> {
   await page.getByLabel('Correo').fill(email);
   await page.getByLabel('Nombre').fill(name);
-  await page.getByLabel('Rol').selectOption(role);
+  await page.getByLabel('Rol', { exact: true }).selectOption(role);
   await page.getByRole('button', { name: 'Mandar invitación' }).click();
 }
 
