@@ -69,7 +69,7 @@ class ProductsController {
     ResponseEntity<ProductView> create(@RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
                                        @RequestBody ProductRequest request, @AuthenticationPrincipal Jwt jwt) {
         AppUser actor = actorOf(jwt);
-        if (request.unitPrice() != null && !Permission.PRICE_CHANGE.grantedTo(actor.role())) {
+        if (request.unitPrice() != null && !actor.can(Permission.PRICE_CHANGE)) {
             // Setting a price is a price change (RF-008): only who may change prices may create a product with one.
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner sets a price");
         }

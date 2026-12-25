@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 1 de 23 tareas hechas (4 h) · ⚠️ 22 faltan (106 h)
+✅ 2 de 23 tareas hechas (9 h) · ⚠️ 21 faltan (101 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -243,7 +243,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-04 · Cobro de suscripción** (6 h): cada negocio paga su plan mensual.
 - ⚠️ **F4-05 · Sucursales y cajas** (5 h): un negocio administra varias sucursales y cajas.
 - ⚠️ **F4-06 · Traspasos** (4 h): un traspaso crea salida y entrada ligadas.
-- ⚠️ **F4-07 · Roles configurables** (5 h): el dueño crea roles con permisos.
+- ✅ **F4-07 · Roles configurables** (5 h) _(En revisión, ADR 0142)_: el dueño crea en «Personas» → «Roles» roles a su medida, como «Cajero de fin de semana». Parte de una copia de Encargado o Cajero, marca los permisos agrupados por módulo y se los da a las personas. Los permisos que solo el dueño puede tener no se pueden dar a nadie más, el último dueño sigue siendo dueño, un rol en uso no se borra y el cambio aplica en la siguiente acción.
 - ⚠️ **F4-08 · Credenciales por negocio** (5 h): cada negocio conecta su Mercado Pago y su Facturapi.
 - ⚠️ **F4-09 · Alertas de fraude** (4 h): patrones sospechosos avisan al dueño.
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 160 de 207 tareas hechas (683 h de 909 h) · ⚠️ 47 faltan (226 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 161 de 207 tareas hechas (688 h de 909 h) · ⚠️ 46 faltan (221 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

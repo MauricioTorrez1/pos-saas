@@ -1,6 +1,7 @@
 package io.github.mauriciotorrez1.pos.security;
 
 import io.github.mauriciotorrez1.pos.tenant.TenantContext;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,8 +27,11 @@ class MeController {
     Me me(Authentication authentication) {
         UUID tenant = TenantContext.current().orElseThrow(() -> new IllegalStateException("No tenant pinned"));
         Jwt jwt = ((JwtAuthenticationToken) authentication).getToken();
-        String role = authentication instanceof PosAuthentication known ? known.user().role().value() : null;
-        return new Me(jwt.getSubject(), tenant, role);
+        if (!(authentication instanceof PosAuthentication known)) {
+            return new Me(jwt.getSubject(), tenant, null, null, List.of());
+        }
+        List<String> permissions = known.user().permissions().stream().map(Permission::id).toList();
+        return new Me(jwt.getSubject(), tenant, known.user().role().value(), known.user().customRoleId(), permissions);
     }
 
     /**
@@ -35,8 +39,11 @@ class MeController {
      *
      * @param subject  the Supabase user id ({@code sub})
      * @param tenantId the business of the caller
-     * @param role     {@code owner}, {@code manager} or {@code cashier}; null when the caller has no active user
+     * @param role         {@code owner}, {@code manager} or {@code cashier} (the base of a custom role); null when the
+     *                     caller has no active user
+     * @param customRoleId the custom role of the caller, or null (ADR 0142)
+     * @param permissions  the ids of what the caller may do now, empty when it has no active user
      */
-    record Me(String subject, UUID tenantId, String role) {
+    record Me(String subject, UUID tenantId, String role, UUID customRoleId, List<String> permissions) {
     }
 }

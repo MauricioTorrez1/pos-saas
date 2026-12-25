@@ -10,6 +10,7 @@ import { readSession } from './session-cookies';
 import { sessionEnd, type Session } from './session';
 import { clientIpFrom, type CallContext } from './supabase-auth';
 import { createUsersApi, type UsersApi } from './users/users-api';
+import { createRolesApi, type RolesApi } from './roles/roles-api';
 
 let cachedConfig: PanelConfig | undefined;
 
@@ -118,4 +119,14 @@ export async function getCustomersApi(): Promise<CustomersApi> {
 export async function getUsersApi(): Promise<UsersApi> {
   const session = await requireSession();
   return createUsersApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Builds a client of the role endpoints (F4-07) for the current session; redirects to sign-in without one.
+ *
+ * @returns The client, bound to the access token of the session.
+ */
+export async function getRolesApi(): Promise<RolesApi> {
+  const session = await requireSession();
+  return createRolesApi(getConfig(), session.accessToken);
 }

@@ -3,12 +3,16 @@ package io.github.mauriciotorrez1.pos.security;
 import io.github.mauriciotorrez1.pos.core.identity.Role;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * One thing a user may be allowed to do. Each permission lists the roles that hold it, so this
  * enum is the whole role-to-permission matrix (ADR 0042). The business reviews the same matrix in
  * {@code docs/permisos.md}, which a test keeps in step with this code.
+ *
+ * <p>The roles listed here are the three built-in roles. A custom role of a business (F4-07, ADR 0142) holds the
+ * permissions the owner picked, except the {@linkplain #ownerOnly() owner-only} ones, which never leave the owner.
  */
 public enum Permission {
 
@@ -38,6 +42,8 @@ public enum Permission {
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */
     USER_ROLE_CHANGE("user.role.change", Role.OWNER),
+    /** See, create, change and remove the custom roles of the business (F4-07, ADR 0142). */
+    ROLE_MANAGE("role.manage", Role.OWNER),
     /** See the people of the business and whether they have a panel account (AUTH-05). */
     USER_READ("user.read", Role.OWNER),
     /** Invite a person to the panel, with a role (AUTH-05). */
@@ -64,6 +70,14 @@ public enum Permission {
     CUSTOMER_CREDIT("customer.credit", Role.OWNER),
     /** Read the aging of balances and the statement of a customer (F2-10). */
     RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER);
+
+    /**
+     * The permissions that only an owner may ever hold: who enters the business and with what powers, the rules that
+     * change what every register charges, and the settings that decide a fiscal or pricing rule (ADR 0142). Granting
+     * one to a custom role would let a non-owner make itself an owner in all but name.
+     */
+    private static final Set<Permission> OWNER_ONLY = EnumSet.of(USER_READ, USER_INVITE, USER_ROLE_CHANGE,
+            USER_DEACTIVATE, ROLE_MANAGE, PROMOTION_MANAGE, PRICING_SETTINGS, INVOICE_SETTINGS, CUSTOMER_ERASE);
 
     private final String id;
     private final Set<Role> roles;
@@ -102,5 +116,35 @@ public enum Permission {
         Set<Permission> held = EnumSet.noneOf(Permission.class);
         Arrays.stream(values()).filter(permission -> permission.grantedTo(role)).forEach(held::add);
         return held;
+    }
+
+    /**
+     * Tells whether only an owner may hold this permission, so a custom role can never be given it.
+     *
+     * @return {@code true} for the permissions of {@link #OWNER_ONLY}
+     */
+    public boolean ownerOnly() {
+        return OWNER_ONLY.contains(this);
+    }
+
+    /**
+     * Lists the permissions the owner may pick for a custom role.
+     *
+     * @return every permission that is not owner-only, in declaration order
+     */
+    public static Set<Permission> grantableToCustomRoles() {
+        Set<Permission> grantable = EnumSet.allOf(Permission.class);
+        grantable.removeAll(OWNER_ONLY);
+        return grantable;
+    }
+
+    /**
+     * Finds a permission by its stable id.
+     *
+     * @param id the id, such as {@code price.change}
+     * @return the permission, or empty when no permission has that id
+     */
+    public static Optional<Permission> fromId(String id) {
+        return Arrays.stream(values()).filter(permission -> permission.id.equals(id)).findFirst();
     }
 }

@@ -62,7 +62,7 @@ final class EndpointAuthorizationManager implements AuthorizationManager<Request
             auditor.record(null, request.getMethod(), rule.get(), "no_user");
             return new AuthorizationDecision(false);
         }
-        boolean allowed = rule.get().permission().grantedTo(user.user().role());
+        boolean allowed = user.user().can(rule.get().permission());
         if (!allowed) {
             auditor.record(user, request.getMethod(), rule.get(), "missing_permission");
         }
