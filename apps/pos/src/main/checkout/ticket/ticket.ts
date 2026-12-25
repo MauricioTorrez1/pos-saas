@@ -34,6 +34,17 @@ export interface TicketLine {
    * «25 × Pieza» at $1.00 each, printed instead of the price per kilo. Absent for any other line.
    */
   readonly countedAs?: { readonly text: string; readonly priceEachE4: number };
+  /**
+   * The promotions the line got (F3-14, ADR 0144), each with its name and what it took off. The total of the line is
+   * already after them; absent or empty for a line at its price.
+   */
+  readonly promotions?: readonly TicketPromotion[];
+}
+
+/** A promotion printed under its line. */
+export interface TicketPromotion {
+  readonly name: string;
+  readonly discountCents: number;
 }
 
 /** Everything a ticket shows. It does not know where it came from, so a sale and its reprint look the same. */
@@ -135,8 +146,15 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
       const counted = countedAs === undefined ? formatQuantity(line.quantity) : `${countedAs.text} (${formatQuantity(line.quantity)})`;
       parts.push(left(twoColumns(`${counted} ${line.name}`, money(line.totalCents), width)));
     }
+    for (const promotion of line.promotions ?? []) {
+      parts.push(left(twoColumns(`  ${promotion.name}`, `-${money(promotion.discountCents)}`, width)));
+    }
   }
   parts.push(left(rule(width)));
+  const savedCents = ticket.lines.reduce((total, line) => total + (line.promotions ?? []).reduce((sum, promotion) => sum + promotion.discountCents, 0), 0);
+  if (savedCents > 0) {
+    parts.push(left(twoColumns('Ahorro en promociones', money(savedCents), width)));
+  }
   if (design.showTaxBreakdown) {
     parts.push(left(twoColumns('Subtotal', money(ticket.subtotalCents), width)));
     for (const group of ticket.taxGroups) {

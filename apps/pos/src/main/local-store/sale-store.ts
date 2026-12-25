@@ -3,6 +3,7 @@ import type { StatementSync } from 'node:sqlite';
 import { taxRateOf, type TaxFactor, type Unit } from '@pos-saas/money';
 
 import type { PendingSale, PendingSaleLine } from '../../shared/pos-api';
+import type { AppliedPromotion } from '../../shared/promotions';
 import {
   SaleAlreadyCompletedError,
   type CompletedSale,
@@ -75,6 +76,15 @@ interface SavedLineRow {
   readonly line_total_cents: number;
   readonly packaging_name: string | null;
   readonly packaging_units_milli: number | null;
+  readonly promotion_base_cents: number | null;
+}
+
+interface PromotionRow {
+  readonly sale_line_id: string;
+  readonly rule_id: string;
+  readonly rule_revision: number;
+  readonly rule_name: string;
+  readonly discount_cents: number;
 }
 
 interface PendingLineRow {
@@ -105,6 +115,8 @@ export class SaleStore implements SaleRecorder {
   readonly #fullLinesOf: StatementSync;
   readonly #insertSale: StatementSync;
   readonly #insertLine: StatementSync;
+  readonly #insertPromotion: StatementSync;
+  readonly #promotionsOf: StatementSync;
   readonly #insertPayment: StatementSync;
   readonly #resolve: StatementSync;
   readonly #complete: StatementSync;
@@ -151,8 +163,16 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#fullLinesOf = store.prepare(`
       SELECT id, product_id, product_name, unit, quantity_milli, unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents,
-        tax_cents, line_total_cents, packaging_name, packaging_units_milli
+        tax_cents, line_total_cents, packaging_name, packaging_units_milli, promotion_base_cents
       FROM sale_line WHERE tenant_id = ? AND sale_id = ? ORDER BY line_number
+    `);
+    this.#promotionsOf = store.prepare(`
+      SELECT sale_line_id, rule_id, rule_revision, rule_name, discount_cents FROM sale_line_promotion
+      WHERE tenant_id = ? AND sale_id = ? ORDER BY sale_line_id, position
+    `);
+    this.#insertPromotion = store.prepare(`
+      INSERT INTO sale_line_promotion (sale_line_id, position, tenant_id, sale_id, rule_id, rule_revision, rule_name, discount_cents)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertSale = store.prepare(`
       INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at,
@@ -161,8 +181,9 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#insertLine = store.prepare(`
       INSERT INTO sale_line (id, tenant_id, sale_id, line_number, product_id, product_name, unit, quantity_milli,
-        unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents, packaging_name, packaging_units_milli)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents, packaging_name, packaging_units_milli,
+        promotion_base_cents)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertPayment = store.prepare(`
       INSERT INTO payment (id, tenant_id, sale_id, method, amount_cents, reference, local_folio, recorded_at)
@@ -288,7 +309,7 @@ export class SaleStore implements SaleRecorder {
       business_day: string | null;
       customer_id: string | null;
     };
-    const lines = this.#fullLinesOf.all(this.#tenantId, saleId) as unknown as SavedLineRow[];
+    const lines = this.#readLines(saleId);
     this.#outbox.enqueue(
       'sale.completed',
       {
@@ -306,16 +327,26 @@ export class SaleStore implements SaleRecorder {
         lines: lines.map((line, index) => ({
           id: line.id,
           lineNumber: index + 1,
-          productId: line.product_id,
-          productName: line.product_name,
-          unit: line.unit,
-          quantityMilli: line.quantity_milli,
-          unitPriceE4: line.unit_price_e4,
-          taxFactor: line.tax_factor,
-          taxRateBp: line.tax_rate_bp,
-          subtotalCents: line.subtotal_cents,
-          taxCents: line.tax_cents,
-          lineTotalCents: line.line_total_cents,
+          productId: line.productId,
+          productName: line.productName,
+          unit: line.quantity.unit,
+          quantityMilli: line.quantity.milli,
+          unitPriceE4: line.unitPriceE4,
+          taxFactor: line.totals.taxRate.factor,
+          taxRateBp: line.totals.taxRate.rateBp,
+          subtotalCents: line.totals.subtotalCents,
+          taxCents: line.totals.taxCents,
+          lineTotalCents: line.totals.totalCents,
+          // Optional in the contract: only a line promotions could touch carries it, so the core revalidates just those
+          // and a core that predates F3-14 is never sent it by an older register (ADR 0144).
+          ...(line.promotion === undefined
+            ? {}
+            : {
+                promotion: {
+                  baseAmountCents: line.promotion.baseAmountCents,
+                  discounts: line.promotion.promotions.map(({ ruleId, ruleRevision, ruleName, discountCents }) => ({ ruleId, ruleRevision, ruleName, discountCents })),
+                },
+              }),
         })),
         payments: payments.map((payment, index) => ({
           id: paymentIds[index],
@@ -401,12 +432,23 @@ export class SaleStore implements SaleRecorder {
     return row === undefined ? null : this.#toSaleToSave(row);
   }
 
+  /** The lines of a sale with their promotions, as they were saved. */
+  #readLines(saleId: string): SaleLineToSave[] {
+    const rows = this.#fullLinesOf.all(this.#tenantId, saleId) as unknown as SavedLineRow[];
+    const promotions = new Map<string, AppliedPromotion[]>();
+    for (const row of this.#promotionsOf.all(this.#tenantId, saleId) as unknown as PromotionRow[]) {
+      const list = promotions.get(row.sale_line_id) ?? [];
+      list.push({ ruleId: row.rule_id, ruleRevision: row.rule_revision, ruleName: row.rule_name, discountCents: row.discount_cents });
+      promotions.set(row.sale_line_id, list);
+    }
+    return rows.map((row) => toSaleLine(row, promotions.get(row.id) ?? []));
+  }
+
   #toSaleToSave(row: SaleRow): SaleToSave {
-    const lines = this.#fullLinesOf.all(this.#tenantId, row.id) as unknown as SavedLineRow[];
     return {
       saleId: row.id,
       idempotencyKey: row.idempotency_key,
-      lines: lines.map(toSaleLine),
+      lines: this.#readLines(row.id),
       subtotalCents: row.subtotal_cents,
       taxCents: row.tax_cents,
       totalCents: row.total_cents,
@@ -465,6 +507,10 @@ export class SaleStore implements SaleRecorder {
       totalCents,
       line.packaging?.name ?? null,
       line.packaging?.unitsMilli ?? null,
+      line.promotion?.baseAmountCents ?? null,
+    );
+    line.promotion?.promotions.forEach((promotion, index) =>
+      this.#insertPromotion.run(line.id, index + 1, this.#tenantId, saleId, promotion.ruleId, promotion.ruleRevision, promotion.ruleName, promotion.discountCents),
     );
   }
 
@@ -492,7 +538,7 @@ function assertStillPending(saleId: string, status: SaleStatus): void {
   }
 }
 
-function toSaleLine(row: SavedLineRow): SaleLineToSave {
+function toSaleLine(row: SavedLineRow, promotions: readonly AppliedPromotion[]): SaleLineToSave {
   return {
     id: row.id,
     productId: row.product_id,
@@ -506,6 +552,7 @@ function toSaleLine(row: SavedLineRow): SaleLineToSave {
       taxRate: taxRateOf(row.tax_factor, row.tax_rate_bp),
     },
     ...packagingOf(row),
+    ...(row.promotion_base_cents === null ? {} : { promotion: { baseAmountCents: row.promotion_base_cents, promotions } }),
   };
 }
 

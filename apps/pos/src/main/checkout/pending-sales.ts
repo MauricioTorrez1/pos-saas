@@ -3,6 +3,7 @@ import { lineTotals, quantityOf, saleTotals, taxRateOf } from '@pos-saas/money';
 import { MISC_PRODUCT_ID, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { packagingUnitPriceE4 } from '../../shared/packaging';
 import type { CatalogProduct, PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
+import { applySalePromotions, type PromotionRuleRecord } from '../../shared/promotions';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
 import type { ProductCatalog } from '../local-store/product-catalog';
@@ -28,6 +29,7 @@ export class PendingSales {
   readonly #misc: MiscSupport | null;
   readonly #priceHistory: PriceHistoryReader | null;
   readonly #listPricer: ListPricer | null;
+  readonly #promotions: SalePromotionSource | null;
 
   /**
    * @param catalog where the prices come from
@@ -37,6 +39,8 @@ export class PendingSales {
    * @param priceHistory the price a product had before its latest change, so a sale that was being rung up when the owner
    * changed a price keeps the price its lines show (ADR 0047). Without it, the catalog price is the only one honored.
    * @param listPricer the price a club member pays with his list (F2-06, ADR 0101). Without it, everyone pays the catalog price.
+   * @param promotions the rules this register keeps and where a failure of them is written (F3-14, ADR 0144). Without it,
+   * no promotion applies.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,
@@ -45,6 +49,7 @@ export class PendingSales {
     misc: MiscSupport | null = null,
     priceHistory: PriceHistoryReader | null = null,
     listPricer: ListPricer | null = null,
+    promotions: SalePromotionSource | null = null,
   ) {
     this.#catalog = catalog;
     this.#sales = sales;
@@ -52,6 +57,7 @@ export class PendingSales {
     this.#misc = misc;
     this.#priceHistory = priceHistory;
     this.#listPricer = listPricer;
+    this.#promotions = promotions;
   }
 
   /**
@@ -90,6 +96,24 @@ export class PendingSales {
       ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
     });
     return { status: 'saved', sale: this.#sales.findPendingByIdempotencyKey(request.idempotencyKey)! };
+  }
+
+  /**
+   * Reads the promotion rules the screen applies while the sale is rung up, the same ones a save applies (F3-14). A rule
+   * that cannot be read leaves the screen with none, as a save would.
+   *
+   * @returns the rules with their revisions, or none
+   */
+  promotionRules(): readonly PromotionRuleRecord[] {
+    if (this.#promotions === null) {
+      return [];
+    }
+    try {
+      return this.#promotions.rules();
+    } catch (error) {
+      this.#promotions.failed(error);
+      return [];
+    }
   }
 
   /**
@@ -166,9 +190,12 @@ export class PendingSales {
 
   #price(request: PendingSaleRequest, overrides: PriceOverride[] = []): SaleToSave | null {
     const lines: SaleLineToSave[] = [];
+    // Whether promotions may touch each line: never one whose price is already special (ADR 0144).
+    const promotable: boolean[] = [];
     for (const requested of request.lines) {
       if ('miscellaneous' in requested) {
         lines.push(this.#miscLine(requested.miscellaneous, requested.quantityMilli));
+        promotable.push(false);
         continue;
       }
       const { productId, quantityMilli } = requested;
@@ -181,6 +208,8 @@ export class PendingSales {
         if (line === null) {
           return null;
         }
+        const packaging = product.packagings?.find((candidate) => candidate.id === requested.packagingId);
+        promotable.push(packaging?.packagePriceCents === null && !this.#hasListPrice(request, product));
         lines.push(line);
         continue;
       }
@@ -196,6 +225,7 @@ export class PendingSales {
         overrides.push({ productId, productName: product.name, catalogPriceE4: basePriceE4, salePriceE4: requested.saleUnitPriceE4 });
       }
       const quantity = quantityOf(quantityMilli, product.unit);
+      promotable.push(requested.saleUnitPriceE4 === undefined && (listPriceE4 === null || listPriceE4 === product.unitPriceE4));
       lines.push({
         id: uuidV7(),
         productId,
@@ -205,11 +235,39 @@ export class PendingSales {
         totals: lineTotals(unitPriceE4, quantity, product.taxRate),
       });
     }
-    const { subtotalCents, taxCents, totalCents } = saleTotals(lines.map((line) => line.totals));
+    const promoted = this.#promote(lines, promotable);
+    const { subtotalCents, taxCents, totalCents } = saleTotals(promoted.map((line) => line.totals));
     if (totalCents !== request.expectedTotalCents) {
       return null;
     }
-    return { saleId: uuidV7(), idempotencyKey: request.idempotencyKey, lines, subtotalCents, taxCents, totalCents };
+    return { saleId: uuidV7(), idempotencyKey: request.idempotencyKey, lines: promoted, subtotalCents, taxCents, totalCents };
+  }
+
+  #hasListPrice(request: PendingSaleRequest, product: CatalogProduct): boolean {
+    const listPriceE4 = request.customerId === undefined ? null : (this.#listPricer?.listPrice(request.customerId, product) ?? null);
+    return listPriceE4 !== null && listPriceE4 !== product.unitPriceE4;
+  }
+
+  /**
+   * Applies the promotions in force to the lines they may touch, as the screen did (F3-14, ADR 0144). A failure never
+   * stops the sale: the lines keep their price and the failure is written down (fail open).
+   */
+  #promote(lines: readonly SaleLineToSave[], promotable: readonly boolean[]): SaleLineToSave[] {
+    if (this.#promotions === null) {
+      return [...lines];
+    }
+    const source = this.#promotions;
+    const rules = this.promotionRules();
+    const promoted = applySalePromotions(
+      lines.map((line, index) => ({ lineId: line.id, productId: line.productId, unitPriceE4: line.unitPriceE4, quantity: line.quantity, taxRate: line.totals.taxRate, promotable: promotable[index]! })),
+      rules,
+      new Date().toISOString(),
+      (error) => source.failed(error),
+    );
+    return lines.map((line, index) => {
+      const { totals, promotion } = promoted[index]!;
+      return promotion === null ? line : { ...line, totals, promotion };
+    });
   }
 
   /**
@@ -284,6 +342,14 @@ interface PriceOverride {
   readonly productName: string;
   readonly catalogPriceE4: number;
   readonly salePriceE4: number;
+}
+
+/** Where the promotions of a sale come from, and where a failure of them goes (F3-14, ADR 0144). */
+export interface SalePromotionSource {
+  /** @returns the rules this register keeps, with their revisions */
+  rules(): readonly PromotionRuleRecord[];
+  /** Writes down that the promotions could not be applied, so the sale went at its prices. */
+  failed(error: unknown): void;
 }
 
 /** Prices a product for a customer of the club (F2-06). */

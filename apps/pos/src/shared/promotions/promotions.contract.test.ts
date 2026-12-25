@@ -35,6 +35,7 @@ describe('promotion evaluation contract', () => {
       result.lines.map((line) => ({
         line_id: line.lineId,
         rule_id: line.ruleId,
+        applied: line.applied.map((rule) => ({ rule_id: rule.ruleId, discount_cents: rule.discountCents })),
         base_amount_cents: line.baseAmountCents,
         discount_cents: line.discountCents,
         amount_cents: line.amountCents,
@@ -63,7 +64,7 @@ describe('promotion rule contract', () => {
 
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) {
-      expect(parsePromotionRule(rule.definition).schemaVersion).toBe(1);
+      expect([1, 2]).toContain(parsePromotionRule(rule.definition).schemaVersion);
     }
   });
 });

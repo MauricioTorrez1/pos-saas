@@ -90,6 +90,7 @@ import { EXIT_CHANNELS } from '../shared/exit-api';
 import { CloudCredentialStore } from './sync/cloud-credential-store';
 import { CloudLink } from './sync/cloud-link';
 import { startSyncIfConfigured } from './sync/start-sync';
+import { readStoredPromotionRules } from './promotions/promotion-rule-store';
 
 const PRELOAD_PATH = join(import.meta.dirname, '../preload/index.cjs');
 const RENDERER_HTML_PATH = join(import.meta.dirname, '../renderer/index.html');
@@ -310,7 +311,17 @@ async function start(): Promise<void> {
       const cashierId = auth.currentUser()?.id;
       const cashSessionId = cash.openSessionId();
       return cashierId === undefined || cashSessionId === null ? null : { cashierId, cashSessionId };
-    }, { auth, audit: new AuditLog(store, LOCAL_TENANT_ID) }, prices, club),
+    }, { auth, audit: new AuditLog(store, LOCAL_TENANT_ID) }, prices, club, {
+      rules: () => readStoredPromotionRules(store, LOCAL_TENANT_ID),
+      // The sale goes on at its prices; the log and the audit say why no promotion applied (F3-14, ADR 0144).
+      failed: (error) => {
+        console.warn('Promotions could not be applied; the sale goes at its prices', error);
+        const userId = auth.currentUser()?.id;
+        if (userId !== undefined) {
+          new AuditLog(store, LOCAL_TENANT_ID).record({ userId, action: 'promotion.evaluation_failed', entity: 'promotion', entityId: 'checkout', detail: String(error) });
+        }
+      },
+    }),
     salePayments: new SalePayments(sales, checkout, {
       printer,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,

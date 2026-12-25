@@ -78,6 +78,7 @@ import type { ClubBook } from './club/club-book';
 import { registerClubHandlers } from './club/club-ipc';
 import { registerAccountHandlers, type AccountServices } from './layaways/accounts-ipc';
 import { registerFastReceivingHandlers } from './purchasing/fast-receiving-ipc';
+import type { PromotionRuleRecord } from '../shared/promotions';
 import type { FastReceivingService } from './purchasing/fast-receiving-service';
 import { registerPurchasingHandlers, type PurchasingServices } from './purchasing/purchasing-ipc';
 import { registerSupplierCatalogHandlers, type SupplierCatalogServices } from './purchasing/supplier-catalog-ipc';
@@ -283,6 +284,7 @@ export function registerIpcHandlers(
   }
   answerSignedIn(IPC_CHANNELS.savePendingSale, (request): SavePendingSaleResult => pendingSales.save(parsePendingSaleRequest(request)));
   answerSignedIn(IPC_CHANNELS.listPendingSales, (): PendingSale[] => pendingSales.list());
+  answerSignedIn(IPC_CHANNELS.listPromotionRules, (): readonly PromotionRuleRecord[] => pendingSales.promotionRules());
   answerSignedIn(IPC_CHANNELS.checkoutSale, (request): Promise<CheckoutSaleResult> => salePayments.checkout(parsePaymentRequest(request)));
   answerSignedIn(IPC_CHANNELS.reprintLastTicket, (): Promise<ReprintResult> => salePayments.reprintLast());
   answerSignedIn(IPC_CHANNELS.peekCardFolio, (): string => tools.cardFolios.peek());

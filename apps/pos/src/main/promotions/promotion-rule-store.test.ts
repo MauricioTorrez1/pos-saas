@@ -72,7 +72,7 @@ describe('promotion rules from the core', () => {
     const result = evaluatePromotions(rules, [HAMMER_LINE], { at: '2027-05-15T18:00:00Z', timeZone: 'America/Mexico_City' });
 
     expect(outcome.promotionRulesChanged).toBe(1);
-    expect(rules).toEqual([{ id: RULE, definition: TEN_PERCENT }]);
+    expect(rules).toEqual([{ id: RULE, revision: 1, definition: TEN_PERCENT }]);
     expect(result.lines[0]).toMatchObject({ ruleId: RULE, discountCents: 2500, amountCents: 22500 });
   });
 
@@ -83,7 +83,7 @@ describe('promotion rules from the core', () => {
 
     expect(older.promotionRulesChanged).toBe(0);
     expect(same.promotionRulesChanged).toBe(0);
-    expect(readStoredPromotionRules(store, TENANT)).toEqual([{ id: RULE, definition: { ...TEN_PERCENT, priority: 20 } }]);
+    expect(readStoredPromotionRules(store, TENANT)).toEqual([{ id: RULE, revision: 2, definition: { ...TEN_PERCENT, priority: 20 } }]);
   });
 
   it('removes a rule the core deleted', () => {
@@ -95,7 +95,7 @@ describe('promotion rules from the core', () => {
   });
 
   it('keeps a rule of a later version without stopping the pull, and the evaluator skips it', () => {
-    const later = { ...TEN_PERCENT, schemaVersion: 2, couponCode: 'MAYO' };
+    const later = { ...TEN_PERCENT, schemaVersion: 3, couponCode: 'MAYO' };
     applier.apply(pageOf(ruleChange(LATER_RULE, 1, later)));
 
     const result = evaluatePromotions(readStoredPromotionRules(store, TENANT), [HAMMER_LINE], {

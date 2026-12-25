@@ -1,7 +1,8 @@
 /**
- * The definition of a promotion, version 1 (F3-10, ADR 0141), and the check that the register and the core run alike.
- * The shape is in `packages/contracts/schemas/promotion-rule.schema.json`; the Java twin is `PromotionRuleParser`, and
- * both return the same error code for the same bad definition, as `cases/promotion-evaluation.json` proves.
+ * The definition of a promotion, versions 1 (F3-10, ADR 0141) and 2 (F3-13, ADR 0144), and the check that the register
+ * and the core run alike. The shape is in `packages/contracts/schemas/promotion-rule.schema.json`; the Java twin is
+ * `PromotionRuleParser`, and both return the same error code for the same bad definition, as
+ * `cases/promotion-evaluation.json` proves.
  */
 
 /** Why a definition or an evaluation was refused. The core uses the same codes. */
@@ -34,27 +35,57 @@ export class PromotionError extends Error {
   }
 }
 
-/** Which lines a rule can apply to. Codes and brands are compared exactly. */
+/** Which lines a rule can apply to. Codes and brands are compared exactly; `all` arrives with version 2. */
 export type PromotionTarget =
   | { readonly kind: 'products'; readonly productIds: readonly string[] }
   | { readonly kind: 'categories'; readonly categoryCodes: readonly string[] }
-  | { readonly kind: 'brands'; readonly brands: readonly string[] };
+  | { readonly kind: 'brands'; readonly brands: readonly string[] }
+  | { readonly kind: 'all' };
 
-/** What a rule does to each line it wins. */
+/** A step of a volume price: from this quantity of the product on, each base unit costs this. */
+export interface VolumeTier {
+  readonly minQuantityMilli: number;
+  readonly unitPriceE4: number;
+}
+
+/** A product of a combo and how much of it one combo takes. */
+export interface BundleItem {
+  readonly productId: string;
+  readonly quantityMilli: number;
+}
+
+/**
+ * What a rule does. The first four act on each line on its own; the last four act on a group of lines and their
+ * discount is spread over them (ADR 0144). Version 1 knows only the first three.
+ */
 export type PromotionAction =
   | { readonly type: 'percent_off'; readonly percentBp: number }
   | { readonly type: 'amount_off'; readonly amountPerUnitE4: number }
-  | { readonly type: 'price_override'; readonly unitPriceE4: number };
+  | { readonly type: 'price_override'; readonly unitPriceE4: number }
+  | { readonly type: 'volume_price'; readonly tiers: readonly VolumeTier[] }
+  | { readonly type: 'buy_x_pay_y'; readonly buyQuantity: number; readonly payQuantity: number }
+  | { readonly type: 'bundle_price'; readonly items: readonly BundleItem[]; readonly bundlePriceCents: number }
+  | { readonly type: 'order_percent_off'; readonly percentBp: number; readonly minOrderCents: number }
+  | { readonly type: 'order_amount_off'; readonly amountCents: number; readonly minOrderCents: number };
+
+/** The actions that act on a group of lines: their condition must be 0, because they count units their own way. */
+export const GROUP_ACTIONS: ReadonlySet<PromotionAction['type']> = new Set(['buy_x_pay_y', 'bundle_price', 'order_percent_off', 'order_amount_off']);
+
+/** The actions that may stack: those that take something off what the line already costs. A new price never stacks. */
+export const STACKABLE_ACTIONS: ReadonlySet<PromotionAction['type']> = new Set(['percent_off', 'amount_off', 'order_percent_off', 'order_amount_off']);
 
 /** A promotion as the owner defined it. Its id travels beside it. */
 export interface PromotionRuleDefinition {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 1 | 2;
   readonly name: string;
   readonly active: boolean;
   /** 0 to 1000; the higher wins. */
   readonly priority: number;
-  /** Always false in version 1: one rule per line. */
-  readonly stackable: false;
+  /**
+   * False: the line takes no other rule that does not stack. True (version 2 only): it applies on top of what the line
+   * already has, after every rule that does not stack (ADR 0144).
+   */
+  readonly stackable: boolean;
   /** First business day, `YYYY-MM-DD`, or null for since always. */
   readonly validFrom: string | null;
   /** Last business day, included, or null for no end. */
@@ -72,6 +103,12 @@ export const MAX_PRODUCTS = 500;
 export const MAX_CODES = 100;
 /** The largest minimum quantity, amount off or new price a rule may carry. */
 export const MAX_RULE_VALUE = 1_000_000_000_000;
+/** The most steps of a volume price. */
+export const MAX_TIERS = 10;
+/** The most products of a combo. */
+export const MAX_BUNDLE_ITEMS = 20;
+/** The largest group of a buy-X-pay-Y. */
+export const MAX_GROUP_QUANTITY = 1000;
 
 const RULE_FIELDS = ['schemaVersion', 'name', 'active', 'priority', 'stackable', 'validFrom', 'validUntil', 'target', 'condition', 'action'];
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -147,8 +184,11 @@ function parseList(value: unknown, maxItems: number, isItem: (item: unknown) => 
   return value as string[];
 }
 
-function parseTarget(value: unknown): PromotionTarget {
+function parseTarget(value: unknown, version: 1 | 2): PromotionTarget {
   const isCode = (item: unknown): boolean => isCleanText(item, MAX_CODE_LENGTH);
+  if (version === 2 && isRecord(value) && value.kind === 'all' && hasExactly(value, ['kind'])) {
+    return { kind: 'all' };
+  }
   if (isRecord(value) && value.kind === 'products' && hasExactly(value, ['kind', 'productIds'])) {
     return { kind: 'products', productIds: parseList(value.productIds, MAX_PRODUCTS, (item) => typeof item === 'string' && UUID_V7.test(item)) };
   }
@@ -168,26 +208,131 @@ function parseCondition(value: unknown): { minQuantityMilli: number } {
   return { minQuantityMilli: value.minQuantityMilli };
 }
 
-function actionValue(body: Record<string, unknown>, field: string, min: number, max: number): number {
-  const value = body[field];
-  if (!hasExactly(body, ['type', field]) || !isIntegerBetween(value, min, max)) {
-    throw new PromotionError('invalid_action_value', `${String(body.type)} needs only ${field}, from ${min} to ${max}`);
+const VERSION_1_ACTIONS = ['percent_off', 'amount_off', 'price_override'];
+const VERSION_2_ACTIONS = [...VERSION_1_ACTIONS, 'volume_price', 'buy_x_pay_y', 'bundle_price', 'order_percent_off', 'order_amount_off'];
+
+function invalidValue(type: string): PromotionError {
+  return new PromotionError('invalid_action_value', `${type} has a field it does not know, lacks one, or one is out of range`);
+}
+
+/** Reads the fields of an action, which must be exactly these, each a whole number within its range. */
+function actionValues(body: Record<string, unknown>, ranges: Readonly<Record<string, readonly [number, number]>>): Record<string, number> {
+  const fields = Object.keys(ranges);
+  if (!hasExactly(body, ['type', ...fields])) {
+    throw invalidValue(String(body.type));
+  }
+  const values: Record<string, number> = {};
+  for (const field of fields) {
+    const [min, max] = ranges[field]!;
+    if (!isIntegerBetween(body[field], min, max)) {
+      throw invalidValue(String(body.type));
+    }
+    values[field] = body[field];
+  }
+  return values;
+}
+
+/** Reads a list of objects with exactly these whole-number or text fields. */
+function objectList(value: unknown, minItems: number, maxItems: number, type: string): Record<string, unknown>[] {
+  if (!Array.isArray(value) || value.length < minItems || value.length > maxItems || !value.every(isRecord)) {
+    throw invalidValue(type);
   }
   return value;
 }
 
-function parseAction(value: unknown): PromotionAction {
+function parseTiers(body: Record<string, unknown>): PromotionAction {
+  if (!hasExactly(body, ['type', 'tiers'])) {
+    throw invalidValue('volume_price');
+  }
+  const tiers = objectList(body.tiers, 1, MAX_TIERS, 'volume_price').map((tier): VolumeTier => {
+    const { minQuantityMilli, unitPriceE4 } = tier;
+    if (!hasExactly(tier, ['minQuantityMilli', 'unitPriceE4']) || !isIntegerBetween(minQuantityMilli, 1, MAX_RULE_VALUE) || !isIntegerBetween(unitPriceE4, 0, MAX_RULE_VALUE)) {
+      throw invalidValue('volume_price');
+    }
+    return { minQuantityMilli, unitPriceE4 };
+  });
+  // Each step asks for more and charges less, so the step a quantity reaches is never ambiguous.
+  for (let index = 1; index < tiers.length; index += 1) {
+    if (tiers[index]!.minQuantityMilli <= tiers[index - 1]!.minQuantityMilli || tiers[index]!.unitPriceE4 >= tiers[index - 1]!.unitPriceE4) {
+      throw invalidValue('volume_price');
+    }
+  }
+  return { type: 'volume_price', tiers };
+}
+
+function parseBundle(body: Record<string, unknown>): PromotionAction {
+  if (!hasExactly(body, ['type', 'items', 'bundlePriceCents']) || !isIntegerBetween(body.bundlePriceCents, 0, MAX_RULE_VALUE)) {
+    throw invalidValue('bundle_price');
+  }
+  const items = objectList(body.items, 2, MAX_BUNDLE_ITEMS, 'bundle_price').map((item): BundleItem => {
+    const { productId, quantityMilli } = item;
+    if (!hasExactly(item, ['productId', 'quantityMilli']) || typeof productId !== 'string' || !UUID_V7.test(productId) || !isIntegerBetween(quantityMilli, 1, MAX_RULE_VALUE)) {
+      throw invalidValue('bundle_price');
+    }
+    return { productId, quantityMilli };
+  });
+  if (new Set(items.map((item) => item.productId)).size !== items.length) {
+    throw invalidValue('bundle_price');
+  }
+  return { type: 'bundle_price', items, bundlePriceCents: body.bundlePriceCents };
+}
+
+function parseBuyXPayY(body: Record<string, unknown>): PromotionAction {
+  const { buyQuantity, payQuantity } = actionValues(body, { buyQuantity: [2, MAX_GROUP_QUANTITY], payQuantity: [1, MAX_GROUP_QUANTITY - 1] });
+  if (payQuantity! >= buyQuantity!) {
+    throw invalidValue('buy_x_pay_y');
+  }
+  return { type: 'buy_x_pay_y', buyQuantity: buyQuantity!, payQuantity: payQuantity! };
+}
+
+function parseAction(value: unknown, version: 1 | 2): PromotionAction {
   const type = isRecord(value) ? value.type : undefined;
-  if (!isRecord(value) || (type !== 'percent_off' && type !== 'amount_off' && type !== 'price_override')) {
-    throw new PromotionError('unknown_action', 'version 1 knows percent_off, amount_off and price_override');
+  const known = version === 1 ? VERSION_1_ACTIONS : VERSION_2_ACTIONS;
+  if (!isRecord(value) || typeof type !== 'string' || !known.includes(type)) {
+    throw new PromotionError('unknown_action', `version ${version} knows ${known.join(', ')}`);
   }
-  if (type === 'percent_off') {
-    return { type, percentBp: actionValue(value, 'percentBp', 1, 10_000) };
+  switch (type) {
+    case 'percent_off':
+      return { type, percentBp: actionValues(value, { percentBp: [1, 10_000] }).percentBp! };
+    case 'amount_off':
+      return { type, amountPerUnitE4: actionValues(value, { amountPerUnitE4: [1, MAX_RULE_VALUE] }).amountPerUnitE4! };
+    case 'price_override':
+      return { type, unitPriceE4: actionValues(value, { unitPriceE4: [0, MAX_RULE_VALUE] }).unitPriceE4! };
+    case 'volume_price':
+      return parseTiers(value);
+    case 'buy_x_pay_y':
+      return parseBuyXPayY(value);
+    case 'bundle_price':
+      return parseBundle(value);
+    case 'order_percent_off': {
+      const values = actionValues(value, { percentBp: [1, 10_000], minOrderCents: [0, MAX_RULE_VALUE] });
+      return { type, percentBp: values.percentBp!, minOrderCents: values.minOrderCents! };
+    }
+    default: {
+      const values = actionValues(value, { amountCents: [1, MAX_RULE_VALUE], minOrderCents: [0, MAX_RULE_VALUE] });
+      return { type: 'order_amount_off', amountCents: values.amountCents!, minOrderCents: values.minOrderCents! };
+    }
   }
-  if (type === 'amount_off') {
-    return { type, amountPerUnitE4: actionValue(value, 'amountPerUnitE4', 1, MAX_RULE_VALUE) };
+}
+
+/**
+ * The checks that look at more than one field of a version 2 rule, in this order: a group action counts its own units,
+ * a combo names its products in its target too, and a new price never stacks.
+ */
+function checkVersion2(definition: PromotionRuleDefinition): void {
+  const { action, condition, target, stackable } = definition;
+  if (GROUP_ACTIONS.has(action.type) && condition.minQuantityMilli !== 0) {
+    throw new PromotionError('invalid_condition', `${action.type} counts its own units, so its minQuantityMilli is 0`);
   }
-  return { type, unitPriceE4: actionValue(value, 'unitPriceE4', 0, MAX_RULE_VALUE) };
+  if (action.type === 'bundle_price') {
+    const named = target.kind === 'products' ? new Set(target.productIds) : new Set<string>();
+    if (target.kind !== 'products' || named.size !== action.items.length || !action.items.every((item) => named.has(item.productId))) {
+      throw new PromotionError('invalid_target', 'a combo targets exactly the products of its items');
+    }
+  }
+  if (stackable && !STACKABLE_ACTIONS.has(action.type)) {
+    throw new PromotionError('stacking_not_supported', `${action.type} sets what a line costs, so it never stacks`);
+  }
 }
 
 /**
@@ -195,14 +340,16 @@ function parseAction(value: unknown): PromotionAction {
  *
  * @param definition - The parsed JSON of a definition, from the core or from a shared case.
  * @returns The same definition, now typed.
- * @throws {PromotionError} With the first problem found: the shape, the version, then each field in schema order.
+ * @throws {PromotionError} With the first problem found: the shape, the version, then each field in schema order, and
+ *   for version 2 the checks across fields last.
  */
 export function parsePromotionRule(definition: unknown): PromotionRuleDefinition {
   if (!isRecord(definition)) {
     throw new PromotionError('invalid_rule', 'a definition is a JSON object');
   }
-  if (definition.schemaVersion !== 1) {
-    throw new PromotionError('unsupported_version', 'this register knows version 1 of the promotion rules');
+  const version = definition.schemaVersion;
+  if (version !== 1 && version !== 2) {
+    throw new PromotionError('unsupported_version', 'this register knows versions 1 and 2 of the promotion rules');
   }
   if (!hasExactly(definition, RULE_FIELDS)) {
     throw new PromotionError('invalid_rule', `a definition has exactly ${RULE_FIELDS.join(', ')}`);
@@ -219,18 +366,22 @@ export function parsePromotionRule(definition: unknown): PromotionRuleDefinition
   if (typeof definition.stackable !== 'boolean') {
     throw new PromotionError('invalid_rule', 'stackable is true or false');
   }
-  if (definition.stackable) {
+  if (version === 1 && definition.stackable) {
     throw new PromotionError('stacking_not_supported', 'version 1 applies one rule per line');
   }
-  return {
-    schemaVersion: 1,
+  const parsed: PromotionRuleDefinition = {
+    schemaVersion: version,
     name: definition.name,
     active: definition.active,
     priority: definition.priority,
-    stackable: false,
+    stackable: definition.stackable,
     ...parseValidity(definition),
-    target: parseTarget(definition.target),
+    target: parseTarget(definition.target, version),
     condition: parseCondition(definition.condition),
-    action: parseAction(definition.action),
+    action: parseAction(definition.action, version),
   };
+  if (version === 2) {
+    checkVersion2(parsed);
+  }
+  return parsed;
 }

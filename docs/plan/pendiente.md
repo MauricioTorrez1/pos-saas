@@ -211,7 +211,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 3 · Venta en línea, bot y promociones
 
-✅ 3 de 19 tareas hechas · ⚠️ 16 faltan (79 h)
+✅ 5 de 19 tareas hechas · ⚠️ 14 faltan (69 h)
 
 - ⚠️ **F3-01 · Catálogo público** (6 h): los productos se ven en línea con SEO básico.
 - ⚠️ **F3-02 · Existencia web con margen** (3 h): la web no promete lo que quizá ya se vendió sin internet.
@@ -225,8 +225,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F3-10 · Modelo de promociones** (4 h) _(En revisión)_: las reglas se guardan con vigencia, prioridad y acción.
 - ✅ **F3-11 · Evaluador en TypeScript** (5 h) _(En revisión)_: la caja evalúa reglas sin internet.
 - ✅ **F3-12 · Evaluador en Java** (5 h) _(En revisión)_: el servidor evalúa igual que la caja.
-- ⚠️ **F3-13 · Repartidor de descuentos** (6 h): 3x2, combos, volumen y acumulación se reparten igual en ambos.
-- ⚠️ **F3-14 · Promociones en caja** (4 h): las promociones se aplican al cobrar y el servidor las revalida.
+- ✅ **F3-13 · Repartidor de descuentos** (6 h) _(En revisión, ADR 0144)_: 3x2, combos, volumen, descuentos de compra y acumulación en la versión 2 de las reglas; el descuento se reparte entre líneas por residuo mayor en centavos, igual en la caja y en el núcleo.
+- ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas.
 - ⚠️ **F3-15 · Cupones** (4 h): un cupón se valida en línea y se rechaza sin internet si es de un solo uso.
 - ⚠️ **F3-16 · Panel de promociones** (5 h): el dueño crea promociones sin ver JSON.
 - ⚠️ **F3-17 · Publicación en redes** (5 h): una promoción aprobada se publica en Facebook e Instagram.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 162 de 207 tareas hechas (693 h de 909 h) · ⚠️ 45 faltan (216 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 164 de 207 tareas hechas (703 h de 909 h) · ⚠️ 43 faltan (206 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

@@ -125,7 +125,32 @@
         "taxRateBp": { "$ref": "values.schema.json#/$defs/valid_tax_rate_bp" },
         "subtotalCents": { "$ref": "#/$defs/cents" },
         "taxCents": { "$ref": "#/$defs/cents" },
-        "lineTotalCents": { "$ref": "#/$defs/cents" }
+        "lineTotalCents": { "$ref": "#/$defs/cents" },
+        "promotion": { "$ref": "#/$defs/line_promotion" }
+      }
+    },
+    "line_promotion": {
+      "description": "What the promotions did to a line they could touch (F3-14, ADR 0144): its amount before them and each rule it got, in the order they applied; lineTotalCents is already after them. Only such a line carries it, with an empty list when no rule applied, so the core revalidates exactly those lines with its own evaluator and flags a difference for the owner without changing the sale. A line at a price typed for this sale, a club list, a package with its own price or a miscellaneous item never carries it, and neither does a register before 0.2.44.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseAmountCents", "discounts"],
+      "properties": {
+        "baseAmountCents": { "$ref": "#/$defs/cents" },
+        "discounts": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ruleId", "ruleRevision", "ruleName", "discountCents"],
+            "properties": {
+              "ruleId": { "$ref": "#/$defs/uuid_v7" },
+              "ruleRevision": { "$ref": "#/$defs/positive_int" },
+              "ruleName": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "discountCents": { "$ref": "#/$defs/positive_cents" }
+            }
+          }
+        }
       }
     },
     "money_flow": {
