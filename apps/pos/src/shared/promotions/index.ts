@@ -1,26 +1,6 @@
-// The promotions engine of the register (F3-10, F3-11, F3-13, F3-14, ADR 0141, ADR 0144): pure functions, no database
-// and no UI.
-export { businessDateOf } from './business-date';
-export { distributeCents } from './discount-distribution';
-export {
-  evaluatePromotions,
-  type AppliedRule,
-  type EvaluatedLine,
-  type PromotionEvaluation,
-  type PromotionLine,
-  type PromotionMoment,
-  type StoredPromotionRule,
-} from './promotion-evaluator';
-export {
-  parsePromotionRule,
-  PromotionError,
-  type BundleItem,
-  type PromotionAction,
-  type PromotionErrorCode,
-  type PromotionRuleDefinition,
-  type PromotionTarget,
-  type VolumeTier,
-} from './promotion-rule';
+// The promotions engine lives in @pos-saas/promotions so the owner panel previews prices with the same code (F3-16,
+// ADR 0145). The register keeps importing it from here, with its own checkout layer (F3-14, ADR 0144).
+export * from '@pos-saas/promotions';
 export {
   applySalePromotions,
   BUSINESS_TIME_ZONE,

@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/text-input.json" with { type: "json" };
 
-import { parseCents } from "./cents.js";
-import { MoneyError } from "./money-error.js";
-import { parseQuantity } from "./quantity.js";
-import { parseUnitPriceE4 } from "./unit-price.js";
-import type { Unit } from "./unit.js";
+import { parseCents } from "./cents";
+import { MoneyError } from "./money-error";
+import { parseQuantity } from "./quantity";
+import { parseUnitPriceE4 } from "./unit-price";
+import type { Unit } from "./unit";
 
 /** Reads the text the way the case asks: as cents, as a unit price, or as a quantity of a unit. */
 function read(text: string, readsAs: string): number {

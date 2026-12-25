@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/package-price.json" with { type: "json" };
 
-import { lineAmountCents } from "./line-amount.js";
-import { MoneyError } from "./money-error.js";
-import { packageUnitPriceE4 } from "./package-price.js";
-import type { Unit } from "./unit.js";
+import { lineAmountCents } from "./line-amount";
+import { MoneyError } from "./money-error";
+import { packageUnitPriceE4 } from "./package-price";
+import type { Unit } from "./unit";
 
 describe("package price contract", () => {
   test.each(cases.prices)(

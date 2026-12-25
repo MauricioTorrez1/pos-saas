@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { splitIncludedTax } from "./line-totals.js";
-import { taxRateOf } from "./tax-rate.js";
+import { splitIncludedTax } from "./line-totals";
+import { taxRateOf } from "./tax-rate";
 
 /** Every total from $0.00 to $1,000.00. */
 const TOTALS_UP_TO_A_THOUSAND_PESOS = Array.from({ length: 100_001 }, (_, cents) => cents);

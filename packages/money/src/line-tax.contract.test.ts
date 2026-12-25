@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/line-tax.json" with { type: "json" };
 
-import { lineTotals } from "./line-totals.js";
-import { MoneyError } from "./money-error.js";
-import type { TaxFactor, TaxRate } from "./tax-rate.js";
-import type { Unit } from "./unit.js";
+import { lineTotals } from "./line-totals";
+import { MoneyError } from "./money-error";
+import type { TaxFactor, TaxRate } from "./tax-rate";
+import type { Unit } from "./unit";
 
 /** The cases name the factor and the unit as text. lineTotals checks both, so a misspelled one fails the case. */
 function lineFromCase(row: {

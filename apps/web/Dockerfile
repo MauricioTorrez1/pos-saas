@@ -19,9 +19,13 @@ COPY apps/web/package.json apps/web/
 COPY apps/pos/package.json apps/pos/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/money/package.json packages/money/
+COPY packages/promotions/package.json packages/promotions/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter "@pos-saas/web..."
 
+# The panel imports the promotion evaluator and the money logic as TypeScript sources (ADR 0145).
+COPY packages/money packages/money
+COPY packages/promotions packages/promotions
 COPY apps/web apps/web
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT_STANDALONE=1

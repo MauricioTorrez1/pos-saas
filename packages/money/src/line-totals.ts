@@ -1,7 +1,7 @@
-import { lineAmountCents } from "./line-amount.js";
-import type { Quantity } from "./quantity.js";
-import { taxRateOf, type TaxRate } from "./tax-rate.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { lineAmountCents } from "./line-amount";
+import type { Quantity } from "./quantity";
+import { taxRateOf, type TaxRate } from "./tax-rate";
+import { requireNonNegativeInteger } from "./value-limits";
 
 /** 100% in basis points: a total that includes 16% VAT is 11600 / 10000 of its base. */
 const BASIS_POINTS_PER_UNIT = 10_000;

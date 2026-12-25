@@ -35,7 +35,7 @@ Each rejection names the error it expects. Both languages use the same codes: `n
 | Sale totals | [`sale-totals.contract.test.ts`](../money/src/sale-totals.contract.test.ts) | [`SaleTotalsContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/SaleTotalsContractTest.java) |
 | Quantity for amount | [`quantity-for-amount.contract.test.ts`](../money/src/quantity-for-amount.contract.test.ts) | [`QuantityForAmountContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/QuantityForAmountContractTest.java) |
 | Package price | [`package-price.contract.test.ts`](../money/src/package-price.contract.test.ts) | [`PackagePriceContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/money/PackagePriceContractTest.java) |
-| Promotions | [`promotions.contract.test.ts`](../../apps/pos/src/shared/promotions/promotions.contract.test.ts) (the register) | [`PromotionEvaluationContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/core/promotions/PromotionEvaluationContractTest.java) |
+| Promotions | [`promotions.contract.test.ts`](../promotions/src/promotions.contract.test.ts) (`@pos-saas/promotions`, used by the register and the panel) | [`PromotionEvaluationContractTest`](../../services/core/src/test/java/io/github/mauriciotorrez1/pos/core/promotions/PromotionEvaluationContractTest.java) |
 
 Only TypeScript validates against the schema, because the `TypeScript` job runs on every pull request. Java reads the same file with a strict parser, so a case with decimals or a misspelled field also fails there.
 

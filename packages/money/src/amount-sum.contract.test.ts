@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/amount-sum.json" with { type: "json" };
 
-import { sumCents } from "./cents.js";
-import { MoneyError } from "./money-error.js";
+import { sumCents } from "./cents";
+import { MoneyError } from "./money-error";
 
 describe("amount sum contract", () => {
   test.each(cases.sums)("$name", ({ amounts_cents, expected_total_cents }) => {

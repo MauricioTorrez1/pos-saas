@@ -1,6 +1,6 @@
-import { MoneyError } from "./money-error.js";
-import { quantityOf, type Quantity } from "./quantity.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { MoneyError } from "./money-error";
+import { quantityOf, type Quantity } from "./quantity";
+import { requireNonNegativeInteger } from "./value-limits";
 
 /** Ten-thousandths of a peso times thousandths of a unit, per cent (ADR 0011). */
 export const SCALE_PER_CENT = 100_000n;

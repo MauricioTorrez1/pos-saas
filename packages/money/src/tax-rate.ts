@@ -1,5 +1,5 @@
-import { MoneyError } from "./money-error.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { MoneyError } from "./money-error";
+import { requireNonNegativeInteger } from "./value-limits";
 
 /** How VAT applies to a product, as CFDI 4.0 names it: a rate (Tasa), even 0%, or exempt (Exento). */
 export const TAX_FACTORS = ["rate", "exempt"] as const;

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 
-import { formatCents, sumCents } from "./cents.js";
-import { lineAmountCents } from "./line-amount.js";
-import { splitIncludedTax } from "./line-totals.js";
-import { quantityOf, type Quantity } from "./quantity.js";
-import { taxRateOf, type TaxRate } from "./tax-rate.js";
-import type { Unit } from "./unit.js";
-import { formatUnitPriceE4 } from "./unit-price.js";
+import { formatCents, sumCents } from "./cents";
+import { lineAmountCents } from "./line-amount";
+import { splitIncludedTax } from "./line-totals";
+import { quantityOf, type Quantity } from "./quantity";
+import { taxRateOf, type TaxRate } from "./tax-rate";
+import type { Unit } from "./unit";
+import { formatUnitPriceE4 } from "./unit-price";
 
 // A JavaScript number can hold decimals and a Java long cannot, so these checks exist only here.
 describe("values that only TypeScript can receive", () => {

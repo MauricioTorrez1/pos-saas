@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@pos-saas/money": "workspace:*",
+    "@pos-saas/promotions": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -1,4 +1,4 @@
-import { MoneyError } from "./money-error.js";
+import { MoneyError } from "./money-error";
 
 /**
  * The largest value of any amount, price, or quantity: the largest integer JavaScript represents exactly. Java

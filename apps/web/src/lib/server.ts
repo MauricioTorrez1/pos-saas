@@ -5,6 +5,7 @@ import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
+import { createPromotionsApi, type PromotionsApi } from './promotions/promotions-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
 import { readSession } from './session-cookies';
 import { sessionEnd, type Session } from './session';
@@ -129,4 +130,14 @@ export async function getUsersApi(): Promise<UsersApi> {
 export async function getRolesApi(): Promise<RolesApi> {
   const session = await requireSession();
   return createRolesApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the promotion endpoints for the current session (F3-16).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getPromotionsApi(): Promise<PromotionsApi> {
+  const session = await requireSession();
+  return createPromotionsApi(getConfig(), session.accessToken);
 }

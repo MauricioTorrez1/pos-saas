@@ -1,7 +1,6 @@
 import { lineTotals, splitIncludedTax, type LineTotals, type Quantity, type TaxRate } from '@pos-saas/money';
 
-import { evaluatePromotions, type StoredPromotionRule } from './promotion-evaluator';
-import { parsePromotionRule } from './promotion-rule';
+import { evaluatePromotions, parsePromotionRule, type StoredPromotionRule } from '@pos-saas/promotions';
 
 /** The time zone of the business, which decides the day a rule is in force (ADR 0141). */
 export const BUSINESS_TIME_ZONE = 'America/Mexico_City';

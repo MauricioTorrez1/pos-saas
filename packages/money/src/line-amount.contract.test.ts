@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/line-amount.json" with { type: "json" };
 
-import { lineAmountCents } from "./line-amount.js";
-import { MoneyError } from "./money-error.js";
-import type { Quantity } from "./quantity.js";
-import type { Unit } from "./unit.js";
+import { lineAmountCents } from "./line-amount";
+import { MoneyError } from "./money-error";
+import type { Quantity } from "./quantity";
+import type { Unit } from "./unit";
 
 /** The cases name their unit as text. lineAmountCents checks it, so a misspelled unit fails the case. */
 function quantityFromCase(quantityMilli: number, unit: string): Quantity {
