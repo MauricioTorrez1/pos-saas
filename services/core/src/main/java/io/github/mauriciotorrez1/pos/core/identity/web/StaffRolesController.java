@@ -1,7 +1,6 @@
 package io.github.mauriciotorrez1.pos.core.identity.web;
 
 import io.github.mauriciotorrez1.pos.core.identity.Role;
-import io.github.mauriciotorrez1.pos.core.identity.StaffRoleException;
 import io.github.mauriciotorrez1.pos.core.identity.StaffRoleService;
 import io.github.mauriciotorrez1.pos.core.identity.StaffRoleService.Draft;
 import io.github.mauriciotorrez1.pos.core.identity.StaffRoleService.StaffRole;
@@ -12,12 +11,10 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,7 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * {@code /roles}: the roles of the business (F4-07, ADR 0142). The three built-in roles are read-only templates the
  * owner may copy; the custom roles are the owner's own. Only the owner calls these endpoints ({@code role.manage}),
- * and people get a role through {@code PUT /users/{id}/role}.
+ * and people get a role through {@code PUT /users/{id}/role}. A refused change is answered by
+ * {@link IdentityExceptionHandler} with the code of its reason.
  */
 @RestController
 class StaffRolesController {
@@ -94,14 +92,6 @@ class StaffRolesController {
     ResponseEntity<Void> remove(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         roles.remove(currentActor.of(jwt).id(), id);
         return ResponseEntity.noContent().build();
-    }
-
-    @ExceptionHandler(StaffRoleException.class)
-    ResponseEntity<ProblemDetail> refused(StaffRoleException refused) {
-        HttpStatus status = HttpStatus.valueOf(refused.reason().status());
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, refused.getMessage() + ". Nothing changed.");
-        problem.setProperty("error", refused.reason().code());
-        return ResponseEntity.status(status).body(problem);
     }
 
     private static List<String> ids(Set<Permission> permissions) {

@@ -36,11 +36,14 @@ test('the owner copies the cashier into a weekend role and gives it to a person'
   await expect(custom.getByRole('row', { name: /Cajero de fin de semana/ })).toContainText('4 permisos');
 
   await page.goto('/users');
+  // Wait for the Server Action to answer before leaving, so the assignment is saved.
+  const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/users'));
   await page.getByLabel('Rol de Cajero de prueba').selectOption({ label: 'Cajero de fin de semana' });
+  await saved;
   await page.goto('/users/roles');
   await expect(custom.getByRole('row', { name: /Cajero de fin de semana/ })).toContainText('1 persona');
 
   page.once('dialog', (dialog) => void dialog.accept());
   await custom.getByRole('row', { name: /Cajero de fin de semana/ }).getByRole('button', { name: 'Borrar' }).click();
-  await expect(page.getByRole('alert')).toContainText('Dales otro rol antes de borrarlo');
+  await expect(page.getByText('Hay personas con este rol. Dales otro rol antes de borrarlo.')).toBeVisible();
 });

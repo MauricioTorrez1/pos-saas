@@ -11,6 +11,7 @@ import io.github.mauriciotorrez1.pos.core.identity.LastOwnerException;
 import io.github.mauriciotorrez1.pos.core.identity.NotAllowedException;
 import io.github.mauriciotorrez1.pos.core.identity.RegisterCodeTakenException;
 import io.github.mauriciotorrez1.pos.core.identity.RegisterNotFoundException;
+import io.github.mauriciotorrez1.pos.core.identity.StaffRoleException;
 import io.github.mauriciotorrez1.pos.core.identity.TooManyEnrollmentAttemptsException;
 import io.github.mauriciotorrez1.pos.core.identity.UserNotFoundException;
 import org.springframework.http.HttpHeaders;
@@ -45,6 +46,14 @@ class IdentityExceptionHandler {
     @ExceptionHandler(LastOwnerException.class)
     ProblemDetail lastOwner(LastOwnerException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "A business needs at least one active owner");
+    }
+
+    @ExceptionHandler(StaffRoleException.class)
+    ResponseEntity<ProblemDetail> staffRoleRefused(StaffRoleException e) {
+        HttpStatus status = HttpStatus.valueOf(e.reason().status());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage() + ". Nothing changed.");
+        problem.setProperty("error", e.reason().code());
+        return ResponseEntity.status(status).body(problem);
     }
 
     @ExceptionHandler(RegisterCodeTakenException.class)
