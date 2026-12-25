@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Promotion evaluation cases",
+  "description": "Cases that the register (TypeScript) and the core (Java) must evaluate the same (F3-11, F3-12, ADR 0141). An evaluation takes the rules, the moment of the sale with the time zone of the business, and the lines, and gives each line the rule that won and its discount. A rule that does not pass its definition is skipped and listed, never applied. rule_rejections check a definition alone, with the same error codes in both languages.",
+  "type": "object",
+  "required": ["evaluations", "evaluation_rejections", "rule_rejections"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "evaluations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evaluation" } },
+    "evaluation_rejections": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evaluation_rejection" } },
+    "rule_rejections": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rule_rejection" } }
+  },
+  "$defs": {
+    "case_name": {
+      "description": "Shown when the case fails, so it says what the case protects.",
+      "type": "string",
+      "minLength": 1
+    },
+    "uuid_v7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "rule": {
+      "description": "A stored rule: its id and its definition. The definition may be one the evaluator must skip.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "definition"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid_v7" },
+        "definition": { "type": "object" }
+      }
+    },
+    "line": {
+      "description": "A line of the sale as the evaluator reads it. The category and the brand come from the catalog and may be missing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line_id", "product_id", "category_code", "brand", "unit_price_e4", "quantity_milli", "unit"],
+      "properties": {
+        "line_id": { "$ref": "#/$defs/uuid_v7" },
+        "product_id": { "$ref": "#/$defs/uuid_v7" },
+        "category_code": { "type": ["string", "null"] },
+        "brand": { "type": ["string", "null"] },
+        "unit_price_e4": { "$ref": "values.schema.json#/$defs/unit_price_e4" },
+        "quantity_milli": { "$ref": "values.schema.json#/$defs/quantity_milli" },
+        "unit": { "$ref": "values.schema.json#/$defs/unit" }
+      }
+    },
+    "evaluation_input": {
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "at": { "description": "The moment of the sale, ISO 8601 with Z or an offset.", "type": "string" },
+        "time_zone": { "description": "The IANA time zone of the business, which decides its business day.", "type": "string" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
+        "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } }
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "$ref": "#/$defs/evaluation_input",
+      "unevaluatedProperties": false,
+      "required": ["name", "at", "time_zone", "rules", "lines", "expected_lines", "expected_total_discount_cents", "expected_skipped_rule_ids"],
+      "properties": {
+        "expected_lines": {
+          "description": "One per line, in the order of the lines.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["line_id", "rule_id", "base_amount_cents", "discount_cents", "amount_cents"],
+            "properties": {
+              "line_id": { "$ref": "#/$defs/uuid_v7" },
+              "rule_id": { "oneOf": [{ "$ref": "#/$defs/uuid_v7" }, { "type": "null" }] },
+              "base_amount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
+              "discount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
+              "amount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 }
+            }
+          }
+        },
+        "expected_total_discount_cents": { "$ref": "values.schema.json#/$defs/amount_cents", "minimum": 0 },
+        "expected_skipped_rule_ids": { "type": "array", "items": { "$ref": "#/$defs/uuid_v7" } }
+      }
+    },
+    "evaluation_rejection": {
+      "type": "object",
+      "$ref": "#/$defs/evaluation_input",
+      "unevaluatedProperties": false,
+      "required": ["name", "at", "time_zone", "rules", "lines", "expected_error"],
+      "properties": {
+        "expected_error": { "enum": ["invalid_time_zone", "invalid_moment", "fractional_piece", "negative_input", "overflow"] }
+      }
+    },
+    "rule_rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "definition", "expected_error"],
+      "properties": {
+        "name": { "$ref": "#/$defs/case_name" },
+        "definition": {},
+        "expected_error": {
+          "enum": [
+            "invalid_rule",
+            "unsupported_version",
+            "invalid_name",
+            "invalid_priority",
+            "stacking_not_supported",
+            "invalid_validity",
+            "invalid_target",
+            "invalid_condition",
+            "unknown_action",
+            "invalid_action_value"
+          ]
+        }
+      }
+    }
+  }
+}

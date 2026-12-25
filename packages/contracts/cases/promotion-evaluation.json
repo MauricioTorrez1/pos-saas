@@ -1,0 +1,2661 @@
+{
+  "$schema": "../schemas/promotion-evaluation-cases.schema.json",
+  "evaluations": [
+    {
+      "name": "No rules: every line keeps its amount",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Percent off a product: 10% off a $250.00 hammer is $25.00",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000101",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 101",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000101",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Half a cent of discount rounds up once per line: 50% off 0.125 kg of nails ($5.63) is $2.82",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000102",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 102",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 5000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": "clavos",
+          "brand": "Fiero",
+          "unit_price_e4": 450000,
+          "quantity_milli": 125,
+          "unit": "kilogram"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000003",
+          "rule_id": "0194f000-0000-7000-8000-000000000102",
+          "base_amount_cents": 563,
+          "discount_cents": 282,
+          "amount_cents": 281
+        }
+      ],
+      "expected_total_discount_cents": 282,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A category: 5% off the nails, and the hammer of the same sale keeps its price",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000103",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 103",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "categories",
+              "categoryCodes": [
+                "clavos"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 500
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000004",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": "clavos",
+          "brand": "Fiero",
+          "unit_price_e4": 450000,
+          "quantity_milli": 2500,
+          "unit": "kilogram"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000005",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000004",
+          "rule_id": "0194f000-0000-7000-8000-000000000103",
+          "base_amount_cents": 11250,
+          "discount_cents": 563,
+          "amount_cents": 10687
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000005",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 563,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A brand with an amount off each unit: $20.00 off each of 3 Truper hammers",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000104",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 104",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "brands",
+              "brands": [
+                "Truper"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 200000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000006",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000006",
+          "rule_id": "0194f000-0000-7000-8000-000000000104",
+          "base_amount_cents": 75000,
+          "discount_cents": 6000,
+          "amount_cents": 69000
+        }
+      ],
+      "expected_total_discount_cents": 6000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "An amount off each kilogram follows the weight: $3.50 per kg off 0.125 kg is $0.44",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000105",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 105",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 35000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000007",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": "clavos",
+          "brand": "Fiero",
+          "unit_price_e4": 450000,
+          "quantity_milli": 125,
+          "unit": "kilogram"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000007",
+          "rule_id": "0194f000-0000-7000-8000-000000000105",
+          "base_amount_cents": 563,
+          "discount_cents": 44,
+          "amount_cents": 519
+        }
+      ],
+      "expected_total_discount_cents": 44,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "An amount off never passes the line: $300.00 off a $250.00 hammer leaves it free",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000106",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 106",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 3000000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000008",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000008",
+          "rule_id": "0194f000-0000-7000-8000-000000000106",
+          "base_amount_cents": 25000,
+          "discount_cents": 25000,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 25000,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A new price: 100 screws at $0.10 instead of $0.153",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000107",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 107",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000009",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 100000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000009",
+          "rule_id": "0194f000-0000-7000-8000-000000000107",
+          "base_amount_cents": 1530,
+          "discount_cents": 530,
+          "amount_cents": 1000
+        }
+      ],
+      "expected_total_discount_cents": 530,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A new price of zero gives the line away",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000128",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 128",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 0
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000010",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000010",
+          "rule_id": "0194f000-0000-7000-8000-000000000128",
+          "base_amount_cents": 107,
+          "discount_cents": 107,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 107,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A new price above or equal to the current one is no promotion",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000108",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 108",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 2600000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000129",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 129",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 2500000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000011",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000011",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The last day counts in the time zone of the business: 05:30 UTC on June 1 is 23:30 of May 31 in Mexico City",
+      "at": "2027-06-01T05:30:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000109",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 109",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": "2027-05-01",
+            "validUntil": "2027-05-31",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000012",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000012",
+          "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The same moment written with its offset is the same day",
+      "at": "2027-05-31T23:30:00-06:00",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000109",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 109",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": "2027-05-01",
+            "validUntil": "2027-05-31",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000013",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000013",
+          "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Midnight of the day after the range in Mexico City no longer applies",
+      "at": "2027-06-01T06:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000109",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 109",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": "2027-05-01",
+            "validUntil": "2027-05-31",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000014",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000014",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "One second before the first day in Mexico City does not apply yet",
+      "at": "2027-05-01T05:59:59Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000109",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 109",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": "2027-05-01",
+            "validUntil": "2027-05-31",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000015",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000015",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Midnight of the first day in Mexico City already applies",
+      "at": "2027-05-01T06:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000109",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 109",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": "2027-05-01",
+            "validUntil": "2027-05-31",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000016",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000016",
+          "rule_id": "0194f000-0000-7000-8000-000000000109",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Mexico City has no daylight saving time since 2022: 05:30 UTC on July 1 is still June 30",
+      "at": "2027-07-01T05:30:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000110",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 110",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": "2027-06-30",
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000017",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000017",
+          "rule_id": "0194f000-0000-7000-8000-000000000110",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A paused rule never applies",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000111",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 111",
+            "active": false,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000018",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000018",
+          "rule_id": null,
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The higher priority wins even with a smaller discount",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000113",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 113",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 2000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000112",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 112",
+            "active": true,
+            "priority": 20,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 500
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000019",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000019",
+          "rule_id": "0194f000-0000-7000-8000-000000000112",
+          "base_amount_cents": 25000,
+          "discount_cents": 1250,
+          "amount_cents": 23750
+        }
+      ],
+      "expected_total_discount_cents": 1250,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "With the same priority the larger discount wins",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000114",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 114",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 100000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000115",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 115",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 500
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000020",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000020",
+          "rule_id": "0194f000-0000-7000-8000-000000000115",
+          "base_amount_cents": 25000,
+          "discount_cents": 1250,
+          "amount_cents": 23750
+        }
+      ],
+      "expected_total_discount_cents": 1250,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "With the same priority and discount the smaller id wins",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000117",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 117",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000116",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 116",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 250000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000021",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000021",
+          "rule_id": "0194f000-0000-7000-8000-000000000116",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Two rules never add up on one line: only the winner applies",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000118",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 118",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000119",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 119",
+            "active": true,
+            "priority": 5,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "brands",
+              "brands": [
+                "Truper"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "amount_off",
+              "amountPerUnitE4": 50000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000022",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000022",
+          "rule_id": "0194f000-0000-7000-8000-000000000118",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Below the minimum quantity: 9 screws when the price needs 10",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000120",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 120",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 10000
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000023",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 9000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000023",
+          "rule_id": null,
+          "base_amount_cents": 138,
+          "discount_cents": 0,
+          "amount_cents": 138
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Exactly the minimum quantity: 10 screws",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000120",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 120",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 10000
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000024",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 10000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000024",
+          "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "base_amount_cents": 153,
+          "discount_cents": 53,
+          "amount_cents": 100
+        }
+      ],
+      "expected_total_discount_cents": 53,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The minimum quantity adds up every line of the same product: 5 and 5 screws",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000120",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 120",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a3"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 10000
+            },
+            "action": {
+              "type": "price_override",
+              "unitPriceE4": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000025",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 5000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000026",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 5000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000025",
+          "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "base_amount_cents": 77,
+          "discount_cents": 27,
+          "amount_cents": 50
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000026",
+          "rule_id": "0194f000-0000-7000-8000-000000000120",
+          "base_amount_cents": 77,
+          "discount_cents": 27,
+          "amount_cents": 50
+        }
+      ],
+      "expected_total_discount_cents": 54,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A product with no brand never matches a rule of brands",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000121",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 121",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "brands",
+              "brands": [
+                "Truper"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000027",
+          "product_id": "0194f000-0000-7000-8000-0000000000a3",
+          "category_code": "tornillos",
+          "brand": null,
+          "unit_price_e4": 1530,
+          "quantity_milli": 7000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000027",
+          "rule_id": null,
+          "base_amount_cents": 107,
+          "discount_cents": 0,
+          "amount_cents": 107
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "Category codes are compared exactly: Clavos is not clavos",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000127",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 127",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "categories",
+              "categoryCodes": [
+                "Clavos"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000028",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": "clavos",
+          "brand": "Fiero",
+          "unit_price_e4": 450000,
+          "quantity_milli": 1000,
+          "unit": "kilogram"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000028",
+          "rule_id": null,
+          "base_amount_cents": 4500,
+          "discount_cents": 0,
+          "amount_cents": 4500
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A line of zero quantity costs nothing and gets no rule",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000101",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 101",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000029",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 0,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000029",
+          "rule_id": null,
+          "base_amount_cents": 0,
+          "discount_cents": 0,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "100% off gives the line away",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000123",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 123",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a2"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 10000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000030",
+          "product_id": "0194f000-0000-7000-8000-0000000000a2",
+          "category_code": "clavos",
+          "brand": "Fiero",
+          "unit_price_e4": 450000,
+          "quantity_milli": 125,
+          "unit": "kilogram"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000030",
+          "rule_id": "0194f000-0000-7000-8000-000000000123",
+          "base_amount_cents": 563,
+          "discount_cents": 563,
+          "amount_cents": 0
+        }
+      ],
+      "expected_total_discount_cents": 563,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A rule of a later version or with an unknown action is skipped, never applied",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000124",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 124",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 5000
+            },
+            "couponCode": "MAYO"
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000125",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 125",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_get_y",
+              "buy": 3,
+              "pay": 2
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000126",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 126",
+            "active": true,
+            "priority": 1,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000031",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000031",
+          "rule_id": "0194f000-0000-7000-8000-000000000126",
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": [
+        "0194f000-0000-7000-8000-000000000124",
+        "0194f000-0000-7000-8000-000000000125"
+      ]
+    }
+  ],
+  "evaluation_rejections": [
+    {
+      "name": "A time zone that does not exist",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "Mars/Olympus",
+      "rules": [],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000032",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_error": "invalid_time_zone"
+    },
+    {
+      "name": "A time zone written in lower case",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "america/mexico_city",
+      "rules": [],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000033",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_error": "invalid_time_zone"
+    },
+    {
+      "name": "A moment without its offset",
+      "at": "2027-05-15T12:00:00",
+      "time_zone": "America/Mexico_City",
+      "rules": [],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000034",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_error": "invalid_moment"
+    },
+    {
+      "name": "A moment that is not a date",
+      "at": "mañana",
+      "time_zone": "America/Mexico_City",
+      "rules": [],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000035",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_error": "invalid_moment"
+    },
+    {
+      "name": "Half a hammer",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000101",
+          "definition": {
+            "schemaVersion": 1,
+            "name": "Rule 101",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000036",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": "herramientas",
+          "brand": "Truper",
+          "unit_price_e4": 2500000,
+          "quantity_milli": 500,
+          "unit": "piece"
+        }
+      ],
+      "expected_error": "fractional_piece"
+    }
+  ],
+  "rule_rejections": [
+    {
+      "name": "A definition that is not an object",
+      "definition": "10% off",
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "A definition with no action",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        }
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "A field version 1 does not know, such as a coupon",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        },
+        "couponCode": "MAYO"
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "An active flag written as text",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": "yes",
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "A later version, whatever its fields",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        },
+        "couponCode": "MAYO"
+      },
+      "expected_error": "unsupported_version"
+    },
+    {
+      "name": "A version written as text",
+      "definition": {
+        "schemaVersion": "1",
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "unsupported_version"
+    },
+    {
+      "name": "An empty name",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_name"
+    },
+    {
+      "name": "A name that starts with a space",
+      "definition": {
+        "schemaVersion": 1,
+        "name": " 10% en martillos",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_name"
+    },
+    {
+      "name": "A name longer than 120 characters",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_name"
+    },
+    {
+      "name": "A priority above 1000",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 1001,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_priority"
+    },
+    {
+      "name": "A priority with decimals",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 1.5,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_priority"
+    },
+    {
+      "name": "A rule that stacks, which arrives with F3-13",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "stacking_not_supported"
+    },
+    {
+      "name": "A range that ends before it starts",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": "2027-05-31",
+        "validUntil": "2027-05-01",
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "A day that does not exist",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": "2027-02-30",
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "A day written without its zeros",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": "2027-5-1",
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "A day with an hour",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": "2027-05-01T00:00:00",
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "A target of every product, which version 1 does not have",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "A target with no products",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": []
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "A product id that is not a UUIDv7",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "hammer"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "The same brand twice",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "brands",
+          "brands": [
+            "Truper",
+            "Truper"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "A category code that ends with a space",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "categories",
+          "categoryCodes": [
+            "clavos "
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "A target with a field it does not have",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ],
+          "brands": [
+            "Truper"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_target"
+    },
+    {
+      "name": "A negative minimum quantity",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": -1
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_condition"
+    },
+    {
+      "name": "A condition with a field it does not have",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0,
+          "hours": "8-10"
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_condition"
+    },
+    {
+      "name": "An action version 1 does not have",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "buy_x_get_y",
+          "buy": 3,
+          "pay": 2
+        }
+      },
+      "expected_error": "unknown_action"
+    },
+    {
+      "name": "A percent of zero",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 0
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "A percent above 100%",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 10001
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "An amount off of zero",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "amount_off",
+          "amountPerUnitE4": 0
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "A negative new price",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "price_override",
+          "unitPriceE4": -1
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "A percent with no value",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off"
+        }
+      },
+      "expected_error": "invalid_action_value"
+    },
+    {
+      "name": "An action with a field it does not have",
+      "definition": {
+        "schemaVersion": 1,
+        "name": "Rule 0",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000,
+          "amountPerUnitE4": 1
+        }
+      },
+      "expected_error": "invalid_action_value"
+    }
+  ]
+}

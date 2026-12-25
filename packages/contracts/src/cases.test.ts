@@ -5,6 +5,7 @@ import amountSumCases from "../cases/amount-sum.json" with { type: "json" };
 import lineAmountCases from "../cases/line-amount.json" with { type: "json" };
 import lineTaxCases from "../cases/line-tax.json" with { type: "json" };
 import packagePriceCases from "../cases/package-price.json" with { type: "json" };
+import promotionEvaluationCases from "../cases/promotion-evaluation.json" with { type: "json" };
 import quantityForAmountCases from "../cases/quantity-for-amount.json" with { type: "json" };
 import saleTotalsCases from "../cases/sale-totals.json" with { type: "json" };
 import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
@@ -14,6 +15,8 @@ import amountSumSchema from "../schemas/amount-sum-cases.schema.json" with { typ
 import lineAmountSchema from "../schemas/line-amount-cases.schema.json" with { type: "json" };
 import lineTaxSchema from "../schemas/line-tax-cases.schema.json" with { type: "json" };
 import packagePriceSchema from "../schemas/package-price-cases.schema.json" with { type: "json" };
+import promotionEvaluationSchema from "../schemas/promotion-evaluation-cases.schema.json" with { type: "json" };
+import promotionRuleSchema from "../schemas/promotion-rule.schema.json" with { type: "json" };
 import quantityForAmountSchema from "../schemas/quantity-for-amount-cases.schema.json" with { type: "json" };
 import saleTotalsSchema from "../schemas/sale-totals-cases.schema.json" with { type: "json" };
 import syncPullQuerySchema from "../schemas/sync-pull-query.schema.json" with { type: "json" };
@@ -32,6 +35,8 @@ const validateLineTaxCases = ajv.compile(lineTaxSchema);
 const validateSaleTotalsCases = ajv.compile(saleTotalsSchema);
 const validateQuantityForAmountCases = ajv.compile(quantityForAmountSchema);
 const validatePackagePriceCases = ajv.compile(packagePriceSchema);
+const validatePromotionEvaluationCases = ajv.compile(promotionEvaluationSchema);
+const validatePromotionRule = ajv.compile(promotionRuleSchema);
 const validateSyncPushRequest = ajv.compile(syncPushRequestSchema);
 const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
@@ -44,6 +49,7 @@ describe.each([
   ["sale totals cases", validateSaleTotalsCases, saleTotalsCases],
   ["quantity for amount cases", validateQuantityForAmountCases, quantityForAmountCases],
   ["package price cases", validatePackagePriceCases, packagePriceCases],
+  ["promotion evaluation cases", validatePromotionEvaluationCases, promotionEvaluationCases],
 ])("%s", (_description, validate, cases) => {
   test("follow their schema", () => {
     const isValid = validate(cases);
@@ -265,5 +271,34 @@ describe("sync pull response", () => {
 
       expect(keywords, entry.name).toContain(entry.reason);
     }
+  });
+});
+
+/** Definitions that only the code of the evaluators can reject: a JSON Schema cannot compare two dates or know a calendar. */
+const ONLY_THE_CODE_REJECTS = new Set(["A range that ends before it starts", "A day that does not exist"]);
+
+describe("promotion rule schema", () => {
+  test("accepts every rule the evaluations apply, and rejects every rule they skip", () => {
+    for (const evaluation of promotionEvaluationCases.evaluations) {
+      const skipped = new Set<string>(evaluation.expected_skipped_rule_ids);
+      for (const rule of evaluation.rules) {
+        const isValid = validatePromotionRule(rule.definition);
+
+        expect(isValid, `${evaluation.name}: ${rule.id}`).toBe(!skipped.has(rule.id));
+      }
+    }
+  });
+
+  test.each(promotionEvaluationCases.rule_rejections.filter((entry) => !ONLY_THE_CODE_REJECTS.has(entry.name)).map((entry) => [entry.name, entry.definition] as const))(
+    "rejects %s",
+    (_name, definition) => {
+      expect(validatePromotionRule(definition)).toBe(false);
+    },
+  );
+
+  test("leaves to the code only the definitions it cannot see", () => {
+    const names = promotionEvaluationCases.rule_rejections.map((entry) => entry.name);
+
+    expect(names).toEqual(expect.arrayContaining([...ONLY_THE_CODE_REJECTS]));
   });
 });

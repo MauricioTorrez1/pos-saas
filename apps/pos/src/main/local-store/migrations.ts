@@ -2207,4 +2207,22 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX repair_order_by_warranty_of ON repair_order (warranty_of_order_id) WHERE warranty_of_order_id IS NOT NULL;
     `,
   },
+  {
+    version: 48,
+    name: 'create_promotion_rules',
+    // F3-10 and F3-11 (ADR 0141). The promotion rules of the business, as the core relays them. The definition is kept as
+    // it arrived, because a rule of a later version must be stored and skipped, not refused: the evaluator decides which
+    // ones it can use. A rule from the core wins only with a newer revision, and a deleted one leaves no row.
+    sql: `
+      CREATE TABLE promotion_rule (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        definition TEXT NOT NULL CHECK (json_valid(definition) AND json_type(definition) = 'object'),
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX promotion_rule_by_tenant ON promotion_rule (tenant_id);
+    `,
+  },
 ];

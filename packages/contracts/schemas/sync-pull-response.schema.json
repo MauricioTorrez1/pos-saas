@@ -30,7 +30,7 @@
       "required": ["seq", "entityType", "entityId", "deleted", "schemaVersion", "changedAt"],
       "properties": {
         "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier", "customer", "account_entry", "loyalty_entry"] },
+        "entityType": { "enum": ["product", "staff_member", "review_resolution", "supplier", "customer", "account_entry", "loyalty_entry", "promotion_rule"] },
         "entityId": { "$ref": "#/$defs/uuid_v7" },
         "deleted": { "type": "boolean" },
         "schemaVersion": { "const": 1 },
@@ -70,8 +70,22 @@
         {
           "if": { "properties": { "entityType": { "const": "loyalty_entry" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
           "then": { "properties": { "payload": { "$ref": "#/$defs/loyalty_entry" } } }
+        },
+        {
+          "if": { "properties": { "entityType": { "const": "promotion_rule" }, "deleted": { "const": false } }, "required": ["entityType", "deleted"] },
+          "then": { "properties": { "payload": { "$ref": "#/$defs/promotion_rule" } } }
         }
       ]
+    },
+    "promotion_rule": {
+      "description": "A promotion rule of the business (F3-10, ADR 0141). The id is the entityId. A register keeps the copy with the highest revision, and a deleted rule is a tombstone. The definition follows promotion-rule.schema.json, but this envelope does not check it: a register stores a rule of a version it does not know and its evaluator skips it, so a new kind of promotion never stops the pull.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "definition"],
+      "properties": {
+        "revision": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "definition": { "type": "object", "required": ["schemaVersion"] }
+      }
     },
     "supplier": {
       "description": "A supplier as the core knows it (F2-11, ADR 0089). The id is the entityId. It is the whole state with its revision: a register keeps the copy with the highest revision, so its own change coming back changes nothing. A supplier is given up with isActive false and never deleted.",

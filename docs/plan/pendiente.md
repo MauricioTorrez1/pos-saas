@@ -41,7 +41,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`, pasos 1 a 12), a $0 al mes:
 
 - ✅ **Núcleo** en Cloud Run (`pos-core`, `us-east1`): `/actuator/health` responde `UP`; sin sesión responde 401, como debe.
-- ✅ **Base de datos** en Supabase Free: RLS activo y `pos_app` con su contraseña. En producción corre hasta la V35; `main` ya llega a la V41 (V36 a V41 esperan tu aprobación del Deploy).
+- ✅ **Base de datos** en Supabase Free: RLS activo y `pos_app` con su contraseña. En producción corre hasta la V35; `main` ya llega a la V42 (V36 a V42 esperan tu aprobación del Deploy).
 - ✅ **Despliegue automático** (`Deploy`): con tu aprobación en el entorno `production`; el primero salió verde con `e9e0b00`.
 - ✅ **Respaldo diario** (`Backups`, 03:17): `pg_dump` cifrado con tu llave post-cuántica y subido a R2; el primero es `daily/pos-saas-2026-12-14T210828-0600.dump.age`.
 - ✅ **Monitoreo** (`Uptime`, cada hora) y **alerta de presupuesto** en la cuenta de facturación.
@@ -211,7 +211,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 3 · Venta en línea, bot y promociones
 
-✅ 0 de 19 tareas hechas · ⚠️ 19 faltan (93 h)
+✅ 3 de 19 tareas hechas · ⚠️ 16 faltan (79 h)
 
 - ⚠️ **F3-01 · Catálogo público** (6 h): los productos se ven en línea con SEO básico.
 - ⚠️ **F3-02 · Existencia web con margen** (3 h): la web no promete lo que quizá ya se vendió sin internet.
@@ -222,9 +222,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F3-07 · Entrega y avisos** (4 h): el cliente recibe avisos de entrega o recolección.
 - ⚠️ **F3-08 · Bot: consultas** (6 h): el bot del negocio responde precio y existencia.
 - ⚠️ **F3-09 · Bot: pedidos** (6 h): el cliente arma un pedido y recibe link de pago por WhatsApp.
-- ⚠️ **F3-10 · Modelo de promociones** (4 h): las reglas se guardan con vigencia, prioridad y acción.
-- ⚠️ **F3-11 · Evaluador en TypeScript** (5 h): la caja evalúa reglas sin internet.
-- ⚠️ **F3-12 · Evaluador en Java** (5 h): el servidor evalúa igual que la caja.
+- ✅ **F3-10 · Modelo de promociones** (4 h) _(En revisión)_: las reglas se guardan con vigencia, prioridad y acción.
+- ✅ **F3-11 · Evaluador en TypeScript** (5 h) _(En revisión)_: la caja evalúa reglas sin internet.
+- ✅ **F3-12 · Evaluador en Java** (5 h) _(En revisión)_: el servidor evalúa igual que la caja.
 - ⚠️ **F3-13 · Repartidor de descuentos** (6 h): 3x2, combos, volumen y acumulación se reparten igual en ambos.
 - ⚠️ **F3-14 · Promociones en caja** (4 h): las promociones se aplican al cobrar y el servidor las revalida.
 - ⚠️ **F3-15 · Cupones** (4 h): un cupón se valida en línea y se rechaza sin internet si es de un solo uso.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 157 de 207 tareas hechas (669 h de 909 h) · ⚠️ 50 faltan (240 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 160 de 207 tareas hechas (683 h de 909 h) · ⚠️ 47 faltan (226 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
