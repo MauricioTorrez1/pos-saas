@@ -25,7 +25,8 @@ from pos_analytics.assortment.cli import main as assortment_cli
 from pos_analytics.forecast.mart_source import DbtMartSource
 from pos_analytics.forecast.postgres_source import PASSWORD_VARIABLE, PostgresSalesSource
 from pos_analytics.forecast.source_factory import open_source
-from pos_analytics.forecast.sources import RegisterSqliteSource, SourceError
+from pos_analytics.forecast.sources import PromotionDataUnavailable, RegisterSqliteSource, SourceError
+from pos_analytics.outcomes.promotions import measure_promotions
 
 POSTGRES_IMAGE = "postgres:16.15@sha256:5db6dac2ef5dcff512f4f00a009c3c332b9f2f28f24277175bf3e4a3d02ef83a"
 MIGRATIONS = Path(__file__).resolve().parents[2] / "core" / "src" / "main" / "resources" / "db" / "migration"
@@ -128,6 +129,18 @@ class DayMove:
     occurred_at: str
 
 
+@dataclass(frozen=True)
+class LinePromotion:
+    """A rule that took something off a sale line, as F3-14 records it in both databases."""
+
+    tenant: str
+    sale: str
+    line: str
+    position: int
+    rule: str
+    discount_cents: int
+
+
 @dataclass
 class Store:
     products: list[Product] = field(default_factory=list)
@@ -136,9 +149,11 @@ class Store:
     sales: list[Sale] = field(default_factory=list)
     returns: list[Return] = field(default_factory=list)
     moves: list[DayMove] = field(default_factory=list)
+    promotions: list[LinePromotion] = field(default_factory=list)
 
 
 DRILL, CABLE, NAILS, RETIRED, SAW = (uid(0x20, n) for n in range(1, 6))
+DRILL_DEAL, CABLE_DEAL, ORDER_DEAL = (uid(0x80, n) for n in range(1, 4))
 
 
 def synthetic_store() -> Store:
@@ -191,6 +206,16 @@ def synthetic_store() -> Store:
         DayMove(TENANT_A, uid(0x60, 1), uid(0x40, 4), "2026-03-11", "2026-03-12", "2026-03-12T16:00:00Z"),
         DayMove(TENANT_A, uid(0x60, 2), uid(0x40, 4), "2026-03-12", "2026-03-13", "2026-03-13T16:00:00Z"),
     ]
+    store.promotions = [
+        # A partly returned line keeps its rule.
+        LinePromotion(TENANT_A, uid(0x40, 1), uid(0x41, 1), 1, DRILL_DEAL, 500),
+        # Two rules on one line: it counts for the first.
+        LinePromotion(TENANT_A, uid(0x40, 3), uid(0x41, 4), 1, DRILL_DEAL, 300),
+        LinePromotion(TENANT_A, uid(0x40, 3), uid(0x41, 4), 2, ORDER_DEAL, 100),
+        LinePromotion(TENANT_A, uid(0x40, 5), uid(0x41, 6), 1, CABLE_DEAL, 200),
+        # The sale given back whole never counts, promoted or not.
+        LinePromotion(TENANT_A, uid(0x40, 2), uid(0x41, 3), 1, CABLE_DEAL, 100),
+    ]
     return store
 
 
@@ -218,6 +243,9 @@ def write_register_database(path: Path, store: Store) -> Path:
             CREATE TABLE sale_return_line (id TEXT PRIMARY KEY, tenant_id TEXT, return_id TEXT, sale_line_id TEXT,
                                            quantity_milli INTEGER);
             CREATE TABLE sale_day_current (sale_id TEXT PRIMARY KEY, to_day TEXT, business_at TEXT);
+            CREATE TABLE sale_line_promotion (tenant_id TEXT, sale_line_id TEXT, position INTEGER, sale_id TEXT,
+                                              rule_id TEXT, rule_revision INTEGER, rule_name TEXT, discount_cents INTEGER,
+                                              PRIMARY KEY (sale_line_id, position));
             """
         )
         for product in store.products:
@@ -272,6 +300,12 @@ def write_register_database(path: Path, store: Store) -> Path:
         for move in latest.values():
             connection.execute(
                 "INSERT INTO sale_day_current VALUES (?, ?, ?)", (move.sale, move.to_date, register_moment(move.to_date))
+            )
+        for promotion in store.promotions:
+            connection.execute(
+                "INSERT INTO sale_line_promotion VALUES (?, ?, ?, ?, ?, 1, 'promo', ?)",
+                (promotion.tenant, promotion.line, promotion.position, promotion.sale, promotion.rule,
+                 promotion.discount_cents),
             )
         # A sale abandoned before being charged stays in the register and never reaches the core.
         connection.execute(
@@ -350,6 +384,14 @@ def write_core_database(connection: psycopg.Connection, store: Store) -> None:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'otro día', %s)""",
                 (move.tenant, move.id, move.id, move.sale, move.from_date, move.to_date, USER, USER, move.occurred_at),
             )
+        for promotion in store.promotions:
+            connection.execute(
+                """INSERT INTO sale_line_promotion (tenant_id, sale_line_id, position, sale_id, rule_id, rule_revision,
+                                                 rule_name, discount_cents)
+                   VALUES (%s, %s, %s, %s, %s, 1, 'promo', %s)""",
+                (promotion.tenant, promotion.line, promotion.position, promotion.sale, promotion.rule,
+                 promotion.discount_cents),
+            )
 
 
 # The PostgreSQL container ----------------------------------------------------------------------------------------
@@ -422,7 +464,9 @@ def sorted_frame(frame: pl.DataFrame) -> pl.DataFrame:
 # Parity ----------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("method", ["daily_demand", "sold_lines", "basket_lines", "stock_movements", "products"])
+@pytest.mark.parametrize(
+    "method", ["daily_demand", "sold_lines", "basket_lines", "promotion_lines", "stock_movements", "products"]
+)
 @pytest.mark.parametrize("tenant", [TENANT_A, TENANT_B])
 def test_the_core_gives_the_same_frames_as_the_register(
     core_source: PostgresSalesSource, register_db: Path, method: str, tenant: str
@@ -454,6 +498,45 @@ def test_the_rules_hold_in_the_core_frames(core_source: PostgresSalesSource) -> 
     assert dict(stock.iter_rows()) [DRILL] == 15_000 - 2_000 + 1_000 - 1_000 - 3_000 + 1_000
 
 
+# Promotions (F5-09 over F3-14, ADR 0146) ---------------------------------------------------------------------
+
+
+def test_the_core_gives_each_line_its_first_promotion_rule(core_source: PostgresSalesSource) -> None:
+    lines = core_source.promotion_lines(TENANT_A)
+    rules = {(row["sale_id"], row["product_id"]): row["promotion_rule_id"] for row in lines.iter_rows(named=True)}
+
+    assert rules[(uid(0x40, 1), DRILL)] == DRILL_DEAL
+    assert rules[(uid(0x40, 3), DRILL)] == DRILL_DEAL  # the first of its two rules
+    assert rules[(uid(0x40, 5), CABLE)] == CABLE_DEAL
+    assert rules[(uid(0x40, 4), NAILS)] is None  # no promotion touched it
+    assert ORDER_DEAL not in set(lines["promotion_rule_id"].drop_nulls())
+    assert (uid(0x40, 2), CABLE) not in rules  # given back whole
+    assert core_source.promotion_lines(TENANT_B)["promotion_rule_id"].null_count() == 1
+
+
+def test_the_promotion_outcomes_read_the_core_end_to_end(core_source: PostgresSalesSource) -> None:
+    report = measure_promotions(TENANT_A, core_source, date(2026, 4, 1))
+
+    assert report.summary["status"] == "ok"
+    assert {rule["rule_id"] for rule in report.rules} == {DRILL_DEAL, CABLE_DEAL}
+    assert all(isinstance(rule["promo_revenue_cents"], int) for rule in report.rules)
+
+
+def test_a_core_that_has_not_granted_the_promotions_says_there_is_no_data(
+    core_database: CoreDatabase, core_source: PostgresSalesSource
+) -> None:
+    with psycopg.connect(core_database.admin_url, autocommit=True) as admin:
+        admin.execute("REVOKE SELECT ON sale_line_promotion FROM pos_analytics")
+        try:
+            with pytest.raises(PromotionDataUnavailable):
+                core_source.promotion_lines(TENANT_A)
+            report = measure_promotions(TENANT_A, core_source, date(2026, 4, 1))
+        finally:
+            admin.execute("GRANT SELECT ON sale_line_promotion TO pos_analytics")
+
+    assert report.summary["status"] == "no_promotion_data"
+
+
 # Isolation and the read-only role --------------------------------------------------------------------------------
 
 
@@ -482,6 +565,10 @@ def test_a_pinned_tenant_sees_only_its_own_rows_even_without_a_filter(core_datab
         f"VALUES ('{uid(0x70, 1)}', '{uid(0x70, 1)}', '{DRILL}', 'adjustment', 1, 'x', '{USER}', now())",
         "SELECT raw_operation FROM sync_operation",
         "SELECT * FROM app_user",
+        # The owner's review of the promotions stays out of analytics (ADR 0146).
+        "SELECT * FROM promotion_discrepancy",
+        "SELECT * FROM promotion_discrepancy_review",
+        "SELECT * FROM promotion_rule_revision",
     ],
 )
 def test_the_role_cannot_write_nor_read_beyond_its_grants(core_database: CoreDatabase, statement: str) -> None:

@@ -91,6 +91,8 @@ public final class EndpointPermissions {
             requires(POST, "/promotions/rules", Permission.PROMOTION_MANAGE),
             requires(PUT, "/promotions/rules/{id}", Permission.PROMOTION_MANAGE),
             requires(DELETE, "/promotions/rules/{id}", Permission.PROMOTION_MANAGE),
+            requires(GET, "/promotions/discrepancies", Permission.PROMOTION_MANAGE),
+            requires(POST, "/promotions/discrepancies/{id}/review", Permission.PROMOTION_MANAGE),
             requires(GET, "/customers", Permission.CUSTOMER_READ),
             requires(POST, "/customers", Permission.CUSTOMER_WRITE),
             requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),

@@ -7,7 +7,8 @@ shows one business and nothing else; the queries also filter by tenant themselve
 Since V34 (ADR 0121) the core keeps the cost the owner typed in the register and the first stock of a product as an
 `opening_balance` entry, so the cost is the typed one, else the one of the last stock entry with a cost, else null,
 exactly as the register reads it. What the core still does not have degrades as ADR 0119 says: `is_sample` is
-always false.
+always false. Since V44 (ADR 0144) it keeps the rules of each line in `sale_line_promotion`, which V45 grants to
+the read-only role (ADR 0146), so the promotions are measured from the core too (ADR 0143).
 """
 
 import os
@@ -25,9 +26,16 @@ from .sources import (
     MEXICO_CITY_UTC_OFFSET_HOURS,
     MOVEMENT_SCHEMA,
     PRODUCT_SCHEMA,
+    PROMOTION_LINE_SCHEMA,
+    PROMOTION_RULE_COLUMN,
+    PROMOTION_TABLE,
     SOLD_SCHEMA,
+    PromotionDataUnavailable,
     SourceError,
 )
+
+# What a core before V44 (no table) or V45 (no grant) answers: the promotions are not there yet, not an outage.
+_PROMOTIONS_NOT_READABLE: Final = (psycopg.errors.UndefinedTable, psycopg.errors.InsufficientPrivilege)
 
 PASSWORD_VARIABLE: Final = "ANALYTICS_DB_PASSWORD"
 POSTGRES_SCHEMES: Final = ("postgres", "postgresql")
@@ -73,9 +81,9 @@ SELECT
     sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0))::bigint AS quantity_milli{{revenue}}
 FROM sale_line sl
 JOIN counted_sale cs ON cs.id = sl.sale_id
-LEFT JOIN returned rt ON rt.sale_line_id = sl.id
+LEFT JOIN returned rt ON rt.sale_line_id = sl.id{{promotion_join}}
 WHERE sl.tenant_id = %(tenant)s
-GROUP BY sl.tenant_id, sl.product_id, sl.unit, cs.day{{sale_order}}
+GROUP BY sl.tenant_id, sl.product_id, sl.unit, cs.day{{sale_order}}{{promotion_group}}
 HAVING sum(sl.quantity_milli - coalesce(rt.quantity_milli, 0)) > 0
 ORDER BY cs.day, sl.product_id{{sale_order}}
 """
@@ -87,12 +95,24 @@ _REVENUE_COLUMN = """,
         - div(2 * sl.subtotal_cents::numeric * coalesce(rt.quantity_milli, 0) + sl.quantity_milli,
               2 * sl.quantity_milli))::bigint AS revenue_cents"""
 
-def _demand_sql(*, revenue: str = "", by_sale: bool = False) -> str:
-    """Build the demand query, with the revenue before VAT when asked and kept apart per sale with `by_sale`."""
+def _demand_sql(*, revenue: str = "", by_sale: bool = False, with_promotion: bool = False) -> str:
+    """Build the demand query, with the revenue before VAT when asked and kept apart per sale with `by_sale`.
+
+    With `with_promotion` the rows are also kept apart per the first rule that priced each line, as the last column
+    (ADR 0143), exactly as `RegisterSqliteSource.promotion_lines` reads the register.
+    """
+    promotion = f",\n    slp.rule_id::text AS {PROMOTION_RULE_COLUMN}" if with_promotion else ""
     return _DEMAND_SQL.format(
-        revenue=revenue,
+        revenue=revenue + promotion,
         sale_column="\n    sl.sale_id::text AS sale_id," if by_sale else "",
         sale_order=", sl.sale_id" if by_sale else "",
+        promotion_join=(
+            f"\nLEFT JOIN {PROMOTION_TABLE} slp"
+            " ON slp.tenant_id = sl.tenant_id AND slp.sale_line_id = sl.id AND slp.position = 1"
+            if with_promotion
+            else ""
+        ),
+        promotion_group=", slp.rule_id" if with_promotion else "",
     )
 
 
@@ -232,6 +252,30 @@ class PostgresSalesSource:
             SourceError: When the database cannot be read or the tenant is not a UUID.
         """
         return self._frame(tenant_id, _demand_sql(revenue=_REVENUE_COLUMN, by_sale=True), BASKET_SCHEMA)
+
+    def promotion_lines(self, tenant_id: str) -> pl.DataFrame:
+        """Read the net ticket lines of one tenant with the first rule that priced each line (ADR 0143).
+
+        The same lines as `basket_lines`, kept apart per rule as `RegisterSqliteSource.promotion_lines` does; a line no
+        promotion touched has a null rule.
+
+        Args:
+            tenant_id: The business whose tickets are read.
+
+        Returns:
+            One row per sale, product and rule with the columns of `PROMOTION_LINE_SCHEMA`.
+
+        Raises:
+            SourceError: When the database cannot be read or the tenant is not a UUID.
+            PromotionDataUnavailable: When the core predates V44, or V45 has not granted the table to the role yet.
+        """
+        sql = _demand_sql(revenue=_REVENUE_COLUMN, by_sale=True, with_promotion=True)
+        try:
+            return self._frame(tenant_id, sql, PROMOTION_LINE_SCHEMA)
+        except SourceError as error:
+            if isinstance(error.__cause__, _PROMOTIONS_NOT_READABLE):
+                raise PromotionDataUnavailable("the core does not let analytics read the sales' promotions yet") from error
+            raise
 
     def products(self, tenant_id: str) -> pl.DataFrame:
         """Read the catalog of one tenant with the best cost the core knows.

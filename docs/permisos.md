@@ -94,6 +94,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /promotions/rules` | `promotion.manage` | Sí | — | — |
 | `PUT /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
 | `DELETE /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
+| `GET /promotions/discrepancies` | `promotion.manage` | Sí | — | — |
+| `POST /promotions/discrepancies/{id}/review` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
