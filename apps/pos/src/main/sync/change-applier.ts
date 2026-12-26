@@ -1,6 +1,7 @@
 import type { StatementSync } from 'node:sqlite';
 
 import type { CustomerBook } from '../customers/customer-book';
+import { CompositionWriter } from '../local-store/composition-writer';
 import type { LocalStore } from '../local-store/local-store';
 import { INITIAL_CURSOR, isCursorBehind, type PullChange, type PullPage, type SupplierPullState } from './pull-protocol';
 import { SyncProtocolError } from './sync-protocol';
@@ -52,6 +53,7 @@ export class ChangeApplier {
   readonly #savePromotionRule: StatementSync;
   readonly #removePromotionRule: StatementSync;
   readonly #customers: Pick<CustomerBook, 'applyFromCore'> | null;
+  readonly #compositions: CompositionWriter;
 
   /**
    * @param store the open local database
@@ -63,6 +65,7 @@ export class ChangeApplier {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#customers = customers;
+    this.#compositions = new CompositionWriter(store, tenantId);
     this.#readCursor = store.prepare('SELECT cursor FROM sync_pull_state WHERE tenant_id = ?');
     this.#writeCursor = store.prepare(`
       INSERT INTO sync_pull_state (tenant_id, cursor, updated_at) VALUES (?, ?, ?)
@@ -238,13 +241,18 @@ export class ChangeApplier {
       if (change.deleted) {
         // The barcodes go with the product (cascade), and the search index follows through its trigger.
         totals.productsRemoved += Number(this.#removeProduct.run(this.#tenantId, change.entityId).changes);
+        this.#compositions.clear(change.entityId);
         return;
       }
-      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted } = change.payload;
+      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted, composition } = change.payload;
       this.#saveProduct.run(change.entityId, this.#tenantId, name, baseUnit, unitPriceE4, taxFactor, taxRateBp);
       // A core older than F4-16 sends no controls, so the register keeps the ones it has (ADR 0148).
       if (tracking !== undefined && ageRestricted !== undefined) {
         this.#saveControls.run(tracking, ageRestricted ? 1 : 0, this.#tenantId, change.entityId);
+      }
+      // A core older than V51 sends no composition, so the register keeps the one it has (ADR 0152).
+      if (composition !== undefined) {
+        this.#compositions.replace(change.entityId, composition);
       }
       this.#clearBarcodes.run(this.#tenantId, change.entityId);
       for (const code of barcodes) {

@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 6 de 23 tareas hechas (24 h) · ⚠️ 17 faltan (86 h)
+✅ 8 de 23 tareas hechas (35 h) · ⚠️ 15 faltan (75 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -249,8 +249,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
 - ⚠️ **F4-11 · Webhooks salientes** (5 h): un negocio recibe eventos firmados.
 - ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0140)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
-- ⚠️ **F4-13 · Recetas e ingredientes** (6 h): vender una crepa de fresa descuenta sus ingredientes.
-- ⚠️ **F4-14 · Modificadores** (5 h): waffles y dorilocos admiten toppings con precio.
+- ✅ **F4-13 · Recetas e ingredientes** (6 h) _(En revisión, ADR 0152)_: en el panel el dueño da a un producto por pieza su receta (harina 0.080 kg, leche 0.150 L) y marca los ingredientes que no se cobran en caja; al vender una crepa de fresa la caja descuenta sus ingredientes del libro de inventario y no la crepa, sin internet, y la devolución regresa la parte proporcional.
+- ✅ **F4-14 · Modificadores** (5 h) _(En revisión, ADR 0152)_: grupos de extras con mínimo y máximo («Toppings», hasta 2) y precio por opción en centavos, que pueden gastar ingredientes; la caja abre «Extras de …» (teclas 1–9, Enter, Esc), cobra el extra sobre el precio, lo imprime bajo la línea y lo manda en la venta. Las promociones descuentan solo el producto, nunca el extra.
 - ⚠️ **F4-15 · Piloto en la heladería** (4 h): la heladería opera con el SaaS.
 - ✅ **F4-16 · Lotes y caducidades** (6 h) _(En revisión, ADR 0148)_: un producto marcado «por lote y caducidad» recibe su lote y caducidad al llegar, la caja vende primero el lote que caduca antes (FEFO) y deja cambiarlo con un clic, nunca toma un lote caducado sin que lo elijan, y la barra de avisos muestra lo que caduca en 30 días para darlo de baja como merma. Funciona sin internet.
 - ✅ **F4-17 · Números de serie** (3 h) _(En revisión, ADR 0148)_: un producto «por número de serie» recibe sus series al llegar y pide escanear una por pieza al cobrar; una serie vendida o de otro producto se rechaza, la devolución la regresa y la recepción de reparaciones dice cuándo se compró y se vendió. El núcleo no acepta la misma serie dos veces en la tienda.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 174 de 207 tareas hechas (747 h de 909 h) · ⚠️ 33 faltan (162 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 176 de 207 tareas hechas (758 h de 909 h) · ⚠️ 31 faltan (151 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

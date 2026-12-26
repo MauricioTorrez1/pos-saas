@@ -1,4 +1,5 @@
 import type { PanelConfig } from '../config';
+import type { CompositionRequest, CompositionView } from './composition';
 import type {
   ImportReport,
   PriceChangeRequest,
@@ -39,6 +40,10 @@ export interface CoreApi {
   updateProduct(id: string, request: ProductRequest): Promise<CoreResult<Product>>;
   changePrice(id: string, unitPrice: string): Promise<CoreResult<Product>>;
   deleteProduct(id: string): Promise<CoreResult<null>>;
+  /** Reads the recipe and the options of a product (F4-13, F4-14). */
+  getComposition(id: string): Promise<CoreResult<CompositionView>>;
+  /** Replaces the recipe and the options of a product; only the owner may (F4-13, F4-14). */
+  saveComposition(id: string, request: CompositionRequest): Promise<CoreResult<CompositionView>>;
   importCatalog(csv: string, dryRun: boolean): Promise<CoreResult<ImportReport>>;
   /** Lists the sheets of an Excel workbook with their first rows (F4-12). */
   inspectWorkbook(workbook: ArrayBuffer): Promise<CoreResult<WorkbookSheets>>;
@@ -157,6 +162,12 @@ export function createCoreApi(config: PanelConfig, accessToken: string, fetcher:
     },
     deleteProduct(id) {
       return call<null>(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    getComposition(id) {
+      return call<CompositionView>(`/products/${encodeURIComponent(id)}/composition`);
+    },
+    saveComposition(id, request) {
+      return call<CompositionView>(`/products/${encodeURIComponent(id)}/composition`, json('PUT', request));
     },
     importCatalog(csv, dryRun) {
       return call<ImportReport>(`/imports/catalog?dryRun=${dryRun}`, {

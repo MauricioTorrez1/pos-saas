@@ -2,6 +2,7 @@ import type { StatementSync } from 'node:sqlite';
 
 import type { Unit } from '@pos-saas/money';
 
+import { returnedIngredientsOf, type LineIngredient } from '../../shared/composition';
 import type { RefundShare } from '../../shared/returns';
 import type { LocalStore } from '../local-store/local-store';
 import { INSERT_STOCK_MOVEMENT_SQL, postWith } from '../inventory/stock-store';
@@ -88,6 +89,8 @@ export class ReturnStore {
   readonly #insertRefund: StatementSync;
   readonly #insertStock: StatementSync;
   readonly #productOfLine: StatementSync;
+  readonly #ingredientsOfLine: StatementSync;
+  readonly #returnedOfLine: StatementSync;
   readonly #outbox: SyncOutbox;
   readonly #trace: TraceabilityBook;
   #returnListener: ((returnId: string, saleId: string, occurredAt: string) => void) | null = null;
@@ -142,10 +145,32 @@ export class ReturnStore {
       INSERT INTO sale_return_line (id, tenant_id, return_id, sale_line_id, quantity_milli, refund_cents) VALUES (?, ?, ?, ?, ?, ?)
     `);
     this.#insertStock = store.prepare(INSERT_STOCK_MOVEMENT_SQL);
-    this.#productOfLine = store.prepare('SELECT product_id FROM sale_line WHERE tenant_id = ? AND id = ?');
+    this.#productOfLine = store.prepare('SELECT product_id, quantity_milli, made_to_order FROM sale_line WHERE tenant_id = ? AND id = ?');
+    this.#ingredientsOfLine = store.prepare(`
+      SELECT product_id, unit, quantity_milli FROM sale_line_ingredient WHERE tenant_id = ? AND sale_line_id = ? ORDER BY position
+    `);
+    this.#returnedOfLine = store.prepare(`
+      SELECT coalesce(sum(quantity_milli), 0) AS returned_milli FROM sale_return_line WHERE tenant_id = ? AND sale_line_id = ?
+    `);
     this.#insertRefund = store.prepare(`
       INSERT INTO refund_payment (id, tenant_id, return_id, method, amount_cents, reference) VALUES (?, ?, ?, ?, ?, ?)
     `);
+  }
+
+  /**
+   * Works out what a return of part of a line gives back of each ingredient the line took, counted on everything that
+   * came back of the line, so partial returns never give back more than it took. Read before the return line is written.
+   */
+  #returnedIngredients(saleLineId: string, returningMilli: number): LineIngredient[] {
+    const taken = (this.#ingredientsOfLine.all(this.#tenantId, saleLineId) as unknown as { product_id: string; unit: Unit; quantity_milli: number }[]).map(
+      (row) => ({ productId: row.product_id, unit: row.unit, quantityMilli: row.quantity_milli }),
+    );
+    if (taken.length === 0) {
+      return [];
+    }
+    const { quantity_milli: soldMilli } = this.#productOfLine.get(this.#tenantId, saleLineId) as unknown as { quantity_milli: number };
+    const { returned_milli: returnedMilli } = this.#returnedOfLine.get(this.#tenantId, saleLineId) as unknown as { returned_milli: number };
+    return returnedIngredientsOf(taken, soldMilli, returnedMilli, returningMilli);
   }
 
   /**
@@ -228,10 +253,22 @@ export class ReturnStore {
       const queuedLines: Record<string, unknown>[] = [];
       for (const line of record.lines) {
         const lineId = uuidV7();
+        const ingredients = this.#returnedIngredients(line.saleLineId, line.quantityMilli);
         this.#insertLine.run(lineId, this.#tenantId, id, line.saleLineId, line.quantityMilli, line.refundCents);
-        // What comes back goes back on the shelf, in the same transaction as the return.
-        const { product_id: productId } = this.#productOfLine.get(this.#tenantId, line.saleLineId) as unknown as { product_id: string };
-        postWith(this.#insertStock, this.#tenantId, [{ productId, type: 'return', quantityMilli: line.quantityMilli, source: 'return_line', sourceId: lineId }]);
+        // What comes back goes back on the shelf, in the same transaction as the return. A product made to order gives
+        // back its share of the ingredients instead of itself (F4-13, ADR 0152).
+        const sold = this.#productOfLine.get(this.#tenantId, line.saleLineId) as unknown as { product_id: string; made_to_order: number };
+        const productId = sold.product_id;
+        postWith(this.#insertStock, this.#tenantId, [
+          ...(sold.made_to_order === 1 ? [] : [{ productId, type: 'return' as const, quantityMilli: line.quantityMilli, source: 'return_line', sourceId: lineId }]),
+          ...ingredients.map((ingredient) => ({
+            productId: ingredient.productId,
+            type: 'return' as const,
+            quantityMilli: ingredient.quantityMilli,
+            source: 'return_line_ingredient',
+            sourceId: lineId,
+          })),
+        ]);
         // A lot or a serial goes back to where the sale took it from (F4-16, F4-17, ADR 0148); a plain product sends nothing more.
         const trace = this.#trace.returnLineWithinTransaction(line.saleLineId, lineId, productId, line.quantityMilli, occurredAt, line.serialNumbers);
         queuedLines.push({
@@ -240,6 +277,7 @@ export class ReturnStore {
           quantityMilli: line.quantityMilli,
           refundCents: line.refundCents,
           ...wireTrace(trace, this.#trace.flagsOf(productId).tracking),
+          ...(ingredients.length === 0 ? {} : { ingredients }),
         });
       }
       const queuedRefunds: { id: string; method: string; amountCents: number; reference: string | null }[] = [];

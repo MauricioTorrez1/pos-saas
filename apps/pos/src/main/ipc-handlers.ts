@@ -270,8 +270,8 @@ export function registerIpcHandlers(
   answerOwner(IPC_CHANNELS.backupNow, (): BackupOutcome => admin.backupNow());
   answerOwner(IPC_CHANNELS.restoreBackup, (request): Promise<RestoreOutcome> => admin.restoreBackup(parsePassphraseRequest(request)));
 
-  answerSignedIn(IPC_CHANNELS.findProductByCode, (code): CatalogProduct | null => catalog.findByCode(requireLookupText(code)));
-  answerSignedIn(IPC_CHANNELS.searchProducts, (text): CatalogProduct[] => catalog.search(requireLookupText(text), SEARCH_RESULT_LIMIT));
+  answerSignedIn(IPC_CHANNELS.findProductByCode, (code): CatalogProduct | null => catalog.findByCode(requireLookupText(code), { forSale: true }));
+  answerSignedIn(IPC_CHANNELS.searchProducts, (text): CatalogProduct[] => catalog.search(requireLookupText(text), SEARCH_RESULT_LIMIT, { forSale: true }));
   answerSignedIn(IPC_CHANNELS.getPriceInfo, (productId): PriceInfo | null => prices.info(parseProductId(productId)));
   answerSignedIn(IPC_CHANNELS.changePrice, (request): ChangePriceResult => prices.change(parseChangePriceRequest(request)));
   answerSignedIn(IPC_CHANNELS.createProduct, (request): CreateProductResult => products.create(parseNewProductRequest(request)));

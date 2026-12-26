@@ -1,5 +1,6 @@
 import { saleTotals, type SaleTotals } from '@pos-saas/money';
 
+import { modifiersE4 } from '../../shared/composition';
 import { isMiscLineId } from '../../shared/miscellaneous';
 import { applySalePromotions, type PromotionRuleRecord } from '../../shared/promotions';
 import { lineKeyOf, type SaleLine } from './sale-state';
@@ -47,7 +48,9 @@ export function promoteSale(
     lines.map((line) => ({
       lineId: lineKeyOf(line),
       productId: line.product.id,
-      unitPriceE4: line.product.unitPriceE4,
+      // The options keep their price: promotions read the product alone (ADR 0152).
+      unitPriceE4: line.product.unitPriceE4 + modifiersE4(line.modifiers),
+      extraE4: modifiersE4(line.modifiers),
       quantity: line.quantity,
       taxRate: line.product.taxRate,
       promotable: isPromotable(line),

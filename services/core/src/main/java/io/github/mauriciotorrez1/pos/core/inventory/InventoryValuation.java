@@ -114,7 +114,8 @@ public class InventoryValuation {
     /**
      * Reads the ledger of the given products, or of all products when {@code productIds} is {@code null}. Until the core
      * writes its own movements for sales and returns (E1-25), they are read from the sale and return lines, which
-     * hold the same quantities. A return takes the moment of its operation, because the return row has no time.
+     * hold the same quantities, and from the ingredients those lines took or put back; a line made to order takes only
+     * its ingredients (F4-13, ADR 0152). A return takes the moment of its operation, because the return row has no time.
      */
     private Map<UUID, List<CostEvent>> events(List<UUID> productIds) {
         String filter = productIds == null ? ""
@@ -126,11 +127,21 @@ public class InventoryValuation {
                     UNION ALL
                     SELECT 'SALE', l.id, s.completed_at, l.product_id, l.quantity_milli, NULL, l.id
                       FROM sale_line l JOIN sale s ON s.tenant_id = l.tenant_id AND s.id = l.sale_id
+                     WHERE NOT l.made_to_order
+                    UNION ALL
+                    SELECT 'SALE', i.id, s.completed_at, i.product_id, i.quantity_milli, NULL, i.sale_line_id
+                      FROM sale_line_ingredient i JOIN sale s ON s.tenant_id = i.tenant_id AND s.id = i.sale_id
                     UNION ALL
                     SELECT 'RETURN', r.id, o.occurred_at, l.product_id, r.quantity_milli, NULL, r.sale_line_id
                       FROM sale_return_line r
                       JOIN sale_line l ON l.tenant_id = r.tenant_id AND l.id = r.sale_line_id
                       JOIN sale_return h ON h.tenant_id = r.tenant_id AND h.id = r.return_id
+                      JOIN sync_operation o ON o.tenant_id = h.tenant_id AND o.op_id = h.op_id
+                     WHERE NOT l.made_to_order
+                    UNION ALL
+                    SELECT 'RETURN', i.id, o.occurred_at, i.product_id, i.quantity_milli, NULL, i.sale_line_id
+                      FROM sale_return_line_ingredient i
+                      JOIN sale_return h ON h.tenant_id = i.tenant_id AND h.id = i.return_id
                       JOIN sync_operation o ON o.tenant_id = h.tenant_id AND o.op_id = h.op_id
                     UNION ALL
                     SELECT 'ADJUSTMENT', id, occurred_at, product_id, quantity_milli, NULL, NULL

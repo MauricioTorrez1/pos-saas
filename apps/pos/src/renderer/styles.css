@@ -771,6 +771,34 @@ kbd {
   color: var(--success, #1b7f3b);
 }
 
+/* An option the line was sold with, such as a topping, under the name of the product (F4-14). */
+.line-modifier {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+/* The groups of options of «Extras de …» (F4-14); a chosen option keeps the highlight of the picker. */
+.modifier-group {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: none;
+}
+
+.modifier-group legend {
+  font-weight: 700;
+}
+
+.modifier-rule {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.modifier-picker .modifier-chosen {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 /* The amount of a line before its promotion, under the amount it is charged now. */
 .line-amount .line-list-price {
   display: block;

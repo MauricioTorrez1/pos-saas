@@ -1,5 +1,6 @@
 import type { LineTotals, Quantity } from '@pos-saas/money';
 
+import type { LineIngredient, SaleModifier } from '../../shared/composition';
 import type { LinePromotion } from '../../shared/promotions';
 
 /**
@@ -54,6 +55,18 @@ export interface SaleLineToSave {
    * to take first. Absent for every other line.
    */
   readonly choice?: { readonly serialNumbers?: readonly string[]; readonly lotId?: string };
+  /**
+   * The options the customer chose, such as a topping, with the names and prices they had (F4-14, ADR 0152). Their prices
+   * are already in `unitPriceE4`. Absent for a line without them.
+   */
+  readonly modifiers?: readonly SaleModifier[];
+  /**
+   * True for a product made when it is sold, such as a crepe: its own stock never moves, its ingredients do (F4-13).
+   * Absent for every other line.
+   */
+  readonly madeToOrder?: true;
+  /** What the whole line takes out of each ingredient: of its recipe and of its options. Absent when it takes nothing. */
+  readonly ingredients?: readonly LineIngredient[];
 }
 
 /** A sale with everything that has to be on disk before anything is charged. The ticket layout arrives with E1-13. */

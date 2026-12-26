@@ -41,6 +41,11 @@ export interface PromotableLine {
    * price, or a miscellaneous item. Those keep their price and promotions never touch them (ADR 0144).
    */
   readonly promotable: boolean;
+  /**
+   * The part of `unitPriceE4` that is the modifiers the buyer chose, such as a topping (F4-14, ADR 0152). Promotions
+   * read the price of the product without it and never discount it; absent means none.
+   */
+  readonly extraE4?: number;
 }
 
 /** A line after the promotions. */
@@ -92,7 +97,14 @@ export function applySalePromotions(
   try {
     const evaluation = evaluatePromotions(
       rules,
-      promotable.map((line) => ({ lineId: line.lineId, productId: line.productId, categoryCode: null, brand: null, unitPriceE4: line.unitPriceE4, quantity: line.quantity })),
+      promotable.map((line) => ({
+        lineId: line.lineId,
+        productId: line.productId,
+        categoryCode: null,
+        brand: null,
+        unitPriceE4: line.unitPriceE4 - (line.extraE4 ?? 0),
+        quantity: line.quantity,
+      })),
       { at, timeZone: BUSINESS_TIME_ZONE },
       unlockedRuleIds,
     );
@@ -111,11 +123,14 @@ export function applySalePromotions(
       const totals = regular(line);
       return { lineId: line.lineId, totals, promotion: { baseAmountCents: totals.totalCents, promotions: [] } };
     }
+    // The modifiers keep their price: the line costs the discounted product plus them (ADR 0152).
+    const fullBaseCents = regular(line).totalCents;
+    const extrasCents = fullBaseCents - result.baseAmountCents;
     return {
       lineId: line.lineId,
-      totals: splitIncludedTax(result.amountCents, line.taxRate),
+      totals: splitIncludedTax(result.amountCents + extrasCents, line.taxRate),
       promotion: {
-        baseAmountCents: result.baseAmountCents,
+        baseAmountCents: fullBaseCents,
         promotions: result.applied.map((applied) => {
           const rule = byId.get(applied.ruleId);
           return { ruleId: applied.ruleId, ruleRevision: rule?.revision ?? 1, ruleName: nameOf(rule), discountCents: applied.discountCents };

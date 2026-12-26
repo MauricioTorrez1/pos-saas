@@ -34,10 +34,59 @@ export interface CoreContext {
 const products = new Map<string, StoredProduct>();
 const idempotencyKeys = new Map<string, string>();
 
+/** The recipe and the options of each product (F4-13, F4-14), as `PUT /products/{id}/composition` stores them. */
+interface StoredIngredient {
+  ingredientId: string;
+  quantityMilli: number;
+}
+interface StoredComposition {
+  sellable: boolean;
+  recipe: StoredIngredient[];
+  modifierGroups: { id: string; name: string; minSelections: number; maxSelections: number; options: { id: string; name: string; priceCents: number; ingredients: StoredIngredient[] }[] }[];
+}
+const compositions = new Map<string, StoredComposition>();
+
+/** Ids of the ice-cream shop the composition test uses. */
+export const ICE_CREAM = {
+  waffle: '0194f000-0000-7000-8000-00000000c002',
+  flour: '0194f000-0000-7000-8000-00000000f001',
+  jar: '0194f000-0000-7000-8000-00000000f003',
+} as const;
+
+/** Puts a waffle and two ingredients in the catalog, for the test of the recipe editor. */
+export function seedIceCream(): void {
+  putProduct(ICE_CREAM.waffle, 'Waffle', 'piece');
+  putProduct(ICE_CREAM.flour, 'Harina de trigo', 'kilogram');
+  putProduct(ICE_CREAM.jar, 'Nutella 3 kg', 'kilogram');
+}
+
 /** Forgets every product. */
 export function resetCatalog(): void {
   products.clear();
   idempotencyKeys.clear();
+  compositions.clear();
+}
+
+/** The composition with the name and unit of each ingredient, as the core answers it. */
+function compositionView(productId: string) {
+  const stored = compositions.get(productId) ?? { sellable: true, recipe: [], modifierGroups: [] };
+  const ingredient = (item: StoredIngredient) => ({ ...item, name: products.get(item.ingredientId)?.name ?? '?', unit: products.get(item.ingredientId)?.unit ?? 'piece' });
+  return {
+    productId,
+    sellable: stored.sellable,
+    recipe: stored.recipe.map(ingredient),
+    modifierGroups: stored.modifierGroups.map((group) => ({ ...group, options: group.options.map((option) => ({ ...option, ingredients: option.ingredients.map(ingredient) })) })),
+  };
+}
+
+/** Stores a composition after the checks of the core that a screen can trip: an ingredient that is not in the catalog, or the product itself. */
+function saveComposition(productId: string, body: StoredComposition): { status: number; body: unknown } {
+  const all = [...body.recipe, ...body.modifierGroups.flatMap((group) => group.options.flatMap((option) => option.ingredients))];
+  if (all.some((item) => item.ingredientId === productId || !products.has(item.ingredientId))) {
+    return { status: 400, body: { detail: 'An ingredient is not a product of the catalog' } };
+  }
+  compositions.set(productId, body);
+  return { status: 200, body: compositionView(productId) };
 }
 
 /**
@@ -403,6 +452,15 @@ export async function handleCatalog(request: IncomingMessage, url: URL, context:
     const product = products.get(id ?? '');
     if (!product) {
       context.send(404, { detail: 'The product does not exist' });
+    } else if (sub === 'composition' && request.method === 'GET') {
+      context.send(200, compositionView(product.id));
+    } else if (sub === 'composition' && request.method === 'PUT') {
+      if (context.role !== 'owner') {
+        context.send(403);
+      } else {
+        const saved = saveComposition(product.id, JSON.parse(await context.readBody()) as StoredComposition);
+        context.send(saved.status, saved.body);
+      }
     } else if (sub === 'price' && request.method === 'PATCH') {
       if (context.role !== 'owner') {
         context.send(403);

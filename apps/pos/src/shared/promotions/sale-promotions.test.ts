@@ -93,4 +93,24 @@ describe('applySalePromotions (F3-14)', () => {
     expect(savingsOf(null)).toBe(0);
     expect(savingsOf(undefined)).toBe(0);
   });
+
+  it('discounts the product alone and charges the options of the line at their price (F4-14, ADR 0152)', () => {
+    // A 3x2 on waffles of $50 with $15 of Nutella each: one waffle is free, the three Nutellas are paid.
+    const waffles = { ...line('a', BRUSH, 650_000, 3), extraE4: 150_000 };
+    const [promoted] = applySalePromotions([waffles], [THREE_FOR_TWO], AT);
+
+    expect(promoted!.promotion).toEqual({
+      baseAmountCents: 19_500,
+      promotions: [{ ruleId: THREE_FOR_TWO.id, ruleRevision: 3, ruleName: 'Regla 01', discountCents: 5_000 }],
+    });
+    expect(promoted!.totals.totalCents).toBe(14_500);
+  });
+
+  it('charges a line with options and no promotion at its full price', () => {
+    const [promoted] = applySalePromotions([{ ...line('a', ROLLER, 650_000, 2), extraE4: 150_000 }], [THREE_FOR_TWO], AT);
+
+    expect(promoted!.totals.totalCents).toBe(13_000);
+    expect(promoted!.promotion).toEqual({ baseAmountCents: 13_000, promotions: [] });
+  });
 });
+

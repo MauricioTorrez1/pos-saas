@@ -1,5 +1,6 @@
 import { lineTotals, quantityOf, saleTotals, taxRateOf } from '@pos-saas/money';
 
+import { lineIngredientsOf, modifiersE4, selectModifiers } from '../../shared/composition';
 import { MISC_PRODUCT_ID, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { packagingUnitPriceE4 } from '../../shared/packaging';
 import type { CatalogProduct, PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
@@ -269,9 +270,14 @@ export class PendingSales {
         if (line === null) {
           return null;
         }
+        // A package carries no options: they are chosen for one unit at a time (ADR 0152).
+        const composition = requested.modifierOptionIds?.length ? null : compositionOf(product, [], quantityMilli);
+        if (composition === null) {
+          return null;
+        }
         const packaging = product.packagings?.find((candidate) => candidate.id === requested.packagingId);
         promotable.push(packaging?.packagePriceCents === null && !this.#hasListPrice(request, product));
-        lines.push({ ...line, ...choiceOf(requested, product) });
+        lines.push({ ...line, ...choiceOf(requested, product), ...composition.fields });
         continue;
       }
       // A member pays the price of his list; the main process works it out again, so the screen cannot choose it.
@@ -281,7 +287,12 @@ export class PendingSales {
       if (honored === null) {
         return null;
       }
-      const unitPriceE4 = honored;
+      const composition = compositionOf(product, requested.modifierOptionIds ?? [], quantityMilli);
+      if (composition === null) {
+        return null;
+      }
+      // The options add their price to each unit; the price seen and the one typed by hand are of the product alone.
+      const unitPriceE4 = honored + composition.extraE4;
       if (requested.saleUnitPriceE4 !== undefined && requested.saleUnitPriceE4 !== basePriceE4) {
         overrides.push({ productId, productName: product.name, catalogPriceE4: basePriceE4, salePriceE4: requested.saleUnitPriceE4 });
       }
@@ -295,6 +306,7 @@ export class PendingSales {
         unitPriceE4,
         totals: lineTotals(unitPriceE4, quantity, product.taxRate),
         ...choiceOf(requested, product),
+        ...composition.fields,
       });
     }
     const promoted = this.#promote(lines, promotable, coupon);
@@ -322,7 +334,15 @@ export class PendingSales {
     // The coupon adds its rule, or unlocks one this register keeps, the same way the screen added it (F3-15, ADR 0153).
     const rules = [...this.promotionRules(), ...(coupon?.rules ?? [])];
     const promoted = applySalePromotions(
-      lines.map((line, index) => ({ lineId: line.id, productId: line.productId, unitPriceE4: line.unitPriceE4, quantity: line.quantity, taxRate: line.totals.taxRate, promotable: promotable[index]! })),
+      lines.map((line, index) => ({
+        lineId: line.id,
+        productId: line.productId,
+        unitPriceE4: line.unitPriceE4,
+        extraE4: modifiersE4(line.modifiers),
+        quantity: line.quantity,
+        taxRate: line.totals.taxRate,
+        promotable: promotable[index]!,
+      })),
       rules,
       new Date().toISOString(),
       (error) => source?.failed(error),
@@ -431,6 +451,44 @@ export interface ListPricer {
 export interface MiscSupport {
   readonly auth: Pick<AuthService, 'currentUser' | 'authorizeWithOwnerPin'>;
   readonly audit: Pick<AuditLog, 'record'>;
+}
+
+/**
+ * Works out what a line of a product is made of: the options chosen, checked against its groups, and what the whole line
+ * takes out of each ingredient (F4-13, F4-14, ADR 0152). A product without recipe or groups gives nothing, so it sells as
+ * it always did.
+ *
+ * @param product the product of the catalog
+ * @param optionIds the options the cashier chose
+ * @param quantityMilli the quantity of the line
+ * @returns what the options add to each unit and the fields of the line, or null when the choice is not one the product
+ *   accepts, such as an option that is gone
+ */
+function compositionOf(
+  product: CatalogProduct,
+  optionIds: readonly string[],
+  quantityMilli: number,
+): { readonly extraE4: number; readonly fields: Pick<SaleLineToSave, 'modifiers' | 'madeToOrder' | 'ingredients'> } | null {
+  const groups = product.modifierGroups ?? [];
+  const recipe = product.recipe ?? [];
+  if (groups.length === 0 && recipe.length === 0) {
+    return optionIds.length === 0 ? { extraE4: 0, fields: {} } : null;
+  }
+  const selection = selectModifiers(groups, optionIds);
+  if ('problem' in selection) {
+    return null;
+  }
+  const chosen = new Set(optionIds);
+  const options = groups.flatMap((group) => group.options).filter((option) => chosen.has(option.id));
+  const ingredients = lineIngredientsOf(recipe, options, quantityMilli);
+  return {
+    extraE4: modifiersE4(selection.modifiers),
+    fields: {
+      ...(selection.modifiers.length === 0 ? {} : { modifiers: selection.modifiers }),
+      ...(recipe.length === 0 ? {} : { madeToOrder: true as const }),
+      ...(ingredients.length === 0 ? {} : { ingredients }),
+    },
+  };
 }
 
 /**

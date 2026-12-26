@@ -2,6 +2,7 @@ import type { StatementSync } from 'node:sqlite';
 
 import { taxRateOf, type TaxFactor, type Unit } from '@pos-saas/money';
 
+import type { LineIngredient, SaleModifier } from '../../shared/composition';
 import type { PendingSale, PendingSaleLine } from '../../shared/pos-api';
 import type { AppliedPromotion } from '../../shared/promotions';
 import {
@@ -78,6 +79,22 @@ interface SavedLineRow {
   readonly packaging_name: string | null;
   readonly packaging_units_milli: number | null;
   readonly promotion_base_cents: number | null;
+  readonly made_to_order: number;
+}
+
+interface ModifierRow {
+  readonly sale_line_id: string;
+  readonly option_id: string;
+  readonly group_name: string;
+  readonly option_name: string;
+  readonly price_cents: number;
+}
+
+interface IngredientRow {
+  readonly sale_line_id: string;
+  readonly product_id: string;
+  readonly unit: Unit;
+  readonly quantity_milli: number;
 }
 
 interface PromotionRow {
@@ -89,6 +106,7 @@ interface PromotionRow {
 }
 
 interface PendingLineRow {
+  readonly id: string;
   readonly product_name: string;
   readonly unit: Unit;
   readonly quantity_milli: number;
@@ -118,6 +136,10 @@ export class SaleStore implements SaleRecorder {
   readonly #insertLine: StatementSync;
   readonly #insertPromotion: StatementSync;
   readonly #promotionsOf: StatementSync;
+  readonly #insertModifier: StatementSync;
+  readonly #insertIngredient: StatementSync;
+  readonly #modifiersOf: StatementSync;
+  readonly #ingredientsOf: StatementSync;
   readonly #insertPayment: StatementSync;
   readonly #resolve: StatementSync;
   readonly #complete: StatementSync;
@@ -167,7 +189,7 @@ export class SaleStore implements SaleRecorder {
       WHERE tenant_id = ? AND idempotency_key = ? AND status = 'pending_payment'
     `);
     this.#linesOf = store.prepare(`
-      SELECT product_name, unit, quantity_milli, unit_price_e4, line_total_cents, packaging_name, packaging_units_milli
+      SELECT id, product_name, unit, quantity_milli, unit_price_e4, line_total_cents, packaging_name, packaging_units_milli
       FROM sale_line WHERE tenant_id = ? AND sale_id = ? ORDER BY line_number
     `);
     this.#findPendingSale = store.prepare(`
@@ -176,7 +198,7 @@ export class SaleStore implements SaleRecorder {
     `);
     this.#fullLinesOf = store.prepare(`
       SELECT id, product_id, product_name, unit, quantity_milli, unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents,
-        tax_cents, line_total_cents, packaging_name, packaging_units_milli, promotion_base_cents
+        tax_cents, line_total_cents, packaging_name, packaging_units_milli, promotion_base_cents, made_to_order
       FROM sale_line WHERE tenant_id = ? AND sale_id = ? ORDER BY line_number
     `);
     this.#promotionsOf = store.prepare(`
@@ -187,6 +209,22 @@ export class SaleStore implements SaleRecorder {
       INSERT INTO sale_line_promotion (sale_line_id, position, tenant_id, sale_id, rule_id, rule_revision, rule_name, discount_cents)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    this.#insertModifier = store.prepare(`
+      INSERT INTO sale_line_modifier (sale_line_id, position, tenant_id, sale_id, option_id, group_name, option_name, price_cents)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.#insertIngredient = store.prepare(`
+      INSERT INTO sale_line_ingredient (sale_line_id, product_id, tenant_id, sale_id, position, unit, quantity_milli)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.#modifiersOf = store.prepare(`
+      SELECT sale_line_id, option_id, group_name, option_name, price_cents FROM sale_line_modifier
+      WHERE tenant_id = ? AND sale_id = ? ORDER BY sale_line_id, position
+    `);
+    this.#ingredientsOf = store.prepare(`
+      SELECT sale_line_id, product_id, unit, quantity_milli FROM sale_line_ingredient
+      WHERE tenant_id = ? AND sale_id = ? ORDER BY sale_line_id, position
+    `);
     this.#insertSale = store.prepare(`
       INSERT INTO sale (id, tenant_id, idempotency_key, status, subtotal_cents, tax_cents, total_cents, occurred_at,
         cash_session_id, cashier_id, business_day, business_at, customer_id)
@@ -195,8 +233,8 @@ export class SaleStore implements SaleRecorder {
     this.#insertLine = store.prepare(`
       INSERT INTO sale_line (id, tenant_id, sale_id, line_number, product_id, product_name, unit, quantity_milli,
         unit_price_e4, tax_factor, tax_rate_bp, subtotal_cents, tax_cents, line_total_cents, packaging_name, packaging_units_milli,
-        promotion_base_cents)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        promotion_base_cents, made_to_order)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.#insertPayment = store.prepare(`
       INSERT INTO payment (id, tenant_id, sale_id, method, amount_cents, reference, local_folio, recorded_at)
@@ -207,7 +245,8 @@ export class SaleStore implements SaleRecorder {
       UPDATE sale SET status = 'completed', resolved_at = ?, folio = ? WHERE tenant_id = ? AND id = ?
     `);
     this.#insertStock = store.prepare(INSERT_STOCK_MOVEMENT_SQL);
-    this.#stockLines = store.prepare('SELECT id, product_id, quantity_milli FROM sale_line WHERE tenant_id = ? AND sale_id = ?');
+    // A line made to order takes its ingredients instead of itself (F4-13, ADR 0152).
+    this.#stockLines = store.prepare('SELECT id, product_id, quantity_milli FROM sale_line WHERE tenant_id = ? AND sale_id = ? AND made_to_order = 0');
     this.#nextFolio = store.prepare('SELECT coalesce(max(folio), 0) + 1 AS next FROM sale WHERE tenant_id = ?');
     this.#findLastCompleted = store.prepare(`
       SELECT id, idempotency_key, subtotal_cents, tax_cents, total_cents, folio, resolved_at, business_day FROM sale
@@ -295,18 +334,25 @@ export class SaleStore implements SaleRecorder {
       // The sale takes its products out of the stock in the same transaction, so one never exists without the other.
       const lines = this.#stockLines.all(this.#tenantId, saleId) as unknown as { id: string; product_id: string; quantity_milli: number }[];
       const { business_day: businessDay } = this.#sessionOf.get(this.#tenantId, saleId) as unknown as { business_day: string | null };
-      postWith(
-        this.#insertStock,
-        this.#tenantId,
-        lines.map((line) => ({
+      const ingredients = this.#ingredientsOf.all(this.#tenantId, saleId) as unknown as IngredientRow[];
+      postWith(this.#insertStock, this.#tenantId, [
+        ...lines.map((line) => ({
           productId: line.product_id,
-          type: 'sale',
+          type: 'sale' as const,
           quantityMilli: -line.quantity_milli,
           source: 'sale_line',
           sourceId: line.id,
           ...(businessDay === null ? {} : { businessDay }),
         })),
-      );
+        ...ingredients.map((ingredient) => ({
+          productId: ingredient.product_id,
+          type: 'sale' as const,
+          quantityMilli: -ingredient.quantity_milli,
+          source: 'sale_line_ingredient',
+          sourceId: ingredient.sale_line_id,
+          ...(businessDay === null ? {} : { businessDay }),
+        })),
+      ]);
       // A lot or a serial leaves with its line, FEFO unless the cashier chose the lot (F4-16, F4-17, ADR 0148).
       const traces = this.#trace.completeSaleWithinTransaction(saleId, completedAt);
       // The core hears about the sale in the same transaction, so a completed sale is never left out of the outbox.
@@ -373,6 +419,14 @@ export class SaleStore implements SaleRecorder {
               }),
           // Only a line of a controlled product carries its lots or serials, so a plain sale reads as before (ADR 0148).
           ...wireLineTrace(traces.get(line.id)),
+          // Only a line with a recipe or options carries them, so a plain sale reads as before (ADR 0152).
+          ...(line.madeToOrder === true ? { madeToOrder: true } : {}),
+          ...(line.modifiers === undefined
+            ? {}
+            : { modifiers: line.modifiers.map(({ optionId, groupName, optionName, priceCents }) => ({ optionId, groupName, optionName, priceCents })) }),
+          ...(line.ingredients === undefined
+            ? {}
+            : { ingredients: line.ingredients.map(({ productId, unit, quantityMilli }) => ({ productId, unit, quantityMilli })) }),
         })),
         ...(ageCheck === null ? {} : { ageCheck }),
         // Only a sale with a coupon carries it, so a core that predates F3-15 never sees the field (ADR 0153).
@@ -480,7 +534,30 @@ export class SaleStore implements SaleRecorder {
       list.push({ ruleId: row.rule_id, ruleRevision: row.rule_revision, ruleName: row.rule_name, discountCents: row.discount_cents });
       promotions.set(row.sale_line_id, list);
     }
-    return rows.map((row) => toSaleLine(row, promotions.get(row.id) ?? []));
+    const modifiers = this.#modifiersByLine(saleId);
+    const ingredients = new Map<string, LineIngredient[]>();
+    for (const row of this.#ingredientsOf.all(this.#tenantId, saleId) as unknown as IngredientRow[]) {
+      const list = ingredients.get(row.sale_line_id) ?? [];
+      list.push({ productId: row.product_id, unit: row.unit, quantityMilli: row.quantity_milli });
+      ingredients.set(row.sale_line_id, list);
+    }
+    return rows.map((row) => ({
+      ...toSaleLine(row, promotions.get(row.id) ?? []),
+      ...(row.made_to_order === 1 ? { madeToOrder: true as const } : {}),
+      ...withList('modifiers', modifiers.get(row.id)),
+      ...withList('ingredients', ingredients.get(row.id)),
+    }));
+  }
+
+  /** The options of each line of a sale, as they were saved (F4-14). */
+  #modifiersByLine(saleId: string): Map<string, SaleModifier[]> {
+    const byLine = new Map<string, SaleModifier[]>();
+    for (const row of this.#modifiersOf.all(this.#tenantId, saleId) as unknown as ModifierRow[]) {
+      const list = byLine.get(row.sale_line_id) ?? [];
+      list.push({ optionId: row.option_id, groupName: row.group_name, optionName: row.option_name, priceCents: row.price_cents });
+      byLine.set(row.sale_line_id, list);
+    }
+    return byLine;
   }
 
   #toSaleToSave(row: SaleRow): SaleToSave {
@@ -569,6 +646,13 @@ export class SaleStore implements SaleRecorder {
       line.packaging?.name ?? null,
       line.packaging?.unitsMilli ?? null,
       line.promotion?.baseAmountCents ?? null,
+      line.madeToOrder === true ? 1 : 0,
+    );
+    line.modifiers?.forEach((modifier, index) =>
+      this.#insertModifier.run(line.id, index + 1, this.#tenantId, saleId, modifier.optionId, modifier.groupName, modifier.optionName, modifier.priceCents),
+    );
+    line.ingredients?.forEach((ingredient, index) =>
+      this.#insertIngredient.run(line.id, ingredient.productId, this.#tenantId, saleId, index + 1, ingredient.unit, ingredient.quantityMilli),
     );
     line.promotion?.promotions.forEach((promotion, index) =>
       this.#insertPromotion.run(line.id, index + 1, this.#tenantId, saleId, promotion.ruleId, promotion.ruleRevision, promotion.ruleName, promotion.discountCents),
@@ -585,7 +669,8 @@ export class SaleStore implements SaleRecorder {
 
   #toPendingSale({ id, occurred_at: occurredAt, total_cents: totalCents }: PendingSaleRow): PendingSale {
     const lines = this.#linesOf.all(this.#tenantId, id) as unknown as PendingLineRow[];
-    return { id, occurredAt, totalCents, lines: lines.map(toPendingSaleLine) };
+    const modifiers = this.#modifiersByLine(id);
+    return { id, occurredAt, totalCents, lines: lines.map((line) => ({ ...toPendingSaleLine(line), ...withList('modifiers', modifiers.get(line.id)) })) };
   }
 }
 
@@ -615,6 +700,11 @@ function toSaleLine(row: SavedLineRow, promotions: readonly AppliedPromotion[]):
     ...packagingOf(row),
     ...(row.promotion_base_cents === null ? {} : { promotion: { baseAmountCents: row.promotion_base_cents, promotions } }),
   };
+}
+
+/** An optional list field: absent when the line has none, so a plain line reads as it always did. */
+function withList<K extends string, T>(key: K, list: readonly T[] | undefined): { [P in K]?: readonly T[] } {
+  return (list === undefined || list.length === 0 ? {} : { [key]: list }) as { [P in K]?: readonly T[] };
 }
 
 /** The package a line was sold in, as an optional field, so a line of the base unit reads as it always did (E1-71). */
