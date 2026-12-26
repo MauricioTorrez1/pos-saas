@@ -20,6 +20,8 @@ import { formPatchForCatalogItem, listDateText } from './catalog-match';
 import { GivenUpProductsDialog } from './GivenUpProductsDialog';
 import { ProductFields } from './ProductFields';
 import { ProductReorderLevel } from './ProductReorderLevel';
+import { ProductControlsSection } from './ProductControlsSection';
+import type { TraceabilityApi } from '../../shared/traceability';
 import { ProductSuppliers } from './ProductSuppliers';
 import { ProductPackagings } from './ProductPackagings';
 import { ReactivateProductDialog } from './ReactivateProductDialog';
@@ -84,6 +86,8 @@ interface ProductPanelDialogProps {
   readonly onClose: () => void;
   /** The price lists of the suppliers, to offer linking a code added here (E1-79). Only the owner gets them. */
   readonly catalogApi?: Pick<SupplierCatalogApi, 'findCodeMatches'>;
+  /** Lots, serials and age of controlled products (F4-16, F4-17, F4-20). Without it, the panel does not offer them. */
+  readonly traceabilityApi?: Pick<TraceabilityApi, 'controlsOf' | 'setControls' | 'registerStock'>;
 }
 
 /**
@@ -100,9 +104,10 @@ interface ProductPanelDialogProps {
  * @param props.initialProduct the product to open, if the screen already knows it
  * @param props.onClose called when the person closes the panel
  * @param props.catalogApi the price lists, to offer linking a code added here
+ * @param props.traceabilityApi the controls of lots, serials and age
  * @returns the dialog
  */
-export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingApi, isOwner, initialProduct, onClose, catalogApi }: ProductPanelDialogProps): ReactElement {
+export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingApi, isOwner, initialProduct, onClose, catalogApi, traceabilityApi }: ProductPanelDialogProps): ReactElement {
   const [product, setProduct] = useState<ProductPanelDetail | null>(null);
   const [values, setValues] = useState<ProductFormValues | null>(null);
   const [problems, setProblems] = useState<ProductFormProblems>({});
@@ -382,6 +387,9 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
           )}
           {purchasingApi !== undefined && product.isActive && (
             <ProductReorderLevel key={`level-${product.id}`} api={purchasingApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} />
+          )}
+          {traceabilityApi !== undefined && product.isActive && (
+            <ProductControlsSection key={`controls-${product.id}`} api={traceabilityApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} today={new Date().toLocaleDateString('en-CA')} />
           )}
         </>
       )}

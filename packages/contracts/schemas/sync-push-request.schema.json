@@ -53,7 +53,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed", "repair_order.part_used"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed", "repair_order.part_used", "product.controls_set", "controlled_stock.registered"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -83,7 +83,9 @@
         { "if": { "properties": { "type": { "const": "cash_cut.revised" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cash_cut_revised" } } } },
         { "if": { "properties": { "type": { "const": "repair_order.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_received" } } } },
         { "if": { "properties": { "type": { "const": "repair_order.status_changed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_status_changed" } } } },
-        { "if": { "properties": { "type": { "const": "repair_order.part_used" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_part_used" } } } }
+        { "if": { "properties": { "type": { "const": "repair_order.part_used" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_part_used" } } } },
+        { "if": { "properties": { "type": { "const": "product.controls_set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_controls_set" } } } },
+        { "if": { "properties": { "type": { "const": "controlled_stock.registered" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/controlled_stock_registered" } } } }
       ]
     },
 
@@ -104,7 +106,8 @@
         "taxCents": { "$ref": "#/$defs/cents" },
         "totalCents": { "$ref": "#/$defs/positive_cents" },
         "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sale_line" } },
-        "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/money_flow" } }
+        "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/money_flow" } },
+        "ageCheck": { "$ref": "#/$defs/age_check" }
       },
       "if": { "properties": { "payments": { "contains": { "properties": { "method": { "enum": ["account", "points"] } }, "required": ["method"] } } }, "required": ["payments"] },
       "then": { "required": ["customerId"] }
@@ -126,9 +129,38 @@
         "subtotalCents": { "$ref": "#/$defs/cents" },
         "taxCents": { "$ref": "#/$defs/cents" },
         "lineTotalCents": { "$ref": "#/$defs/cents" },
-        "promotion": { "$ref": "#/$defs/line_promotion" }
+        "promotion": { "$ref": "#/$defs/line_promotion" },
+        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a line of a product followed by lot took, FEFO unless the cashier chose one (F4-16, ADR 0148). What no lot covered is not here: the sale never waits for a lot. Only a line of a product followed by lot carries it, and no register before 0.2.45." },
+        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0148)." }
       }
     },
+    "age_check": {
+      "description": "The cashier confirmed that the buyer of a sale with an age-restricted product is of age (F4-20, ADR 0148): one confirmation per sale, never per line. Only such a sale carries it, and no register before 0.2.45.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["confirmedBy", "confirmedAt"],
+      "properties": {
+        "confirmedBy": { "$ref": "#/$defs/uuid_v7" },
+        "confirmedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "lot_code": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^\\S(.*\\S)?$" },
+    "lot_expiry": { "oneOf": [{ "$ref": "#/$defs/business_date" }, { "type": "null" }] },
+    "lot_take": {
+      "description": "How much of a line came out of, or went into, one lot. lotId is the id the register gave the lot when it first arrived; the core knows a lot by product and code, so two registers that name the same code reach the same lot.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lotId", "code", "expiresOn", "quantityMilli"],
+      "properties": {
+        "lotId": { "$ref": "#/$defs/uuid_v7" },
+        "code": { "$ref": "#/$defs/lot_code" },
+        "expiresOn": { "$ref": "#/$defs/lot_expiry" },
+        "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 1, "maximum": 100000000 }
+      }
+    },
+    "lot_takes": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/lot_take" } },
+    "serial_number": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^a-z\\s]([^a-z]*[^a-z\\s])?$" },
+    "serial_numbers": { "type": "array", "minItems": 1, "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/serial_number" } },
     "line_promotion": {
       "description": "What the promotions did to a line they could touch (F3-14, ADR 0144): its amount before them and each rule it got, in the order they applied; lineTotalCents is already after them. Only such a line carries it, with an empty list when no rule applied, so the core revalidates exactly those lines with its own evaluator and flags a difference for the owner without changing the sale. A line at a price typed for this sale, a club list, a package with its own price or a miscellaneous item never carries it, and neither does a register before 0.2.44.",
       "type": "object",
@@ -191,7 +223,9 @@
               "id": { "$ref": "#/$defs/uuid_v7" },
               "saleLineId": { "$ref": "#/$defs/uuid_v7" },
               "quantityMilli": { "$ref": "#/$defs/positive_int" },
-              "refundCents": { "$ref": "#/$defs/positive_cents" }
+              "refundCents": { "$ref": "#/$defs/positive_cents" },
+              "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a returned line went back to, the last one the sale took first (F4-16, ADR 0148)." },
+              "serials": { "$ref": "#/$defs/serial_numbers", "description": "The serials that came back (F4-17, ADR 0148)." }
             }
           }
         },
@@ -279,8 +313,51 @@
         "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "not": { "const": 0 } },
         "reason": { "$ref": "#/$defs/text" },
         "userId": { "$ref": "#/$defs/uuid_v7" },
-        "authorizedBy": { "$ref": "#/$defs/uuid_v7", "description": "The owner whose PIN approved it, when a cashier asked (E1-43). Absent when the owner did it themselves." }
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7", "description": "The owner whose PIN approved it, when a cashier asked (E1-43). Absent when the owner did it themselves." },
+        "lot": {
+          "description": "The lot a write-off took out, such as one that expired (F4-16, ADR 0148). Only a waste of a product followed by lot carries it, and no register before 0.2.45.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lotId", "code", "expiresOn"],
+          "properties": {
+            "lotId": { "$ref": "#/$defs/uuid_v7" },
+            "code": { "$ref": "#/$defs/lot_code" },
+            "expiresOn": { "$ref": "#/$defs/lot_expiry" }
+          }
+        }
+      },
+      "if": { "required": ["lot"] },
+      "then": { "properties": { "movementType": { "const": "waste" }, "quantityMilli": { "maximum": -1 } } }
+    },
+
+    "product_controls_set": {
+      "description": "The owner, or a cashier with the PIN of an owner, set how a product is followed and whether it asks for the age of the buyer (F4-16, F4-17, F4-20, ADR 0148). tracking none is a plain product, as every product was before; serial is only for a product sold by the piece. Lots and serials already recorded stay when it changes. changeId identifies the change and the core stores it once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeId", "productId", "tracking", "ageRestricted", "changedBy", "authorizedBy"],
+      "properties": {
+        "changeId": { "$ref": "#/$defs/uuid_v7" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "tracking": { "enum": ["none", "lot", "serial"] },
+        "ageRestricted": { "type": "boolean" },
+        "changedBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
       }
+    },
+    "controlled_stock_registered": {
+      "description": "Stock already on the shelf that the owner put into lots or serials when a product started being followed (ADR 0148). The stock of the product does not move: only the ledger of its lots or of its serials does. It carries lots or serials, never both. entryId identifies it and the core stores it once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entryId", "productId", "registeredBy", "authorizedBy"],
+      "properties": {
+        "entryId": { "$ref": "#/$defs/uuid_v7" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "lots": { "$ref": "#/$defs/lot_takes" },
+        "serials": { "$ref": "#/$defs/serial_numbers" },
+        "registeredBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
+      },
+      "oneOf": [{ "required": ["lots"], "not": { "required": ["serials"] } }, { "required": ["serials"], "not": { "required": ["lots"] } }]
     },
 
     "product_price_changed": {
@@ -511,7 +588,9 @@
         "unit": { "$ref": "values.schema.json#/$defs/unit" },
         "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 1, "maximum": 100000000 },
         "unitCostE6": { "$ref": "#/$defs/unit_cost_e6" },
-        "lineTotalCents": { "$ref": "#/$defs/cents" }
+        "lineTotalCents": { "$ref": "#/$defs/cents" },
+        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots that arrived, which add up to quantityMilli (F4-16, ADR 0148). Only a line of a product followed by lot that arrived with its lots carries it." },
+        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece that arrived (F4-17, ADR 0148). The core keeps each serial once per business." }
       }
     },
     "purchase_receipt_recorded": {

@@ -25,10 +25,12 @@ import {
 } from '../../shared/fast-receiving';
 import type { ReceiptLineRequest, ReceivingLine as OrderReceivingLine, RecordReceiptResult } from '../../shared/purchase-receipt';
 import { formatFolio, type OwnerRefusalResult, type PurchaseOrder } from '../../shared/supplier-order';
+import type { LotEntry, StockTracking } from '../../shared/traceability';
 import type { AuthService } from '../auth/auth-service';
 import type { LocalStore } from '../local-store/local-store';
 import type { ProductCatalog } from '../local-store/product-catalog';
 import type { ProductReader } from '../products/product-reader';
+import { TraceabilityBook } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 import type { PurchaseOrderService } from './purchase-order-service';
 import type { PurchaseReceiptService } from './purchase-receipt-service';
@@ -60,7 +62,10 @@ interface DraftRow {
  * @param arriving the lines of the panel that are on the order, with a quantity above zero and a cost
  * @returns the lines of the receipt, by line number of the order
  */
-export function allocateToOrder(orderLines: readonly OrderReceivingLine[], arriving: readonly Pick<ReceivingLine, 'productId' | 'quantityMilli' | 'unitCostE6'>[]): ReceiptLineRequest[] {
+export function allocateToOrder(
+  orderLines: readonly OrderReceivingLine[],
+  arriving: readonly Pick<ReceivingLine, 'productId' | 'quantityMilli' | 'unitCostE6' | 'lots' | 'serials'>[],
+): ReceiptLineRequest[] {
   const lines: ReceiptLineRequest[] = [];
   for (const line of arriving) {
     const targets = orderLines.filter(({ productId }) => productId === line.productId);
@@ -69,7 +74,7 @@ export function allocateToOrder(orderLines: readonly OrderReceivingLine[], arriv
       const isLast = position === targets.length - 1;
       const take = isLast ? remaining : Math.min(remaining, target.pendingMilli);
       if (take > 0) {
-        lines.push({ lineNumber: target.lineNumber, quantityMilli: take, unitCostE6: line.unitCostE6 ?? 0 });
+        lines.push({ lineNumber: target.lineNumber, quantityMilli: take, unitCostE6: line.unitCostE6 ?? 0, ...traceShare(line, line.quantityMilli - remaining, take) });
         remaining -= take;
       }
     });
@@ -100,6 +105,7 @@ export class FastReceivingService {
   readonly #updateContent: StatementSync;
   readonly #updateProgress: StatementSync;
   readonly #deleteDraft: StatementSync;
+  readonly #trace: TraceabilityBook;
 
   /**
    * @param store the open local database
@@ -128,6 +134,7 @@ export class FastReceivingService {
     this.#orders = orders;
     this.#receipts = receipts;
     this.#reader = reader;
+    this.#trace = new TraceabilityBook(store, tenantId);
     this.#catalog = catalog;
     this.#sentOrdersOf = store.prepare(`
       SELECT id FROM purchase_order WHERE tenant_id = ? AND supplier_id = ? AND status = 'sent' ORDER BY folio DESC
@@ -385,7 +392,11 @@ export class FastReceivingService {
         orderId: created.order.id,
         documentFolio,
         documentSubtotalCents,
-        lines: created.order.lines.map((line) => ({ lineNumber: line.lineNumber, quantityMilli: line.quantityMilli, unitCostE6: line.unitCostE6 ?? 0 })),
+        lines: created.order.lines.map((line) => {
+          // The created order has one line per product that was not ordered, so each takes the lots or serials of its own.
+          const arrived = extras.find((extra) => extra.productId === line.productId);
+          return { lineNumber: line.lineNumber, quantityMilli: line.quantityMilli, unitCostE6: line.unitCostE6 ?? 0, ...(arrived === undefined ? {} : traceShare(arrived, 0, line.quantityMilli)) };
+        }),
         ...pin,
       });
       if (recorded.status !== 'recorded') {
@@ -495,8 +506,43 @@ export class FastReceivingService {
       previousCostE6: detail.effectiveCostE6,
       stockMilli: detail.stockMilli,
       unitPriceE4: detail.unitPriceE4,
+      ...trackingOf(this.#trace.flagsOf(productId).tracking),
     };
   }
+}
+
+function trackingOf(tracking: StockTracking): Pick<ReceivingProduct, 'tracking'> {
+  return tracking === 'none' ? {} : { tracking };
+}
+
+/**
+ * The part of the lots or serials of an arriving line that goes to one line of the order, when the line is split across
+ * several lines of the order: the serials in order and the lots consumed from the first (ADR 0148).
+ *
+ * @param line the arriving line
+ * @param offsetMilli what earlier lines of the order already took of it
+ * @param takeMilli what this line of the order takes
+ * @returns `{ lots }`, `{ serials }` or nothing
+ */
+export function traceShare(line: Pick<ReceivingLine, 'lots' | 'serials'>, offsetMilli: number, takeMilli: number): Pick<ReceiptLineRequest, 'lots' | 'serials'> {
+  if (line.serials !== undefined && line.serials.length > 0) {
+    return { serials: line.serials.slice(offsetMilli / 1000, (offsetMilli + takeMilli) / 1000) };
+  }
+  if (line.lots === undefined || line.lots.length === 0) {
+    return {};
+  }
+  const lots: LotEntry[] = [];
+  let start = 0;
+  for (const lot of line.lots) {
+    const end = start + lot.quantityMilli;
+    const from = Math.max(start, offsetMilli);
+    const to = Math.min(end, offsetMilli + takeMilli);
+    if (to > from) {
+      lots.push({ ...lot, quantityMilli: to - from });
+    }
+    start = end;
+  }
+  return { lots };
 }
 
 /** The refusals of recording a receipt, as answers of the panel. */

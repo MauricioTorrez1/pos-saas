@@ -226,7 +226,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F3-11 · Evaluador en TypeScript** (5 h) _(En revisión)_: la caja evalúa reglas sin internet.
 - ✅ **F3-12 · Evaluador en Java** (5 h) _(En revisión)_: el servidor evalúa igual que la caja.
 - ✅ **F3-13 · Repartidor de descuentos** (6 h) _(En revisión, ADR 0144)_: 3x2, combos, volumen, descuentos de compra y acumulación en la versión 2 de las reglas; el descuento se reparte entre líneas por residuo mayor en centavos, igual en la caja y en el núcleo.
-- ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas.
+- ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas. El dueño las revisa en «Ventas con descuento distinto» del panel (ADR 0147).
 - ⚠️ **F3-15 · Cupones** (4 h): un cupón se valida en línea y se rechaza sin internet si es de un solo uso.
 - ✅ **F3-16 · Panel de promociones** (5 h) _(En revisión, ADR 0145)_: el dueño crea promociones sin ver JSON.
 - ⚠️ **F3-17 · Publicación en redes** (5 h): una promoción aprobada se publica en Facebook e Instagram.
@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 3 de 23 tareas hechas (13 h) · ⚠️ 20 faltan (97 h)
+✅ 6 de 23 tareas hechas (24 h) · ⚠️ 17 faltan (86 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -252,11 +252,11 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-13 · Recetas e ingredientes** (6 h): vender una crepa de fresa descuenta sus ingredientes.
 - ⚠️ **F4-14 · Modificadores** (5 h): waffles y dorilocos admiten toppings con precio.
 - ⚠️ **F4-15 · Piloto en la heladería** (4 h): la heladería opera con el SaaS.
-- ⚠️ **F4-16 · Lotes y caducidades** (6 h): abarrotes vende primero lo que caduca primero.
-- ⚠️ **F4-17 · Números de serie** (3 h): un equipo se rastrea por serie.
+- ✅ **F4-16 · Lotes y caducidades** (6 h) _(En revisión, ADR 0148)_: un producto marcado «por lote y caducidad» recibe su lote y caducidad al llegar, la caja vende primero el lote que caduca antes (FEFO) y deja cambiarlo con un clic, nunca toma un lote caducado sin que lo elijan, y la barra de avisos muestra lo que caduca en 30 días para darlo de baja como merma. Funciona sin internet.
+- ✅ **F4-17 · Números de serie** (3 h) _(En revisión, ADR 0148)_: un producto «por número de serie» recibe sus series al llegar y pide escanear una por pieza al cobrar; una serie vendida o de otro producto se rechaza, la devolución la regresa y la recepción de reparaciones dice cuándo se compró y se vendió. El núcleo no acepta la misma serie dos veces en la tienda.
 - ⚠️ **F4-18 · Caja web** (6 h): un negocio sin hardware vende desde el navegador.
 - ⚠️ **F4-19 · Mesas y comandas** (6 h): un restaurante abre mesas y envía comandas.
-- ⚠️ **F4-20 · Restricción de edad** (2 h): ciertos productos piden confirmar la edad.
+- ✅ **F4-20 · Restricción de edad** (2 h) _(En revisión, ADR 0148)_: un producto «solo para mayores de 18» pide al cajero confirmar la edad del comprador una vez por venta, sin internet; queda registrado quién confirmó y cuándo.
 - ⚠️ **F4-21 · Farmacia y receta** (4 h): productos controlados registran su receta.
 - ⚠️ **F4-22 · Firma de código** (3 h): el instalador se ejecuta sin advertencias.
 - ⚠️ **F4-23 · Escalar infraestructura** (5 h): existe un plan probado para pasar a AWS.
@@ -273,7 +273,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-06 · Filtro de margen** (3 h) _(En revisión, ADR 0134)_: ningún combo se muestra bajo el margen mínimo del dueño; cada uno dice hasta cuánto puede bajar, y los que tienen un producto sin costo se excluyen o se marcan, nunca con costo cero.
 - ✅ **F5-07 · Explicación con Claude** (5 h) _(En revisión, ADR 0120)_: cada sugerencia (lento, ABC o semana del pronóstico) trae dos o tres frases en español y los lentos un texto de publicación sin precio. Claude Haiku 5.5 solo redacta las cifras ya calculadas; si una cifra no coincide se usa una plantilla. Sin `ANTHROPIC_API_KEY` todo sale de plantillas y cuesta $0.
 - ✅ **F5-08 · Aprobación del dueño** (4 h) _(En revisión, ADR 0149)_: en la pestaña «Combos» el dueño aprueba un combo con su precio y vigencia, y el núcleo lo vuelve una regla `bundle_price` solo si respeta su margen mínimo con los costos de hoy (cobrado como en la caja, con IVA por línea); cada regla guarda la sugerencia de la que salió para que F5-09 compare. Un combo descartado se oculta 30, 90 o 180 días.
-- ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones leen la tabla `sale_line_promotion` de F3-14 (primera regla de cada renglón) y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`.
+- ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones leen la tabla `sale_line_promotion` de F3-14 (primera regla de cada renglón) y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`. Desde el ADR 0147 el núcleo da `sale_line_promotion` al rol de analítica (V46) y el panel muestra los tres resultados en «Análisis» → «Resultados».
 - ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
 - ✅ **F5-11 · ABC y rotación** (4 h) _(En revisión)_: se clasifican productos por su aporte.
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 167 de 207 tareas hechas (716 h de 909 h) · ⚠️ 40 faltan (193 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 170 de 207 tareas hechas (727 h de 909 h) · ⚠️ 37 faltan (182 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

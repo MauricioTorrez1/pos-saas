@@ -146,8 +146,8 @@ class RowLevelSecurityCoverageTest {
                 .containsEntry("rolcreaterole", false).containsEntry("rolcreatedb", false);
         assertThat(writable).isEmpty();
         // sync_operation is readable only in three columns, so it is not in this list (ADR 0119).
-        assertThat(readable).containsExactly("product", "product_cost_history", "sale", "sale_day_move", "sale_line", "sale_return",
-                "sale_return_line", "stock_movement", "stock_receipt");
+        assertThat(readable).containsExactly("product", "product_cost_history", "sale", "sale_day_move", "sale_line",
+                "sale_line_promotion", "sale_return", "sale_return_line", "stock_movement", "stock_receipt");
     }
 
     @Test

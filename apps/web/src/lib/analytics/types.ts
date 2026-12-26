@@ -173,6 +173,7 @@ export type AnalyticsFailure =
   | 'not_trained'
   | 'no_history'
   | 'forbidden'
+  | 'not_deployed'
   | 'unavailable';
 
 /** One row of the forecast table. */
@@ -265,4 +266,78 @@ export interface ComboView {
   unknownCost: boolean;
   /** What the analysis measured, sent with an approval or a dismissal so F5-09 can compare (ADR 0149). */
   measured: { lift: number; attachRate: number; basketsTogether: number };
+}
+
+/** One scored version of the forecast in `GET /outcomes/forecasts` (F5-09, ADR 0143). Ratios, never money. */
+export interface RawForecastVersionOutcome {
+  model_version: string;
+  trained_at: string | null;
+  first_week: string;
+  horizon_weeks: number | null;
+  product_weeks_scored: number;
+  wape: number | null;
+  naive_wape: number | null;
+  wape_vs_naive: number | null;
+}
+
+/** Body of `GET /outcomes/forecasts`. */
+export interface RawForecastOutcomes {
+  summary: {
+    published_versions: number;
+    scored_versions: number;
+    versions_waiting_for_a_closed_week: number;
+    wape: number | null;
+    naive_wape: number | null;
+    wape_vs_naive: number | null;
+    trend: 'improving' | 'steady' | 'worsening' | 'not_enough_versions';
+  };
+  versions: RawForecastVersionOutcome[];
+}
+
+export type ComboOutcomeStatus = 'held' | 'weakened' | 'vanished' | 'too_few_tickets';
+
+/** One suggested pair in `GET /outcomes/combos`. */
+export interface RawComboOutcome {
+  rank: number;
+  product_a: string;
+  product_b: string;
+  suggested_lift: number;
+  realized_lift: number | null;
+  status: ComboOutcomeStatus;
+}
+
+/** Body of `GET /outcomes/combos`. */
+export interface RawComboOutcomes {
+  summary: {
+    suggested_on: string;
+    follow_window: { start: string; end: string; days: number };
+    window_complete: boolean;
+    suggested_pairs: number;
+    by_status: Record<ComboOutcomeStatus, number>;
+    held_share: number | null;
+  };
+  pairs: RawComboOutcome[];
+}
+
+/** One rule in `GET /outcomes/promotions`. Revenue and margin in whole cents. */
+export interface RawPromotionOutcome {
+  rule_id: string;
+  status: 'measured' | 'running' | 'no_baseline';
+  start: string;
+  end: string;
+  days: number;
+  products: number;
+  promoted_sales: number;
+  pre_revenue_cents: number;
+  promo_revenue_cents: number;
+  adjusted_revenue_uplift: number | null;
+  pre_margin_cents: number | null;
+  promo_margin_cents: number | null;
+  margin_change_cents: number | null;
+}
+
+/** Body of `GET /outcomes/promotions`; `no_promotion_data` while the sales do not say which rule priced them. */
+export interface RawPromotionOutcomes {
+  summary: { status: 'ok' | 'no_promotions' | 'no_promotion_data'; message: string | null; rules: number };
+  rules: RawPromotionOutcome[];
 }

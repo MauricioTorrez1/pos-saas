@@ -6,7 +6,8 @@ import type { ProductPackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 import type { LocalStore } from './local-store';
 
-const PRODUCT_COLUMNS = 'product.id, product.name, product.base_unit, product.unit_price_e4, product.tax_factor, product.tax_rate_bp';
+const PRODUCT_COLUMNS =
+  'product.id, product.name, product.base_unit, product.unit_price_e4, product.tax_factor, product.tax_rate_bp, product.stock_tracking, product.age_restricted';
 
 /** A word needs a letter or a digit, because the search index ignores everything else. */
 const SEARCHABLE_WORD = /[\p{L}\p{N}]/u;
@@ -18,6 +19,8 @@ interface ProductRow {
   readonly unit_price_e4: number;
   readonly tax_factor: TaxFactor;
   readonly tax_rate_bp: number;
+  readonly stock_tracking: 'none' | 'lot' | 'serial';
+  readonly age_restricted: number;
 }
 
 /** How a lookup treats the products that were given up. */
@@ -250,5 +253,8 @@ function toCatalogProduct(row: ProductRow): CatalogProduct {
     unit: row.base_unit,
     unitPriceE4: row.unit_price_e4,
     taxRate: { factor: row.tax_factor, rateBp: row.tax_rate_bp },
+    // Only a controlled product carries its flags, so every other product reads exactly as before (ADR 0148).
+    ...(row.stock_tracking === 'none' ? {} : { tracking: row.stock_tracking }),
+    ...(row.age_restricted === 1 ? { ageRestricted: true } : {}),
   };
 }

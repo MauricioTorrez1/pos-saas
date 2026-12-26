@@ -20,6 +20,7 @@ import type { ReceiptLineRequest, RecordReceiptRequest } from '../../shared/purc
 import type { ChooseProductsRequest, CloseCountRequest, SaveCountRequest, SetReorderLevelsRequest } from '../../shared/cycle-count';
 import type { PaySupplierRequest } from '../../shared/supplier-payable';
 import type { AnswerReviewRequest, SaveReviewScheduleRequest } from '../../shared/order-review';
+import { MAX_LOT_CODE_LENGTH, MAX_SERIAL_LENGTH, MAX_TRACE_ENTRIES, type LotEntry } from '../../shared/traceability';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
 
@@ -343,7 +344,51 @@ function parseReceiptLine(value: unknown): ReceiptLineRequest {
     lineNumber: requireInteger(line.lineNumber, 'the line of the order'),
     quantityMilli: requireInteger(line.quantityMilli, 'the quantity'),
     unitCostE6: requireInteger(line.unitCostE6, 'the cost'),
+    ...(line.lots === undefined ? {} : { lots: parseLotEntries(line.lots) }),
+    ...(line.serials === undefined ? {} : { serials: parseSerials(line.serials) }),
   };
+}
+
+/**
+ * Checks the lots of a line that came over the bridge (F4-16). The book checks the codes, the dates and the sum.
+ *
+ * @param value what the screen sent
+ * @returns the lots
+ * @throws TypeError if a lot is missing a field or has the wrong type
+ */
+export function parseLotEntries(value: unknown): LotEntry[] {
+  if (!Array.isArray(value) || value.length > MAX_TRACE_ENTRIES) {
+    throw new TypeError(`Expected at most ${MAX_TRACE_ENTRIES} lots`);
+  }
+  return value.map((item) => {
+    const lot = asRecord(item, 'a lot');
+    if (typeof lot.code !== 'string' || lot.code.length > MAX_LOT_CODE_LENGTH) {
+      throw new TypeError('Expected the code of a lot');
+    }
+    if (lot.expiresOn !== null && typeof lot.expiresOn !== 'string') {
+      throw new TypeError('Expected the expiry of a lot as a day or null');
+    }
+    return { code: lot.code, expiresOn: lot.expiresOn, quantityMilli: requireInteger(lot.quantityMilli, 'the quantity of a lot') };
+  });
+}
+
+/**
+ * Checks the serials of a line that came over the bridge (F4-17).
+ *
+ * @param value what the screen sent
+ * @returns the serials as they were typed
+ * @throws TypeError if one is not a short text
+ */
+export function parseSerials(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_TRACE_ENTRIES) {
+    throw new TypeError(`Expected at most ${MAX_TRACE_ENTRIES} serials`);
+  }
+  return value.map((serial) => {
+    if (typeof serial !== 'string' || serial.length > MAX_SERIAL_LENGTH) {
+      throw new TypeError('Expected a serial number');
+    }
+    return serial;
+  });
 }
 
 /**

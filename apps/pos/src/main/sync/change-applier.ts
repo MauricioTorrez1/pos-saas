@@ -37,6 +37,7 @@ export class ChangeApplier {
   readonly #readCursor: StatementSync;
   readonly #writeCursor: StatementSync;
   readonly #saveProduct: StatementSync;
+  readonly #saveControls: StatementSync;
   readonly #removeProduct: StatementSync;
   readonly #clearBarcodes: StatementSync;
   readonly #saveBarcode: StatementSync;
@@ -68,6 +69,7 @@ export class ChangeApplier {
       ON CONFLICT (tenant_id) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at
     `);
     // A product that arrives is the state of the core, so it also stops being a sample product.
+    this.#saveControls = store.prepare('UPDATE product SET stock_tracking = ?, age_restricted = ? WHERE tenant_id = ? AND id = ?');
     this.#saveProduct = store.prepare(`
       INSERT INTO product (id, tenant_id, name, base_unit, unit_price_e4, tax_factor, tax_rate_bp, is_sample)
       VALUES (?, ?, ?, ?, ?, ?, ?, 0)
@@ -238,8 +240,12 @@ export class ChangeApplier {
         totals.productsRemoved += Number(this.#removeProduct.run(this.#tenantId, change.entityId).changes);
         return;
       }
-      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes } = change.payload;
+      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted } = change.payload;
       this.#saveProduct.run(change.entityId, this.#tenantId, name, baseUnit, unitPriceE4, taxFactor, taxRateBp);
+      // A core older than F4-16 sends no controls, so the register keeps the ones it has (ADR 0148).
+      if (tracking !== undefined && ageRestricted !== undefined) {
+        this.#saveControls.run(tracking, ageRestricted ? 1 : 0, this.#tenantId, change.entityId);
+      }
       this.#clearBarcodes.run(this.#tenantId, change.entityId);
       for (const code of barcodes) {
         this.#saveBarcode.run(this.#tenantId, code, change.entityId);

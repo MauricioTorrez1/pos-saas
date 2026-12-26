@@ -13,6 +13,7 @@ export default function PromotionsLayout({ children }: { children: ReactNode }) 
         <nav className="shell__nav" aria-label="Promociones">
           <Link href="/promotions">Promociones</Link>
           <Link href="/promotions/new">Nueva promoción</Link>
+          <Link href="/promotions/discrepancies">Ventas con descuento distinto</Link>
           <Link href="/catalog">Catálogo</Link>
         </nav>
         <form method="post" action="/auth/logout">

@@ -4,6 +4,7 @@ import io.github.mauriciotorrez1.pos.core.inventory.InventoryValuation;
 import io.github.mauriciotorrez1.pos.core.inventory.StockReceipt;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.traceability.ControlledStock;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
 import io.github.mauriciotorrez1.pos.ingest.OperationRejectedException;
 import io.github.mauriciotorrez1.pos.ingest.Payload;
@@ -34,11 +35,13 @@ class PurchaseReceiptRecorder implements OperationRecorder {
     private final JdbcTemplate jdbc;
     private final AuditLog auditLog;
     private final InventoryValuation inventory;
+    private final ControlledStock controlledStock;
 
-    PurchaseReceiptRecorder(JdbcTemplate jdbc, AuditLog auditLog, InventoryValuation inventory) {
+    PurchaseReceiptRecorder(JdbcTemplate jdbc, AuditLog auditLog, InventoryValuation inventory, ControlledStock controlledStock) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
         this.inventory = inventory;
+        this.controlledStock = controlledStock;
     }
 
     @Override
@@ -98,6 +101,8 @@ class PurchaseReceiptRecorder implements OperationRecorder {
             inventory.recordReceipt(new StockReceipt(lineId, productId, StockReceipt.Source.PURCHASE, quantityMilli, unitCostE6,
                     receivedAt.toInstant(), receivedBy));
         }
+        // The lots and serials that arrived, for the products followed by them (F4-16, F4-17, ADR 0148).
+        controlledStock.recordReceipt(operation);
         ObjectNode value = JSON.createObjectNode();
         value.put("folio", Payload.number(payload, "folio"));
         value.put("orderId", orderId.toString());

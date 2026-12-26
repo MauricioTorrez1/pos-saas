@@ -99,6 +99,10 @@ export interface CatalogProduct {
    * base unit, if the code is also the product's, and the packagings that have it. The sale asks which one, base first.
    */
   readonly scannedChoices?: ScannedChoices;
+  /** How its stock is followed when it is not a plain product: by lot and expiry, or by serial (F4-16, F4-17, ADR 0148). */
+  readonly tracking?: 'lot' | 'serial';
+  /** The cashier confirms the age of the buyer once per sale that has it (F4-20). */
+  readonly ageRestricted?: true;
 }
 
 /** The presentations of one product that a single barcode matched (E1-85). */
@@ -120,6 +124,8 @@ export interface PendingSaleRequest {
   readonly ownerPin?: string;
   /** The customer the cashier attached to the sale, if any (F2-04). */
   readonly customerId?: string;
+  /** The cashier confirmed that the buyer is of age, which a sale with a restricted product needs (F4-20, ADR 0148). */
+  readonly ageConfirmed?: boolean;
 }
 
 /** A line of a sale to save: a product of the catalog, or a miscellaneous item with a price the person typed (RF-003). */
@@ -144,6 +150,10 @@ export type PendingSaleRequestLine =
        * main process prices it with the packaging, so the screen cannot choose the price.
        */
       readonly packagingId?: string;
+      /** One serial per piece of a product followed by serial (F4-17). */
+      readonly serialNumbers?: readonly string[];
+      /** The lot the cashier chose for a product followed by lot; without it the register takes FEFO (F4-16). */
+      readonly lotId?: string;
     }
   | {
       /** What it is, as it will appear on the ticket. */
@@ -185,7 +195,15 @@ export type SavePendingSaleResult =
   /** A cashier sold a miscellaneous item without the PIN of the owner. Nothing was saved. */
   | { readonly status: 'authorization_required' }
   | { readonly status: 'wrong_pin'; readonly attemptsLeft: number }
-  | { readonly status: 'locked'; readonly until: string };
+  | { readonly status: 'locked'; readonly until: string }
+  /** The sale has a product for adults and the cashier did not confirm the age of the buyer (F4-20). Nothing was saved. */
+  | { readonly status: 'age_confirmation_required' }
+  /** A product followed by serial needs one serial per piece, none repeated (F4-17). Nothing was saved. */
+  | { readonly status: 'serial_required'; readonly productName: string }
+  /** A serial was already sold or belongs to another product. Nothing was saved. */
+  | { readonly status: 'serial_unavailable'; readonly serialNumber: string }
+  /** The lot chosen for a line is not a lot of its product. Nothing was saved. */
+  | { readonly status: 'lot_not_found' };
 
 /** What the customer handed over for a saved sale. The main process works out the payments and the change itself. */
 export interface PaymentRequest {

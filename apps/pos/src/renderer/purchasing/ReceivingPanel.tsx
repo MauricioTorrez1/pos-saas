@@ -28,6 +28,7 @@ import { readNewPrice } from '../pricing/price-input';
 import { NewProductDialog } from '../products/NewProductDialog';
 import { newProductFormFor } from '../products/product-form';
 import { formatQuantity, unitLabel } from '../sale/format';
+import { describeTraceProblem, EMPTY_TRACE, readTypedTrace, TraceInputs, type TypedTrace } from './trace-input';
 import { Field, Message, useAction } from '../ui/form-parts';
 import { keepNumeric } from '../ui/numeric';
 import { useWindowKeys } from '../ui/use-window-keys';
@@ -159,6 +160,33 @@ export function priceInputText(unitPriceE4: number): string {
   return `${pesos}.${fraction}`;
 }
 
+/** What the lot or serials of a saved line look like typed again, when a draft is opened. */
+function typedTraceOf(line: ReceivingLine): TypedTrace {
+  const lot = line.lots?.[0];
+  return { lotCode: lot?.code ?? '', expiresOn: lot?.expiresOn ?? '', serials: (line.serials ?? []).join('\n') };
+}
+
+/**
+ * Puts on each line the lot or serials typed for it, with the quantity that arrives now (F4-16, F4-17).
+ *
+ * @param lines the lines of the panel
+ * @param typed what was typed, by product
+ * @returns the lines to save, or the first problem in Spanish
+ */
+export function applyTypedTraces(lines: readonly ReceivingLine[], typed: Readonly<Record<string, TypedTrace>>): { readonly ok: true; readonly lines: ReceivingLine[] } | { readonly ok: false; readonly problem: string } {
+  const traced: ReceivingLine[] = [];
+  for (const line of lines) {
+    const { lots: _lots, serials: _serials, ...plain } = line;
+    const reading = readTypedTrace(line.tracking, typed[line.productId] ?? EMPTY_TRACE, line.quantityMilli);
+    if (!reading.ok) {
+      return { ok: false, problem: `${line.name}: ${reading.problem}` };
+    }
+    const { ok: _ok, ...trace } = reading;
+    traced.push(line.quantityMilli === 0 ? plain : { ...plain, ...trace });
+  }
+  return { ok: true, lines: traced };
+}
+
 function centsText(cents: number | null): string {
   return cents === null ? '' : (cents / 100).toFixed(2);
 }
@@ -226,6 +254,7 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, pricin
   const [isCreating, setIsCreating] = useState(false);
   const [unmatched, setUnmatched] = useState<readonly UnknownCode[]>([]);
   const [pin, setPin] = useState('');
+  const [traces, setTraces] = useState<Record<string, TypedTrace>>(() => Object.fromEntries(draft.lines.map((line) => [line.productId, typedTraceOf(line)])));
   /** The sale price being typed in a line, kept as typed until it is saved with Enter or by leaving the box. */
   const [pricing, setPricing] = useState<{ readonly productId: string; readonly text: string } | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'gone'>('saved');
@@ -570,8 +599,13 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, pricin
       setMessage('Pídele al dueño que escriba su PIN para terminar.');
       return;
     }
+    const traced = applyTypedTraces(content.lines, traces);
+    if (!traced.ok) {
+      setMessage(traced.problem);
+      return;
+    }
     run(async () => {
-      const saved = await api.saveDraft({ draftId: draft.id, content });
+      const saved = await api.saveDraft({ draftId: draft.id, content: { ...content, lines: traced.lines } });
       if (saved.status === 'not_found') {
         setMessage('Esta recepción ya no existe: alguien la terminó o la descartó.');
         return;
@@ -593,6 +627,9 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, pricin
           return;
         case 'not_found':
           setMessage('Esta recepción ya no existe: alguien la terminó o la descartó.');
+          return;
+        case 'trace_problem':
+          setMessage(describeTraceProblem(result.productName, result.problem));
           return;
         default:
           setMessage(describeRefusal(result));
@@ -756,6 +793,12 @@ export function ReceivingPanel({ api, draft, isOwner, posApi, productApi, pricin
                       onBlur={() => setEditing(null)}
                     />{' '}
                     {unitLabel(line.unit)}
+                    <TraceInputs
+                      tracking={line.tracking}
+                      productName={line.name}
+                      typed={traces[line.productId] ?? EMPTY_TRACE}
+                      onChange={(patch) => setTraces((previous) => ({ ...previous, [line.productId]: { ...(previous[line.productId] ?? EMPTY_TRACE), ...patch } }))}
+                    />
                     {line.orderedMilli > 0 && line.quantityMilli + line.alreadyReceivedMilli !== line.orderedMilli && line.quantityMilli > 0 && (
                       <small className="receiving-difference">{line.quantityMilli + line.alreadyReceivedMilli > line.orderedMilli ? 'De más' : 'Falta'}</small>
                     )}

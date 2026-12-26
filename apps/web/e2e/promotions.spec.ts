@@ -80,3 +80,38 @@ test('a manager cannot open the promotions', async ({ page }) => {
   await page.goto('/promotions');
   await expect(page.getByText('Tu rol no incluye esta sección.')).toBeVisible();
 });
+
+test('the owner reviews the sales whose promotion discount differs', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/promotions');
+  await page.getByRole('link', { name: 'Ventas con descuento distinto' }).click();
+
+  const sales = page.getByTestId('discrepancy');
+  await expect(sales).toHaveCount(2);
+  const brushes = sales.filter({ hasText: 'Venta 120' });
+  await expect(brushes).toContainText('Mostrador');
+  await expect(brushes).toContainText('las reglas dan $50.00 (+$10.00)');
+  const line = brushes.getByTestId('discrepancy-line');
+  await expect(line).toContainText('Brocha de 4 pulgadas');
+  await expect(line).toContainText('3x2 en brochas · versión 1');
+  await expect(line).toContainText('3x2 en brochas · versión 2');
+  await expect(sales.filter({ hasText: 'Venta 45' })).toContainText('no pudo calcular');
+
+  // Filter by register, then by days.
+  await page.getByLabel('Caja').selectOption({ label: 'Bodega' });
+  await page.getByRole('button', { name: 'Filtrar' }).click();
+  await expect(sales).toHaveCount(1);
+  await expect(sales).toContainText('Venta 45');
+  await page.getByLabel('Caja').selectOption({ label: 'Todas las cajas' });
+  await page.getByLabel('Desde').fill('2026-12-15');
+  await page.getByRole('button', { name: 'Filtrar' }).click();
+  await expect(sales).toHaveCount(1);
+  await expect(sales).toContainText('Venta 120');
+
+  await page.goto('/promotions/discrepancies');
+  await brushes.getByLabel('Nota (opcional)').fill('Se dio precio de mayoreo');
+  await brushes.getByRole('button', { name: 'Marcar como revisada la venta 120' }).click();
+  await expect(sales).toHaveCount(1);
+  await page.getByRole('link', { name: 'Revisadas' }).click();
+  await expect(page.getByTestId('discrepancy-review')).toContainText('«Se dio precio de mayoreo»');
+});
