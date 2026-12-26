@@ -82,7 +82,7 @@ class SyncPullService {
     }
 
     /**
-     * One page of the branch feed, with the branch of the register and every branch of the business (ADR 0150).
+     * One page of the branch feed, with the branch of the register and every branch of the business (ADR 0151).
      *
      * @param branch   the branch of the register that asked
      * @param branches every branch of the business, by code

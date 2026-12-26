@@ -2364,4 +2364,127 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE TRIGGER sale_age_check_is_never_deleted BEFORE DELETE ON sale_age_check BEGIN SELECT RAISE(ABORT, 'an age check is never deleted'); END;
     `,
   },
+  {
+    version: 51,
+    name: 'create_branches_and_transfers',
+    // F4-05 and F4-06 (ADR 0151). branch is the directory of the branches of the business, as the branch feed of the core
+    // sends it, and branch_pull_state is the cursor of that feed, apart from the one of the catalog. A transfer is sent by a
+    // register of the source and received by a register of the destination, and the register keeps what it saw of it in four
+    // tables of only adding: the transfer, its lines, its receipt and what arrived of each line. Its state is computed. The
+    // stock moves through two new types of the ledger. The lot and serial ledgers are built again because SQLite cannot drop
+    // a CHECK: nothing points to them, and dropping a table fires none of its triggers.
+    sql: `
+      CREATE TABLE branch (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        code TEXT NOT NULL CHECK (length(trim(code)) > 0),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        is_own INTEGER NOT NULL DEFAULT 0 CHECK (is_own IN (0, 1)),
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE UNIQUE INDEX branch_one_own_per_tenant ON branch (tenant_id) WHERE is_own = 1;
+
+      CREATE TABLE branch_pull_state (
+        tenant_id TEXT PRIMARY KEY,
+        cursor TEXT NOT NULL DEFAULT '0' CHECK (cursor GLOB '[0-9]*' AND cursor NOT GLOB '*[^0-9]*'),
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE stock_transfer (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        source_branch_id TEXT NOT NULL,
+        destination_branch_id TEXT NOT NULL,
+        sent_by TEXT NOT NULL,
+        note TEXT CHECK (note IS NULL OR length(note) <= 500),
+        sent_at TEXT NOT NULL,
+        CHECK (source_branch_id <> destination_branch_id)
+      ) STRICT;
+
+      CREATE INDEX stock_transfer_by_destination ON stock_transfer (tenant_id, destination_branch_id);
+      CREATE INDEX stock_transfer_by_source ON stock_transfer (tenant_id, source_branch_id);
+
+      CREATE TABLE stock_transfer_line (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        transfer_id TEXT NOT NULL REFERENCES stock_transfer (id),
+        position INTEGER NOT NULL CHECK (position >= 1),
+        product_id TEXT NOT NULL,
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli >= 1),
+        -- The lots and serials that left with the line, as JSON, so the destination can receive them.
+        trace TEXT NOT NULL DEFAULT '{"lots":[],"serials":[]}' CHECK (json_valid(trace)),
+        UNIQUE (transfer_id, position)
+      ) STRICT;
+
+      CREATE TABLE stock_transfer_receipt (
+        transfer_id TEXT PRIMARY KEY REFERENCES stock_transfer (id),
+        tenant_id TEXT NOT NULL,
+        received_by TEXT NOT NULL,
+        note TEXT CHECK (note IS NULL OR length(note) <= 500),
+        received_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE stock_transfer_receipt_line (
+        line_id TEXT PRIMARY KEY REFERENCES stock_transfer_line (id),
+        tenant_id TEXT NOT NULL,
+        transfer_id TEXT NOT NULL REFERENCES stock_transfer (id),
+        received_milli INTEGER NOT NULL CHECK (received_milli >= 0)
+      ) STRICT;
+
+      CREATE TRIGGER stock_transfer_never_changes BEFORE UPDATE ON stock_transfer BEGIN SELECT RAISE(ABORT, 'a transfer never changes'); END;
+      CREATE TRIGGER stock_transfer_is_never_deleted BEFORE DELETE ON stock_transfer BEGIN SELECT RAISE(ABORT, 'a transfer is never deleted'); END;
+      CREATE TRIGGER stock_transfer_line_never_changes BEFORE UPDATE ON stock_transfer_line BEGIN SELECT RAISE(ABORT, 'a line of a transfer never changes'); END;
+      CREATE TRIGGER stock_transfer_line_is_never_deleted BEFORE DELETE ON stock_transfer_line BEGIN SELECT RAISE(ABORT, 'a line of a transfer is never deleted'); END;
+      CREATE TRIGGER stock_transfer_receipt_never_changes BEFORE UPDATE ON stock_transfer_receipt BEGIN SELECT RAISE(ABORT, 'a receipt of a transfer never changes'); END;
+      CREATE TRIGGER stock_transfer_receipt_is_never_deleted BEFORE DELETE ON stock_transfer_receipt BEGIN SELECT RAISE(ABORT, 'a receipt of a transfer is never deleted'); END;
+      CREATE TRIGGER stock_transfer_receipt_line_never_changes BEFORE UPDATE ON stock_transfer_receipt_line BEGIN SELECT RAISE(ABORT, 'a received line never changes'); END;
+      CREATE TRIGGER stock_transfer_receipt_line_is_never_deleted BEFORE DELETE ON stock_transfer_receipt_line BEGIN SELECT RAISE(ABORT, 'a received line is never deleted'); END;
+
+      DROP TRIGGER stock_movement_has_known_type;
+      CREATE TRIGGER stock_movement_has_known_type BEFORE INSERT ON stock_movement
+      WHEN NEW.type NOT IN ('opening_balance', 'sale', 'return', 'adjustment', 'waste', 'purchase', 'repair_part', 'transfer_out', 'transfer_in')
+      BEGIN SELECT RAISE(ABORT, 'unknown stock movement type'); END;
+
+      CREATE TABLE stock_lot_movement_rebuilt (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        lot_id TEXT NOT NULL REFERENCES stock_lot (id),
+        product_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('receipt', 'registration', 'sale', 'return', 'write_off', 'transfer_out', 'transfer_in')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli <> 0),
+        source TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        UNIQUE (tenant_id, source, source_id, lot_id)
+      ) STRICT;
+      INSERT INTO stock_lot_movement_rebuilt (id, tenant_id, lot_id, product_id, kind, quantity_milli, source, source_id, occurred_at)
+      SELECT id, tenant_id, lot_id, product_id, kind, quantity_milli, source, source_id, occurred_at FROM stock_lot_movement ORDER BY rowid;
+      DROP TABLE stock_lot_movement;
+      ALTER TABLE stock_lot_movement_rebuilt RENAME TO stock_lot_movement;
+      CREATE INDEX stock_lot_movement_by_lot ON stock_lot_movement (tenant_id, lot_id);
+      CREATE INDEX stock_lot_movement_by_source ON stock_lot_movement (tenant_id, source, source_id);
+      CREATE TRIGGER stock_lot_movement_never_changes BEFORE UPDATE ON stock_lot_movement BEGIN SELECT RAISE(ABORT, 'a lot movement never changes'); END;
+      CREATE TRIGGER stock_lot_movement_is_never_deleted BEFORE DELETE ON stock_lot_movement BEGIN SELECT RAISE(ABORT, 'a lot movement is never deleted'); END;
+
+      CREATE TABLE serial_movement_rebuilt (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        serial_id TEXT NOT NULL REFERENCES product_serial (id),
+        kind TEXT NOT NULL CHECK (kind IN ('receipt', 'registration', 'sale', 'return', 'transfer_out', 'transfer_in')),
+        source TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        UNIQUE (tenant_id, source, source_id, serial_id)
+      ) STRICT;
+      INSERT INTO serial_movement_rebuilt (id, tenant_id, serial_id, kind, source, source_id, occurred_at)
+      SELECT id, tenant_id, serial_id, kind, source, source_id, occurred_at FROM serial_movement ORDER BY rowid;
+      DROP TABLE serial_movement;
+      ALTER TABLE serial_movement_rebuilt RENAME TO serial_movement;
+      CREATE INDEX serial_movement_by_serial ON serial_movement (tenant_id, serial_id);
+      CREATE INDEX serial_movement_by_source ON serial_movement (tenant_id, source, source_id);
+      CREATE TRIGGER serial_movement_never_changes BEFORE UPDATE ON serial_movement BEGIN SELECT RAISE(ABORT, 'a serial movement never changes'); END;
+      CREATE TRIGGER serial_movement_is_never_deleted BEFORE DELETE ON serial_movement BEGIN SELECT RAISE(ABORT, 'a serial movement is never deleted'); END;
+    `,
+  },
 ];

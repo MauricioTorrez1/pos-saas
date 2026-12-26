@@ -1117,7 +1117,7 @@
       }
     },
     {
-      "name": "A transfer sent with a lot line, a serial line and a plain line, then received with one meter short (F4-06, ADR 0150)",
+      "name": "A transfer sent with a lot line, a serial line and a plain line, then received with one meter short (F4-06, ADR 0151)",
       "request": {
         "registerId": "0193a5c0-0000-7000-8000-000000000001",
         "operations": [

@@ -32,7 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * {@code /branches} and {@code /transfers}: the branches of the business with their registers, the stock, sales and cuts
- * of each one and of the whole business, and the transfers between them (F4-05, F4-06, ADR 0150). The owner and the
+ * of each one and of the whole business, and the transfers between them (F4-05, F4-06, ADR 0151). The owner and the
  * manager read them ({@code report.view}); only the owner creates or renames a branch ({@code branch.manage}).
  */
 @RestController

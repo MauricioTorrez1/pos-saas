@@ -36,7 +36,7 @@ public class ControlledStock {
     /** The action of the audit entry of stock registered into lots or serials. */
     static final String STOCK_REGISTERED = "controlled_stock.registered";
 
-    /** The source of the movements of a transfer line, once when sent and once when received (ADR 0150). */
+    /** The source of the movements of a transfer line, once when sent and once when received (ADR 0151). */
     private static final String TRANSFER_SENT = "transfer_sent";
     private static final String TRANSFER_RECEIVED = "transfer_received";
 
@@ -160,7 +160,7 @@ public class ControlledStock {
     }
 
     /**
-     * Writes what a transfer took out of the lots and serials of its source branch when it was sent (F4-06, ADR 0150).
+     * Writes what a transfer took out of the lots and serials of its source branch when it was sent (F4-06, ADR 0151).
      *
      * @param operation the {@code stock.transfer_sent} operation, already stored by the branches
      * @param line      one line of its payload, with {@code lineId}, {@code productId} and optional {@code lots} or {@code serials}
@@ -175,7 +175,7 @@ public class ControlledStock {
     }
 
     /**
-     * Writes what entered the lots and serials of the destination branch when a transfer was received (F4-06, ADR 0150).
+     * Writes what entered the lots and serials of the destination branch when a transfer was received (F4-06, ADR 0151).
      *
      * @param operation  the {@code stock.transfer_received} operation, already stored by the branches
      * @param productId  the product of the line
@@ -225,7 +225,7 @@ public class ControlledStock {
         if (stored.isEmpty()) {
             return;
         }
-        // Every register of the branch learns the movement, so all of them see the same lots (ADR 0150).
+        // Every register of the branch learns the movement, so all of them see the same lots (ADR 0151).
         String expiry = jdbc.queryForObject("SELECT expires_on::text FROM stock_lot WHERE id = ?", String.class, lotId);
         ObjectNode payload = JSON.createObjectNode();
         payload.put("lotId", lotId.toString());
@@ -244,7 +244,7 @@ public class ControlledStock {
         publisher.publishToBranch(ChangePublisher.LOT_MOVEMENT, stored.get(0), branchOf(operation), payload);
     }
 
-    /** The branch of the register that sent an operation: a register never changes branch (ADR 0150). */
+    /** The branch of the register that sent an operation: a register never changes branch (ADR 0151). */
     private UUID branchOf(RegisterOperation operation) {
         List<UUID> branch = jdbc.queryForList("SELECT branch_id FROM register WHERE id = ?", UUID.class, operation.registerId());
         return branch.isEmpty() ? jdbc.queryForObject("SELECT main_branch_id()", UUID.class) : branch.get(0);

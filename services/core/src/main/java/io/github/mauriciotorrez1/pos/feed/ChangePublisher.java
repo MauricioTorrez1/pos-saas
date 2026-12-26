@@ -29,11 +29,11 @@ public interface ChangePublisher {
     String LOYALTY_ENTRY = "loyalty_entry";
     /** A promotion rule with its revision and definition; a removed one is a tombstone (F3-10, ADR 0141). */
     String PROMOTION_RULE = "promotion_rule";
-    /** A stock transfer with its lines and its receipt; it goes to the branch feed of both branches (F4-06, ADR 0150). */
+    /** A stock transfer with its lines and its receipt; it goes to the branch feed of both branches (F4-06, ADR 0151). */
     String STOCK_TRANSFER = "stock_transfer";
-    /** One movement of a lot, with the lot; it goes to the branch feed of the branch where it happened (ADR 0150). */
+    /** One movement of a lot, with the lot; it goes to the branch feed of the branch where it happened (ADR 0151). */
     String LOT_MOVEMENT = "lot_movement";
-    /** One movement of a serial number, with the serial; it goes to the branch feed of its branch (ADR 0150). */
+    /** One movement of a serial number, with the serial; it goes to the branch feed of its branch (ADR 0151). */
     String SERIAL_MOVEMENT = "serial_movement";
 
     /**
@@ -57,7 +57,7 @@ public interface ChangePublisher {
 
     /**
      * Publishes the new state of an entity to the branch feed of one branch, which only registers that know it ask for
-     * (ADR 0150): a register older than it would stop at an entity type it does not know.
+     * (ADR 0151): a register older than it would stop at an entity type it does not know.
      *
      * @param entityType what kind of entity it is, such as {@link #STOCK_TRANSFER}
      * @param entityId   the id of the entity

@@ -25,7 +25,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stores the transfers that registers send and receive (F4-06, ADR 0150). A transfer is a linked pair of movements of
+ * Stores the transfers that registers send and receive (F4-06, ADR 0151). A transfer is a linked pair of movements of
  * the immutable ledger: what was sent leaves the source branch, and what arrived enters the destination. Neither side
  * is ever edited; its state comes from whether a receipt exists and whether it matches what was sent. After each change
  * the whole transfer is published to the branch feed of both branches, so their registers show the same thing.
@@ -145,7 +145,7 @@ class StockTransfers implements OperationRecorder {
         }
         if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM stock_transfer_receipt WHERE transfer_id = ?)",
                 Boolean.class, transferId))) {
-            // Two registers of the destination received it without internet: the first one counts (ADR 0150).
+            // Two registers of the destination received it without internet: the first one counts (ADR 0151).
             ObjectNode value = JSON.createObjectNode();
             value.put("opId", operation.opId().toString());
             value.put("registerId", operation.registerId().toString());

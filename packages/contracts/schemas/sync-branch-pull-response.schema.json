@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GET /sync/branch-pull response",
-  "description": "A page of the branch feed of the register's branch (F4-05, F4-06, ADR 0150): the transfers that leave or reach it and every movement of a lot or a serial in it. It has its own cursor, kept apart from the one of /sync/pull, and the query follows sync-pull-query.schema.json. A register older than this feed never asks for it, so the core can publish here entity types those registers do not know. Each answer also carries the branch of the register and every branch of the business. Every change carries the whole state of its entity and nothing here is ever deleted. An unknown entityType is not valid: a register that meets one must stop this feed and not advance its cursor.",
+  "description": "A page of the branch feed of the register's branch (F4-05, F4-06, ADR 0151): the transfers that leave or reach it and every movement of a lot or a serial in it. It has its own cursor, kept apart from the one of /sync/pull, and the query follows sync-pull-query.schema.json. A register older than this feed never asks for it, so the core can publish here entity types those registers do not know. Each answer also carries the branch of the register and every branch of the business. Every change carries the whole state of its entity and nothing here is ever deleted. An unknown entityType is not valid: a register that meets one must stop this feed and not advance its cursor.",
   "type": "object",
   "additionalProperties": false,
   "required": ["branch", "branches", "changes", "nextCursor", "hasMore"],
@@ -107,7 +107,7 @@
       ]
     },
     "lot_movement": {
-      "description": "One movement of a lot in the branch, written by any of its registers (ADR 0148, ADR 0150). The id is the entityId. lotId is the lot as the core knows it: a register that already has a lot of that product with that code keeps its own. Movements never change, so a register keeps the first copy and its own coming back changes nothing. What comes in is positive and what goes out is negative.",
+      "description": "One movement of a lot in the branch, written by any of its registers (ADR 0148, ADR 0151). The id is the entityId. lotId is the lot as the core knows it: a register that already has a lot of that product with that code keeps its own. Movements never change, so a register keeps the first copy and its own coming back changes nothing. What comes in is positive and what goes out is negative.",
       "type": "object",
       "additionalProperties": false,
       "required": ["lotId", "productId", "code", "expiresOn", "kind", "quantityMilli", "source", "sourceId", "occurredAt"],
@@ -124,7 +124,7 @@
       }
     },
     "serial_movement": {
-      "description": "One movement of a serial number in the branch (ADR 0148, ADR 0150). The id is the entityId. A register finds the serial by its number and keeps its own id when it already has it. The state of a serial is its last movement.",
+      "description": "One movement of a serial number in the branch (ADR 0148, ADR 0151). The id is the entityId. A register finds the serial by its number and keeps its own id when it already has it. The state of a serial is its last movement.",
       "type": "object",
       "additionalProperties": false,
       "required": ["serialId", "productId", "serialNumber", "kind", "source", "sourceId", "occurredAt"],

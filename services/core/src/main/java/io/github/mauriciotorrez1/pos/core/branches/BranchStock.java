@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The stock of every product in each branch and in the whole business (F4-05, ADR 0150), summed from the immutable
+ * The stock of every product in each branch and in the whole business (F4-05, ADR 0151), summed from the immutable
  * ledger. A movement belongs to the branch of the register that sent its operation; a receipt keeps its branch, and one
  * without a branch, like every record without a register, counts in the main branch. A transfer leaves its source when
  * it is sent and enters its destination when it is received; until then it is in transit.

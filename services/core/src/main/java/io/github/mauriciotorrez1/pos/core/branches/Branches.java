@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The branches of the business and their registers (F4-05, ADR 0150). The owner creates and renames branches; a register
+ * The branches of the business and their registers (F4-05, ADR 0151). The owner creates and renames branches; a register
  * joins a branch with the enrollment key of ADR 0043 and never leaves it. Everything runs for the business of the
  * current transaction (ADR 0035).
  */

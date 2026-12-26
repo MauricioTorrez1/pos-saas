@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads the transfers of the business with their lines, lots, serials and state (F4-06, ADR 0150). The state is
+ * Reads the transfers of the business with their lines, lots, serials and state (F4-06, ADR 0151). The state is
  * computed: no receipt means sent; a receipt where every line arrived as it was sent means received; anything else is
  * received with differences.
  */

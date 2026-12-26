@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The sales and cuts of each branch and of the whole business over a range of business days (F4-05, ADR 0150). Every
+ * The sales and cuts of each branch and of the whole business over a range of business days (F4-05, ADR 0151). Every
  * amount is in cents. A sale counts on its business day (the last day it was moved to, else the day it was captured
  * for, else its local day in Mexico City, ADR 0076); a cut counts on the business day of its cash session, with the
  * count of its latest revision (ADR 0112).

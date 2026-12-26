@@ -71,6 +71,8 @@ import type { MissingCostReader } from './products/missing-cost-reader';
 import { registerMissingItemsHandlers, type MissingItemsServices } from './missing/missing-items-ipc';
 import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
 import { registerRepairHandlers, type RepairServices } from './repairs/repairs-ipc';
+import type { TransferBook } from './branches/transfer-book';
+import { registerTransferHandlers } from './branches/transfers-ipc';
 import type { TraceabilityBook } from './traceability/traceability-book';
 import { registerTraceabilityHandlers } from './traceability/traceability-ipc';
 import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
@@ -125,6 +127,8 @@ export interface IpcServices {
   readonly repairs?: RepairServices;
   /** The lots, the serials and the age-restricted products (F4-16, F4-17, F4-20). */
   readonly traceability?: TraceabilityBook;
+  /** Goods sent to and received from the other branches (F4-06, ADR 0151). */
+  readonly transfers?: TransferBook;
   /** The customers (F2-04); absent in tests that do not use them. */
   readonly customers?: CustomerBook;
   /** The customer accounts and the layaways (F2-08, F2-09, F2-10); absent in tests that do not use them. */
@@ -171,7 +175,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, transfers, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -307,6 +311,9 @@ export function registerIpcHandlers(
   }
   if (traceability !== undefined) {
     registerTraceabilityHandlers(answerSignedIn, traceability);
+  }
+  if (transfers !== undefined) {
+    registerTransferHandlers(answerSignedIn, transfers);
   }
   if (customers !== undefined) {
     registerCustomerHandlers(answerSignedIn, customers);

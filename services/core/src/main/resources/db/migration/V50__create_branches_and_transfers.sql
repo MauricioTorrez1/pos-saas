@@ -1,4 +1,4 @@
--- F4-05 and F4-06: several branches per business, stock transfers between them, and the branch feed (ADR 0150).
+-- F4-05 and F4-06: several branches per business, stock transfers between them, and the branch feed (ADR 0151).
 --
 -- Every business already has a branch and every register belongs to one (V1). This migration marks one branch per
 -- business as the main one (creating it where a business has none), so every record that has no register of its own

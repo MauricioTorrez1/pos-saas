@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A transfer of stock between two branches as the panel and the registers see it (F4-06, ADR 0150).
+ * A transfer of stock between two branches as the panel and the registers see it (F4-06, ADR 0151).
  *
  * @param id                  the transfer, the UUIDv7 the sending register gave it
  * @param sourceBranchId      where the goods left

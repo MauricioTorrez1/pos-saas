@@ -113,7 +113,7 @@ public final class StoreBootstrap {
             boolean createdBranch = branches.isEmpty();
             UUID branchId = createdBranch ? Uuid7.next() : branches.get(0);
             if (createdBranch) {
-                // The first branch of a business is its main one (ADR 0150).
+                // The first branch of a business is its main one (ADR 0151).
                 jdbc.update("""
                         INSERT INTO branch (id, tenant_id, code, name, is_main)
                         VALUES (?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM branch WHERE tenant_id = ?))

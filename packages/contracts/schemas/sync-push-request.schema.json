@@ -366,7 +366,7 @@
       "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }]
     },
     "stock_transfer_sent": {
-      "description": "A register of the source branch sent goods to another branch of the business (F4-06, ADR 0150). The stock leaves the source when it is sent and enters the destination when a register there receives it. transferId and each lineId are UUIDv7 that the core stores once. A line of a product followed by lot carries the lots it took (FEFO, like a sale) and one followed by serial carries one serial per piece; a line carries lots or serials, never both. sourceBranchId must be the branch of the register that sends it.",
+      "description": "A register of the source branch sent goods to another branch of the business (F4-06, ADR 0151). The stock leaves the source when it is sent and enters the destination when a register there receives it. transferId and each lineId are UUIDv7 that the core stores once. A line of a product followed by lot carries the lots it took (FEFO, like a sale) and one followed by serial carries one serial per piece; a line carries lots or serials, never both. sourceBranchId must be the branch of the register that sends it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["transferId", "sourceBranchId", "destinationBranchId", "sentBy", "note", "lines"],
@@ -398,7 +398,7 @@
       }
     },
     "stock_transfer_received": {
-      "description": "A register of the destination branch received a transfer (F4-06, ADR 0150): what arrived of each line, zero included. A line it does not list arrived with nothing. The lots and serials are the ones that arrived, which the register takes from what was sent. The first receipt of a transfer counts; another one is audited and changes nothing.",
+      "description": "A register of the destination branch received a transfer (F4-06, ADR 0151): what arrived of each line, zero included. A line it does not list arrived with nothing. The lots and serials are the ones that arrived, which the register takes from what was sent. The first receipt of a transfer counts; another one is audited and changes nothing.",
       "type": "object",
       "additionalProperties": false,
       "required": ["transferId", "receivedBy", "note", "lines"],

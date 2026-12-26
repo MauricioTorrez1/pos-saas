@@ -65,7 +65,7 @@ class SyncController {
 
     /**
      * Gives the next page of the branch feed of the register's branch, with its branch and every branch of the business,
-     * as in {@code sync-branch-pull-response.schema.json} (ADR 0150). Only registers that know the transfers, lots and
+     * as in {@code sync-branch-pull-response.schema.json} (ADR 0151). Only registers that know the transfers, lots and
      * serials ask for it; its cursor is its own.
      *
      * @param parameters     the query: {@code cursor} and {@code limit}, as in the pull
@@ -182,7 +182,7 @@ class SyncController {
     }
 
     /**
-     * The body of a branch pull answer (ADR 0150).
+     * The body of a branch pull answer (ADR 0151).
      *
      * @param branch     the branch of the register
      * @param branches   every branch of the business

@@ -112,7 +112,7 @@ public class InventoryValuation {
                     SELECT 'ADJUSTMENT', id, occurred_at, product_id, quantity_milli, NULL, NULL
                       FROM stock_movement
                     UNION ALL
-                    -- A transfer only moves stock between branches; what it lost or gained on the way is an adjustment (ADR 0150).
+                    -- A transfer only moves stock between branches; what it lost or gained on the way is an adjustment (ADR 0151).
                     SELECT 'ADJUSTMENT', x.line_id, r.received_at, l.product_id, x.received_milli - l.quantity_milli, NULL, NULL
                       FROM stock_transfer_receipt_line x
                       JOIN stock_transfer_line l ON l.tenant_id = x.tenant_id AND l.id = x.line_id

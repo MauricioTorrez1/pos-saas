@@ -110,7 +110,7 @@ class SyncChangeFeed implements ChangePublisher {
     }
 
     /**
-     * Reads the changes of the branch feed of one branch after a cursor, in order (ADR 0150).
+     * Reads the changes of the branch feed of one branch after a cursor, in order (ADR 0151).
      *
      * @param branchId the branch of the register that asks
      * @param after    the last number the register applied of this feed; 0 for none

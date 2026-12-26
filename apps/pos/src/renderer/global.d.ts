@@ -9,6 +9,7 @@ import type { ProductAdminApi } from '../shared/product-admin';
 import type { QuotesApi } from '../shared/quotes';
 import type { RepairsApi } from '../shared/repairs';
 import type { TraceabilityApi } from '../shared/traceability';
+import type { TransfersApi } from '../shared/branches';
 import type { CutTicketApi } from '../shared/cut-ticket';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
 import type { ClubApi } from '../shared/club';
@@ -48,6 +49,8 @@ declare global {
     readonly repairs: RepairsApi;
     /** Bridge for the lots, the serials and the products for adults (F4-16, F4-17, F4-20). */
     readonly traceability: TraceabilityApi;
+    /** Bridge for the transfers between branches (F4-06). */
+    readonly transfers: TransfersApi;
     /** Bridge for the ticket of each cash cut (E1-69). */
     readonly cutTicket: CutTicketApi;
     /** Bridge for the customers (F2-04, F2-05). */

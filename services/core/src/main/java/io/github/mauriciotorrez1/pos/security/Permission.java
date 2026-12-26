@@ -40,7 +40,7 @@ public enum Permission {
     PROMOTION_MANAGE("promotion.manage", Role.OWNER),
     /** See the fraud alerts, acknowledge or dismiss them and choose their thresholds (F4-09, ADR 0146). */
     FRAUD_ALERT_MANAGE("fraud.alert.manage", Role.OWNER),
-    /** Create branches and rename them, which split the stock and the cuts of the business (F4-05, ADR 0150). */
+    /** Create branches and rename them, which split the stock and the cuts of the business (F4-05, ADR 0151). */
     BRANCH_MANAGE("branch.manage", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),

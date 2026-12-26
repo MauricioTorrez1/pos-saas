@@ -15,7 +15,7 @@ import java.util.UUID;
  *                      opening balance typed without a cost, which the ledger values at its average (ADR 0121)
  * @param occurredAt    when the goods arrived, which may be earlier than now (a late entry)
  * @param createdBy     the user who recorded it, or {@code null} for the system
- * @param registerId    the register that recorded it, whose branch the stock entered (ADR 0150); {@code null} for the
+ * @param registerId    the register that recorded it, whose branch the stock entered (ADR 0151); {@code null} for the
  *                      main branch
  */
 public record StockReceipt(UUID opId, UUID productId, Source source, long quantityMilli, Long unitCostE6,
