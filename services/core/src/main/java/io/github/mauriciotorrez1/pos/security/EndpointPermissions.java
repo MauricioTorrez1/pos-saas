@@ -98,6 +98,8 @@ public final class EndpointPermissions {
             requires(GET, "/fraud-alerts/{id}", Permission.FRAUD_ALERT_MANAGE),
             requires(POST, "/fraud-alerts/{id}/acknowledge", Permission.FRAUD_ALERT_MANAGE),
             requires(POST, "/fraud-alerts/{id}/dismiss", Permission.FRAUD_ALERT_MANAGE),
+            requires(GET, "/promotions/discrepancies", Permission.PROMOTION_MANAGE),
+            requires(POST, "/promotions/discrepancies/{id}/review", Permission.PROMOTION_MANAGE),
             requires(GET, "/customers", Permission.CUSTOMER_READ),
             requires(POST, "/customers", Permission.CUSTOMER_WRITE),
             requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),

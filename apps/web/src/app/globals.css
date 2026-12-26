@@ -752,6 +752,15 @@ textarea[aria-invalid='true'] {
   color: var(--text-muted);
 }
 
+.analytics__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .figures--compact dd {
   display: flex;
   flex-direction: column;

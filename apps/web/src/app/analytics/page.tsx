@@ -6,28 +6,37 @@ import { CombosSection } from '@/components/analytics/combos-section';
 import { ForecastSection } from '@/components/analytics/forecast-section';
 import { MarginForm } from '@/components/analytics/margin-form';
 import { ModelHealthCard } from '@/components/analytics/model-health-card';
+import { OutcomesSection } from '@/components/analytics/outcomes-section';
 import { SlowMoversSection } from '@/components/analytics/slow-movers-section';
 import { createAnalyticsApi, readProductNames, type AnalyticsApi } from '@/lib/analytics/analytics-api';
 import { toAbcRows, toComboRows, toForecastRows, toModelHealth, toSlowMoverRows, type NameLookup } from '@/lib/analytics/mapping';
 import { createPricingSettingsApi, readMinMargin, type PricingSettingsApi } from '@/lib/analytics/pricing-settings-api';
 import type { AnalyticsResult } from '@/lib/analytics/types';
+import { loadOutcomes } from '@/lib/analytics/outcomes-loader';
+import { createPromotionsApi } from '@/lib/promotions/promotions-api';
 import { getConfig, requireSession } from '@/lib/server';
 import { marginAction } from './margin-actions';
 
 export const metadata: Metadata = { title: 'Análisis' };
 export const dynamic = 'force-dynamic';
 
-type Tab = 'forecast' | 'abc' | 'slow' | 'combos';
+type Tab = 'forecast' | 'abc' | 'slow' | 'combos' | 'outcomes';
 
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'forecast', label: 'Pronóstico' },
   { id: 'abc', label: 'ABC' },
   { id: 'slow', label: 'Lento movimiento' },
   { id: 'combos', label: 'Combos' },
+  { id: 'outcomes', label: 'Resultados' },
 ];
 
 interface AnalyticsPageProps {
-  searchParams: Promise<{ tab?: string | string[]; q?: string | string[]; metric?: string | string[] }>;
+  searchParams: Promise<{
+    tab?: string | string[];
+    q?: string | string[];
+    metric?: string | string[];
+    suggested_on?: string | string[];
+  }>;
 }
 
 function first(value: string | string[] | undefined): string {
@@ -143,7 +152,11 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   const pricing = createPricingSettingsApi(config, session.accessToken);
 
   const names = readProductNames(config, session.accessToken);
-  const [health, body] = await Promise.all([api.modelHealth(), renderTab(tab, api, names, query, metric, pricing)]);
+  const body =
+    tab === 'outcomes'
+      ? loadOutcomes(api, names, pricing, createPromotionsApi(config, session.accessToken), first(params.suggested_on)).then((parts) => <OutcomesSection {...parts} />)
+      : renderTab(tab, api, names, query, metric, pricing);
+  const [health, content] = await Promise.all([api.modelHealth(), body]);
 
   return (
     <>
@@ -164,7 +177,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
           </Link>
         ))}
       </nav>
-      {body}
+      {content}
     </>
   );
 }

@@ -6,9 +6,12 @@ import type {
   AnalyticsFailure,
   AnalyticsResult,
   RawAbcReport,
+  RawComboOutcomes,
   RawComboReport,
+  RawForecastOutcomes,
   RawDemandForecast,
   RawModelHealth,
+  RawPromotionOutcomes,
   RawSlowMoverReport,
 } from './types';
 
@@ -25,7 +28,11 @@ const DETAIL_REASONS: Record<string, AnalyticsFailure> = {
   no_forecast: 'not_trained',
   no_history: 'no_history',
   combos_not_configured: 'no_source',
+  outcomes_not_configured: 'no_source',
+  forecast_not_configured: 'not_trained',
   owner_only: 'forbidden',
+  // FastAPI's own 404 of a route it does not have: a service older than F5-09 (ADR 0143).
+  'Not Found': 'not_deployed',
 };
 
 const MESSAGES: Record<AnalyticsFailure, string> = {
@@ -34,6 +41,7 @@ const MESSAGES: Record<AnalyticsFailure, string> = {
   not_trained: 'Tu negocio todavía no tiene un pronóstico: el primer entrenamiento corre cada semana.',
   no_history: 'Todavía no hay ventas suficientes para este análisis.',
   forbidden: 'Solo el dueño puede ver el análisis de su negocio.',
+  not_deployed: 'El servicio de analítica todavía no mide los resultados: falta desplegar su versión nueva.',
   unavailable: 'El servicio de analítica no responde. Intenta de nuevo en un momento.',
 };
 
@@ -49,6 +57,17 @@ export interface AnalyticsApi {
    * @param minMarginBasisPoints - The minimum margin the owner stored in the core (1500 is 15 %).
    */
   combos(minMarginBasisPoints: number): Promise<AnalyticsResult<RawComboReport>>;
+  /** How every published forecast did on the weeks that closed since (F5-09, ADR 0143). */
+  forecastOutcomes(): Promise<AnalyticsResult<RawForecastOutcomes>>;
+  /**
+   * Whether the combos suggested on a day kept selling together afterwards.
+   *
+   * @param suggestedOn - The day the combos were suggested, `YYYY-MM-DD`.
+   * @param minMarginBasisPoints - The minimum margin they were suggested with.
+   */
+  comboOutcomes(suggestedOn: string, minMarginBasisPoints: number): Promise<AnalyticsResult<RawComboOutcomes>>;
+  /** What each promotion did to the sales and margin of its products. */
+  promotionOutcomes(): Promise<AnalyticsResult<RawPromotionOutcomes>>;
 }
 
 /**
@@ -101,6 +120,12 @@ export function createAnalyticsApi(config: PanelConfig, accessToken: string, fet
     slowMovers: () => call<RawSlowMoverReport>(`/slow-movers?explain=true&explain_limit=${EXPLAIN_LIMIT}`, EXPLAIN_TIMEOUT_MS),
     combos: (minMarginBasisPoints) =>
       call<RawComboReport>(`/combos?min_margin_bp=${Math.trunc(minMarginBasisPoints)}&include_unknown_cost=true`),
+    forecastOutcomes: () => call<RawForecastOutcomes>('/outcomes/forecasts?limit=1'),
+    comboOutcomes: (suggestedOn, minMarginBasisPoints) =>
+      call<RawComboOutcomes>(
+        `/outcomes/combos?suggested_on=${encodeURIComponent(suggestedOn)}&min_margin_bp=${Math.trunc(minMarginBasisPoints)}`,
+      ),
+    promotionOutcomes: () => call<RawPromotionOutcomes>('/outcomes/promotions'),
   };
 }
 
