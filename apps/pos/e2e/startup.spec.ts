@@ -125,6 +125,8 @@ test('exposes only the agreed functions through the bridge', async ({ appWindow 
     'printSaleTicket',
     'listPendingSales',
     'listPromotionRules',
+    'claimCoupon',
+    'releaseCoupon',
     'confirmPendingSale',
     'cancelPendingSale',
   ]);
