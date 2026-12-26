@@ -72,6 +72,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'pin.verify', description: 'Comprobar un PIN (un rol basado en cajero, solo el suyo)' },
       { id: 'register.enrollment.issue', description: 'Generar el código que registra una caja nueva' },
       { id: 'register.revoke', description: 'Dar de baja una caja perdida, robada o reemplazada' },
+      { id: 'branch.manage', description: 'Dar de alta sucursales y cambiarles el nombre' },
     ],
   },
   {

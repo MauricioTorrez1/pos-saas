@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage` y `accounting.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage` y `branch.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -32,6 +32,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /me` | (authenticated) | Sí | Sí | Sí |
 | `POST /sync/push` | (device) | — | — | — |
 | `GET /sync/pull` | (device) | — | — | — |
+| `GET /sync/branch-pull` | (device) | — | — | — |
 | `GET /users` | `user.read` | Sí | — | — |
 | `POST /users/invitations` | `user.invite` | Sí | — | — |
 | `PUT /users/{id}/role` | `user.role.change` | Sí | — | — |
@@ -45,6 +46,13 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /registers/enrollment-codes` | `register.enrollment.issue` | Sí | Sí | — |
 | `POST /registers/{id}/revoke` | `register.revoke` | Sí | Sí | — |
 | `POST /registers/enroll` | (public) | Sí | Sí | Sí |
+| `GET /branches` | `report.view` | Sí | Sí | — |
+| `POST /branches` | `branch.manage` | Sí | — | — |
+| `PUT /branches/{id}` | `branch.manage` | Sí | — | — |
+| `GET /branches/stock` | `report.view` | Sí | Sí | — |
+| `GET /branches/summary` | `report.view` | Sí | Sí | — |
+| `GET /transfers` | `report.view` | Sí | Sí | — |
+| `GET /transfers/{id}` | `report.view` | Sí | Sí | — |
 | `GET /products` | `product.read` | Sí | Sí | Sí |
 | `POST /products` | `product.write` | Sí | Sí | — |
 | `GET /products/{id}` | `product.read` | Sí | Sí | Sí |
@@ -156,6 +164,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141), y aprobar o descartar los combos sugeridos (ADR 0149) |
 | `fraud.alert.manage` | Ver las alertas de posible fraude (devoluciones, faltantes en el corte, bajadas de precio y movimientos a deshoras), marcarlas como revisadas o descartadas y elegir sus umbrales (ADR 0146). Solo el dueño, porque hablan del personal |
 | `accounting.manage` | Ver y capturar la contabilidad del negocio: catálogo de cuentas, pólizas (automáticas por corte, manuales y reversiones), balanza de comprobación, estado de resultados contable, IVA del periodo, el RFC para el SAT y las descargas en CSV y XML (ADR 0150). Solo el dueño, porque son los números del negocio completo |
+| `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
@@ -183,7 +192,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 - Los cuatro `/public/self-invoice/**` no piden sesión: son el portal de autofactura (ADR 0091). Cada búsqueda y cada timbrado piden un reto anti-bots resuelto, el código del ticket y su total; la descarga usa un enlace firmado que dura un día.
 - Los dos `/public/repair-status/**` no piden sesión: son la consulta pública de una reparación (ADR 0137). Cada consulta pide un reto anti-bots resuelto, el folio y el teléfono del cliente, y solo devuelve el estado y sus fechas.
 - Cinco PIN incorrectos seguidos bloquean ese PIN cinco minutos.
-- Las cajas se identifican con su credencial de dispositivo, no con estos roles: `POST /sync/push` y `GET /sync/pull` solo los abre una caja enrolada (ninguna persona, ni el dueño) y una caja dada de baja deja de enviar.
+- Las cajas se identifican con su credencial de dispositivo, no con estos roles: `POST /sync/push`, `GET /sync/pull` y `GET /sync/branch-pull` solo los abre una caja enrolada (ninguna persona, ni el dueño) y una caja dada de baja deja de enviar.
 
 ## Preguntas para la familia
 

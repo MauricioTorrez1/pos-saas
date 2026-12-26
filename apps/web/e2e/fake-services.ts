@@ -13,6 +13,7 @@ import { handleComboDecisions, resetComboDecisions } from './fake-combo-decision
 import { handleCatalog, resetCatalog, seedIceCream, seedProducts } from './fake-core.ts';
 import { handleAccounting, resetAccounting } from './fake-accounting.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
+import { handleBranches, resetBranches } from './fake-branches.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
@@ -192,6 +193,9 @@ const server = createServer(async (request, response) => {
     if (await handleAccounting(request, url, accountingContext)) {
       return;
     }
+    if (await handleBranches(request, url, catalogContext)) {
+      return;
+    }
     if (await handleCatalog(request, url, catalogContext)) {
       return;
     }
@@ -227,6 +231,7 @@ const server = createServer(async (request, response) => {
         resetPromotions();
         resetAlerts();
         resetAccounting();
+        resetBranches();
         resetSelfInvoice();
         resetSupabase();
         resetUsers();

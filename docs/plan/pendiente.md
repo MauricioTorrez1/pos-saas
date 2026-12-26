@@ -235,14 +235,14 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 8 de 23 tareas hechas (35 h) · ⚠️ 15 faltan (75 h)
+✅ 10 de 23 tareas hechas (44 h) · ⚠️ 13 faltan (66 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
 - ⚠️ **F4-03 · Planes y límites** (5 h): cada plan habilita módulos y límites sin frenar ventas.
 - ⚠️ **F4-04 · Cobro de suscripción** (6 h): cada negocio paga su plan mensual.
-- ⚠️ **F4-05 · Sucursales y cajas** (5 h): un negocio administra varias sucursales y cajas.
-- ⚠️ **F4-06 · Traspasos** (4 h): un traspaso crea salida y entrada ligadas.
+- ✅ **F4-05 · Sucursales y cajas** (5 h) _(En revisión, ADR 0151)_: el dueño da de alta sucursales en el panel («Sucursales») y cada una agrega sus cajas con su código de alta. Cada caja vende en su sucursal; la existencia, las ventas y los cortes se ven por sucursal y del negocio completo. Los negocios de una sola sucursal siguen igual: la migración crea su sucursal principal.
+- ✅ **F4-06 · Traspasos** (4 h) _(En revisión, ADR 0151)_: la caja de la sucursal que envía da de alta el traspaso (Inventario → «Traspasos», con PIN del dueño para un cajero) y la de la que recibe cuenta lo que llegó; la salida y la entrada son movimientos ligados del libro, el estado (en camino, recibido, recibido con diferencias) se calcula y todo funciona sin internet con UUIDv7 e idempotencia. Los lotes y las series viajan con el traspaso y bajan a todas las cajas de la sucursal.
 - ✅ **F4-07 · Roles configurables** (5 h) _(En revisión, ADR 0142)_: el dueño crea en «Personas» → «Roles» roles a su medida, como «Cajero de fin de semana». Parte de una copia de Encargado o Cajero, marca los permisos agrupados por módulo y se los da a las personas. Los permisos que solo el dueño puede tener no se pueden dar a nadie más, el último dueño sigue siendo dueño, un rol en uso no se borra y el cambio aplica en la siguiente acción.
 - ⚠️ **F4-08 · Credenciales por negocio** (5 h): cada negocio conecta su Mercado Pago y su Facturapi.
 - ✅ **F4-09 · Alertas de fraude** (4 h) _(En revisión, ADR 0146)_: cuatro reglas explicables comparan a cada persona con lo normal del negocio (devoluciones, faltantes en el corte, bajadas de precio sin el dueño y movimientos a deshoras); el dueño las ve en «Alertas» con el porqué en español y los registros involucrados, las revisa o descarta, ajusta sus umbrales y las recibe por correo.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 175 de 207 tareas hechas (754 h de 909 h) · ⚠️ 32 faltan (155 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 177 de 207 tareas hechas (763 h de 909 h) · ⚠️ 30 faltan (146 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
+import { createBranchesApi, type BranchesApi } from './branches/branches-api';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
 import { createAccountingApi, type AccountingApi } from './accounting/accounting-api';
@@ -152,6 +153,16 @@ export async function getPromotionsApi(): Promise<PromotionsApi> {
 export async function getAlertsApi(): Promise<AlertsApi> {
   const session = await requireSession();
   return createAlertsApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the branch and transfer endpoints for the current session (F4-05, F4-06).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getBranchesApi(): Promise<BranchesApi> {
+  const session = await requireSession();
+  return createBranchesApi(getConfig(), session.accessToken);
 }
 
 /**

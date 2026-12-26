@@ -31,6 +31,7 @@ import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
 import { RepairBook } from './repairs/repair-book';
 import { TraceabilityBook } from './traceability/traceability-book';
+import { TransferBook } from './branches/transfer-book';
 import { AccountBook } from './customers/account-book';
 import { ClubBook } from './club/club-book';
 import { CustomerBook } from './customers/customer-book';
@@ -189,6 +190,19 @@ async function start(): Promise<void> {
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
   const customers = new CustomerBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
+  // Lots with their expiry, serial numbers and products for adults; every other product works as before (ADR 0148).
+  const traceability = new TraceabilityBook(store, LOCAL_TENANT_ID, {
+    auth,
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+  });
+  // Goods sent to and received from the other branches of the business, without internet (F4-06, ADR 0151).
+  const transfers = new TransferBook(store, LOCAL_TENANT_ID, {
+    auth,
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+    traceability,
+  });
   // The owner connects the register from Administración (E1-82, ADR 0117); POS_SYNC_URL still wins for development and
   // tests. Without either the register sells as usual and keeps its operations until it is connected.
   const cloud = new CloudLink({
@@ -196,7 +210,8 @@ async function start(): Promise<void> {
     tenantId: LOCAL_TENANT_ID,
     credentials: new CloudCredentialStore(app.getPath('userData'), safeStorage),
     environment: { syncUrl: process.env.POS_SYNC_URL, deviceToken: process.env.POS_DEVICE_TOKEN },
-    startSync: (coreUrl, deviceToken, observer) => startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer),
+    startSync: (coreUrl, deviceToken, observer) =>
+      startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer, { transfers, traceability }),
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
   cloud.start();
@@ -401,12 +416,8 @@ async function start(): Promise<void> {
       ticketDesign: () => tools.ticketDesign(),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     },
-    // Lots with their expiry, serial numbers and products for adults; every other product works as before (ADR 0148).
-    traceability: new TraceabilityBook(store, LOCAL_TENANT_ID, {
-      auth,
-      audit: new AuditLog(store, LOCAL_TENANT_ID),
-      gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
-    }),
+    traceability,
+    transfers,
     // A repair folio shares the prefix of the card folio and its register segment, with its own series and counter; a
     // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0132).
     repairs: {

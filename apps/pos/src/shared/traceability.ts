@@ -255,7 +255,7 @@ export type SerialCheck =
 
 /** One step in the life of a serial. */
 export interface SerialEvent {
-  readonly kind: 'receipt' | 'registration' | 'sale' | 'return';
+  readonly kind: 'receipt' | 'registration' | 'sale' | 'return' | 'transfer_out' | 'transfer_in';
   readonly occurredAt: string;
   /** The folio of the sale, for a sale or a return. */
   readonly saleFolio: number | null;

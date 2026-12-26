@@ -29,6 +29,12 @@ public interface ChangePublisher {
     String LOYALTY_ENTRY = "loyalty_entry";
     /** A promotion rule with its revision and definition; a removed one is a tombstone (F3-10, ADR 0141). */
     String PROMOTION_RULE = "promotion_rule";
+    /** A stock transfer with its lines and its receipt; it goes to the branch feed of both branches (F4-06, ADR 0151). */
+    String STOCK_TRANSFER = "stock_transfer";
+    /** One movement of a lot, with the lot; it goes to the branch feed of the branch where it happened (ADR 0151). */
+    String LOT_MOVEMENT = "lot_movement";
+    /** One movement of a serial number, with the serial; it goes to the branch feed of its branch (ADR 0151). */
+    String SERIAL_MOVEMENT = "serial_movement";
 
     /**
      * Publishes the new state of an entity, whether it was created or changed.
@@ -48,4 +54,16 @@ public interface ChangePublisher {
      * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
      */
     void publishDeletion(String entityType, UUID entityId);
+
+    /**
+     * Publishes the new state of an entity to the branch feed of one branch, which only registers that know it ask for
+     * (ADR 0151): a register older than it would stop at an entity type it does not know.
+     *
+     * @param entityType what kind of entity it is, such as {@link #STOCK_TRANSFER}
+     * @param entityId   the id of the entity
+     * @param branchId   the branch whose registers receive it
+     * @param payload    the whole state of the entity after the change
+     * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
+     */
+    void publishToBranch(String entityType, UUID entityId, UUID branchId, JsonNode payload);
 }

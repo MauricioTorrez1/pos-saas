@@ -8,6 +8,7 @@ import packagePriceCases from "../cases/package-price.json" with { type: "json" 
 import promotionEvaluationCases from "../cases/promotion-evaluation.json" with { type: "json" };
 import quantityForAmountCases from "../cases/quantity-for-amount.json" with { type: "json" };
 import saleTotalsCases from "../cases/sale-totals.json" with { type: "json" };
+import syncBranchPullCases from "../cases/sync-branch-pull.json" with { type: "json" };
 import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
 import syncPushCases from "../cases/sync-push.json" with { type: "json" };
 import textInputCases from "../cases/text-input.json" with { type: "json" };
@@ -19,6 +20,7 @@ import promotionEvaluationSchema from "../schemas/promotion-evaluation-cases.sch
 import promotionRuleSchema from "../schemas/promotion-rule.schema.json" with { type: "json" };
 import quantityForAmountSchema from "../schemas/quantity-for-amount-cases.schema.json" with { type: "json" };
 import saleTotalsSchema from "../schemas/sale-totals-cases.schema.json" with { type: "json" };
+import syncBranchPullResponseSchema from "../schemas/sync-branch-pull-response.schema.json" with { type: "json" };
 import syncPullQuerySchema from "../schemas/sync-pull-query.schema.json" with { type: "json" };
 import syncPullResponseSchema from "../schemas/sync-pull-response.schema.json" with { type: "json" };
 import syncPushRequestSchema from "../schemas/sync-push-request.schema.json" with { type: "json" };
@@ -41,6 +43,7 @@ const validateSyncPushRequest = ajv.compile(syncPushRequestSchema);
 const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
 const validateSyncPullResponse = ajv.compile(syncPullResponseSchema);
+const validateSyncBranchPullResponse = ajv.compile(syncBranchPullResponseSchema);
 
 describe.each([
   ["text input cases", validateTextInputCases, textInputCases],
@@ -268,6 +271,28 @@ describe("sync pull response", () => {
     for (const entry of syncPullCases.response_rejections) {
       validateSyncPullResponse(entry.response);
       const keywords = (validateSyncPullResponse.errors ?? []).map((error) => error.keyword);
+
+      expect(keywords, entry.name).toContain(entry.reason);
+    }
+  });
+});
+
+describe("sync branch pull response", () => {
+  test.each(syncBranchPullCases.responses.map((entry) => [entry.name, entry.response] as const))("accepts %s", (_name, response) => {
+    const isValid = validateSyncBranchPullResponse(response);
+
+    expect(validateSyncBranchPullResponse.errors).toBeNull();
+    expect(isValid).toBe(true);
+  });
+
+  test.each(syncBranchPullCases.response_rejections.map((entry) => [entry.name, entry.response] as const))("rejects %s", (_name, response) => {
+    expect(validateSyncBranchPullResponse(response)).toBe(false);
+  });
+
+  test("names the keyword that rejects each bad response", () => {
+    for (const entry of syncBranchPullCases.response_rejections) {
+      validateSyncBranchPullResponse(entry.response);
+      const keywords = (validateSyncBranchPullResponse.errors ?? []).map((error) => error.keyword);
 
       expect(keywords, entry.name).toContain(entry.reason);
     }

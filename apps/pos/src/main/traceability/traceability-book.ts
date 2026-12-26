@@ -91,6 +91,30 @@ interface AlertRow extends Omit<LotRow, 'quantity_milli'> {
   readonly base_unit: Unit;
 }
 
+/** A movement of a lot made by another register of the branch, as the branch feed brings it (ADR 0151). */
+export interface CoreLotMovement {
+  readonly lotId: string;
+  readonly productId: string;
+  readonly code: string;
+  readonly expiresOn: string | null;
+  readonly kind: 'receipt' | 'registration' | 'sale' | 'return' | 'write_off' | 'transfer_out' | 'transfer_in';
+  readonly quantityMilli: number;
+  readonly source: string;
+  readonly sourceId: string;
+  readonly occurredAt: string;
+}
+
+/** A movement of a serial made by another register of the branch (ADR 0151). */
+export interface CoreSerialMovement {
+  readonly serialId: string;
+  readonly productId: string;
+  readonly serialNumber: string;
+  readonly kind: 'receipt' | 'registration' | 'sale' | 'return' | 'transfer_out' | 'transfer_in';
+  readonly source: string;
+  readonly sourceId: string;
+  readonly occurredAt: string;
+}
+
 /** What the book needs from the rest of the register. */
 export interface TraceabilityDependencies {
   readonly auth: Pick<AuthService, 'currentUser'>;
@@ -168,10 +192,10 @@ export class TraceabilityBook {
     const lastKind = '(SELECT kind FROM serial_movement WHERE serial_movement.serial_id = product_serial.id ORDER BY occurred_at DESC, rowid DESC LIMIT 1)';
     this.#serialByNumber = store.prepare(`SELECT id, product_id, serial_number, ${lastKind} AS last_kind FROM product_serial WHERE tenant_id = ? AND serial_number = ?`);
     this.#serialsInStock = store.prepare(`
-      SELECT serial_number FROM product_serial WHERE tenant_id = ? AND product_id = ? AND coalesce(${lastKind}, 'receipt') <> 'sale'
+      SELECT serial_number FROM product_serial WHERE tenant_id = ? AND product_id = ? AND coalesce(${lastKind}, 'receipt') NOT IN ('sale', 'transfer_out')
       ORDER BY serial_number
     `);
-    this.#serialCount = store.prepare(`SELECT count(*) AS total FROM product_serial WHERE tenant_id = ? AND product_id = ? AND coalesce(${lastKind}, 'receipt') <> 'sale'`);
+    this.#serialCount = store.prepare(`SELECT count(*) AS total FROM product_serial WHERE tenant_id = ? AND product_id = ? AND coalesce(${lastKind}, 'receipt') NOT IN ('sale', 'transfer_out')`);
     this.#insertSerial = store.prepare('INSERT INTO product_serial (id, tenant_id, product_id, serial_number, created_at) VALUES (?, ?, ?, ?, ?)');
     this.#insertSerialMovement = store.prepare(`
       INSERT INTO serial_movement (id, tenant_id, serial_id, kind, source, source_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -396,7 +420,7 @@ export class TraceabilityBook {
       const other = this.#product.get(this.#tenantId, row.product_id) as unknown as ProductRow | undefined;
       return { status: 'other_product', productName: other?.name ?? 'otro producto' };
     }
-    return row.last_kind === 'sale' ? { status: 'sold' } : { status: 'available' };
+    return hasLeft(row.last_kind) ? { status: 'sold' } : { status: 'available' };
   }
 
   /**
@@ -699,7 +723,7 @@ export class TraceabilityBook {
     const events = (this.#serialEvents.all(this.#tenantId, row.id) as unknown as { kind: SerialEvent['kind']; occurred_at: string; sale_id: string | null; sale_folio: number | null }[]).map(
       (event): SerialEvent => ({ kind: event.kind, occurredAt: event.occurred_at, saleFolio: event.sale_folio, saleId: event.sale_id }),
     );
-    return { serialNumber: row.serial_number, productId: row.product_id, productName: product?.name ?? '', inStock: row.last_kind !== 'sale', events };
+    return { serialNumber: row.serial_number, productId: row.product_id, productName: product?.name ?? '', inStock: !hasLeft(row.last_kind), events };
   }
 
   /**
@@ -734,6 +758,99 @@ export class TraceabilityBook {
       this.#insertSerialMovement.run(uuidV7(), this.#tenantId, serialId, kind, source, sourceId, occurredAt);
     }
     return { lots: this.#lotsMovedBy(source, sourceId, 1), serials: this.#serialsMovedBy(source, sourceId) };
+  }
+
+  /**
+   * Takes the lots or the serials of a line that leaves for another branch (F4-06, ADR 0151): the lots by FEFO, like a sale,
+   * and the serials named, or the first ones in the store when none are named. The caller holds the transaction.
+   *
+   * @param transferLineId the line of the transfer, the source of the movements
+   * @param productId its product
+   * @param quantityMilli what leaves
+   * @param occurredAt when
+   * @param serialNumbers the serials that leave, if the screen named them
+   * @returns what left, empty for a plain product
+   */
+  sendTransferLineWithinTransaction(transferLineId: string, productId: string, quantityMilli: number, occurredAt: string, serialNumbers?: readonly string[]): LineTrace {
+    const { tracking } = this.flagsOf(productId);
+    if (tracking === 'lot') {
+      for (const take of allocateFefo(this.lotsOf(productId), quantityMilli, localDayOf(Date.parse(occurredAt)))) {
+        this.#insertLotMovement.run(uuidV7(), this.#tenantId, take.lotId, productId, 'transfer_out', -take.quantityMilli, 'transfer_sent', transferLineId, occurredAt);
+      }
+      return { lots: this.#lotsMovedBy('transfer_sent', transferLineId, -1), serials: [] };
+    }
+    if (tracking === 'serial') {
+      const inStore = (this.#serialsInStock.all(this.#tenantId, productId) as unknown as { serial_number: string }[]).map((row) => row.serial_number);
+      const pieces = Math.floor(quantityMilli / 1000);
+      const leaving = serialNumbers === undefined || serialNumbers.length === 0 ? inStore.slice(0, pieces) : serialNumbers.map(normalizeSerial).filter((serial) => inStore.includes(serial));
+      for (const serial of leaving) {
+        this.#insertSerialMovement.run(uuidV7(), this.#tenantId, this.#serialIdFor(productId, serial, occurredAt), 'transfer_out', 'transfer_sent', transferLineId, occurredAt);
+      }
+      return { lots: [], serials: this.#serialsMovedBy('transfer_sent', transferLineId) };
+    }
+    return { lots: [], serials: [] };
+  }
+
+  /**
+   * Puts into this branch the lots or serials of a received line, out of what was sent: the lots in the order they left,
+   * up to what arrived, and as many serials as whole pieces arrived. A lot is found by its product and code. The caller
+   * holds the transaction.
+   *
+   * @param transferLineId the line of the transfer
+   * @param productId its product
+   * @param sent the lots and serials that left with the line
+   * @param receivedMilli what arrived
+   * @param occurredAt when
+   * @returns what entered
+   */
+  receiveTransferLineWithinTransaction(transferLineId: string, productId: string, sent: LineTrace, receivedMilli: number, occurredAt: string): LineTrace {
+    let remaining = receivedMilli;
+    for (const lot of sent.lots) {
+      const take = Math.min(remaining, lot.quantityMilli);
+      if (take <= 0) {
+        break;
+      }
+      const lotId = this.#lotIdFor(productId, { code: lot.code, expiresOn: lot.expiresOn, quantityMilli: take }, occurredAt);
+      this.#insertLotMovement.run(uuidV7(), this.#tenantId, lotId, productId, 'transfer_in', take, 'transfer_received', transferLineId, occurredAt);
+      remaining -= take;
+    }
+    for (const serial of sent.serials.slice(0, Math.floor(receivedMilli / 1000))) {
+      this.#insertSerialMovement.run(uuidV7(), this.#tenantId, this.#serialIdFor(productId, serial, occurredAt), 'transfer_in', 'transfer_received', transferLineId, occurredAt);
+    }
+    return { lots: this.#lotsMovedBy('transfer_received', transferLineId, 1), serials: this.#serialsMovedBy('transfer_received', transferLineId) };
+  }
+
+  /**
+   * Writes a movement of a lot that another register of this branch made, as the branch feed brings it (ADR 0151). The
+   * lot is found by product and code, so a lot this register already has keeps its id; a movement it already has, its own
+   * coming back included, changes nothing. The caller holds the transaction of the page.
+   *
+   * @param movement the movement as the core sends it
+   */
+  applyLotMovementFromCore(movement: CoreLotMovement): void {
+    const existing = this.#lotByCode.get(this.#tenantId, movement.productId, movement.code) as unknown as { id: string } | undefined;
+    let lotId = existing?.id;
+    if (lotId === undefined) {
+      lotId = movement.lotId;
+      this.#insertLot.run(lotId, this.#tenantId, movement.productId, movement.code, movement.expiresOn, movement.occurredAt);
+    }
+    this.#insertLotMovement.run(uuidV7(), this.#tenantId, lotId, movement.productId, movement.kind, movement.quantityMilli, movement.source, movement.sourceId, movement.occurredAt);
+  }
+
+  /**
+   * Writes a movement of a serial that another register of this branch made, found by its number (ADR 0151). The caller
+   * holds the transaction of the page.
+   *
+   * @param movement the movement as the core sends it
+   */
+  applySerialMovementFromCore(movement: CoreSerialMovement): void {
+    const existing = this.#serialByNumber.get(this.#tenantId, movement.serialNumber) as unknown as SerialRow | undefined;
+    let serialId = existing?.id;
+    if (serialId === undefined) {
+      serialId = movement.serialId;
+      this.#insertSerial.run(serialId, this.#tenantId, movement.productId, movement.serialNumber, movement.occurredAt);
+    }
+    this.#insertSerialMovement.run(uuidV7(), this.#tenantId, serialId, movement.kind, movement.source, movement.sourceId, movement.occurredAt);
   }
 
   /** The lot of a product with that code, created the first time it arrives. The first expiry written for a code stays. */
@@ -818,6 +935,11 @@ export function wireTrace(trace: LineTrace, tracking: StockTracking): { lots?: r
     return { serials: trace.serials };
   }
   return {};
+}
+
+/** Whether a serial is no longer in this branch after its last movement: sold, or sent to another branch (ADR 0151). */
+function hasLeft(lastKind: string | null): boolean {
+  return lastKind === 'sale' || lastKind === 'transfer_out';
 }
 
 function toLotBalance(row: LotRow): LotBalance {

@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /sync/branch-pull response",
+  "description": "A page of the branch feed of the register's branch (F4-05, F4-06, ADR 0151): the transfers that leave or reach it and every movement of a lot or a serial in it. It has its own cursor, kept apart from the one of /sync/pull, and the query follows sync-pull-query.schema.json. A register older than this feed never asks for it, so the core can publish here entity types those registers do not know. Each answer also carries the branch of the register and every branch of the business. Every change carries the whole state of its entity and nothing here is ever deleted. An unknown entityType is not valid: a register that meets one must stop this feed and not advance its cursor.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["branch", "branches", "changes", "nextCursor", "hasMore"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "branch": { "$ref": "#/$defs/branch" },
+    "branches": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/branch" } },
+    "changes": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/change" } },
+    "nextCursor": {
+      "description": "What to send as cursor next. Equal to the cursor that was sent when there was nothing new.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,15})$"
+    },
+    "hasMore": { "type": "boolean" }
+  },
+  "$defs": {
+    "uuid_v7": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$" },
+    "quantity": { "type": "integer", "minimum": -100000000, "maximum": 100000000 },
+    "branch": {
+      "description": "A branch of the business. Its code never changes; its name may.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "code", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid_v7" },
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{1,10}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 }
+      }
+    },
+    "lot_code": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "lot_expiry": { "oneOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }] },
+    "serial_number": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "entityType", "entityId", "deleted", "schemaVersion", "changedAt", "payload"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "entityType": { "enum": ["stock_transfer", "lot_movement", "serial_movement"] },
+        "entityId": { "$ref": "#/$defs/uuid_v7" },
+        "deleted": { "const": false },
+        "schemaVersion": { "const": 1 },
+        "changedAt": { "$ref": "#/$defs/timestamp" },
+        "payload": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "entityType": { "const": "stock_transfer" } }, "required": ["entityType"] }, "then": { "properties": { "payload": { "$ref": "#/$defs/stock_transfer" } } } },
+        { "if": { "properties": { "entityType": { "const": "lot_movement" } }, "required": ["entityType"] }, "then": { "properties": { "payload": { "$ref": "#/$defs/lot_movement" } } } },
+        { "if": { "properties": { "entityType": { "const": "serial_movement" } }, "required": ["entityType"] }, "then": { "properties": { "payload": { "$ref": "#/$defs/serial_movement" } } } }
+      ]
+    },
+    "stock_transfer": {
+      "description": "A transfer with its lines and what arrived (F4-06). The id is the entityId. status is computed by the core: sent until a register of the destination receives it, then received, or received_with_differences when any line arrived with another quantity. receivedMilli is null while it is on its way.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceBranchId", "destinationBranchId", "sentBy", "sentAt", "note", "status", "receivedBy", "receivedAt", "lines"],
+      "properties": {
+        "sourceBranchId": { "$ref": "#/$defs/uuid_v7" },
+        "destinationBranchId": { "$ref": "#/$defs/uuid_v7" },
+        "sentBy": { "$ref": "#/$defs/uuid_v7" },
+        "sentAt": { "$ref": "#/$defs/timestamp" },
+        "note": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "status": { "enum": ["sent", "received", "received_with_differences"] },
+        "receivedBy": { "oneOf": [{ "$ref": "#/$defs/uuid_v7" }, { "type": "null" }] },
+        "receivedAt": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lineId", "productId", "quantityMilli", "receivedMilli"],
+            "properties": {
+              "lineId": { "$ref": "#/$defs/uuid_v7" },
+              "productId": { "$ref": "#/$defs/uuid_v7" },
+              "quantityMilli": { "type": "integer", "minimum": 1, "maximum": 100000000 },
+              "receivedMilli": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 100000000 }, { "type": "null" }] },
+              "lots": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["lotId", "code", "expiresOn", "quantityMilli"],
+                  "properties": {
+                    "lotId": { "$ref": "#/$defs/uuid_v7" },
+                    "code": { "$ref": "#/$defs/lot_code" },
+                    "expiresOn": { "$ref": "#/$defs/lot_expiry" },
+                    "quantityMilli": { "type": "integer", "minimum": 1, "maximum": 100000000 }
+                  }
+                }
+              },
+              "serials": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/serial_number" } }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "sent" } } }, "then": { "properties": { "receivedBy": { "type": "null" }, "receivedAt": { "type": "null" } } }, "else": { "properties": { "receivedBy": { "$ref": "#/$defs/uuid_v7" }, "receivedAt": { "$ref": "#/$defs/timestamp" } } } }
+      ]
+    },
+    "lot_movement": {
+      "description": "One movement of a lot in the branch, written by any of its registers (ADR 0148, ADR 0151). The id is the entityId. lotId is the lot as the core knows it: a register that already has a lot of that product with that code keeps its own. Movements never change, so a register keeps the first copy and its own coming back changes nothing. What comes in is positive and what goes out is negative.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lotId", "productId", "code", "expiresOn", "kind", "quantityMilli", "source", "sourceId", "occurredAt"],
+      "properties": {
+        "lotId": { "$ref": "#/$defs/uuid_v7" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "code": { "$ref": "#/$defs/lot_code" },
+        "expiresOn": { "$ref": "#/$defs/lot_expiry" },
+        "kind": { "enum": ["receipt", "registration", "sale", "return", "write_off", "transfer_out", "transfer_in"] },
+        "quantityMilli": { "allOf": [{ "$ref": "#/$defs/quantity" }, { "not": { "const": 0 } }] },
+        "source": { "enum": ["sale_line", "return_line", "receipt_line", "registration", "adjustment", "transfer_sent", "transfer_received"] },
+        "sourceId": { "$ref": "#/$defs/uuid_v7" },
+        "occurredAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "serial_movement": {
+      "description": "One movement of a serial number in the branch (ADR 0148, ADR 0151). The id is the entityId. A register finds the serial by its number and keeps its own id when it already has it. The state of a serial is its last movement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serialId", "productId", "serialNumber", "kind", "source", "sourceId", "occurredAt"],
+      "properties": {
+        "serialId": { "$ref": "#/$defs/uuid_v7" },
+        "productId": { "$ref": "#/$defs/uuid_v7" },
+        "serialNumber": { "$ref": "#/$defs/serial_number" },
+        "kind": { "enum": ["receipt", "registration", "sale", "return", "transfer_out", "transfer_in"] },
+        "source": { "enum": ["sale_line", "return_line", "receipt_line", "registration", "transfer_sent", "transfer_received"] },
+        "sourceId": { "$ref": "#/$defs/uuid_v7" },
+        "occurredAt": { "$ref": "#/$defs/timestamp" }
+      }
+    }
+  }
+}

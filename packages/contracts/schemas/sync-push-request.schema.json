@@ -53,7 +53,7 @@
         "opId": { "$ref": "#/$defs/uuid_v7" },
         "deviceSeq": { "$ref": "#/$defs/positive_int" },
         "type": {
-          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed", "repair_order.part_used", "product.controls_set", "controlled_stock.registered"]
+          "enum": ["sale.completed", "return.registered", "cash_session.opened", "cash_movement.recorded", "cash_session.closed", "stock.adjusted", "product.price_changed", "product.created", "product.updated", "supplier.upserted", "supplier_product.upserted", "purchase_order.sent", "reorder_level.set", "purchase_receipt.recorded", "customer.upserted", "supplier_payable.opened", "supplier_payment.recorded", "account_payment.recorded", "loyalty_entry.recorded", "sale.day_moved", "cash_cut.revised", "repair_order.received", "repair_order.status_changed", "repair_order.part_used", "product.controls_set", "controlled_stock.registered", "stock.transfer_sent", "stock.transfer_received"]
         },
         "schemaVersion": { "const": 1 },
         "occurredAt": { "$ref": "#/$defs/timestamp" },
@@ -85,7 +85,9 @@
         { "if": { "properties": { "type": { "const": "repair_order.status_changed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_status_changed" } } } },
         { "if": { "properties": { "type": { "const": "repair_order.part_used" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/repair_order_part_used" } } } },
         { "if": { "properties": { "type": { "const": "product.controls_set" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_controls_set" } } } },
-        { "if": { "properties": { "type": { "const": "controlled_stock.registered" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/controlled_stock_registered" } } } }
+        { "if": { "properties": { "type": { "const": "controlled_stock.registered" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/controlled_stock_registered" } } } },
+        { "if": { "properties": { "type": { "const": "stock.transfer_sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/stock_transfer_sent" } } } },
+        { "if": { "properties": { "type": { "const": "stock.transfer_received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/stock_transfer_received" } } } }
       ]
     },
 
@@ -395,6 +397,70 @@
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
       },
       "oneOf": [{ "required": ["lots"], "not": { "required": ["serials"] } }, { "required": ["serials"], "not": { "required": ["lots"] } }]
+    },
+    "transfer_note": {
+      "description": "What the sender or the receiver of a transfer wrote, or null.",
+      "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }]
+    },
+    "stock_transfer_sent": {
+      "description": "A register of the source branch sent goods to another branch of the business (F4-06, ADR 0151). The stock leaves the source when it is sent and enters the destination when a register there receives it. transferId and each lineId are UUIDv7 that the core stores once. A line of a product followed by lot carries the lots it took (FEFO, like a sale) and one followed by serial carries one serial per piece; a line carries lots or serials, never both. sourceBranchId must be the branch of the register that sends it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transferId", "sourceBranchId", "destinationBranchId", "sentBy", "note", "lines"],
+      "properties": {
+        "transferId": { "$ref": "#/$defs/uuid_v7" },
+        "sourceBranchId": { "$ref": "#/$defs/uuid_v7" },
+        "destinationBranchId": { "$ref": "#/$defs/uuid_v7" },
+        "sentBy": { "$ref": "#/$defs/uuid_v7" },
+        "authorizedBy": { "$ref": "#/$defs/uuid_v7", "description": "The owner whose PIN approved it, when a cashier sent it. Absent when the owner did it themselves." },
+        "note": { "$ref": "#/$defs/transfer_note" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lineId", "productId", "quantityMilli"],
+            "properties": {
+              "lineId": { "$ref": "#/$defs/uuid_v7" },
+              "productId": { "$ref": "#/$defs/uuid_v7" },
+              "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 1, "maximum": 100000000 },
+              "lots": { "$ref": "#/$defs/lot_takes" },
+              "serials": { "$ref": "#/$defs/serial_numbers" }
+            },
+            "not": { "required": ["lots", "serials"] }
+          }
+        }
+      }
+    },
+    "stock_transfer_received": {
+      "description": "A register of the destination branch received a transfer (F4-06, ADR 0151): what arrived of each line, zero included. A line it does not list arrived with nothing. The lots and serials are the ones that arrived, which the register takes from what was sent. The first receipt of a transfer counts; another one is audited and changes nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transferId", "receivedBy", "note", "lines"],
+      "properties": {
+        "transferId": { "$ref": "#/$defs/uuid_v7" },
+        "receivedBy": { "$ref": "#/$defs/uuid_v7" },
+        "note": { "$ref": "#/$defs/transfer_note" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lineId", "receivedMilli"],
+            "properties": {
+              "lineId": { "$ref": "#/$defs/uuid_v7" },
+              "receivedMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 0, "maximum": 100000000 },
+              "lots": { "$ref": "#/$defs/lot_takes" },
+              "serials": { "$ref": "#/$defs/serial_numbers" }
+            },
+            "not": { "required": ["lots", "serials"] }
+          }
+        }
+      }
     },
 
     "product_price_changed": {
