@@ -1,5 +1,5 @@
 /**
- * The definition of a promotion, versions 1 (F3-10, ADR 0141), 2 (F3-13, ADR 0144) and 3 (F3-15, ADR 0150), and the check that the register
+ * The definition of a promotion, versions 1 (F3-10, ADR 0141), 2 (F3-13, ADR 0144) and 3 (F3-15, ADR 0153), and the check that the register
  * and the core run alike. The shape is in `packages/contracts/schemas/promotion-rule.schema.json`; the Java twin is
  * `PromotionRuleParser`, and both return the same error code for the same bad definition, as
  * `cases/promotion-evaluation.json` proves.
@@ -88,7 +88,7 @@ export interface PromotionRuleDefinition {
   readonly stackable: boolean;
   /**
    * Version 3 only, and always there: true when the rule applies only to a sale whose coupon unlocks it (F3-15, ADR
-   * 0150). Versions 1 and 2 never have it, so their definitions read back exactly as they were written.
+   * 0153). Versions 1 and 2 never have it, so their definitions read back exactly as they were written.
    */
   readonly couponOnly?: boolean;
   /** First business day, `YYYY-MM-DD`, or null for since always. */

@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Checks a coupon definition exactly as {@code parseCoupon} does in TypeScript: the same checks in the same order, so
- * both give the same {@link CouponErrorCode} for the same definition (F3-15, ADR 0150).
+ * both give the same {@link CouponErrorCode} for the same definition (F3-15, ADR 0153).
  */
 public final class CouponParser {
 

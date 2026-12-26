@@ -136,7 +136,7 @@
       }
     },
     "sale_coupon": {
-      "description": "The coupon of a sale (F3-15, ADR 0150), at most one. redemptionId is the UUIDv7 the register chose when it claimed the coupon, its idempotency key: the core keeps one use per id, so a sale sent twice never counts twice. offline is true when the register accepted a coupon of many uses without asking the core. The lines carry its discount as any promotion: ruleId is the coupon for a percent or an amount, or the rule it unlocks. Only such a sale carries it, and no register before 0.2.46.",
+      "description": "The coupon of a sale (F3-15, ADR 0153), at most one. redemptionId is the UUIDv7 the register chose when it claimed the coupon, its idempotency key: the core keeps one use per id, so a sale sent twice never counts twice. offline is true when the register accepted a coupon of many uses without asking the core. The lines carry its discount as any promotion: ruleId is the coupon for a percent or an amount, or the rule it unlocks. Only such a sale carries it, and no register before 0.2.46.",
       "type": "object",
       "additionalProperties": false,
       "required": ["redemptionId", "couponId", "code", "couponRevision", "offline"],

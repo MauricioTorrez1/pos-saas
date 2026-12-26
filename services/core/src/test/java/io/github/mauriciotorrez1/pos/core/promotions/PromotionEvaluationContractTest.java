@@ -45,7 +45,7 @@ class PromotionEvaluationContractTest {
             .build();
 
     private static final CaseFile CASES = read("/contracts/cases/promotion-evaluation.json");
-    /** The rules each evaluation unlocks with its coupon (F3-15, ADR 0150), read apart because most cases have none. */
+    /** The rules each evaluation unlocks with its coupon (F3-15, ADR 0153), read apart because most cases have none. */
     private static final Map<String, Set<String>> UNLOCKED = unlockedByCase("/contracts/cases/promotion-evaluation.json");
 
     static Stream<EvaluationCase> evaluations() {

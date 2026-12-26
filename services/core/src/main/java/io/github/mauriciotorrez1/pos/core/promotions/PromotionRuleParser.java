@@ -110,7 +110,7 @@ public final class PromotionRuleParser {
             throw fail(PromotionErrorCode.INVALID_RULE, "couponOnly is true or false");
         }
         boolean couponOnly = version == 3 && definition.get("couponOnly").booleanValue();
-        // Version 3 is version 2 plus couponOnly: the same targets, actions and checks (ADR 0150).
+        // Version 3 is version 2 plus couponOnly: the same targets, actions and checks (ADR 0153).
         int shape = version == 1 ? 1 : 2;
         LocalDate validFrom = day(definition.get("validFrom"));
         LocalDate validUntil = day(definition.get("validUntil"));

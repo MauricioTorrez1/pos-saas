@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "POST /coupons/redemptions response",
-  "description": "What the core answers to a claim (F3-15, ADR 0150). 200: the coupon is set aside for this register until expiresAt; rules are what the register adds to the evaluation of the sale (the rule of a coupon of a percent or an amount, whose id is the coupon, or the rule of version 3 it unlocks) and unlockedRuleIds the rules it unlocks. offlineAllowed tells the register it may keep the coupon to accept it without internet. 422 with code: coupon_not_found, coupon_inactive, coupon_not_started, coupon_expired, coupon_exhausted, coupon_buyer_limit, coupon_customer_required or coupon_rule_unavailable. 409: the redemptionId already names a claim of another code.",
+  "description": "What the core answers to a claim (F3-15, ADR 0153). 200: the coupon is set aside for this register until expiresAt; rules are what the register adds to the evaluation of the sale (the rule of a coupon of a percent or an amount, whose id is the coupon, or the rule of version 3 it unlocks) and unlockedRuleIds the rules it unlocks. offlineAllowed tells the register it may keep the coupon to accept it without internet. 422 with code: coupon_not_found, coupon_inactive, coupon_not_started, coupon_expired, coupon_exhausted, coupon_buyer_limit, coupon_customer_required or coupon_rule_unavailable. 409: the redemptionId already names a claim of another code.",
   "type": "object",
   "additionalProperties": false,
   "required": [

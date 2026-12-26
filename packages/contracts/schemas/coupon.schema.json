@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Coupon definition, version 1",
-  "description": "A coupon as the owner defines it, the core stores it and the register reads it when it claims one (F3-15, ADR 0150). The id travels beside it. Strict, like the promotion rules: a later field comes with a new schemaVersion. The code also checks what a schema cannot say on its own: a real day, an end after the start; parseCoupon (TypeScript) and CouponParser (Java) give the same error codes, as cases/coupon-definition.json proves.",
+  "description": "A coupon as the owner defines it, the core stores it and the register reads it when it claims one (F3-15, ADR 0153). The id travels beside it. Strict, like the promotion rules: a later field comes with a new schemaVersion. The code also checks what a schema cannot say on its own: a real day, an end after the start; parseCoupon (TypeScript) and CouponParser (Java) give the same error codes, as cases/coupon-definition.json proves.",
   "type": "object",
   "additionalProperties": false,
   "required": [

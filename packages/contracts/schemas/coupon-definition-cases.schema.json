@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Coupon definition cases",
-  "description": "Cases that the register and the panel (TypeScript) and the core (Java) must read the same (F3-15, ADR 0150). A valid coupon gives its promotion rule (null for one that unlocks a rule) and whether a register may accept it offline; a rejected one gives the code both languages answer.",
+  "description": "Cases that the register and the panel (TypeScript) and the core (Java) must read the same (F3-15, ADR 0153). A valid coupon gives its promotion rule (null for one that unlocks a rule) and whether a register may accept it offline; a rejected one gives the code both languages answer.",
   "type": "object",
   "additionalProperties": false,
   "required": [

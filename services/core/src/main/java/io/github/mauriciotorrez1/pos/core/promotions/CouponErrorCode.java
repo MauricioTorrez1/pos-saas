@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * Why a coupon definition was refused. The register and the panel use the same codes in TypeScript, so a shared case
- * names the error it expects in both languages (ADR 0150).
+ * names the error it expects in both languages (ADR 0153).
  */
 public enum CouponErrorCode {
     INVALID_COUPON,

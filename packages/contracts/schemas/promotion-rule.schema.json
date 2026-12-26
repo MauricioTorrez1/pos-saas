@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Promotion rule definition, versions 1, 2 and 3",
-  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Each version is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass. Version 2 (ADR 0144) adds groups of lines and stacking; a version 1 rule stays valid and is evaluated by the same rules. Version 3 (F3-15, ADR 0150) is version 2 plus couponOnly: a rule that applies only when the coupon of the sale unlocks it, which a register before version 3 skips.",
+  "description": "What a promotion does, as the core stores it, the API receives it and the registers download it (F3-10, ADR 0141). The id of the rule travels beside it, never inside. Each version is strict: a reader rejects any field it does not know, so a later field (a coupon, an hour of the day) comes with a new schemaVersion and an older register skips that rule instead of applying it without the field. The register and the core check a definition with the same code and the same error codes, and both skip a rule that does not pass. Version 2 (ADR 0144) adds groups of lines and stacking; a version 1 rule stays valid and is evaluated by the same rules. Version 3 (F3-15, ADR 0153) is version 2 plus couponOnly: a rule that applies only when the coupon of the sale unlocks it, which a register before version 3 skips.",
   "oneOf": [
     {
       "$ref": "#/$defs/version_1"
@@ -665,7 +665,7 @@
       ]
     },
     "version_3": {
-      "description": "Version 3 (F3-15, ADR 0150): version 2 plus couponOnly, with the same targets, actions and checks.",
+      "description": "Version 3 (F3-15, ADR 0153): version 2 plus couponOnly, with the same targets, actions and checks.",
       "type": "object",
       "additionalProperties": false,
       "required": [

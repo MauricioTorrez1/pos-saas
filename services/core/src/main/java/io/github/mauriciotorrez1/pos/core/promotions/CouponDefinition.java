@@ -8,7 +8,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A coupon as the owner defined it (F3-15, ADR 0150). Its id travels beside it. The TypeScript twin is
+ * A coupon as the owner defined it (F3-15, ADR 0153). Its id travels beside it. The TypeScript twin is
  * {@code coupon.ts} in {@code packages/promotions}.
  *
  * @param code           what the customer says at the register: 3 to 24 of {@code A-Z}, {@code 0-9} and {@code -}
@@ -87,7 +87,7 @@ public record CouponDefinition(String code, String name, boolean active, Usage u
     }
 
     /**
-     * The rule a coupon of a percent or an amount becomes (ADR 0150): a discount on the whole sale that stacks, so it
+     * The rule a coupon of a percent or an amount becomes (ADR 0153): a discount on the whole sale that stacks, so it
      * applies after the automatic promotions over what the sale still costs. Its id is the id of the coupon.
      *
      * @param couponId the id of the coupon

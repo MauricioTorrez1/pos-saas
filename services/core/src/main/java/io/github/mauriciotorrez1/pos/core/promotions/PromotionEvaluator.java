@@ -158,7 +158,7 @@ public final class PromotionEvaluator {
     }
 
     /**
-     * Evaluates a sale whose coupon unlocks some rules (F3-15, ADR 0150). A rule marked {@code couponOnly} applies only
+     * Evaluates a sale whose coupon unlocks some rules (F3-15, ADR 0153). A rule marked {@code couponOnly} applies only
      * when it is among them; everything else is as {@link #evaluate(List, List, String, String)}.
      *
      * @param rules           every stored rule of the business, the rule of the coupon included when it has one

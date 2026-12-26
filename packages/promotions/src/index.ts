@@ -1,4 +1,4 @@
-// The promotions engine and the coupons (F3-10, F3-11, F3-13, F3-15, ADR 0141, ADR 0144, ADR 0150), shared by the register and the owner panel
+// The promotions engine and the coupons (F3-10, F3-11, F3-13, F3-15, ADR 0141, ADR 0144, ADR 0153), shared by the register and the owner panel
 // (ADR 0145): pure functions, no database and no UI.
 export { businessDateOf } from './business-date';
 export {

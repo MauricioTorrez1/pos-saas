@@ -412,7 +412,7 @@ function applyStacked(rules: readonly UsableRule[], work: readonly WorkLine[], q
  * @param rules - Every stored rule of the business; paused, expired and unusable ones are filtered here.
  * @param lines - The lines of the sale that promotions may touch, in the order of the ticket.
  * @param moment - When the sale happens, which picks the business day in the time zone of the business.
- * @param unlockedRuleIds - The rules the coupon of the sale unlocks (F3-15, ADR 0150). A rule marked `couponOnly`
+ * @param unlockedRuleIds - The rules the coupon of the sale unlocks (F3-15, ADR 0153). A rule marked `couponOnly`
  *   applies only when it is here; with none, such a rule never applies.
  * @returns Each line with its rules and discount, the total discount, and the rules that were skipped.
  * @throws {PromotionError} `invalid_moment` or `invalid_time_zone`.

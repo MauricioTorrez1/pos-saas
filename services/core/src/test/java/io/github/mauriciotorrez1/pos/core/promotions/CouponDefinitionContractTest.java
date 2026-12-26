@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Runs the coupon cases of packages/contracts, the same ones the register and the panel run in Vitest (F3-15, ADR 0150). */
+/** Runs the coupon cases of packages/contracts, the same ones the register and the panel run in Vitest (F3-15, ADR 0153). */
 class CouponDefinitionContractTest {
 
     private static final JsonMapper STRICT_MAPPER = JsonMapper.builder()

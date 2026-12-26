@@ -25,7 +25,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @param minQuantityMilli the quantity every line of the same product must add up to, in thousandths of its unit
  * @param action           what it does to each line it wins
  * @param couponOnly       {@code true} (version 3 only) when it applies only to a sale whose coupon unlocks it (F3-15,
- *                         ADR 0150); always {@code false} for versions 1 and 2, which never write the field
+ *                         ADR 0153); always {@code false} for versions 1 and 2, which never write the field
  */
 public record PromotionRuleDefinition(int schemaVersion, String name, boolean active, int priority, boolean stackable,
         LocalDate validFrom, LocalDate validUntil, Target target, long minQuantityMilli, Action action,

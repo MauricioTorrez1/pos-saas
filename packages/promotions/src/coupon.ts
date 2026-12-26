@@ -1,5 +1,5 @@
 /**
- * The definition of a coupon (F3-15, ADR 0150), the check that the register, the panel and the core run alike, and the
+ * The definition of a coupon (F3-15, ADR 0153), the check that the register, the panel and the core run alike, and the
  * promotion rule a coupon of a percent or an amount becomes. The shape is in
  * `packages/contracts/schemas/coupon.schema.json`; the Java twin is `CouponParser`, and both return the same code for
  * the same bad definition, as `cases/coupon-definition.json` proves.
@@ -170,7 +170,7 @@ export function normalizeCouponCode(typed: string): string {
 }
 
 /**
- * The promotion rule a coupon of a percent or an amount becomes (ADR 0150): a discount on the whole sale that stacks,
+ * The promotion rule a coupon of a percent or an amount becomes (ADR 0153): a discount on the whole sale that stacks,
  * so it applies after the automatic promotions, over what the sale still costs, and is spread over its lines by largest
  * remainder. Its id is the id of the coupon. The validity of the coupon was checked when it was claimed, so the rule
  * has none.
@@ -206,7 +206,7 @@ export function couponPromotionRule(couponId: string, coupon: CouponDefinition):
 }
 
 /**
- * Tells whether a register may accept a coupon without internet (ADR 0150): only one of many uses without limits,
+ * Tells whether a register may accept a coupon without internet (ADR 0153): only one of many uses without limits,
  * because only the core can count a limit across registers.
  *
  * @param coupon - The coupon.
