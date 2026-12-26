@@ -189,6 +189,11 @@ ProductCost cost = valuation.costOf(productId);   // quantityMilli, averageCostE
 InventoryValue all = valuation.inventoryValue();   // total in cents and products without a known cost
 ```
 
+## Accounting
+The `accounting` module keeps a per-business chart of accounts, each account under a code of the SAT grouping catalog (`sat/codigo_agrupador.csv`, Anexo 24), and a journal that only grows: `journal_entry` and `journal_line` (V49) reject `UPDATE` and `DELETE`, and a deferred constraint trigger refuses an entry whose debits and credits differ by one cent. A mistake is corrected with a reversing entry (`POST /accounting/entries/{id}/reverse`), once.
+
+`JournalGenerator` writes one entry per source (unique on `source_type`, `source_id`): each cash cut (sales by VAT rate, VAT collected and still uncollected on account sales, returns, drawer movements, shortage or overage and the cost of sales at average cost), each cut correction, each account collection outside a session, each purchase receipt and each supplier payment (creditable VAT moves from pending to paid as it is paid). It runs after `CashCutRecorded` and, for businesses that pushed data, every `accounting.generate-every` (5 minutes by default); a failed source is retried on the next run. `AccountingReports` computes the trial balance, the income statement and the cash-basis VAT from the journal, and `AccountingExports` writes CSV (UTF-8 with BOM, CRLF) and the unsigned SAT XML 1.3 of the chart and the trial balance, which need the RFC (`PUT /accounting/settings`). Every endpoint needs `accounting.manage`, which only the owner holds.
+
 ## Invoicing (Facturapi)
 Other modules depend on the `FiscalInvoicing` interface (`invoicing` root package) and never on the client, so tests use a fake ([ADR 0041](../../docs/adr/0041-cliente-de-facturapi.md)). It creates receivers, stamps invoices (including the `global` object and credit notes), reads and cancels them, and downloads PDF and XML. Amounts use the scales of ADR 0011.
 
@@ -301,6 +306,7 @@ The core sends traces, metrics and logs over OTLP to the collector of the `obser
 | `invoicing` | CFDI invoices through Facturapi |
 | `sync` | Register batches, cursors, and discrepancies |
 | `reporting` | Reports and the audit log |
+| `accounting` | Chart of accounts on the SAT grouping code, the immutable journal, its automatic entries, the trial balance, income statement, VAT and the files for the accountant ([ADR 0150](../../docs/adr/0150-contabilidad-polizas-balanza-e-iva.md)) |
 
 ## Module boundaries
 The root package of a module is its public API, and its subpackages are internal. If `sales` uses `inventory.internal.StockLedger`, `ApplicationModules.verify()` fails with `Module 'sales' depends on non-exposed type`, and the `Java` job in CI turns red. [ADR 0001](../../docs/adr/0001-monolito-modular.md) explains why the core is a modular monolith.

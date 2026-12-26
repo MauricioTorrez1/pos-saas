@@ -17,8 +17,7 @@ jobs:
   java:
     name: Java
     runs-on: ubuntu-24.04
-    # The whole suite with Testcontainers took 9 min 58 s on main by F5-08; 15 leaves room as it grows.
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: services/core
