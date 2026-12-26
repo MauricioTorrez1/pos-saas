@@ -3,10 +3,12 @@ package io.github.mauriciotorrez1.pos.core.sync;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.mauriciotorrez1.pos.core.identity.DeviceCredentialService;
 import io.github.mauriciotorrez1.pos.core.identity.DeviceIdentity;
+import io.github.mauriciotorrez1.pos.events.RegisterDataReceived;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -36,11 +38,14 @@ class SyncController {
     private final SyncPushService service;
     private final SyncPullService pullService;
     private final DeviceCredentialService devices;
+    private final ApplicationEventPublisher events;
 
-    SyncController(SyncPushService service, SyncPullService pullService, DeviceCredentialService devices) {
+    SyncController(SyncPushService service, SyncPullService pullService, DeviceCredentialService devices,
+                   ApplicationEventPublisher events) {
         this.service = service;
         this.pullService = pullService;
         this.devices = devices;
+        this.events = events;
     }
 
     /**
@@ -103,6 +108,10 @@ class SyncController {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                     "The core could not handle the batch. Nothing was confirmed; send it again later.");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problem);
+        }
+        if (!outcome.results().isEmpty()) {
+            // The fraud alerts look at the new data later, on their own schedule (ADR 0146); this never delays the answer.
+            events.publishEvent(new RegisterDataReceived(device.tenantId()));
         }
         return ResponseEntity.ok(new PushResponse(outcome.results()));
     }

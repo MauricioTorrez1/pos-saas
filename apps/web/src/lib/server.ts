@@ -5,6 +5,7 @@ import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
+import { createAlertsApi, type AlertsApi } from './alerts/alerts-api';
 import { createPromotionsApi, type PromotionsApi } from './promotions/promotions-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
 import { readSession } from './session-cookies';
@@ -140,4 +141,14 @@ export async function getRolesApi(): Promise<RolesApi> {
 export async function getPromotionsApi(): Promise<PromotionsApi> {
   const session = await requireSession();
   return createPromotionsApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the fraud alert endpoints for the current session (F4-09).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getAlertsApi(): Promise<AlertsApi> {
+  const session = await requireSession();
+  return createAlertsApi(getConfig(), session.accessToken);
 }
