@@ -5,6 +5,7 @@ import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
+import { createAccountingApi, type AccountingApi } from './accounting/accounting-api';
 import { createAlertsApi, type AlertsApi } from './alerts/alerts-api';
 import { createPromotionsApi, type PromotionsApi } from './promotions/promotions-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
@@ -151,4 +152,14 @@ export async function getPromotionsApi(): Promise<PromotionsApi> {
 export async function getAlertsApi(): Promise<AlertsApi> {
   const session = await requireSession();
   return createAlertsApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the accounting endpoints for the current session (F5-12, F5-13, F5-14).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getAccountingApi(): Promise<AccountingApi> {
+  const session = await requireSession();
+  return createAccountingApi(getConfig(), session.accessToken);
 }
