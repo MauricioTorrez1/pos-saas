@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POST /coupons/redemptions request",
+  "description": "A register claims a coupon before charging (F3-15, ADR 0150), signed in with its device credential. redemptionId is a UUIDv7 the register chose: the idempotency key of the claim and later of the use, so asking again returns the same claim and never counts twice. customerId is sent when the cashier attached a customer, which a coupon with a limit per customer needs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "redemptionId",
+    "code"
+  ],
+  "properties": {
+    "redemptionId": {
+      "$ref": "#/$defs/uuid_v7"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9-]{2,23}$"
+    },
+    "customerId": {
+      "$ref": "#/$defs/uuid_v7"
+    }
+  },
+  "$defs": {
+    "uuid_v7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

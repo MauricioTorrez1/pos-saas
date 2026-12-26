@@ -107,7 +107,8 @@
         "totalCents": { "$ref": "#/$defs/positive_cents" },
         "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sale_line" } },
         "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/money_flow" } },
-        "ageCheck": { "$ref": "#/$defs/age_check" }
+        "ageCheck": { "$ref": "#/$defs/age_check" },
+        "coupon": { "$ref": "#/$defs/sale_coupon" }
       },
       "if": { "properties": { "payments": { "contains": { "properties": { "method": { "enum": ["account", "points"] } }, "required": ["method"] } } }, "required": ["payments"] },
       "then": { "required": ["customerId"] }
@@ -132,6 +133,19 @@
         "promotion": { "$ref": "#/$defs/line_promotion" },
         "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a line of a product followed by lot took, FEFO unless the cashier chose one (F4-16, ADR 0148). What no lot covered is not here: the sale never waits for a lot. Only a line of a product followed by lot carries it, and no register before 0.2.45." },
         "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0148)." }
+      }
+    },
+    "sale_coupon": {
+      "description": "The coupon of a sale (F3-15, ADR 0150), at most one. redemptionId is the UUIDv7 the register chose when it claimed the coupon, its idempotency key: the core keeps one use per id, so a sale sent twice never counts twice. offline is true when the register accepted a coupon of many uses without asking the core. The lines carry its discount as any promotion: ruleId is the coupon for a percent or an amount, or the rule it unlocks. Only such a sale carries it, and no register before 0.2.46.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["redemptionId", "couponId", "code", "couponRevision", "offline"],
+      "properties": {
+        "redemptionId": { "$ref": "#/$defs/uuid_v7" },
+        "couponId": { "$ref": "#/$defs/uuid_v7" },
+        "code": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{2,23}$" },
+        "couponRevision": { "$ref": "#/$defs/positive_int" },
+        "offline": { "type": "boolean" }
       }
     },
     "age_check": {

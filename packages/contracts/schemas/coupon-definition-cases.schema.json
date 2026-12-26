@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Coupon definition cases",
+  "description": "Cases that the register and the panel (TypeScript) and the core (Java) must read the same (F3-15, ADR 0150). A valid coupon gives its promotion rule (null for one that unlocks a rule) and whether a register may accept it offline; a rejected one gives the code both languages answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "coupons",
+    "rejections"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "coupons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "coupon_id",
+          "definition",
+          "expected_rule",
+          "expected_offline_eligible"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coupon_id": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "coupon.schema.json"
+          },
+          "expected_rule": {
+            "oneOf": [
+              {
+                "$ref": "promotion-rule.schema.json"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_offline_eligible": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "rejections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "definition",
+          "expected_error"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "definition": {},
+          "expected_error": {
+            "enum": [
+              "invalid_coupon",
+              "unsupported_version",
+              "invalid_code",
+              "invalid_name",
+              "invalid_usage",
+              "invalid_validity",
+              "invalid_limit",
+              "invalid_benefit"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

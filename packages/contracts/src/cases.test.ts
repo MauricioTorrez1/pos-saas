@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 import amountSumCases from "../cases/amount-sum.json" with { type: "json" };
+import couponDefinitionCases from "../cases/coupon-definition.json" with { type: "json" };
 import lineAmountCases from "../cases/line-amount.json" with { type: "json" };
 import lineTaxCases from "../cases/line-tax.json" with { type: "json" };
 import packagePriceCases from "../cases/package-price.json" with { type: "json" };
@@ -12,6 +13,10 @@ import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
 import syncPushCases from "../cases/sync-push.json" with { type: "json" };
 import textInputCases from "../cases/text-input.json" with { type: "json" };
 import amountSumSchema from "../schemas/amount-sum-cases.schema.json" with { type: "json" };
+import couponClaimRequestSchema from "../schemas/coupon-claim-request.schema.json" with { type: "json" };
+import couponClaimResponseSchema from "../schemas/coupon-claim-response.schema.json" with { type: "json" };
+import couponDefinitionSchema from "../schemas/coupon-definition-cases.schema.json" with { type: "json" };
+import couponSchema from "../schemas/coupon.schema.json" with { type: "json" };
 import lineAmountSchema from "../schemas/line-amount-cases.schema.json" with { type: "json" };
 import lineTaxSchema from "../schemas/line-tax-cases.schema.json" with { type: "json" };
 import packagePriceSchema from "../schemas/package-price-cases.schema.json" with { type: "json" };
@@ -28,6 +33,7 @@ import valuesSchema from "../schemas/values.schema.json" with { type: "json" };
 
 const ajv = new Ajv2020({ allErrors: true });
 ajv.addSchema(valuesSchema, "values.schema.json");
+ajv.addSchema(couponSchema, "coupon.schema.json");
 const validateLineAmountCases = ajv.compile(lineAmountSchema);
 const validateTextInputCases = ajv.compile(textInputSchema);
 const validateAmountSumCases = ajv.compile(amountSumSchema);
@@ -37,6 +43,11 @@ const validateQuantityForAmountCases = ajv.compile(quantityForAmountSchema);
 const validatePackagePriceCases = ajv.compile(packagePriceSchema);
 const validatePromotionEvaluationCases = ajv.compile(promotionEvaluationSchema);
 const validatePromotionRule = ajv.compile(promotionRuleSchema);
+ajv.addSchema(promotionRuleSchema, "promotion-rule.schema.json");
+const validateCoupon = ajv.getSchema("coupon.schema.json")!;
+const validateCouponDefinitionCases = ajv.compile(couponDefinitionSchema);
+const validateCouponClaimRequest = ajv.compile(couponClaimRequestSchema);
+const validateCouponClaimResponse = ajv.compile(couponClaimResponseSchema);
 const validateSyncPushRequest = ajv.compile(syncPushRequestSchema);
 const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
@@ -50,6 +61,7 @@ describe.each([
   ["quantity for amount cases", validateQuantityForAmountCases, quantityForAmountCases],
   ["package price cases", validatePackagePriceCases, packagePriceCases],
   ["promotion evaluation cases", validatePromotionEvaluationCases, promotionEvaluationCases],
+  ["coupon definition cases", validateCouponDefinitionCases, couponDefinitionCases],
 ])("%s", (_description, validate, cases) => {
   test("follow their schema", () => {
     const isValid = validate(cases);
@@ -281,6 +293,7 @@ describe("sync pull response", () => {
 const ONLY_THE_CODE_REJECTS = new Set([
   "A range that ends before it starts",
   "A day that does not exist",
+  "Version 3 checks a new price the same as version 2: it never stacks",
   "Version 2: a 3x2 that pays as many as it buys",
   "Version 2: a combo that names a product twice",
   "Version 2: a combo whose target is not its products",
@@ -311,5 +324,59 @@ describe("promotion rule schema", () => {
     const names = promotionEvaluationCases.rule_rejections.map((entry) => entry.name);
 
     expect(names).toEqual(expect.arrayContaining([...ONLY_THE_CODE_REJECTS]));
+  });
+});
+
+/** The coupons that only the code refuses: a day that does not exist and an end before the start look fine to a schema. */
+const ONLY_THE_CODE_REJECTS_COUPON = new Set(["A day that does not exist", "An end before the start", "The usage is checked before the validity"]);
+
+describe("coupon schema", () => {
+  test.each(couponDefinitionCases.coupons.map((entry) => [entry.name, entry.definition] as const))("accepts %s", (_name, definition) => {
+    expect(validateCoupon(definition), JSON.stringify(validateCoupon.errors)).toBe(true);
+  });
+
+  test.each(couponDefinitionCases.rejections.filter((entry) => !ONLY_THE_CODE_REJECTS_COUPON.has(entry.name)).map((entry) => [entry.name, entry.definition] as const))(
+    "rejects %s",
+    (_name, definition) => {
+      expect(validateCoupon(definition)).toBe(false);
+    },
+  );
+
+  test("accepts the rule of every coupon of a percent or an amount as a promotion rule", () => {
+    for (const entry of couponDefinitionCases.coupons) {
+      if (entry.expected_rule !== null) {
+        expect(validatePromotionRule(entry.expected_rule), entry.name).toBe(true);
+      }
+    }
+  });
+});
+
+describe("coupon claim schemas", () => {
+  const coupon = couponDefinitionCases.coupons[0]!;
+  const claim = {
+    redemptionId: "0194f000-0000-7000-8000-000000000e01",
+    expiresAt: "2027-06-15T18:30:00.000Z",
+    coupon: { id: coupon.coupon_id, revision: 1, definition: coupon.definition },
+    rules: [{ id: coupon.coupon_id, revision: 1, definition: coupon.expected_rule }],
+    unlockedRuleIds: [],
+    offlineAllowed: true,
+  };
+
+  test("accept a claim and the answer of the core", () => {
+    expect(validateCouponClaimRequest({ redemptionId: claim.redemptionId, code: "VERANO10" })).toBe(true);
+    expect(validateCouponClaimRequest({ redemptionId: claim.redemptionId, code: "VERANO10", customerId: "0194f000-0000-7000-8000-000000000e02" })).toBe(true);
+    expect(validateCouponClaimResponse(claim), JSON.stringify(validateCouponClaimResponse.errors)).toBe(true);
+  });
+
+  test.each([
+    ["a code in lower case", { redemptionId: claim.redemptionId, code: "verano10" }],
+    ["a claim without its idempotency key", { code: "VERANO10" }],
+    ["a redemption id that is a UUIDv4", { redemptionId: "0194f000-0000-4000-8000-000000000e01", code: "VERANO10" }],
+  ])("refuse %s", (_name, request) => {
+    expect(validateCouponClaimRequest(request)).toBe(false);
+  });
+
+  test("refuse an answer that unlocks two rules", () => {
+    expect(validateCouponClaimResponse({ ...claim, unlockedRuleIds: [claim.redemptionId, coupon.coupon_id] })).toBe(false);
   });
 });

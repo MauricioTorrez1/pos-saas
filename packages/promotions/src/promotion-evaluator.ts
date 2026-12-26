@@ -95,9 +95,10 @@ const SCALE_PER_CENT = 100_000n;
 const HALF_CENT = 50_000n;
 const MAX_LONG = 2n ** 63n - 1n;
 
-function isInForce(definition: PromotionRuleDefinition, businessDate: string): boolean {
+function isInForce(definition: PromotionRuleDefinition, businessDate: string, unlocked: ReadonlySet<string>, id: string): boolean {
   return (
     definition.active &&
+    (definition.couponOnly !== true || unlocked.has(id)) &&
     (definition.validFrom === null || businessDate >= definition.validFrom) &&
     (definition.validUntil === null || businessDate <= definition.validUntil)
   );
@@ -411,6 +412,8 @@ function applyStacked(rules: readonly UsableRule[], work: readonly WorkLine[], q
  * @param rules - Every stored rule of the business; paused, expired and unusable ones are filtered here.
  * @param lines - The lines of the sale that promotions may touch, in the order of the ticket.
  * @param moment - When the sale happens, which picks the business day in the time zone of the business.
+ * @param unlockedRuleIds - The rules the coupon of the sale unlocks (F3-15, ADR 0150). A rule marked `couponOnly`
+ *   applies only when it is here; with none, such a rule never applies.
  * @returns Each line with its rules and discount, the total discount, and the rules that were skipped.
  * @throws {PromotionError} `invalid_moment` or `invalid_time_zone`.
  * @throws {MoneyError} When a line is invalid: `fractional_piece`, `negative_input` or `overflow`.
@@ -419,6 +422,7 @@ export function evaluatePromotions(
   rules: readonly StoredPromotionRule[],
   lines: readonly PromotionLine[],
   moment: PromotionMoment,
+  unlockedRuleIds: readonly string[] = [],
 ): PromotionEvaluation {
   const businessDate = businessDateOf(moment.at, moment.timeZone);
   const checkedLines = lines.map((line) => ({ ...line, quantity: quantityOf(line.quantity.milli, line.quantity.unit) }));
@@ -432,7 +436,8 @@ export function evaluatePromotions(
   }));
   const quantities = quantitiesByProduct(checkedLines);
   const { usable, skipped } = usableRules(rules);
-  const inForce = usable.filter((rule) => isInForce(rule.definition, businessDate));
+  const unlocked = new Set(unlockedRuleIds);
+  const inForce = usable.filter((rule) => isInForce(rule.definition, businessDate, unlocked, rule.id));
 
   applyExclusive(
     inForce.filter((rule) => !rule.definition.stackable),

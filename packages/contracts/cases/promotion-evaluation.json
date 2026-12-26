@@ -4488,6 +4488,443 @@
       ],
       "expected_total_discount_cents": 652,
       "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A rule only for a coupon never applies when no coupon unlocks it",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000301",
+          "definition": {
+            "schemaVersion": 3,
+            "name": "Rule 301",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            },
+            "couponOnly": true
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A rule only for a coupon never applies when the coupon unlocks another rule",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000301",
+          "definition": {
+            "schemaVersion": 3,
+            "name": "Rule 301",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            },
+            "couponOnly": true
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "unlocked_rule_ids": [
+        "0194f000-0000-7000-8000-000000000399"
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": null,
+          "applied": [],
+          "base_amount_cents": 25000,
+          "discount_cents": 0,
+          "amount_cents": 25000
+        }
+      ],
+      "expected_total_discount_cents": 0,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A rule only for a coupon applies like any rule once the coupon unlocks it",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000301",
+          "definition": {
+            "schemaVersion": 3,
+            "name": "Rule 301",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            },
+            "couponOnly": true
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "unlocked_rule_ids": [
+        "0194f000-0000-7000-8000-000000000301"
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000301",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000301",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A version 3 rule that is not only for a coupon applies without one",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000301",
+          "definition": {
+            "schemaVersion": 3,
+            "name": "Rule 301",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            },
+            "couponOnly": false
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000301",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000301",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "The rule of a coupon of 10% applies after the 3x2 over what the sale still costs",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000238",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Rule 238",
+            "active": true,
+            "priority": 5,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000b1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "buy_x_pay_y",
+              "buyQuantity": 3,
+              "payQuantity": 2
+            }
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000c01",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Cupón VERANO10",
+            "active": true,
+            "priority": 0,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_percent_off",
+              "percentBp": 1000,
+              "minOrderCents": 0
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000b1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 450000,
+          "quantity_milli": 3000,
+          "unit": "piece"
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000238",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000238",
+              "discount_cents": 4500
+            },
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000c01",
+              "discount_cents": 900
+            }
+          ],
+          "base_amount_cents": 13500,
+          "discount_cents": 5400,
+          "amount_cents": 8100
+        },
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000002",
+          "rule_id": "0194f000-0000-7000-8000-000000000c01",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000c01",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 7900,
+      "expected_skipped_rule_ids": []
+    },
+    {
+      "name": "A coupon of an amount does not apply when what the sale still costs is below its minimum",
+      "at": "2027-05-15T18:00:00Z",
+      "time_zone": "America/Mexico_City",
+      "rules": [
+        {
+          "id": "0194f000-0000-7000-8000-000000000301",
+          "definition": {
+            "schemaVersion": 3,
+            "name": "Rule 301",
+            "active": true,
+            "priority": 10,
+            "stackable": false,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "products",
+              "productIds": [
+                "0194f000-0000-7000-8000-0000000000a1"
+              ]
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "percent_off",
+              "percentBp": 1000
+            },
+            "couponOnly": true
+          }
+        },
+        {
+          "id": "0194f000-0000-7000-8000-000000000c02",
+          "definition": {
+            "schemaVersion": 2,
+            "name": "Cupón MENOS50",
+            "active": true,
+            "priority": 0,
+            "stackable": true,
+            "validFrom": null,
+            "validUntil": null,
+            "target": {
+              "kind": "all"
+            },
+            "condition": {
+              "minQuantityMilli": 0
+            },
+            "action": {
+              "type": "order_amount_off",
+              "amountCents": 5000,
+              "minOrderCents": 30000
+            }
+          }
+        }
+      ],
+      "lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "product_id": "0194f000-0000-7000-8000-0000000000a1",
+          "category_code": null,
+          "brand": null,
+          "unit_price_e4": 2500000,
+          "quantity_milli": 1000,
+          "unit": "piece"
+        }
+      ],
+      "unlocked_rule_ids": [
+        "0194f000-0000-7000-8000-000000000301"
+      ],
+      "expected_lines": [
+        {
+          "line_id": "0194f000-0000-7000-9000-000000000001",
+          "rule_id": "0194f000-0000-7000-8000-000000000301",
+          "applied": [
+            {
+              "rule_id": "0194f000-0000-7000-8000-000000000301",
+              "discount_cents": 2500
+            }
+          ],
+          "base_amount_cents": 25000,
+          "discount_cents": 2500,
+          "amount_cents": 22500
+        }
+      ],
+      "expected_total_discount_cents": 2500,
+      "expected_skipped_rule_ids": []
     }
   ],
   "evaluation_rejections": [
@@ -4692,7 +5129,7 @@
     {
       "name": "A later version, whatever its fields",
       "definition": {
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "name": "Rule 0",
         "active": true,
         "priority": 10,
@@ -5951,6 +6388,113 @@
         }
       },
       "expected_error": "invalid_target"
+    },
+    {
+      "name": "Version 3 needs couponOnly",
+      "definition": {
+        "schemaVersion": 3,
+        "name": "Rule 301",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        }
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "couponOnly is true or false",
+      "definition": {
+        "schemaVersion": 3,
+        "name": "Rule 301",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        },
+        "couponOnly": "yes"
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "Version 2 has no couponOnly",
+      "definition": {
+        "schemaVersion": 2,
+        "name": "Rule 301",
+        "active": true,
+        "priority": 10,
+        "stackable": false,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "percent_off",
+          "percentBp": 1000
+        },
+        "couponOnly": true
+      },
+      "expected_error": "invalid_rule"
+    },
+    {
+      "name": "Version 3 checks a new price the same as version 2: it never stacks",
+      "definition": {
+        "schemaVersion": 3,
+        "name": "Rule 301",
+        "active": true,
+        "priority": 10,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "products",
+          "productIds": [
+            "0194f000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "price_override",
+          "unitPriceE4": 100
+        },
+        "couponOnly": true
+      },
+      "expected_error": "stacking_not_supported"
     }
   ]
 }
