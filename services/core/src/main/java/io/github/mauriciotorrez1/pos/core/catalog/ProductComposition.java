@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What a product is made of and what the customer chooses with it (F4-13, F4-14, ADR 0150): whether it is rung up at
+ * What a product is made of and what the customer chooses with it (F4-13, F4-14, ADR 0152): whether it is rung up at
  * all, its recipe per unit sold, and its groups of modifiers. A product of the hardware store has none of it: it is
  * sellable, with an empty recipe and no groups.
  *

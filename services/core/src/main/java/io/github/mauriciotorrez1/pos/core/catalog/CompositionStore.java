@@ -16,7 +16,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Reads and replaces the recipe and the modifiers of a product (F4-13, F4-14, ADR 0150). They are configuration, not
+ * Reads and replaces the recipe and the modifiers of a product (F4-13, F4-14, ADR 0152). They are configuration, not
  * a ledger: a save replaces them whole, and a past sale keeps its own copy of what it took.
  */
 @Repository
@@ -115,7 +115,7 @@ class CompositionStore {
     }
 
     /**
-     * Writes the composition as the change feed carries it in the product (ADR 0150): always the three fields, so a
+     * Writes the composition as the change feed carries it in the product (ADR 0152): always the three fields, so a
      * register knows a recipe or a group was removed too.
      *
      * @param productId the product

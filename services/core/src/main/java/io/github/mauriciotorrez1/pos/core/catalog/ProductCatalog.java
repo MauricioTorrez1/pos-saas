@@ -708,13 +708,13 @@ public class ProductCatalog {
         // Always both, so a register knows the product stopped being followed too (ADR 0148). A register older than
         // F4-16 ignores them.
         payload.setAll(controlsOf(product.id()));
-        // Always the three, so a register knows a recipe or a group was removed too (ADR 0150). Older ones ignore them.
+        // Always the three, so a register knows a recipe or a group was removed too (ADR 0152). Older ones ignore them.
         payload.setAll(compositions.feedFields(product.id()));
         feed.publish(ChangePublisher.PRODUCT, product.id(), payload);
     }
 
     /**
-     * Locks a product that is not deleted, for a change of its composition (ADR 0150).
+     * Locks a product that is not deleted, for a change of its composition (ADR 0152).
      *
      * @param productId the product
      * @return the product
@@ -726,7 +726,7 @@ public class ProductCatalog {
     }
 
     /**
-     * Republishes a product to the registers after its composition changed, in the same transaction (ADR 0150).
+     * Republishes a product to the registers after its composition changed, in the same transaction (ADR 0152).
      *
      * @param productId the product
      */

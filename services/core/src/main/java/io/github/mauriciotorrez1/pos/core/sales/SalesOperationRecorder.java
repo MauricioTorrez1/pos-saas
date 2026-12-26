@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
  * up, or a return of more than was sold, goes to quarantine instead of into the books. The promotions of a sale are
  * checked again with the rules of the core; a different discount is flagged for the owner, never rejected (ADR 0144).
  * The modifiers and the ingredients of a line are stored with it, and a return gives back its share of the ingredients
- * (ADR 0150).
+ * (ADR 0152).
  */
 @Component
 class SalesOperationRecorder implements OperationRecorder {
@@ -103,7 +103,7 @@ class SalesOperationRecorder implements OperationRecorder {
                     Payload.number(line, "unitPriceE4"), Payload.text(line, "taxFactor"), (int) Payload.number(line, "taxRateBp"),
                     Payload.number(line, "subtotalCents"), Payload.number(line, "taxCents"), Payload.number(line, "lineTotalCents"),
                     promotion == null ? null : Payload.number(promotion, "baseAmountCents"), line.has("madeToOrder"));
-            // The options and the ingredients of a line of the ice-cream shop (F4-13, F4-14, ADR 0150).
+            // The options and the ingredients of a line of the ice-cream shop (F4-13, F4-14, ADR 0152).
             recordLineComposition(saleId, line);
             if (promotion != null) {
                 promoted.add(recordLinePromotions(saleId, line, promotion));
@@ -162,7 +162,7 @@ class SalesOperationRecorder implements OperationRecorder {
 
     /**
      * Stores the options a line was sold with and what the whole line took out of each ingredient (F4-13, F4-14, ADR
-     * 0150). The register priced the options into the unit price, so a unit price below them is wrong data.
+     * 0152). The register priced the options into the unit price, so a unit price below them is wrong data.
      */
     private void recordLineComposition(UUID saleId, JsonNode line) {
         UUID lineId = Payload.uuid(line, "id");
@@ -210,7 +210,7 @@ class SalesOperationRecorder implements OperationRecorder {
     }
 
     /**
-     * Stores what a returned line put back into its ingredients (F4-13, ADR 0150). Nothing goes back beyond what the line
+     * Stores what a returned line put back into its ingredients (F4-13, ADR 0152). Nothing goes back beyond what the line
      * took, counting the earlier returns of the same line.
      */
     private void recordReturnedIngredients(UUID returnId, JsonNode line) {

@@ -39,6 +39,18 @@ export interface TicketLine {
    * already after them; absent or empty for a line at its price.
    */
   readonly promotions?: readonly TicketPromotion[];
+  /**
+   * The options the line was sold with (F4-14, ADR 0152), such as «+ Nutella $15.00» per unit. Their prices are already
+   * in the price and the total of the line; absent for a line without them.
+   */
+  readonly modifiers?: readonly TicketModifier[];
+}
+
+/** An option printed under its line. */
+export interface TicketModifier {
+  readonly name: string;
+  /** What it adds to one unit, in cents; 0 prints no price. */
+  readonly priceCents: number;
 }
 
 /** A promotion printed under its line. */
@@ -145,6 +157,9 @@ export function composeTicket(ticket: TicketData, design: TicketDesign = DEFAULT
     } else {
       const counted = countedAs === undefined ? formatQuantity(line.quantity) : `${countedAs.text} (${formatQuantity(line.quantity)})`;
       parts.push(left(twoColumns(`${counted} ${line.name}`, money(line.totalCents), width)));
+    }
+    for (const modifier of line.modifiers ?? []) {
+      parts.push(left(modifier.priceCents === 0 ? `  + ${modifier.name}` : `  + ${modifier.name} ${money(modifier.priceCents)}`));
     }
     for (const promotion of line.promotions ?? []) {
       parts.push(left(twoColumns(`  ${promotion.name}`, `-${money(promotion.discountCents)}`, width)));

@@ -1,4 +1,4 @@
--- F4-13, F4-14: recipes, ingredients and modifiers, opt-in per product (ADR 0150).
+-- F4-13, F4-14: recipes, ingredients and modifiers, opt-in per product (ADR 0152).
 --
 -- A product sold by the piece may have a recipe (what one unit takes out of each ingredient) and groups of modifiers
 -- that the customer chooses from, each option with its price per unit in cents and ingredients of its own. A product

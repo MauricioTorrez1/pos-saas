@@ -132,13 +132,13 @@
         "promotion": { "$ref": "#/$defs/line_promotion" },
         "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a line of a product followed by lot took, FEFO unless the cashier chose one (F4-16, ADR 0148). What no lot covered is not here: the sale never waits for a lot. Only a line of a product followed by lot carries it, and no register before 0.2.45." },
         "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0148)." },
-        "madeToOrder": { "const": true, "description": "The product has a recipe (F4-13, ADR 0150): it is made at the moment, so its own stock does not move and its ingredients do. Only such a line carries it, and no register before 0.2.46." },
+        "madeToOrder": { "const": true, "description": "The product has a recipe (F4-13, ADR 0152): it is made at the moment, so its own stock does not move and its ingredients do. Only such a line carries it, and no register before 0.2.46." },
         "modifiers": { "$ref": "#/$defs/line_modifiers" },
-        "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What the whole line took out of the stock of its ingredients: the recipe and the modifiers, added by ingredient (F4-13, F4-14, ADR 0150)." }
+        "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What the whole line took out of the stock of its ingredients: the recipe and the modifiers, added by ingredient (F4-13, F4-14, ADR 0152)." }
       }
     },
     "line_modifiers": {
-      "description": "The options the customer chose for each unit of the line, such as the toppings of a waffle (F4-14, ADR 0150). priceCents is per unit and already inside unitPriceE4; promotions never discount it. Only such a line carries it, and no register before 0.2.46.",
+      "description": "The options the customer chose for each unit of the line, such as the toppings of a waffle (F4-14, ADR 0152). priceCents is per unit and already inside unitPriceE4; promotions never discount it. Only such a line carries it, and no register before 0.2.46.",
       "type": "array",
       "minItems": 1,
       "maxItems": 60,
@@ -262,7 +262,7 @@
               "refundCents": { "$ref": "#/$defs/positive_cents" },
               "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a returned line went back to, the last one the sale took first (F4-16, ADR 0148)." },
               "serials": { "$ref": "#/$defs/serial_numbers", "description": "The serials that came back (F4-17, ADR 0148)." },
-              "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What went back to the stock of the ingredients of the line, in proportion to the units returned (F4-13, ADR 0150)." }
+              "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What went back to the stock of the ingredients of the line, in proportion to the units returned (F4-13, ADR 0152)." }
             }
           }
         },

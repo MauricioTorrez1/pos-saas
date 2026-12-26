@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The recipe and the modifiers of a product (F4-13, F4-14, ADR 0150). Everyone who reads products reads them; only
+ * The recipe and the modifiers of a product (F4-13, F4-14, ADR 0152). Everyone who reads products reads them; only
  * who changes prices saves them, because the options carry prices.
  */
 @RestController

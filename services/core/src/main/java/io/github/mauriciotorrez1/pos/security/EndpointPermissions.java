@@ -46,7 +46,7 @@ public final class EndpointPermissions {
             requires(PATCH, "/products/{id}", Permission.PRODUCT_WRITE),
             requires(DELETE, "/products/{id}", Permission.PRODUCT_WRITE),
             requires(PATCH, "/products/{id}/price", Permission.PRICE_CHANGE),
-            // The options of a product carry prices, so only who changes prices saves them (ADR 0150).
+            // The options of a product carry prices, so only who changes prices saves them (ADR 0152).
             requires(GET, "/products/{id}/composition", Permission.PRODUCT_READ),
             requires(PUT, "/products/{id}/composition", Permission.PRICE_CHANGE),
             requires(POST, "/imports/catalog", Permission.CATALOG_IMPORT),

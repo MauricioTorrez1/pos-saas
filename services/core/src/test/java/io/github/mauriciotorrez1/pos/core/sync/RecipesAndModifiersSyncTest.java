@@ -34,7 +34,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Recipes, ingredients and modifiers of the ice-cream shop (F4-13, F4-14, ADR 0150), on real PostgreSQL with row-level
+ * Recipes, ingredients and modifiers of the ice-cream shop (F4-13, F4-14, ADR 0152), on real PostgreSQL with row-level
  * security and the real HTTP layer: the owner saves them in the panel and they go down the change feed inside the
  * product; a sale keeps its options and takes its ingredients out of the stock; a return puts back its share; and a
  * promotion is checked on the price of the product alone.
@@ -173,7 +173,7 @@ class RecipesAndModifiersSyncTest {
         ObjectNode waffleLine = line(sale, waffle, "Waffle", 1000, 8_500);
         waffleLine.putArray("modifiers").add(modifier(option, "Nutella", 1500));
         waffleLine.putArray("ingredients").add(taken(nutella, "kilogram", 30));
-        // No rule applied: the base is the whole line, and the core checks the price of the waffle alone (ADR 0150).
+        // No rule applied: the base is the whole line, and the core checks the price of the waffle alone (ADR 0152).
         waffleLine.putObject("promotion").put("baseAmountCents", 8_500).putArray("discounts");
 
         assertThat(push(operation("sale.completed", sale))).isEqualTo("accepted");

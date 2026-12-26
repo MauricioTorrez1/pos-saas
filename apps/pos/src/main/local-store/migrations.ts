@@ -2367,7 +2367,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 51,
     name: 'create_recipes_and_modifiers',
-    // F4-13 and F4-14 (ADR 0150). A product sold by the piece may have a recipe and groups of modifiers, which the owner
+    // F4-13 and F4-14 (ADR 0152). A product sold by the piece may have a recipe and groups of modifiers, which the owner
     // sets in the panel and the pull brings inside the product; an ingredient may be a product that is never rung up. The
     // configuration is replaced whole by each pull of the product. What a line took is copied onto the sale while it is
     // pending, so completing it posts exactly what the ticket showed, and a sale never changes afterwards.

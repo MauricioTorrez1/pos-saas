@@ -92,7 +92,7 @@ public class InventoryValuation {
      * Reads the ledger of one product, or of all products when {@code productId} is {@code null}. Until the core
      * writes its own movements for sales and returns (E1-25), they are read from the sale and return lines, which
      * hold the same quantities, and from the ingredients those lines took or put back; a line made to order takes only
-     * its ingredients (F4-13, ADR 0150). A return takes the moment of its operation, because the return row has no time.
+     * its ingredients (F4-13, ADR 0152). A return takes the moment of its operation, because the return row has no time.
      */
     private Map<UUID, List<CostEvent>> events(UUID productId) {
         String filter = productId == null ? "" : " WHERE product_id = ?";

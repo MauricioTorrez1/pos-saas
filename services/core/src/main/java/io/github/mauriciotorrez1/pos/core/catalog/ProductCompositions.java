@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The recipe, the ingredients and the modifiers of the products of the current business (F4-13, F4-14, ADR 0150). The
+ * The recipe, the ingredients and the modifiers of the products of the current business (F4-13, F4-14, ADR 0152). The
  * owner sets them in the panel; each save replaces them whole, is audited and republishes the product to the registers
  * in the same transaction, so a register sells with them even without internet.
  */
@@ -60,7 +60,7 @@ public class ProductCompositions {
      * @param proposed the new composition
      * @return the composition as stored
      * @throws ProductNotFoundException if the product or an ingredient does not exist or was deleted
-     * @throws InvalidProductException  if the composition breaks a rule of ADR 0150
+     * @throws InvalidProductException  if the composition breaks a rule of ADR 0152
      */
     @Transactional
     public ProductComposition set(UUID actorId, ProductComposition proposed) {
