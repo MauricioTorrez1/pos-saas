@@ -1,5 +1,8 @@
+import { BranchFeedApplier, BranchFeedPuller } from '../branches/branch-feed-puller';
+import type { TransferBook } from '../branches/transfer-book';
 import type { CustomerBook } from '../customers/customer-book';
 import type { LocalStore } from '../local-store/local-store';
+import type { TraceabilityBook } from '../traceability/traceability-book';
 import { ChangeApplier } from './change-applier';
 import { ChangePuller } from './change-puller';
 import { HttpSyncTransport } from './http-sync-transport';
@@ -14,6 +17,12 @@ export interface SyncObserver {
   readonly onPush?: (outcome: PushOutcome) => void;
   /** After each pull: why it stopped if it failed. */
   readonly onPull?: (outcome: { readonly failure: Error | null }) => void;
+}
+
+/** Where the branch feed is written (ADR 0151): the branches and transfers, and the lots and serials. */
+export interface BranchFeedTargets {
+  readonly transfers: Pick<TransferBook, 'saveDirectoryWithinTransaction' | 'applyFromCoreWithinTransaction'>;
+  readonly traceability: Pick<TraceabilityBook, 'applyLotMovementFromCore' | 'applySerialMovementFromCore'>;
 }
 
 /** The two loops that keep the register and the core in step, stopped together. */
@@ -36,6 +45,7 @@ export interface SyncLoops {
  * @param deviceToken the device credential received when the register enrolled, or undefined if it is not enrolled yet
  * @param customers where the customers that come from the core are written (F2-04)
  * @param observer hears the end of each run, for the connection status (E1-82)
+ * @param branchFeed where the branch feed is written; without it the register does not follow its branch (ADR 0151)
  * @returns the running loops, or null when no address was given
  */
 export function startSyncIfConfigured(
@@ -45,6 +55,7 @@ export function startSyncIfConfigured(
   deviceToken?: string,
   customers: Pick<CustomerBook, 'applyFromCore'> | null = null,
   observer: SyncObserver = {},
+  branchFeed: BranchFeedTargets | null = null,
 ): SyncLoops | null {
   if (coreUrl === undefined || coreUrl.trim() === '') {
     return null;
@@ -64,8 +75,18 @@ export function startSyncIfConfigured(
     },
   });
   const puller = new ChangePuller({ applier: new ChangeApplier(store, tenantId, customers), transport });
+  // The branch feed runs after the catalog in the same loop, and its own failure never hides the catalog's (ADR 0151).
+  const branchPuller = branchFeed === null ? null : new BranchFeedPuller(new BranchFeedApplier(store, tenantId, branchFeed.transfers, branchFeed.traceability), transport);
+  const pullBoth = async (): Promise<{ readonly failure: Error | null }> => {
+    const catalog = await puller.pullAll();
+    const branch = branchPuller === null ? null : await branchPuller.pullAll();
+    if (branch?.failure) {
+      console.warn(`Branch updates are waiting: ${branch.failure.message}`);
+    }
+    return catalog;
+  };
   const pullLoop = new SyncScheduler({
-    synchronizer: { pushPending: () => puller.pullAll() },
+    synchronizer: { pushPending: pullBoth },
     intervalMs: DEFAULT_PULL_INTERVAL_MS,
     onRun: (outcome) => {
       if (outcome.failure !== null) {

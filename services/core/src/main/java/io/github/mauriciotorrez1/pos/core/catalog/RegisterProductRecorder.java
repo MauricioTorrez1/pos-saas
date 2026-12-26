@@ -78,7 +78,7 @@ class RegisterProductRecorder implements OperationRecorder {
         if (initialStock != null && !initialStock.isNull()) {
             inventory.recordReceipt(new StockReceipt(operation.opId(), productId, StockReceipt.Source.OPENING_BALANCE,
                     Payload.number(initialStock, "quantityMilli"), nullableNumber(initialStock.get("unitCostE6")),
-                    operation.occurredAt(), createdBy));
+                    operation.occurredAt(), createdBy, operation.registerId()));
         }
     }
 

@@ -127,6 +127,8 @@ interface SaleScreenProps {
   readonly onOpenQuotes?: () => void;
   /** Opens the panel of the repair orders (F2-17). Without it, its key does nothing. */
   readonly onOpenRepairs?: () => void;
+  /** Opens «Traspasos» between branches (F4-06). Without it, its key does nothing. */
+  readonly onOpenTransfers?: () => void;
   /** Opens the list of customers (E1-67). Without it, its key does nothing. */
   readonly onOpenCustomers?: () => void;
   /** Opens the layaways (E1-67). Without it, its key does nothing. */
@@ -216,7 +218,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi, traceabilityApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenTransfers, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi, traceabilityApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   // The promotions of the register (F3-14, ADR 0144): read again whenever a sale starts, so a rule that arrived from the
   // core applies from the next sale on. The main process applies the same rules when the sale is saved.
@@ -971,6 +973,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
         return;
       case 'repairs':
         onOpenRepairs?.();
+        return;
+      case 'transfers':
+        onOpenTransfers?.();
         return;
       case 'customers':
         onOpenCustomers?.();

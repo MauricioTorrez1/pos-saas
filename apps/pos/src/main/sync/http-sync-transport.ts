@@ -1,5 +1,7 @@
 import { parsePushResponse, type SyncPushRequest, type SyncPushResponse } from './sync-protocol';
 import { parsePullResponse, type PullPage } from './pull-protocol';
+import { parseBranchFeedResponse, type BranchFeedPage } from '../branches/branch-feed-protocol';
+import type { BranchFeedTransport } from '../branches/branch-feed-puller';
 import { SyncTransportError, type PullTransport, type SyncTransport } from './sync-transport';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -21,9 +23,10 @@ export interface HttpSyncTransportOptions {
 }
 
 /** Sends batches to `POST /sync/push` and reads `GET /sync/pull` over HTTP. The register signs in with its device credential (E1-41). */
-export class HttpSyncTransport implements SyncTransport, PullTransport {
+export class HttpSyncTransport implements SyncTransport, PullTransport, BranchFeedTransport {
   readonly #url: string;
   readonly #pullUrl: string;
+  readonly #branchPullUrl: string;
   readonly #timeoutMs: number;
   readonly #fetch: typeof fetch;
   readonly #auth: Record<string, string>;
@@ -33,6 +36,7 @@ export class HttpSyncTransport implements SyncTransport, PullTransport {
     const root = baseUrl.replace(/\/+$/, '');
     this.#url = `${root}/sync/push`;
     this.#pullUrl = `${root}/sync/pull`;
+    this.#branchPullUrl = `${root}/sync/branch-pull`;
     this.#timeoutMs = timeoutMs;
     this.#fetch = fetchImpl;
     const token = deviceToken?.trim();
@@ -68,9 +72,18 @@ export class HttpSyncTransport implements SyncTransport, PullTransport {
 
   /** {@inheritDoc PullTransport.pull} */
   async pull(cursor: string, limit: number): Promise<PullPage> {
+    return parsePullResponse(await this.#getPage(this.#pullUrl, cursor, limit));
+  }
+
+  /** {@inheritDoc BranchFeedTransport.pullBranch} */
+  async pullBranch(cursor: string, limit: number): Promise<BranchFeedPage> {
+    return parseBranchFeedResponse(await this.#getPage(this.#branchPullUrl, cursor, limit));
+  }
+
+  async #getPage(url: string, cursor: string, limit: number): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.#fetch(`${this.#pullUrl}?${new URLSearchParams({ cursor, limit: String(limit) })}`, {
+      response = await this.#fetch(`${url}?${new URLSearchParams({ cursor, limit: String(limit) })}`, {
         method: 'GET',
         headers: { Accept: 'application/json', ...this.#auth },
         signal: AbortSignal.timeout(this.#timeoutMs),
@@ -88,6 +101,6 @@ export class HttpSyncTransport implements SyncTransport, PullTransport {
       // Nothing was applied, so asking again with the same cursor is safe.
       throw new SyncTransportError('The answer of the core was cut off', response.status, cause);
     }
-    return parsePullResponse(body);
+    return body;
   }
 }

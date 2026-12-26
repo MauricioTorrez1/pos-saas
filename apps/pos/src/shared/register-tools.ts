@@ -33,6 +33,8 @@ export const KEY_ACTIONS = [
   'appearance',
   'settings',
   'signOut',
+  // New actions go last, so the spare keys an older keymap hands out keep their order (F4-06).
+  'transfers',
 ] as const;
 
 export type KeyAction = (typeof KEY_ACTIONS)[number];
@@ -55,6 +57,7 @@ export const KEY_ACTION_LABELS: Readonly<Record<KeyAction, string>> = {
   dashboard: 'Resumen',
   supplierOrder: 'Pedido',
   receiveGoods: 'Recibir mercancía',
+  transfers: 'Traspasos',
   missingItems: 'Faltantes',
   missingCosts: 'Productos sin costo',
   quotes: 'Cotizaciones',
@@ -84,6 +87,7 @@ export const DEFAULT_KEYMAP: Keymap = {
   dashboard: 'F11',
   supplierOrder: 'Shift+F11',
   receiveGoods: 'Shift+F10',
+  transfers: 'Ctrl+F2',
   missingItems: 'Shift+F2',
   missingCosts: 'Shift+F1',
   quotes: 'Shift+F12',

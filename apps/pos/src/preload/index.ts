@@ -10,6 +10,7 @@ import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
 import { REPAIR_CHANNELS, type RepairsApi } from '../shared/repairs';
 import { TRACEABILITY_CHANNELS, type TraceabilityApi } from '../shared/traceability';
+import { TRANSFER_CHANNELS, type TransfersApi } from '../shared/branches';
 import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CLUB_CHANNELS, type ClubApi } from '../shared/club';
@@ -225,6 +226,13 @@ const repairsApi: RepairsApi = {
 };
 
 /** The lots, the serials and the products for adults (F4-16, F4-17, F4-20). */
+const transfersApi: TransfersApi = {
+  overview: () => ipcRenderer.invoke(TRANSFER_CHANNELS.overview),
+  send: (request) => ipcRenderer.invoke(TRANSFER_CHANNELS.send, request),
+  receive: (request) => ipcRenderer.invoke(TRANSFER_CHANNELS.receive, request),
+  incomingCount: () => ipcRenderer.invoke(TRANSFER_CHANNELS.incomingCount),
+};
+
 const traceabilityApi: TraceabilityApi = {
   controlsOf: (productId) => ipcRenderer.invoke(TRACEABILITY_CHANNELS.controlsOf, productId),
   setControls: (request) => ipcRenderer.invoke(TRACEABILITY_CHANNELS.setControls, request),
@@ -348,6 +356,7 @@ contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
 contextBridge.exposeInMainWorld('repairs', repairsApi);
 contextBridge.exposeInMainWorld('traceability', traceabilityApi);
+contextBridge.exposeInMainWorld('transfers', transfersApi);
 contextBridge.exposeInMainWorld('cutTicket', cutTicketApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);

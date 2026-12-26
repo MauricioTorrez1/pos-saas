@@ -1,0 +1,615 @@
+{
+  "responses": [
+    {
+      "name": "Nothing new: the directory still comes and the cursor stays",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [],
+        "nextCursor": "40",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "A transfer that left this branch with the lot it took, a sale from a lot by another register and a sold serial",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "sent",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "seq": 42,
+            "entityType": "lot_movement",
+            "entityId": "0193a5c0-0000-7000-8000-000000005301",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "lotId": "0193a5c0-0000-7000-8000-000000003401",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "code": "L-2701",
+              "expiresOn": "2027-02-01",
+              "kind": "transfer_out",
+              "quantityMilli": -2000,
+              "source": "transfer_sent",
+              "sourceId": "0193a5c0-0000-7000-8000-000000005011",
+              "occurredAt": "2027-02-03T10:00:00Z"
+            }
+          },
+          {
+            "seq": 43,
+            "entityType": "lot_movement",
+            "entityId": "0193a5c0-0000-7000-8000-000000005302",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "lotId": "0193a5c0-0000-7000-8000-000000003401",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "code": "L-2701",
+              "expiresOn": null,
+              "kind": "sale",
+              "quantityMilli": -1000,
+              "source": "sale_line",
+              "sourceId": "0193a5c0-0000-7000-8000-000000000021",
+              "occurredAt": "2027-02-03T10:00:00Z"
+            }
+          },
+          {
+            "seq": 44,
+            "entityType": "serial_movement",
+            "entityId": "0193a5c0-0000-7000-8000-000000005303",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "serialId": "0193a5c0-0000-7000-8000-000000005401",
+              "productId": "0193a5c0-0000-7000-8000-000000003302",
+              "serialNumber": "TAL-0001",
+              "kind": "sale",
+              "source": "sale_line",
+              "sourceId": "0193a5c0-0000-7000-8000-000000000022",
+              "occurredAt": "2027-02-03T11:00:00Z"
+            }
+          }
+        ],
+        "nextCursor": "44",
+        "hasMore": true
+      }
+    },
+    {
+      "name": "The same transfer after the destination received it with half a kilo short",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 45,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "received_with_differences",
+              "receivedBy": "0193a5c0-0000-7000-8000-000000000043",
+              "receivedAt": "2027-02-04T09:00:00Z",
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": 1500,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "45",
+        "hasMore": false
+      }
+    }
+  ],
+  "response_rejections": [
+    {
+      "name": "A tombstone, which the branch feed never has",
+      "reason": "const",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": true,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "sent",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "An entity type of the tenant feed",
+      "reason": "enum",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "product",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "sent",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "A received transfer that does not say who received it",
+      "reason": "type",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "received",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "A lot movement of zero",
+      "reason": "not",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 42,
+            "entityType": "lot_movement",
+            "entityId": "0193a5c0-0000-7000-8000-000000005301",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "lotId": "0193a5c0-0000-7000-8000-000000003401",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "code": "L-2701",
+              "expiresOn": "2027-02-01",
+              "kind": "transfer_out",
+              "quantityMilli": 0,
+              "source": "transfer_sent",
+              "sourceId": "0193a5c0-0000-7000-8000-000000005011",
+              "occurredAt": "2027-02-03T10:00:00Z"
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "An answer without the branch of the register",
+      "reason": "required",
+      "response": {
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "CENTRO",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "sent",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    },
+    {
+      "name": "A branch code in lowercase",
+      "reason": "pattern",
+      "response": {
+        "branch": {
+          "id": "0193a5c0-0000-7000-8000-000000005101",
+          "code": "MATRIZ",
+          "name": "Sucursal principal"
+        },
+        "branches": [
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005102",
+            "code": "centro",
+            "name": "Centro"
+          },
+          {
+            "id": "0193a5c0-0000-7000-8000-000000005101",
+            "code": "MATRIZ",
+            "name": "Sucursal principal"
+          }
+        ],
+        "changes": [
+          {
+            "seq": 41,
+            "entityType": "stock_transfer",
+            "entityId": "0193a5c0-0000-7000-8000-000000005001",
+            "deleted": false,
+            "schemaVersion": 1,
+            "changedAt": "2027-02-03T10:00:01.000Z",
+            "payload": {
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "sentAt": "2027-02-03T10:00:00Z",
+              "note": null,
+              "status": "sent",
+              "receivedBy": null,
+              "receivedAt": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "receivedMilli": null,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "receivedMilli": null,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "nextCursor": "41",
+        "hasMore": false
+      }
+    }
+  ]
+}

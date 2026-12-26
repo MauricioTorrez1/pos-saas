@@ -48,12 +48,12 @@ public class InventoryValuation {
     public boolean recordReceipt(StockReceipt receipt) {
         UUID id = Uuid7.next();
         int stored = jdbc.update("""
-                INSERT INTO stock_receipt (id, op_id, product_id, source, quantity_milli, unit_cost_e6, occurred_at, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO stock_receipt (id, op_id, product_id, source, quantity_milli, unit_cost_e6, occurred_at, created_by, branch_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT branch_id FROM register WHERE id = ?))
                 ON CONFLICT (tenant_id, op_id) DO NOTHING
                 """,
                 id, receipt.opId(), receipt.productId(), receipt.source().code(), receipt.quantityMilli(),
-                receipt.unitCostE6(), java.sql.Timestamp.from(receipt.occurredAt()), receipt.createdBy());
+                receipt.unitCostE6(), java.sql.Timestamp.from(receipt.occurredAt()), receipt.createdBy(), receipt.registerId());
         if (stored == 0) {
             return false;
         }
@@ -146,6 +146,13 @@ public class InventoryValuation {
                     UNION ALL
                     SELECT 'ADJUSTMENT', id, occurred_at, product_id, quantity_milli, NULL, NULL
                       FROM stock_movement
+                    UNION ALL
+                    -- A transfer only moves stock between branches; what it lost or gained on the way is an adjustment (ADR 0151).
+                    SELECT 'ADJUSTMENT', x.line_id, r.received_at, l.product_id, x.received_milli - l.quantity_milli, NULL, NULL
+                      FROM stock_transfer_receipt_line x
+                      JOIN stock_transfer_line l ON l.tenant_id = x.tenant_id AND l.id = x.line_id
+                      JOIN stock_transfer_receipt r ON r.tenant_id = x.tenant_id AND r.transfer_id = x.transfer_id
+                     WHERE x.received_milli <> l.quantity_milli
                 ) ledger""" + filter + " ORDER BY happened_at, id";
         Map<UUID, List<CostEvent>> byProduct = new LinkedHashMap<>();
         jdbc.query(sql, rs -> {

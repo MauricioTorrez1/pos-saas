@@ -52,6 +52,7 @@ class PermissionMatrixTest {
         assertThat(Permission.PROMOTION_MANAGE.ownerOnly()).isTrue();
         assertThat(Permission.FRAUD_ALERT_MANAGE.ownerOnly()).isTrue();
         assertThat(Permission.ACCOUNTING_MANAGE.ownerOnly()).isTrue();
+        assertThat(Permission.BRANCH_MANAGE.ownerOnly()).isTrue();
     }
 
     @Test
