@@ -51,7 +51,7 @@ class BranchesApiTest {
         }
         admin.update("INSERT INTO branch (id, tenant_id, code, name, is_main) VALUES (?, ?, 'MATRIZ', 'Sucursal principal', true)",
                 mainBranch, tenant);
-        admin.update("INSERT INTO register (id, tenant_id, branch_id, code, name) VALUES (?, ?, ?, 'CAJA-1', 'Mostrador')",
+        admin.update("INSERT INTO register (id, tenant_id, branch_id, code, name) VALUES (?, ?, ?, 'CAJA1', 'Mostrador')",
                 Uuid7.next(), tenant, mainBranch);
     }
 
