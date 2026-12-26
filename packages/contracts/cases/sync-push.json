@@ -812,6 +812,309 @@
           }
         ]
       }
+    },
+    {
+      "name": "Products that start being followed by lot and for adults, with the stock already on the shelf put into a lot and a serial (F4-16, F4-17, F4-20)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003291",
+            "deviceSeq": 7999,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:00:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000003290",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "tracking": "lot",
+              "ageRestricted": false,
+              "changedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          },
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003293",
+            "deviceSeq": 8000,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:01:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000003292",
+              "productId": "0193a5c0-0000-7000-8000-000000003303",
+              "tracking": "none",
+              "ageRestricted": true,
+              "changedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          },
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003296",
+            "deviceSeq": 8002,
+            "type": "controlled_stock.registered",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:05:00.000Z",
+            "payload": {
+              "entryId": "0193a5c0-0000-7000-8000-000000003295",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "lots": [
+                {
+                  "lotId": "0193a5c0-0000-7000-8000-000000003403",
+                  "code": "L-2612",
+                  "expiresOn": null,
+                  "quantityMilli": 2500
+                }
+              ],
+              "registeredBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          },
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003298",
+            "deviceSeq": 8003,
+            "type": "controlled_stock.registered",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:06:00.000Z",
+            "payload": {
+              "entryId": "0193a5c0-0000-7000-8000-000000003297",
+              "productId": "0193a5c0-0000-7000-8000-000000003302",
+              "serials": [
+                "TP-000099"
+              ],
+              "registeredBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A receipt whose lines arrive with their lots and expiry and with one serial per piece (F4-16, F4-17)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003260",
+            "deviceSeq": 8001,
+            "type": "purchase_receipt.recorded",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-10T10:00:00.000Z",
+            "payload": {
+              "receiptId": "0193a5c0-0000-7000-8000-000000003251",
+              "folio": 7,
+              "orderId": "0193a5c0-0000-7000-8000-000000003250",
+              "supplierId": "0193a5c0-0000-7000-8000-000000000768",
+              "documentFolio": "FAC-9001",
+              "documentSubtotalCents": 120000,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000003252",
+                  "orderLineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "description": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 10000,
+                  "unitCostE6": 6000000,
+                  "lineTotalCents": 6000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 4000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 6000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000003253",
+                  "orderLineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "description": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 2000,
+                  "unitCostE6": 1700000000,
+                  "lineTotalCents": 340000,
+                  "serials": [
+                    "TP-000123",
+                    "TP-000124"
+                  ]
+                }
+              ],
+              "totalCents": 346000,
+              "receivedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "receivedAt": "2027-01-10T10:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A sale that takes two lots FEFO, a serialized drill, and a product for adults with one age confirmation (F4-16, F4-17, F4-20)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 3000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedBy": "0193a5c0-0000-7000-8000-000000000040",
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A return of a serialized drill that puts its serial back, and an expired lot written off (F4-16, F4-17)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003273",
+            "deviceSeq": 8102,
+            "type": "return.registered",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-13T12:00:00.000Z",
+            "payload": {
+              "returnId": "0193a5c0-0000-7000-8000-000000003270",
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "requestedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "reason": "Falla de fábrica",
+              "totalCents": 30000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003271",
+                  "saleLineId": "0193a5c0-0000-7000-8000-000000003212",
+                  "quantityMilli": 1000,
+                  "refundCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                }
+              ],
+              "refunds": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003272",
+                  "method": "cash",
+                  "amountCents": 30000,
+                  "reference": null
+                }
+              ]
+            }
+          },
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003281",
+            "deviceSeq": 8103,
+            "type": "stock.adjusted",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-02T09:00:00.000Z",
+            "payload": {
+              "movementId": "0193a5c0-0000-7000-8000-000000003280",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "movementType": "waste",
+              "quantityMilli": -1000,
+              "reason": "Caducó",
+              "userId": "0193a5c0-0000-7000-8000-000000000041",
+              "lot": {
+                "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                "code": "L-2701",
+                "expiresOn": "2027-02-01"
+              }
+            }
+          }
+        ]
+      }
     }
   ],
   "request_rejections": [
@@ -2771,6 +3074,698 @@
                   "reference": null
                 }
               ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A lot that takes nothing out of a line",
+      "reason": "minimum",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 0
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedBy": "0193a5c0-0000-7000-8000-000000000040",
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A lot with an expiry that is not a day",
+      "reason": "pattern",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "01/02/2027",
+                      "quantityMilli": 3000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedBy": "0193a5c0-0000-7000-8000-000000000040",
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A lot without its code",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 3000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedBy": "0193a5c0-0000-7000-8000-000000000040",
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A serial in lower case, as the register never writes it",
+      "reason": "pattern",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 3000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "tp-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedBy": "0193a5c0-0000-7000-8000-000000000040",
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "The same serial twice in one line",
+      "reason": "uniqueItems",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003260",
+            "deviceSeq": 8001,
+            "type": "purchase_receipt.recorded",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-10T10:00:00.000Z",
+            "payload": {
+              "receiptId": "0193a5c0-0000-7000-8000-000000003251",
+              "folio": 7,
+              "orderId": "0193a5c0-0000-7000-8000-000000003250",
+              "supplierId": "0193a5c0-0000-7000-8000-000000000768",
+              "documentFolio": "FAC-9001",
+              "documentSubtotalCents": 120000,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000003252",
+                  "orderLineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "description": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 10000,
+                  "unitCostE6": 6000000,
+                  "lineTotalCents": 6000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 4000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 6000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000003253",
+                  "orderLineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "description": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 2000,
+                  "unitCostE6": 1700000000,
+                  "lineTotalCents": 340000,
+                  "serials": [
+                    "TP-000123",
+                    "TP-000123"
+                  ]
+                }
+              ],
+              "totalCents": 346000,
+              "receivedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "receivedAt": "2027-01-10T10:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "An age confirmation without who gave it",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003210",
+            "deviceSeq": 8101,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000003220",
+              "folio": 130,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 43104,
+              "taxCents": 6896,
+              "totalCents": 50000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003211",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "productName": "Pegamento blanco 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 5000,
+                  "unitPriceE4": 200000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 3000
+                    },
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003402",
+                      "code": "L-2706",
+                      "expiresOn": "2027-06-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003212",
+                  "lineNumber": 2,
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "productName": "Taladro percutor 1/2",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 3000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 25862,
+                  "taxCents": 4138,
+                  "lineTotalCents": 30000,
+                  "serials": [
+                    "TP-000123"
+                  ]
+                },
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003213",
+                  "lineNumber": 3,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Thinner 1 L",
+                  "unit": "liter",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000003230",
+                  "method": "cash",
+                  "amountCents": 50000,
+                  "reference": null
+                }
+              ],
+              "ageCheck": {
+                "confirmedAt": "2027-01-12T16:59:30.000Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "An adjustment that is not a waste names a lot",
+      "reason": "const",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003281",
+            "deviceSeq": 8103,
+            "type": "stock.adjusted",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-02T09:00:00.000Z",
+            "payload": {
+              "movementId": "0193a5c0-0000-7000-8000-000000003280",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "movementType": "adjustment",
+              "quantityMilli": -1000,
+              "reason": "Caducó",
+              "userId": "0193a5c0-0000-7000-8000-000000000041",
+              "lot": {
+                "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                "code": "L-2701",
+                "expiresOn": "2027-02-01"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A way of following the stock the core does not know",
+      "reason": "enum",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003291",
+            "deviceSeq": 7999,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:00:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000003290",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "tracking": "batch",
+              "ageRestricted": false,
+              "changedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Controls without whether the product is for adults",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003291",
+            "deviceSeq": 7999,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:00:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000003290",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "tracking": "lot",
+              "changedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stock registered in lots and serials at once",
+      "reason": "oneOf",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003296",
+            "deviceSeq": 8002,
+            "type": "controlled_stock.registered",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:05:00.000Z",
+            "payload": {
+              "entryId": "0193a5c0-0000-7000-8000-000000003295",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "lots": [
+                {
+                  "lotId": "0193a5c0-0000-7000-8000-000000003403",
+                  "code": "L-2612",
+                  "expiresOn": null,
+                  "quantityMilli": 2500
+                }
+              ],
+              "registeredBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "serials": [
+                "TP-1"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stock registered with neither lots nor serials",
+      "reason": "oneOf",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000003296",
+            "deviceSeq": 8002,
+            "type": "controlled_stock.registered",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:05:00.000Z",
+            "payload": {
+              "entryId": "0193a5c0-0000-7000-8000-000000003295",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "registeredBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
             }
           }
         ]

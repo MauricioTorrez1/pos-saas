@@ -1,6 +1,7 @@
 import { MAX_MISC_NAME_LENGTH } from '../../shared/miscellaneous';
 import type { PaymentRequest, PendingSaleRequest } from '../../shared/pos-api';
 import { MAX_UNIT_PRICE_E4 } from '../../shared/pricing';
+import { MAX_SERIAL_LENGTH, MAX_TRACE_ENTRIES } from '../../shared/traceability';
 
 /** More lines than any ticket at the counter, so a broken screen cannot make one request hold the main process. */
 export const MAX_SALE_LINES = 500;
@@ -62,7 +63,22 @@ function parseLine(value: unknown): PendingSaleRequest['lines'][number] {
     ...(line.unitPriceE4 === undefined ? {} : { unitPriceE4: requirePositiveInteger(line.unitPriceE4, 'a unit price in ten-thousandths') }),
     ...(line.saleUnitPriceE4 === undefined ? {} : { saleUnitPriceE4: requireSalePrice(line.saleUnitPriceE4) }),
     ...(line.packagingId === undefined ? {} : { packagingId: requireMatch(line.packagingId, UUID_V7_TEXT, 'the UUIDv7 of a packaging') }),
+    ...(line.serialNumbers === undefined ? {} : { serialNumbers: parseSerialNumbers(line.serialNumbers) }),
+    ...(line.lotId === undefined ? {} : { lotId: requireMatch(line.lotId, UUID_V7_TEXT, 'the UUIDv7 of a lot') }),
   };
+}
+
+/** One serial per piece of a line: never more than a line holds, each one as long as a label allows. */
+function parseSerialNumbers(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_TRACE_ENTRIES) {
+    throw new TypeError(`Expected at most ${MAX_TRACE_ENTRIES} serial numbers`);
+  }
+  return value.map((serial) => {
+    if (typeof serial !== 'string' || serial.trim() === '' || serial.length > MAX_SERIAL_LENGTH) {
+      throw new TypeError(`Expected a serial number of 1 to ${MAX_SERIAL_LENGTH} characters`);
+    }
+    return serial;
+  });
 }
 
 function parseLines(value: unknown): PendingSaleRequest['lines'] {
@@ -93,6 +109,7 @@ export function parsePendingSaleRequest(value: unknown): PendingSaleRequest {
     ...(request.customerId === undefined || request.customerId === null
       ? {}
       : { customerId: requireMatch(request.customerId, UUID_V7_TEXT, 'the UUIDv7 of a customer') }),
+    ...(request.ageConfirmed === true ? { ageConfirmed: true } : {}),
   };
 }
 

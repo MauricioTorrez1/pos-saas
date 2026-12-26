@@ -5,6 +5,7 @@ import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedD
 import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedLine;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountEntryException;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountLedger;
+import io.github.mauriciotorrez1.pos.core.traceability.ControlledStock;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
 import io.github.mauriciotorrez1.pos.ingest.OperationRejectedException;
 import io.github.mauriciotorrez1.pos.ingest.Payload;
@@ -43,11 +44,13 @@ class SalesOperationRecorder implements OperationRecorder {
     private final JdbcTemplate jdbc;
     private final AccountLedger ledger;
     private final SalePromotionCheck promotionCheck;
+    private final ControlledStock controlledStock;
 
-    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck) {
+    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck, ControlledStock controlledStock) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.promotionCheck = promotionCheck;
+        this.controlledStock = controlledStock;
     }
 
     @Override
@@ -114,6 +117,8 @@ class SalesOperationRecorder implements OperationRecorder {
             }
         }
         promotionCheck.check(saleId, completedAt, promoted);
+        // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0148).
+        controlledStock.recordSale(operation);
     }
 
     /**
@@ -246,6 +251,7 @@ class SalesOperationRecorder implements OperationRecorder {
                 }
             }
         }
+        controlledStock.recordReturn(operation);
     }
 
     /** Nothing is returned beyond what was sold, counting what earlier returns and this one already took. */

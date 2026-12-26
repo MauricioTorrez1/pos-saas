@@ -24,6 +24,8 @@ export const SYNC_OPERATION_TYPES = [
   'repair_order.received',
   'repair_order.status_changed',
   'repair_order.part_used',
+  'product.controls_set',
+  'controlled_stock.registered',
 ] as const;
 
 /** One of the kinds of operation. */

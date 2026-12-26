@@ -16,14 +16,17 @@ import {
   type ReceivingSheetResult,
   type RecordReceiptRequest,
   type RecordReceiptResult,
+  type TraceProblem,
 } from '../../shared/purchase-receipt';
 import { formatFolio, MAX_ORDER_LINES, MAX_ORDER_QUANTITY_MILLI, MAX_ORDER_UNIT_COST_E6, orderLineCents, type PurchaseOrder } from '../../shared/supplier-order';
+import type { StockTracking } from '../../shared/traceability';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
 import { isRefusal, OwnerGate } from '../auth/owner-gate';
 import type { StockStore } from '../inventory/stock-store';
 import type { LocalStore } from '../local-store/local-store';
 import { SyncOutbox } from '../sync/sync-outbox';
+import { TraceabilityBook, wireTrace } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 import type { PayableBook } from './payable-book';
 import type { PurchaseOrderService } from './purchase-order-service';
@@ -38,6 +41,8 @@ interface PreparedReceiptLine {
   readonly quantityMilli: number;
   readonly unitCostE6: number;
   readonly lineTotalCents: number;
+  readonly lots: NonNullable<ReceiptLineRequest['lots']>;
+  readonly serials: NonNullable<ReceiptLineRequest['serials']>;
 }
 
 /**
@@ -62,6 +67,7 @@ export class PurchaseReceiptService {
   readonly #nextFolio: StatementSync;
   readonly #insertReceipt: StatementSync;
   readonly #insertLine: StatementSync;
+  readonly #trace: TraceabilityBook;
 
   /**
    * @param store the open local database
@@ -90,6 +96,7 @@ export class PurchaseReceiptService {
     this.#orders = orders;
     this.#stock = stock;
     this.#payables = payables;
+    this.#trace = new TraceabilityBook(store, tenantId);
     this.#receivedByLine = store.prepare(`
       SELECT line.order_line_number, sum(line.quantity_milli) AS received_milli
       FROM purchase_receipt_line AS line JOIN purchase_receipt AS receipt ON receipt.id = line.receipt_id
@@ -158,6 +165,13 @@ export class PurchaseReceiptService {
     const lines = prepareLines(sheet, request.lines);
     const documentFolio = documentFolioOf(request.documentFolio);
     const documentSubtotalCents = documentSubtotalOf(request.documentSubtotalCents);
+    // The lots and serials are checked before anything is approved, so a mistake never leaves half a receipt (ADR 0148).
+    for (const line of lines) {
+      const problem = this.#trace.receiptProblem(line.order.productId, line.quantityMilli, line.lots, line.serials);
+      if (problem !== null) {
+        return { status: 'trace_problem', productName: line.order.description, problem: problem as TraceProblem };
+      }
+    }
     const approval = this.#gate.authorize({
       user,
       ownerPin: request.ownerPin,
@@ -217,6 +231,7 @@ export class PurchaseReceiptService {
         sourceId: line.id,
       })),
     );
+    const traces = new Map(lines.map((line) => [line.id, this.#trace.receiveWithinTransaction(line.id, line.order.productId, line.lots, line.serials, receivedAt)]));
     this.#audit.record({
       userId: user.id,
       action: 'purchase_receipt.record',
@@ -242,6 +257,8 @@ export class PurchaseReceiptService {
           quantityMilli: line.quantityMilli,
           unitCostE6: line.unitCostE6,
           lineTotalCents: line.lineTotalCents,
+          // Only a line of a controlled product that arrived with its lots or serials carries them (ADR 0148).
+          ...wireTrace(traces.get(line.id)!, this.#trace.flagsOf(line.order.productId).tracking),
         })),
         totalCents,
         receivedBy: user.id,
@@ -271,6 +288,7 @@ export class PurchaseReceiptService {
         receivedMilli,
         pendingMilli: Math.max(0, line.quantityMilli - receivedMilli),
         estimatedCostE6: line.unitCostE6,
+        ...trackingOf(this.#trace.flagsOf(line.productId).tracking),
       };
     });
     const receipts = (
@@ -316,7 +334,15 @@ function prepareLines(sheet: ReceivingSheet, requested: readonly ReceiptLineRequ
     if (!Number.isSafeInteger(line.unitCostE6) || line.unitCostE6 < 0 || line.unitCostE6 > MAX_ORDER_UNIT_COST_E6) {
       throw new RangeError(`The cost of ${order.description} must be a whole number of millionths from 0 up to ${MAX_ORDER_UNIT_COST_E6}`);
     }
-    return { id: uuidV7(), order, quantityMilli: line.quantityMilli, unitCostE6: line.unitCostE6, lineTotalCents: orderLineCents(line.unitCostE6, line.quantityMilli) };
+    return {
+      id: uuidV7(),
+      order,
+      quantityMilli: line.quantityMilli,
+      unitCostE6: line.unitCostE6,
+      lineTotalCents: orderLineCents(line.unitCostE6, line.quantityMilli),
+      lots: line.lots ?? [],
+      serials: line.serials ?? [],
+    };
   });
 }
 
@@ -382,4 +408,9 @@ function describeDifferences(differences: readonly ReceiptDifference[]): string 
       }
     })
     .join(', ');
+}
+
+/** The tracking a receiving line shows, absent for a plain product. */
+function trackingOf(tracking: StockTracking): Pick<ReceivingLine, 'tracking'> {
+  return tracking === 'none' ? {} : { tracking };
 }

@@ -49,6 +49,11 @@ export interface SaleLineToSave {
    * for this sale, and for every sale before 0.2.44.
    */
   readonly promotion?: LinePromotion;
+  /**
+   * What the cashier chose for a controlled product (F4-16, F4-17, ADR 0148): the serials of a serialized one, or the lot
+   * to take first. Absent for every other line.
+   */
+  readonly choice?: { readonly serialNumbers?: readonly string[]; readonly lotId?: string };
 }
 
 /** A sale with everything that has to be on disk before anything is charged. The ticket layout arrives with E1-13. */
@@ -70,6 +75,8 @@ export interface SaleToSave {
   readonly cashierId?: string;
   /** The customer attached to the sale, if any (F2-04). */
   readonly customerId?: string;
+  /** The cashier who confirmed the age of the buyer, when the sale has a restricted product (F4-20, ADR 0148). */
+  readonly ageConfirmedBy?: string;
 }
 
 /** How the customer pays one attempt: at the counter with cash and transfers, or on the card terminal. */

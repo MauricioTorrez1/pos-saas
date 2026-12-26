@@ -17,6 +17,7 @@ import { assertSaleTransition, InvalidSaleTransitionError, type SaleStatus } fro
 import { INSERT_STOCK_MOVEMENT_SQL, postWith } from '../inventory/stock-store';
 import { localDayOf, momentOnDay } from '../reports/period';
 import { SyncOutbox } from '../sync/sync-outbox';
+import { TraceabilityBook, wireTrace, type LineTrace } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 import { CardFolioBook } from './card-folio-book';
 import type { LocalStore } from './local-store';
@@ -130,6 +131,7 @@ export class SaleStore implements SaleRecorder {
   readonly #findTotals: StatementSync;
   readonly #sessionDay: StatementSync;
   readonly #outbox: SyncOutbox;
+  readonly #trace: TraceabilityBook;
   #cardFolios: CardFolioBook;
   #completionListener: SaleCompletionListener | null = null;
 
@@ -141,6 +143,7 @@ export class SaleStore implements SaleRecorder {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#outbox = new SyncOutbox(store, tenantId);
+    this.#trace = new TraceabilityBook(store, tenantId);
     this.#cardFolios = new CardFolioBook(store, tenantId);
     this.#findTotals = store.prepare('SELECT id, idempotency_key, subtotal_cents, tax_cents, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day, customer_id FROM sale WHERE tenant_id = ? AND id = ?');
@@ -294,14 +297,23 @@ export class SaleStore implements SaleRecorder {
           ...(businessDay === null ? {} : { businessDay }),
         })),
       );
+      // A lot or a serial leaves with its line, FEFO unless the cashier chose the lot (F4-16, F4-17, ADR 0148).
+      const traces = this.#trace.completeSaleWithinTransaction(saleId, completedAt);
       // The core hears about the sale in the same transaction, so a completed sale is never left out of the outbox.
-      this.#queueCompletedSale(saleId, folio, completedAt, written, paymentIds);
+      this.#queueCompletedSale(saleId, folio, completedAt, written, paymentIds, traces);
       this.#completionListener?.(saleId, written, completedAt);
       return { folio, completedAt, businessDay, payments: written };
     });
   }
 
-  #queueCompletedSale(saleId: string, folio: number, completedAt: string, payments: readonly SalePayment[], paymentIds: readonly string[]): void {
+  #queueCompletedSale(
+    saleId: string,
+    folio: number,
+    completedAt: string,
+    payments: readonly SalePayment[],
+    paymentIds: readonly string[],
+    traces: ReadonlyMap<string, LineTrace>,
+  ): void {
     const sale = this.#findTotals.get(this.#tenantId, saleId) as unknown as SaleRow;
     const origin = this.#sessionOf.get(this.#tenantId, saleId) as unknown as {
       cash_session_id: string | null;
@@ -310,6 +322,7 @@ export class SaleStore implements SaleRecorder {
       customer_id: string | null;
     };
     const lines = this.#readLines(saleId);
+    const ageCheck = this.#trace.ageCheckOf(saleId);
     this.#outbox.enqueue(
       'sale.completed',
       {
@@ -347,7 +360,10 @@ export class SaleStore implements SaleRecorder {
                   discounts: line.promotion.promotions.map(({ ruleId, ruleRevision, ruleName, discountCents }) => ({ ruleId, ruleRevision, ruleName, discountCents })),
                 },
               }),
+          // Only a line of a controlled product carries its lots or serials, so a plain sale reads as before (ADR 0148).
+          ...wireLineTrace(traces.get(line.id)),
         })),
+        ...(ageCheck === null ? {} : { ageCheck }),
         payments: payments.map((payment, index) => ({
           id: paymentIds[index],
           method: payment.method,
@@ -485,7 +501,15 @@ export class SaleStore implements SaleRecorder {
       businessDay === null ? null : new Date(momentOnDay(occurredAt.getTime(), businessDay)).toISOString(),
       sale.customerId ?? null,
     );
-    sale.lines.forEach((line, index) => this.#insertSaleLine(saleId, line, index + 1));
+    sale.lines.forEach((line, index) => {
+      this.#insertSaleLine(saleId, line, index + 1);
+      if (line.choice !== undefined) {
+        this.#trace.saveChoiceWithinTransaction(saleId, line.id, line.productId, line.choice);
+      }
+    });
+    if (sale.ageConfirmedBy !== undefined) {
+      this.#trace.confirmAgeWithinTransaction(saleId, sale.ageConfirmedBy);
+    }
   }
 
   #insertSaleLine(saleId: string, line: SaleLineToSave, lineNumber: number): void {
@@ -589,4 +613,12 @@ function businessDayOf(session: SessionDaySql, occurredAtMs: number): string | n
     return session.business_day;
   }
   return session.session_day !== null && session.session_day !== localDayOf(occurredAtMs) ? session.session_day : null;
+}
+
+/** The lots or serials of a line as the contract carries them, or nothing for a plain line. */
+function wireLineTrace(trace: LineTrace | undefined): ReturnType<typeof wireTrace> {
+  if (trace === undefined) {
+    return {};
+  }
+  return wireTrace(trace, trace.lots.length > 0 ? 'lot' : 'serial');
 }

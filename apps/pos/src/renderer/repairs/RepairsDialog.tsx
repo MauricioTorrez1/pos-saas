@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import type { UserSummary } from '../../shared/auth';
 import type { PosApi } from '../../shared/pos-api';
+import type { SerialTrace, TraceabilityApi } from '../../shared/traceability';
 import { localDay } from '../../shared/quotes';
 import {
   FINAL_REPAIR_STATUSES,
@@ -41,6 +42,8 @@ interface RepairsDialogProps {
   readonly posApi: Pick<PosApi, 'findProductByCode' | 'searchProducts'>;
   readonly user: UserSummary;
   readonly onClose: () => void;
+  /** Finds where a serial was bought and sold, for the warranty (F4-17). Without it, the reception does not look. */
+  readonly traceSerial?: TraceabilityApi['traceSerial'];
 }
 
 /**
@@ -54,7 +57,7 @@ interface RepairsDialogProps {
  * @param props.onClose closes the panel
  * @returns the dialog
  */
-export function RepairsDialog({ repairsApi, posApi, user, onClose }: RepairsDialogProps): ReactElement {
+export function RepairsDialog({ repairsApi, posApi, user, onClose, traceSerial }: RepairsDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [info, setInfo] = useState<string | null>(null);
   // While the balance is charged, Esc belongs to the payment form, which goes back to the total.
@@ -80,6 +83,7 @@ export function RepairsDialog({ repairsApi, posApi, user, onClose }: RepairsDial
       {view.kind === 'new' && (
         <RepairReception
           repairsApi={repairsApi}
+          {...(traceSerial === undefined ? {} : { traceSerial })}
           onCreated={(order, printed) => goTo({ kind: 'detail', orderId: order.id }, `Orden ${order.folio} recibida.${printed ? ' Se imprimió el comprobante.' : ''}`)}
           onCancel={() => goTo({ kind: 'list' })}
         />
@@ -196,10 +200,54 @@ interface RepairReceptionProps {
   readonly repairsApi: Pick<RepairsApi, 'create' | 'print'>;
   readonly onCreated: (order: RepairOrder, printed: boolean) => void;
   readonly onCancel: () => void;
+  readonly traceSerial?: TraceabilityApi['traceSerial'];
 }
 
-function RepairReception({ repairsApi, onCreated, onCancel }: RepairReceptionProps): ReactElement {
+/**
+ * Says where a serial came from and where it went, so the counter knows whether the tool was sold here and when (F4-17).
+ *
+ * @param trace the history of the serial
+ * @returns a sentence in Spanish
+ */
+export function describeSerialTrace(trace: SerialTrace): string {
+  const day = (instant: string): string => instant.slice(0, 10);
+  const parts = [`Serie de ${trace.productName}.`];
+  const received = trace.events.find((event) => event.kind === 'receipt' || event.kind === 'registration');
+  if (received !== undefined) {
+    parts.push(`Entró a la tienda el ${day(received.occurredAt)}.`);
+  }
+  const sold = [...trace.events].reverse().find((event) => event.kind === 'sale');
+  if (sold !== undefined) {
+    parts.push(`Se vendió el ${day(sold.occurredAt)}${sold.saleFolio === null ? '' : ` en la venta ${sold.saleFolio}`}.`);
+  }
+  if (trace.inStock) {
+    parts.push('Hoy está en la tienda.');
+  }
+  return parts.join(' ');
+}
+
+function RepairReception({ repairsApi, onCreated, onCancel, traceSerial }: RepairReceptionProps): ReactElement {
   const [form, setForm] = useState<ReceptionForm>(EMPTY_FORM);
+  const [serialTrace, setSerialTrace] = useState<SerialTrace | null>(null);
+  // The serial is looked up a moment after the last key, so a scan reads it once.
+  useEffect(() => {
+    const serial = form.serialNumber.trim();
+    if (traceSerial === undefined || serial.length < 3) {
+      setSerialTrace(null);
+      return;
+    }
+    let isCurrent = true;
+    const timer = setTimeout(() => {
+      traceSerial(serial).then(
+        (trace) => isCurrent && setSerialTrace(trace),
+        () => isCurrent && setSerialTrace(null),
+      );
+    }, 300);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [form.serialNumber, traceSerial]);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const { isBusy, message, setMessage, run } = useAction();
   const set = (field: keyof ReceptionForm) => (value: string) => setForm((current) => ({ ...current, [field]: value }));
@@ -247,7 +295,7 @@ function RepairReception({ repairsApi, onCreated, onCancel }: RepairReceptionPro
         <Field label="Nombre del cliente" value={form.customerName} onChange={set('customerName')} autoFocus maxLength={120} />
         <Field label="Teléfono" value={form.customerPhone} onChange={set('customerPhone')} maxLength={20} hint="10 dígitos, para avisarle" />
         <Field label="Equipo" value={form.device} onChange={set('device')} maxLength={120} hint="Por ejemplo «Taladro Truper 1/2»" />
-        <Field label="Número de serie" value={form.serialNumber} onChange={set('serialNumber')} maxLength={60} />
+        <Field label="Número de serie" value={form.serialNumber} onChange={set('serialNumber')} maxLength={60} {...(serialTrace === null ? {} : { hint: describeSerialTrace(serialTrace) })} />
         <Field label="Accesorios que deja" value={form.accessories} onChange={set('accessories')} maxLength={200} />
         <Field label="Falla que reporta" value={form.reportedFault} onChange={set('reportedFault')} maxLength={500} />
         <Field label="Cómo llega (rayones, golpes)" value={form.condition} onChange={set('condition')} maxLength={500} />
