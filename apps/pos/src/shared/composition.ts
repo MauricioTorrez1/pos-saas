@@ -55,6 +55,17 @@ export type SelectionProblem =
   | { readonly kind: 'too_many'; readonly groupName: string; readonly maxSelections: number };
 
 /**
+ * Tells whether a product has a recipe or options, which only the sale knows how to sell (ADR 0152): a layaway or a quote
+ * keeps the product alone.
+ *
+ * @param product - The product of the catalog.
+ * @returns `true` when it has a recipe or a group of options.
+ */
+export function isComposed(product: { readonly recipe?: readonly unknown[]; readonly modifierGroups?: readonly unknown[] }): boolean {
+  return (product.recipe?.length ?? 0) > 0 || (product.modifierGroups?.length ?? 0) > 0;
+}
+
+/**
  * Checks the options chosen for a product against its groups and turns them into what the sale keeps, in the order of
  * the groups and options of the product, so the same choice always gives the same line.
  *

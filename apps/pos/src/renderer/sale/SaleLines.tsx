@@ -2,6 +2,7 @@ import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { memo, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 
 import { formatQuantity } from './format';
+import { modifiersE4 } from '../../shared/composition';
 import { isFractionalPackaging, packagingCountLabel, priceEachE4 } from '../../shared/packaging';
 import { lineKeyOf, type SaleLine } from './sale-state';
 
@@ -28,6 +29,12 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect, note
       <td className="line-name">
         {line.product.name}
         {note}
+        {line.modifiers?.map((modifier) => (
+          <small key={modifier.optionId} className="line-modifier">
+            + {modifier.optionName}
+            {modifier.priceCents > 0 && ` ${formatCents(modifier.priceCents)}`}
+          </small>
+        ))}
         {line.promotion?.promotions.map((promotion) => (
           <small key={promotion.ruleId} className="line-promotion">
             {promotion.ruleName}: ahorras {formatCents(promotion.discountCents)}
@@ -44,7 +51,7 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect, note
         )}
       </td>
       <td className="line-number">
-        {formatUnitPriceE4(line.product.unitPriceE4)}
+        {formatUnitPriceE4(line.product.unitPriceE4 + modifiersE4(line.modifiers))}
         {line.packaging !== undefined && isFractionalPackaging(line.packaging, line.quantity.unit) && (
           <small className="line-list-price">c/u {formatUnitPriceE4(priceEachE4(line.product.unitPriceE4, line.packaging.unitsMilli))}</small>
         )}

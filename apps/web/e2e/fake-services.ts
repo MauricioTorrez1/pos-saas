@@ -10,7 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleComboDecisions, resetComboDecisions } from './fake-combo-decisions.ts';
-import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleCatalog, resetCatalog, seedIceCream, seedProducts } from './fake-core.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
@@ -199,9 +199,11 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (url.pathname === '/__control' && request.method === 'POST') {
-      const { reset, seed, supabaseFactor, analyticsCatalog, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+      const { reset, seed, supabaseFactor, analyticsCatalog, iceCreamCatalog, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
         /** Puts the products of the fake analysis in the catalog, so the screen names them. */
         analyticsCatalog?: boolean;
+        /** Puts a waffle and its ingredients in the catalog, for the recipe editor (F4-13, F4-14). */
+        iceCreamCatalog?: boolean;
         reset?: boolean;
         seed?: { count: number; prefix: string; price: string };
         /** Gives the Supabase test account a verified TOTP factor. */
@@ -224,6 +226,9 @@ const server = createServer(async (request, response) => {
       }
       if (analyticsCatalog) {
         seedAnalyticsCatalog();
+      }
+      if (iceCreamCatalog) {
+        seedIceCream();
       }
       if (seed) {
         seedProducts(seed.count, seed.prefix, seed.price);
