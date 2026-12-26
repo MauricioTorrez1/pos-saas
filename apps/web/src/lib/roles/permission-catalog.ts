@@ -49,6 +49,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'invoice.issue', description: 'Emitir facturas, globales, notas de crédito y complementos de pago' },
       { id: 'invoice.cancel', description: 'Cancelar facturas ante el SAT' },
       { id: 'invoice.settings', description: 'Cambiar los ajustes de facturación del negocio' },
+      { id: 'accounting.manage', description: 'Ver y capturar la contabilidad: pólizas, balanza, IVA y archivos para el contador' },
     ],
   },
   {

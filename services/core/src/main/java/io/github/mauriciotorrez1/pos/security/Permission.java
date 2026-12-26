@@ -40,6 +40,8 @@ public enum Permission {
     PROMOTION_MANAGE("promotion.manage", Role.OWNER),
     /** See the fraud alerts, acknowledge or dismiss them and choose their thresholds (F4-09, ADR 0146). */
     FRAUD_ALERT_MANAGE("fraud.alert.manage", Role.OWNER),
+    /** See and post the journal, the chart of accounts, the trial balance, the VAT and their exports (F5-12, ADR 0150). */
+    ACCOUNTING_MANAGE("accounting.manage", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
     /** Change the role of a user. */
@@ -75,11 +77,12 @@ public enum Permission {
 
     /**
      * The permissions that only an owner may ever hold: who enters the business and with what powers, the rules that
-     * change what every register charges, the fraud alerts about the staff, and the settings that decide a fiscal or pricing rule (ADR 0142). Granting
+     * change what every register charges, the fraud alerts about the staff, the books of the whole business, and the settings that decide a fiscal or pricing rule (ADR 0142). Granting
      * one to a custom role would let a non-owner make itself an owner in all but name.
      */
     private static final Set<Permission> OWNER_ONLY = EnumSet.of(USER_READ, USER_INVITE, USER_ROLE_CHANGE,
-            USER_DEACTIVATE, ROLE_MANAGE, PROMOTION_MANAGE, PRICING_SETTINGS, INVOICE_SETTINGS, CUSTOMER_ERASE, FRAUD_ALERT_MANAGE);
+            USER_DEACTIVATE, ROLE_MANAGE, PROMOTION_MANAGE, PRICING_SETTINGS, INVOICE_SETTINGS, CUSTOMER_ERASE, FRAUD_ALERT_MANAGE,
+            ACCOUNTING_MANAGE);
 
     private final String id;
     private final Set<Role> roles;

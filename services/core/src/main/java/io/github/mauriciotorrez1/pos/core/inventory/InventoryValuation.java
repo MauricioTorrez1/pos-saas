@@ -4,6 +4,9 @@ import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +74,27 @@ public class InventoryValuation {
      */
     @Transactional(readOnly = true)
     public ProductCost costOf(UUID productId) {
-        return AverageCostCalculator.replay(productId, events(productId).getOrDefault(productId, List.of()));
+        return AverageCostCalculator.replay(productId, events(List.of(productId)).getOrDefault(productId, List.of()));
+    }
+
+    /**
+     * Returns the unit cost at which each sale line of the given products left the stock, replayed from the ledger like
+     * the average cost (ADR 0049), so the cost of what was sold never disagrees with the valuation. The journal uses it
+     * for the cost of sales of each cash cut (ADR 0150).
+     *
+     * @param productIds the products whose sale lines are wanted
+     * @return the unit cost in millionths of a peso by sale line id; a line sold before any known cost maps to
+     *         {@code null}, and lines of other products are absent
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> unitCostOfSaleLines(Collection<UUID> productIds) {
+        Map<UUID, Long> costs = new HashMap<>();
+        if (productIds.isEmpty()) {
+            return costs;
+        }
+        events(List.copyOf(new LinkedHashSet<>(productIds)))
+                .forEach((product, productEvents) -> costs.putAll(AverageCostCalculator.saleLineCosts(product, productEvents)));
+        return costs;
     }
 
     /**
@@ -89,12 +112,13 @@ public class InventoryValuation {
     }
 
     /**
-     * Reads the ledger of one product, or of all products when {@code productId} is {@code null}. Until the core
+     * Reads the ledger of the given products, or of all products when {@code productIds} is {@code null}. Until the core
      * writes its own movements for sales and returns (E1-25), they are read from the sale and return lines, which
      * hold the same quantities. A return takes the moment of its operation, because the return row has no time.
      */
-    private Map<UUID, List<CostEvent>> events(UUID productId) {
-        String filter = productId == null ? "" : " WHERE product_id = ?";
+    private Map<UUID, List<CostEvent>> events(List<UUID> productIds) {
+        String filter = productIds == null ? ""
+                : " WHERE product_id IN (" + String.join(", ", java.util.Collections.nCopies(productIds.size(), "?")) + ")";
         String sql = """
                 SELECT * FROM (
                     SELECT 'RECEIPT' AS kind, id, occurred_at AS happened_at, product_id, quantity_milli, unit_cost_e6, NULL::uuid AS sale_line_id
@@ -119,7 +143,7 @@ public class InventoryValuation {
                     rs.getLong("quantity_milli"), rs.getObject("unit_cost_e6", Long.class),
                     rs.getObject("sale_line_id", UUID.class));
             byProduct.computeIfAbsent(event.productId(), key -> new ArrayList<>()).add(event);
-        }, productId == null ? new Object[0] : new Object[]{productId});
+        }, productIds == null ? new Object[0] : productIds.toArray());
         return byProduct;
     }
 }

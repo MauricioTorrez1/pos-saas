@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase` y `fraud.alert.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage` y `accounting.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -105,6 +105,25 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /fraud-alerts/{id}` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/acknowledge` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/dismiss` | `fraud.alert.manage` | Sí | — | — |
+| `GET /accounting/accounts` | `accounting.manage` | Sí | — | — |
+| `POST /accounting/accounts` | `accounting.manage` | Sí | — | — |
+| `PUT /accounting/accounts/{id}` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/sat-codes` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/entries` | `accounting.manage` | Sí | — | — |
+| `POST /accounting/entries` | `accounting.manage` | Sí | — | — |
+| `POST /accounting/entries/generate` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/entries/{id}` | `accounting.manage` | Sí | — | — |
+| `POST /accounting/entries/{id}/reverse` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/trial-balance` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/income-statement` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/vat-summary` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/settings` | `accounting.manage` | Sí | — | — |
+| `PUT /accounting/settings` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/export/entries.csv` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/export/trial-balance.csv` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/export/vat-summary.csv` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/export/catalog.xml` | `accounting.manage` | Sí | — | — |
+| `GET /accounting/export/trial-balance.xml` | `accounting.manage` | Sí | — | — |
 | `GET /promotions/discrepancies` | `promotion.manage` | Sí | — | — |
 | `POST /promotions/discrepancies/{id}/review` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
@@ -134,6 +153,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `pricing.settings` | Ver y cambiar los ajustes de precios del negocio, como el margen mínimo que debe respetar cualquier combo sugerido (ADR 0136) |
 | `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141), y aprobar o descartar los combos sugeridos (ADR 0149) |
 | `fraud.alert.manage` | Ver las alertas de posible fraude (devoluciones, faltantes en el corte, bajadas de precio y movimientos a deshoras), marcarlas como revisadas o descartadas y elegir sus umbrales (ADR 0146). Solo el dueño, porque hablan del personal |
+| `accounting.manage` | Ver y capturar la contabilidad del negocio: catálogo de cuentas, pólizas (automáticas por corte, manuales y reversiones), balanza de comprobación, estado de resultados contable, IVA del periodo, el RFC para el SAT y las descargas en CSV y XML (ADR 0150). Solo el dueño, porque son los números del negocio completo |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
