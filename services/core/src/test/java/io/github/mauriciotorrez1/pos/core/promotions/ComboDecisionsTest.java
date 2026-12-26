@@ -98,8 +98,8 @@ class ComboDecisionsTest {
         JsonNode definition = JSON.readTree(admin.queryForObject(
                 "SELECT definition::text FROM promotion_rule WHERE id = ?", String.class, id));
         assertThat(definition.get("schemaVersion").intValue()).isEqualTo(2);
-        // The pipe was created first, so its UUIDv7 sorts first.
-        assertThat(definition.get("name").asString()).isEqualTo("Combo: Tubo PVC 1/2 + Cinta teflón");
+        // Names in alphabetical order, whichever of the two ids sorts first.
+        assertThat(definition.get("name").asString()).isEqualTo("Combo: Cinta teflón + Tubo PVC 1/2");
         assertThat(definition.get("action").get("type").asString()).isEqualTo("bundle_price");
         assertThat(definition.get("action").get("bundlePriceCents").longValue()).isEqualTo(12_000);
         assertThat(definition.get("condition").get("minQuantityMilli").longValue()).isZero();
