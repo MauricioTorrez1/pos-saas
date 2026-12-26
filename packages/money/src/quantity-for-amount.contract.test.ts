@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/quantity-for-amount.json" with { type: "json" };
 
-import { quantityForAmount } from "./amount-to-quantity.js";
-import { lineAmountCents } from "./line-amount.js";
-import { MoneyError } from "./money-error.js";
-import type { Unit } from "./unit.js";
+import { quantityForAmount } from "./amount-to-quantity";
+import { lineAmountCents } from "./line-amount";
+import { MoneyError } from "./money-error";
+import type { Unit } from "./unit";
 
 describe("quantity for amount contract", () => {
   test.each(cases.conversions)(

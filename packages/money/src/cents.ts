@@ -1,6 +1,6 @@
-import { readScaledInteger } from "./decimal-text.js";
-import { MoneyError } from "./money-error.js";
-import { MAX_VALUE, requireNonNegativeInteger } from "./value-limits.js";
+import { readScaledInteger } from "./decimal-text";
+import { MoneyError } from "./money-error";
+import { MAX_VALUE, requireNonNegativeInteger } from "./value-limits";
 
 const CENT_DECIMALS = 2;
 const CENTS_PER_PESO = 100;

@@ -1,7 +1,7 @@
-import { MAX_INTERMEDIATE, SCALE_PER_CENT } from "./line-amount.js";
-import { MoneyError } from "./money-error.js";
-import { quantityOf, type Quantity } from "./quantity.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { MAX_INTERMEDIATE, SCALE_PER_CENT } from "./line-amount";
+import { MoneyError } from "./money-error";
+import { quantityOf, type Quantity } from "./quantity";
+import { requireNonNegativeInteger } from "./value-limits";
 
 /**
  * Turns the price of a whole package into the price per base unit that its line is charged at (E1-71, ADR 0106): a

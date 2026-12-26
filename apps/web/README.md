@@ -27,6 +27,8 @@ The tokens live only inside an encrypted (AES-256-GCM), `HttpOnly`, `SameSite=La
 ## People screen (owner, AUTH-05)
 `/users` lists the people of the business and lets the owner invite one (e-mail, name and role) or deactivate one. The panel only calls the core: the core holds the Supabase secret key and sends the invitation, so the key never reaches the panel or the browser. Each form renders a UUIDv7 `Idempotency-Key`, so a double submit invites once. The link of the invitation e-mail opens `/auth/confirm`, and the person picks a password there.
 
+`/promotions` is only for the owner (`promotion.manage`, ADR 0145). It lists the promotion rules with their status on today's business day in Mexico City (active, scheduled, paused, expired) and filters by status. The form builds a schema version 1 rule without JSON (percent off, pesos off per unit or a special price, for products, categories or brands, with dates, priority and a minimum quantity) and previews the price of a sample product with `evaluatePromotions` from `@pos-saas/promotions`, the same code the register runs. Pausing is a `PUT` with `active: false` over the revision shown; archiving is the `DELETE`. A banner reminds the owner that registers older than 0.2.43 stop syncing when they receive a rule.
+
 Every new password (invitation, reset, change) is checked against Pwned Passwords with k-anonymity: only the first five characters of its SHA-1 leave the server, with `Add-Padding`. A leaked password is refused. If the service does not answer within 3 s the password is accepted and a warning is logged (fail open, ADR 0122).
 
 ## Catalog screens

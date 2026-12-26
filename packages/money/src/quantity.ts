@@ -1,7 +1,7 @@
-import { readScaledInteger } from "./decimal-text.js";
-import { MoneyError } from "./money-error.js";
-import { isUnit, type Unit } from "./unit.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { readScaledInteger } from "./decimal-text";
+import { MoneyError } from "./money-error";
+import { isUnit, type Unit } from "./unit";
+import { requireNonNegativeInteger } from "./value-limits";
 
 const QUANTITY_DECIMALS = 3;
 const MILLI_PER_UNIT = 1000;

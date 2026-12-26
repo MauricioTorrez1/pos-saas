@@ -1,5 +1,5 @@
-import { MoneyError } from "./money-error.js";
-import { MAX_VALUE } from "./value-limits.js";
+import { MoneyError } from "./money-error";
+import { MAX_VALUE } from "./value-limits";
 
 // Only ASCII digits and one optional point. Java uses the same pattern, so both read the same text the same way.
 const DECIMAL_TEXT = /^([0-9]*)(?:\.([0-9]*))?$/;

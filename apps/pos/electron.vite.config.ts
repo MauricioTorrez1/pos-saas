@@ -4,9 +4,10 @@ import { defineConfig } from 'electron-vite';
 export default defineConfig({
   main: {
     build: {
-      // The money package exports TypeScript source, which plain Node cannot run, so the build bundles it. The installer
+      // The money and promotions packages export TypeScript source, which plain Node cannot run, so the build bundles
+      // them (ADR 0145). The installer
       // carries no node_modules (electron-builder.yml). The Excel files are written by our own module (src/main/export/xlsx.ts), with no library.
-      externalizeDeps: { exclude: ['@pos-saas/money'] },
+      externalizeDeps: { exclude: ['@pos-saas/money', '@pos-saas/promotions'] },
     },
   },
   preload: {

@@ -1,6 +1,6 @@
-import { sumCents } from "./cents.js";
-import { splitIncludedTax, type LineTotals } from "./line-totals.js";
-import type { TaxRate } from "./tax-rate.js";
+import { sumCents } from "./cents";
+import { splitIncludedTax, type LineTotals } from "./line-totals";
+import type { TaxRate } from "./tax-rate";
 
 /** The lines that share a factor and a rate, added up. The invoice lists one per rate in its taxes node. */
 export interface TaxGroup {

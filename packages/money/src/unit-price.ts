@@ -1,6 +1,6 @@
-import { formatCents } from "./cents.js";
-import { readScaledInteger } from "./decimal-text.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { formatCents } from "./cents";
+import { readScaledInteger } from "./decimal-text";
+import { requireNonNegativeInteger } from "./value-limits";
 
 const UNIT_PRICE_DECIMALS = 4;
 const E4_PER_CENT = 100;

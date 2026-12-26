@@ -1,0 +1,24 @@
+{
+  "name": "@pos-saas/promotions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Promotion rules and their evaluator in TypeScript, shared by the register and the owner panel.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pos-saas/money": "workspace:*"
+  },
+  "devDependencies": {
+    "@pos-saas/contracts": "workspace:*",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

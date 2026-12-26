@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { uuidv7 } from '../src/lib/uuid7.ts';
 
 interface StoredProduct {
   id: string;
@@ -48,7 +49,8 @@ export function resetCatalog(): void {
  */
 export function seedProducts(count: number, prefix: string, price: string): void {
   for (let index = 1; index <= count; index += 1) {
-    const id = randomUUID();
+    // UUIDv7, like the core: a promotion can only target products by a UUIDv7 (ADR 0141).
+    const id = uuidv7();
     products.set(id, {
       id,
       name: `${prefix} ${String(index).padStart(4, '0')}`,

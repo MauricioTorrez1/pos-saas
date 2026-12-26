@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import cases from "@pos-saas/contracts/cases/sale-totals.json" with { type: "json" };
 
-import { MoneyError } from "./money-error.js";
-import { saleTotals, type TaxedLine } from "./sale-totals.js";
-import type { TaxFactor } from "./tax-rate.js";
+import { MoneyError } from "./money-error";
+import { saleTotals, type TaxedLine } from "./sale-totals";
+import type { TaxFactor } from "./tax-rate";
 
 interface CaseLine {
   total_cents: number;

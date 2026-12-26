@@ -1,8 +1,8 @@
-import { HALF_CENT, MAX_INTERMEDIATE, SCALE_PER_CENT } from "./line-amount.js";
-import { MoneyError } from "./money-error.js";
-import { quantityOf, type Quantity } from "./quantity.js";
-import { isUnit, type Unit } from "./unit.js";
-import { requireNonNegativeInteger } from "./value-limits.js";
+import { HALF_CENT, MAX_INTERMEDIATE, SCALE_PER_CENT } from "./line-amount";
+import { MoneyError } from "./money-error";
+import { quantityOf, type Quantity } from "./quantity";
+import { isUnit, type Unit } from "./unit";
+import { requireNonNegativeInteger } from "./value-limits";
 
 const MILLI_PER_PIECE = 1000n;
 

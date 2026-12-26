@@ -182,6 +182,9 @@ importers:
       '@pos-saas/money':
         specifier: workspace:*
         version: link:../../packages/money
+      '@pos-saas/promotions':
+        specifier: workspace:*
+        version: link:../../packages/promotions
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -243,6 +246,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@pos-saas/money':
+        specifier: workspace:*
+        version: link:../../packages/money
+      '@pos-saas/promotions':
+        specifier: workspace:*
+        version: link:../../packages/promotions
       jose:
         specifier: 6.3.1
         version: 6.3.1
@@ -297,6 +306,22 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
 
   packages/money:
+    devDependencies:
+      '@pos-saas/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0))
+
+  packages/promotions:
+    dependencies:
+      '@pos-saas/money':
+        specifier: workspace:*
+        version: link:../money
     devDependencies:
       '@pos-saas/contracts':
         specifier: workspace:*
