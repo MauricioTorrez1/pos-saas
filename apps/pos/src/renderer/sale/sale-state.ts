@@ -1,5 +1,6 @@
 import { lineTotals, MoneyError, quantityOf, saleTotals, type LineTotals, type Quantity, type SaleTotals } from '@pos-saas/money';
 
+import { modifiersE4, type SaleModifier } from '../../shared/composition';
 import type { SalePackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 import type { LinePromotion } from '../../shared/promotions';
@@ -31,16 +32,26 @@ export interface SaleLine {
    * reducer: `totals` is then the amount after them.
    */
   readonly promotion?: LinePromotion;
+  /**
+   * The options the customer chose, such as a topping (F4-14, ADR 0152). `product` keeps the price of the product alone,
+   * and `totals` adds what the options cost per unit. The same product with other options is a line of its own.
+   */
+  readonly modifiers?: readonly SaleModifier[];
 }
 
 /**
- * Tells two lines of the same product apart: the base unit and each packaging are lines of their own (E1-71).
+ * Tells two lines of the same product apart: the base unit and each packaging are lines of their own (E1-71), and so is
+ * each choice of options (F4-14).
  *
  * @param line the line
  * @returns the id of the product, or the id of the product and of its packaging
  */
-export function lineKeyOf(line: Pick<SaleLine, 'product' | 'packaging'>): string {
-  return line.packaging === undefined ? line.product.id : `${line.product.id}#${line.packaging.id}`;
+export function lineKeyOf(line: Pick<SaleLine, 'product' | 'packaging' | 'modifiers'>): string {
+  const base = line.packaging === undefined ? line.product.id : `${line.product.id}#${line.packaging.id}`;
+  if (line.modifiers === undefined || line.modifiers.length === 0) {
+    return base;
+  }
+  return `${base}+${line.modifiers.map((modifier) => modifier.optionId).sort().join('+')}`;
 }
 
 /** The price list of the customer of the sale: the products whose price differs from the public one (F2-06). */
@@ -71,6 +82,8 @@ export type SaleAction =
       readonly quantityMilli?: number;
       /** The package it is sold in (E1-71); the quantity is then whole packages in the base unit. */
       readonly packaging?: SalePackaging;
+      /** The options chosen for it (F4-14); absent or empty for none. */
+      readonly modifiers?: readonly SaleModifier[];
     }
   | { readonly type: 'change-quantity'; readonly units: 1 | -1 }
   /** Sets the quantity of the selected line to what the cashier typed (E1-72). */
@@ -115,7 +128,7 @@ export const EMPTY_SALE: SaleState = {
 export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
   switch (action.type) {
     case 'add-product':
-      return addProduct(sale, action.product, action.quantityMilli ?? action.packaging?.unitsMilli ?? MILLI_PER_UNIT, action.packaging);
+      return addProduct(sale, action.product, action.quantityMilli ?? action.packaging?.unitsMilli ?? MILLI_PER_UNIT, action.packaging, action.modifiers);
     case 'change-quantity':
       return changeSelectedQuantity(sale, action.units);
     case 'set-quantity':
@@ -141,12 +154,19 @@ export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
   }
 }
 
-function addProduct(sale: SaleState, product: CatalogProduct, milli: number, packaging: SalePackaging | undefined): SaleState {
-  const key = lineKeyOf({ product, packaging });
+function addProduct(
+  sale: SaleState,
+  product: CatalogProduct,
+  milli: number,
+  packaging: SalePackaging | undefined,
+  modifiers: readonly SaleModifier[] | undefined,
+): SaleState {
+  const chosen = modifiers === undefined || modifiers.length === 0 ? undefined : modifiers;
+  const key = lineKeyOf({ product, packaging, modifiers: chosen });
   const existing = sale.lines.find((line) => lineKeyOf(line) === key);
   return withLines(sale, key, () =>
     existing === undefined
-      ? [...sale.lines, atListPrice(withPackaging(buildLine(product, milli), packaging), sale.listPrices ?? null)]
+      ? [...sale.lines, atListPrice(withPackaging(buildLine(product, milli, undefined, chosen), packaging), sale.listPrices ?? null)]
       : replaceLine(sale.lines, existing, existing.quantity.milli + milli),
   );
 }
@@ -174,12 +194,14 @@ function atListPrice(line: SaleLine, listPrices: SaleListPrices | null): SaleLin
   const publicPriceE4 = line.publicPriceE4 ?? line.product.unitPriceE4;
   const listPriceE4 = listPrices?.prices[line.product.id];
   if (listPriceE4 === undefined || listPriceE4 === publicPriceE4) {
-    return line.publicPriceE4 === undefined ? line : withPackaging(buildLine({ ...line.product, unitPriceE4: publicPriceE4 }, line.quantity.milli), line.packaging);
+    return line.publicPriceE4 === undefined
+      ? line
+      : withPackaging(buildLine({ ...line.product, unitPriceE4: publicPriceE4 }, line.quantity.milli, undefined, line.modifiers), line.packaging);
   }
   if (listPriceE4 === line.product.unitPriceE4) {
     return line;
   }
-  return { ...withPackaging(buildLine({ ...line.product, unitPriceE4: listPriceE4 }, line.quantity.milli), line.packaging), publicPriceE4 };
+  return { ...withPackaging(buildLine({ ...line.product, unitPriceE4: listPriceE4 }, line.quantity.milli, undefined, line.modifiers), line.packaging), publicPriceE4 };
 }
 
 function changeSelectedQuantity(sale: SaleState, units: 1 | -1): SaleState {
@@ -216,7 +238,7 @@ function setSelectedPrice(sale: SaleState, unitPriceE4: number): SaleState {
     sale.lines.map((line) =>
       line === selected
         ? {
-            ...buildLine({ ...selected.product, unitPriceE4 }, selected.quantity.milli, unitPriceE4 === catalogPriceE4 ? undefined : catalogPriceE4),
+            ...buildLine({ ...selected.product, unitPriceE4 }, selected.quantity.milli, unitPriceE4 === catalogPriceE4 ? undefined : catalogPriceE4, selected.modifiers),
             ...(selected.publicPriceE4 === undefined ? {} : { publicPriceE4: selected.publicPriceE4 }),
             ...(selected.packaging === undefined ? {} : { packaging: selected.packaging }),
           }
@@ -250,13 +272,15 @@ function selectedLine(sale: SaleState): SaleLine | undefined {
   return sale.lines.find((line) => lineKeyOf(line) === sale.selectedLineKey);
 }
 
-function buildLine(product: CatalogProduct, milli: number, catalogPriceE4?: number): SaleLine {
+function buildLine(product: CatalogProduct, milli: number, catalogPriceE4?: number, modifiers?: readonly SaleModifier[]): SaleLine {
   const quantity = quantityOf(milli, product.unit);
   return {
     product,
     quantity,
-    totals: lineTotals(product.unitPriceE4, quantity, product.taxRate),
+    // The options add their price to each unit (ADR 0152).
+    totals: lineTotals(product.unitPriceE4 + modifiersE4(modifiers), quantity, product.taxRate),
     ...(catalogPriceE4 === undefined ? {} : { catalogPriceE4 }),
+    ...(modifiers === undefined ? {} : { modifiers }),
   };
 }
 
@@ -264,7 +288,7 @@ function replaceLine(lines: readonly SaleLine[], line: SaleLine, milli: number):
   return lines.map((current) =>
     current === line
       ? {
-          ...withPackaging(buildLine(line.product, milli, line.catalogPriceE4), line.packaging),
+          ...withPackaging(buildLine(line.product, milli, line.catalogPriceE4, line.modifiers), line.packaging),
           ...(line.publicPriceE4 === undefined ? {} : { publicPriceE4: line.publicPriceE4 }),
         }
       : current,

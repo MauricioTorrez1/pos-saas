@@ -65,7 +65,19 @@ function parseLine(value: unknown): PendingSaleRequest['lines'][number] {
     ...(line.packagingId === undefined ? {} : { packagingId: requireMatch(line.packagingId, UUID_V7_TEXT, 'the UUIDv7 of a packaging') }),
     ...(line.serialNumbers === undefined ? {} : { serialNumbers: parseSerialNumbers(line.serialNumbers) }),
     ...(line.lotId === undefined ? {} : { lotId: requireMatch(line.lotId, UUID_V7_TEXT, 'the UUIDv7 of a lot') }),
+    ...(line.modifierOptionIds === undefined ? {} : { modifierOptionIds: parseOptionIds(line.modifierOptionIds) }),
   };
+}
+
+/** More options than any product offers (ten groups of thirty at most, ADR 0152). */
+export const MAX_MODIFIER_OPTIONS = 60;
+
+/** The options chosen for a line; the sale checks them against the groups of the product. */
+function parseOptionIds(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_MODIFIER_OPTIONS) {
+    throw new TypeError(`Expected at most ${MAX_MODIFIER_OPTIONS} options`);
+  }
+  return value.map((optionId) => requireMatch(optionId, UUID_V7_TEXT, 'the UUIDv7 of an option'));
 }
 
 /** One serial per piece of a line: never more than a line holds, each one as long as a label allows. */

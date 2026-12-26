@@ -2,12 +2,16 @@ import type { StatementSync } from 'node:sqlite';
 
 import type { TaxFactor, Unit } from '@pos-saas/money';
 
+import type { ModifierGroup, ModifierOption, RecipeIngredient } from '../../shared/composition';
 import type { ProductPackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 import type { LocalStore } from './local-store';
 
-const PRODUCT_COLUMNS =
-  'product.id, product.name, product.base_unit, product.unit_price_e4, product.tax_factor, product.tax_rate_bp, product.stock_tracking, product.age_restricted';
+const PRODUCT_COLUMNS = `
+  product.id, product.name, product.base_unit, product.unit_price_e4, product.tax_factor, product.tax_rate_bp,
+  product.stock_tracking, product.age_restricted, product.sellable,
+  EXISTS (SELECT 1 FROM product_recipe_item r WHERE r.tenant_id = product.tenant_id AND r.product_id = product.id) AS has_recipe,
+  EXISTS (SELECT 1 FROM product_modifier_group g WHERE g.tenant_id = product.tenant_id AND g.product_id = product.id) AS has_modifiers`;
 
 /** A word needs a letter or a digit, because the search index ignores everything else. */
 const SEARCHABLE_WORD = /[\p{L}\p{N}]/u;
@@ -21,12 +25,20 @@ interface ProductRow {
   readonly tax_rate_bp: number;
   readonly stock_tracking: 'none' | 'lot' | 'serial';
   readonly age_restricted: number;
+  readonly sellable: number;
+  readonly has_recipe: number;
+  readonly has_modifiers: number;
 }
 
 /** How a lookup treats the products that were given up. */
 export interface LookupOptions {
   /** Also finds the products with `is_active = 0`. The sale never asks for them. */
   readonly includeInactive?: boolean;
+  /**
+   * Leaves out the ingredients that are never rung up (F4-13, ADR 0152). Only the sale screen asks for it: inventory,
+   * purchases and receiving still find them.
+   */
+  readonly forSale?: boolean;
 }
 
 /**
@@ -45,6 +57,10 @@ export class ProductCatalog {
   readonly #idsThatHadCode: StatementSync;
   readonly #packagingsOf: StatementSync;
   readonly #packagingByCode: StatementSync;
+  readonly #recipeOf: StatementSync;
+  readonly #groupsOf: StatementSync;
+  readonly #optionsOf: StatementSync;
+  readonly #optionIngredientsOf: StatementSync;
 
   /**
    * @param store the open local database
@@ -84,6 +100,23 @@ export class ProductCatalog {
     `);
     // Since E1-85 several packagings of one product may share a code, smallest first like the picker shows them.
     this.#packagingByCode = store.prepare(`SELECT ${PACKAGING_COLUMNS} FROM product_packaging WHERE tenant_id = ? AND barcode = ? ORDER BY units_milli, name`);
+    this.#recipeOf = store.prepare(`
+      SELECT ingredient_id, unit, quantity_milli FROM product_recipe_item WHERE tenant_id = ? AND product_id = ? ORDER BY position
+    `);
+    this.#groupsOf = store.prepare(`
+      SELECT id, name, min_selections, max_selections FROM product_modifier_group WHERE tenant_id = ? AND product_id = ? ORDER BY position
+    `);
+    this.#optionsOf = store.prepare(`
+      SELECT o.group_id, o.id, o.name, o.price_cents FROM product_modifier_option o
+      JOIN product_modifier_group g ON g.id = o.group_id
+      WHERE g.tenant_id = ? AND g.product_id = ? ORDER BY o.position
+    `);
+    this.#optionIngredientsOf = store.prepare(`
+      SELECT i.option_id, i.ingredient_id, i.unit, i.quantity_milli FROM product_modifier_option_ingredient i
+      JOIN product_modifier_option o ON o.id = i.option_id
+      JOIN product_modifier_group g ON g.id = o.group_id
+      WHERE g.tenant_id = ? AND g.product_id = ? ORDER BY i.position
+    `);
     this.#updatePrice = store.prepare('UPDATE product SET unit_price_e4 = ? WHERE tenant_id = ? AND id = ? AND unit_price_e4 = ?');
   }
 
@@ -111,7 +144,10 @@ export class ProductCatalog {
   findById(id: string, options: LookupOptions = {}): CatalogProduct | null {
     const statement = options.includeInactive === true ? this.#findByIdAny : this.#findById;
     const row = statement.get(this.#tenantId, id) as unknown as ProductRow | undefined;
-    return row === undefined ? null : this.#withPackagings(toCatalogProduct(row));
+    if (row === undefined || !sellableEnough(row, options)) {
+      return null;
+    }
+    return this.#withComposition(row, this.#withPackagings(toCatalogProduct(row)));
   }
 
   /**
@@ -146,6 +182,36 @@ export class ProductCatalog {
   }
 
   /** A product with its packagings, which only carries the field when it has some. */
+  /** Adds the recipe and the groups of options of a product of the ice-cream shop; nothing for any other (ADR 0152). */
+  #withComposition(row: ProductRow, product: CatalogProduct): CatalogProduct {
+    const recipe =
+      row.has_recipe === 1
+        ? (this.#recipeOf.all(this.#tenantId, row.id) as unknown as IngredientRow[]).map(toIngredient)
+        : [];
+    if (row.has_modifiers !== 1) {
+      return recipe.length === 0 ? product : { ...product, recipe };
+    }
+    const ingredients = new Map<string, RecipeIngredient[]>();
+    for (const ingredient of this.#optionIngredientsOf.all(this.#tenantId, row.id) as unknown as (IngredientRow & { option_id: string })[]) {
+      ingredients.set(ingredient.option_id, [...(ingredients.get(ingredient.option_id) ?? []), toIngredient(ingredient)]);
+    }
+    const options = new Map<string, ModifierOption[]>();
+    for (const option of this.#optionsOf.all(this.#tenantId, row.id) as unknown as OptionRow[]) {
+      const value: ModifierOption = { id: option.id, name: option.name, priceCents: option.price_cents, ingredients: ingredients.get(option.id) ?? [] };
+      options.set(option.group_id, [...(options.get(option.group_id) ?? []), value]);
+    }
+    const modifierGroups = (this.#groupsOf.all(this.#tenantId, row.id) as unknown as GroupRow[]).map(
+      (group): ModifierGroup => ({
+        id: group.id,
+        name: group.name,
+        minSelections: group.min_selections,
+        maxSelections: group.max_selections,
+        options: options.get(group.id) ?? [],
+      }),
+    );
+    return { ...product, ...(recipe.length === 0 ? {} : { recipe }), modifierGroups };
+  }
+
   #withPackagings(product: CatalogProduct): CatalogProduct {
     const packagings = this.packagingsOf(product.id);
     return packagings.length === 0 ? product : { ...product, packagings };
@@ -163,8 +229,8 @@ export class ProductCatalog {
     const statement = options.includeInactive === true ? this.#findByCodeAny : this.#findByCode;
     const row = statement.get(this.#tenantId, code.trim()) as unknown as ProductRow | undefined;
     const packagings = this.packagingsByCode(code);
-    if (row !== undefined) {
-      const product = this.#withPackagings(toCatalogProduct(row));
+    if (row !== undefined && sellableEnough(row, options)) {
+      const product = this.#withComposition(row, this.#withPackagings(toCatalogProduct(row)));
       const sharing = packagings.filter((packaging) => packaging.productId === product.id);
       // A packaging with the product's own code makes the scan ask which one, the base unit first (E1-85).
       return sharing.length === 0 ? product : { ...product, scannedChoices: { includesBase: true, packagingIds: sharing.map(({ id }) => id) } };
@@ -208,7 +274,7 @@ export class ProductCatalog {
     }
     const statement = options.includeInactive === true ? this.#searchByNameAny : this.#searchByName;
     const rows = statement.all(query, this.#tenantId, limit) as unknown as ProductRow[];
-    return rows.map((row) => this.#withPackagings(toCatalogProduct(row)));
+    return rows.filter((row) => sellableEnough(row, options)).map((row) => this.#withComposition(row, this.#withPackagings(toCatalogProduct(row))));
   }
 }
 
@@ -244,6 +310,35 @@ function toPackaging(row: PackagingRow): ProductPackaging {
     barcode: row.barcode,
     packagePriceCents: row.package_price_cents,
   };
+}
+
+/** Whether a lookup may return the product: an ingredient never rung up is left out of the sale screen only. */
+function sellableEnough(row: ProductRow, options: LookupOptions): boolean {
+  return options.forSale !== true || row.sellable === 1;
+}
+
+interface IngredientRow {
+  readonly ingredient_id: string;
+  readonly unit: Unit;
+  readonly quantity_milli: number;
+}
+
+interface OptionRow {
+  readonly group_id: string;
+  readonly id: string;
+  readonly name: string;
+  readonly price_cents: number;
+}
+
+interface GroupRow {
+  readonly id: string;
+  readonly name: string;
+  readonly min_selections: number;
+  readonly max_selections: number;
+}
+
+function toIngredient(row: IngredientRow): RecipeIngredient {
+  return { ingredientId: row.ingredient_id, unit: row.unit, quantityMilli: row.quantity_milli };
 }
 
 function toCatalogProduct(row: ProductRow): CatalogProduct {

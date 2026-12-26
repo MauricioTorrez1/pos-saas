@@ -1,6 +1,8 @@
 import type { TaxFactor, Unit } from '@pos-saas/money';
 
 import type { CustomerFiscal } from '../../shared/customers';
+import type { ModifierGroup, RecipeIngredient } from '../../shared/composition';
+import type { ProductCompositionState } from '../local-store/composition-writer';
 import { SyncProtocolError } from './sync-protocol';
 
 /** The most changes the core sends in one page. */
@@ -30,6 +32,11 @@ export interface ProductState {
   readonly tracking?: 'none' | 'lot' | 'serial';
   /** Whether the buyer's age is confirmed (F4-20); absent from a core older than F4-20. */
   readonly ageRestricted?: boolean;
+  /**
+   * Whether it is rung up, its recipe and its groups of options (F4-13, F4-14, ADR 0152); absent from a core older than
+   * V51, so the register keeps what it has.
+   */
+  readonly composition?: ProductCompositionState;
 }
 
 /** A person and what the register lets them do. Its id is the `entityId` of the change. */
@@ -196,7 +203,70 @@ function parseProduct(value: unknown): ProductState {
     barcodes,
     ...(body.tracking === undefined ? {} : { tracking: oneOf<'none' | 'lot' | 'serial'>(body.tracking, TRACKINGS, 'tracking') }),
     ...(body.ageRestricted === undefined ? {} : { ageRestricted: flag(body.ageRestricted, 'ageRestricted') }),
+    ...parseComposition(body),
   };
+}
+
+/** The three fields of the composition come together or not at all (ADR 0152). */
+function parseComposition(body: Record<string, unknown>): { composition?: ProductCompositionState } {
+  const present = [body.sellable, body.recipe, body.modifierGroups].filter((field) => field !== undefined).length;
+  if (present === 0) {
+    return {};
+  }
+  if (present !== 3) {
+    throw new SyncProtocolError('sellable, recipe and modifierGroups come together');
+  }
+  if (!Array.isArray(body.modifierGroups) || body.modifierGroups.length > 10) {
+    throw new SyncProtocolError('modifierGroups is not a list of at most 10 groups');
+  }
+  return {
+    composition: {
+      sellable: flag(body.sellable, 'sellable'),
+      recipe: parseIngredients(body.recipe, 'recipe'),
+      modifierGroups: body.modifierGroups.map((value, index) => parseGroup(value, `modifier group ${index}`)),
+    },
+  };
+}
+
+function parseGroup(value: unknown, where: string): ModifierGroup {
+  const group = record(value, where);
+  if (!Array.isArray(group.options) || group.options.length === 0 || group.options.length > 30) {
+    throw new SyncProtocolError(`${where} has no list of 1 to 30 options`);
+  }
+  const minSelections = integer(group.minSelections, `${where} minSelections`, 0, 30);
+  const maxSelections = integer(group.maxSelections, `${where} maxSelections`, 1, 30);
+  if (minSelections > maxSelections) {
+    throw new SyncProtocolError(`${where} asks for more options than it allows`);
+  }
+  return {
+    id: matching(group.id, UUID_V7, `${where} id`),
+    name: text(group.name, `${where} name`, 60),
+    minSelections,
+    maxSelections,
+    options: group.options.map((option, index) => {
+      const body = record(option, `${where} option ${index}`);
+      return {
+        id: matching(body.id, UUID_V7, `${where} option ${index} id`),
+        name: text(body.name, `${where} option ${index} name`, 60),
+        priceCents: integer(body.priceCents, `${where} option ${index} priceCents`, 0, 100_000_000),
+        ingredients: parseIngredients(body.ingredients, `${where} option ${index} ingredients`),
+      };
+    }),
+  };
+}
+
+function parseIngredients(value: unknown, where: string): RecipeIngredient[] {
+  if (!Array.isArray(value) || value.length > 30) {
+    throw new SyncProtocolError(`${where} is not a list of at most 30 ingredients`);
+  }
+  return value.map((item, index) => {
+    const body = record(item, `${where} ${index}`);
+    return {
+      ingredientId: matching(body.ingredientId, UUID_V7, `${where} ${index} ingredientId`),
+      unit: oneOf<Unit>(body.unit, UNITS, `${where} ${index} unit`),
+      quantityMilli: integer(body.quantityMilli, `${where} ${index} quantityMilli`, 1, 1_000_000),
+    };
+  });
 }
 
 function flag(value: unknown, field: string): boolean {

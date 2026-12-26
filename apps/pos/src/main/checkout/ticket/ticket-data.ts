@@ -38,7 +38,14 @@ export function toTicketData(businessName: string, sale: SaleToSave, source: Tic
     completedAt: source.completedAt,
     lines: sale.lines.map((line) => {
       const promotions = (line.promotion?.promotions ?? []).map((promotion) => ({ name: promotion.ruleName, discountCents: promotion.discountCents }));
-      const base = { quantity: line.quantity, unitPriceE4: line.unitPriceE4, totalCents: line.totals.totalCents, ...(promotions.length === 0 ? {} : { promotions }) };
+      const modifiers = (line.modifiers ?? []).map((modifier) => ({ name: modifier.optionName, priceCents: modifier.priceCents }));
+      const base = {
+        quantity: line.quantity,
+        unitPriceE4: line.unitPriceE4,
+        totalCents: line.totals.totalCents,
+        ...(promotions.length === 0 ? {} : { promotions }),
+        ...(modifiers.length === 0 ? {} : { modifiers }),
+      };
       const { packaging } = line;
       if (packaging === undefined) {
         return { ...base, name: line.productName };
