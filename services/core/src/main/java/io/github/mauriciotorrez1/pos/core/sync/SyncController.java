@@ -58,25 +58,53 @@ class SyncController {
      */
     @GetMapping(path = "/sync/pull", produces = MediaType.APPLICATION_JSON_VALUE)
     PullResponse pull(@RequestParam Map<String, String> parameters) {
+        Integer limit = parsePullQuery(parameters);
+        SyncPullService.Page page = pullService.pull(parameters.get("cursor"), limit);
+        return new PullResponse(changesOf(page), page.nextCursor(), page.hasMore());
+    }
+
+    /**
+     * Gives the next page of the branch feed of the register's branch, with its branch and every branch of the business,
+     * as in {@code sync-branch-pull-response.schema.json} (ADR 0150). Only registers that know the transfers, lots and
+     * serials ask for it; its cursor is its own.
+     *
+     * @param parameters     the query: {@code cursor} and {@code limit}, as in the pull
+     * @param authentication the register that authenticated with its device credential
+     * @return 200 with the page; 400 for a bad query; 409 if the cursor is ahead of the core
+     */
+    @GetMapping(path = "/sync/branch-pull", produces = MediaType.APPLICATION_JSON_VALUE)
+    BranchPullResponse branchPull(@RequestParam Map<String, String> parameters, Authentication authentication) {
+        DeviceIdentity device = (DeviceIdentity) authentication.getPrincipal();
+        SyncPullService.BranchPage page = pullService.pullBranch(device.registerId(), parameters.get("cursor"), parsePullQuery(parameters));
+        return new BranchPullResponse(directoryEntry(page.branch()), page.branches().stream().map(SyncController::directoryEntry).toList(),
+                changesOf(page.page()), page.page().nextCursor(), page.page().hasMore());
+    }
+
+    private static Integer parsePullQuery(Map<String, String> parameters) {
         parameters.keySet().forEach(name -> {
             if (!PULL_PARAMETERS.contains(name)) {
                 throw new InvalidBatchException("Unexpected parameter " + name + ": the business comes from the device credential");
             }
         });
-        Integer limit = null;
-        if (parameters.containsKey("limit")) {
-            try {
-                limit = Integer.valueOf(parameters.get("limit"));
-            } catch (NumberFormatException notANumber) {
-                throw new InvalidBatchException("limit must be a whole number");
-            }
+        if (!parameters.containsKey("limit")) {
+            return null;
         }
-        SyncPullService.Page page = pullService.pull(parameters.get("cursor"), limit);
-        List<PullChange> changes = page.changes().stream()
+        try {
+            return Integer.valueOf(parameters.get("limit"));
+        } catch (NumberFormatException notANumber) {
+            throw new InvalidBatchException("limit must be a whole number");
+        }
+    }
+
+    private static List<PullChange> changesOf(SyncPullService.Page page) {
+        return page.changes().stream()
                 .map(change -> new PullChange(change.seq(), change.entityType(), change.entityId().toString(),
                         change.deleted(), change.schemaVersion(), change.payload(), change.changedAt().toString()))
                 .toList();
-        return new PullResponse(changes, page.nextCursor(), page.hasMore());
+    }
+
+    private static BranchEntry directoryEntry(SyncPullService.BranchEntry branch) {
+        return new BranchEntry(branch.id().toString(), branch.code(), branch.name());
     }
 
     @ExceptionHandler(CursorAheadException.class)
@@ -151,6 +179,29 @@ class SyncController {
      * @param hasMore    whether the register should ask again right away
      */
     record PullResponse(List<PullChange> changes, String nextCursor, boolean hasMore) {
+    }
+
+    /**
+     * The body of a branch pull answer (ADR 0150).
+     *
+     * @param branch     the branch of the register
+     * @param branches   every branch of the business
+     * @param changes    the changes of the branch feed after the cursor, ascending
+     * @param nextCursor what to send next time
+     * @param hasMore    whether the register should ask again right away
+     */
+    record BranchPullResponse(BranchEntry branch, List<BranchEntry> branches, List<PullChange> changes, String nextCursor,
+                              boolean hasMore) {
+    }
+
+    /**
+     * A branch of the directory.
+     *
+     * @param id   the branch
+     * @param code its code
+     * @param name its name
+     */
+    record BranchEntry(String id, String code, String name) {
     }
 
     /**

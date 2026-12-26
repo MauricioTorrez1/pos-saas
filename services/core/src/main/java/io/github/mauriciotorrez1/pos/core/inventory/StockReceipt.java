@@ -15,9 +15,27 @@ import java.util.UUID;
  *                      opening balance typed without a cost, which the ledger values at its average (ADR 0121)
  * @param occurredAt    when the goods arrived, which may be earlier than now (a late entry)
  * @param createdBy     the user who recorded it, or {@code null} for the system
+ * @param registerId    the register that recorded it, whose branch the stock entered (ADR 0150); {@code null} for the
+ *                      main branch
  */
 public record StockReceipt(UUID opId, UUID productId, Source source, long quantityMilli, Long unitCostE6,
-                           Instant occurredAt, UUID createdBy) {
+                           Instant occurredAt, UUID createdBy, UUID registerId) {
+
+    /**
+     * An entry of the main branch, recorded without a register.
+     *
+     * @param opId          idempotency key (UUIDv7)
+     * @param productId     the product that came in
+     * @param source        why the stock entered
+     * @param quantityMilli units received, in thousandths
+     * @param unitCostE6    cost of one unit in millionths of a peso
+     * @param occurredAt    when the goods arrived
+     * @param createdBy     the user who recorded it, or {@code null}
+     */
+    public StockReceipt(UUID opId, UUID productId, Source source, long quantityMilli, Long unitCostE6, Instant occurredAt,
+                        UUID createdBy) {
+        this(opId, productId, source, quantityMilli, unitCostE6, occurredAt, createdBy, null);
+    }
 
     /** Why stock entered. */
     public enum Source {

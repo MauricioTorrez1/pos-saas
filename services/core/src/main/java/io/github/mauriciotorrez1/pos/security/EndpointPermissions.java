@@ -25,6 +25,7 @@ public final class EndpointPermissions {
             // A register uses the sync endpoints with its device credential, never with a person's token (ADR 0054).
             device(POST, "/sync/push"),
             device(GET, "/sync/pull"),
+            device(GET, "/sync/branch-pull"),
             requires(GET, "/users", Permission.USER_READ),
             requires(POST, "/users/invitations", Permission.USER_INVITE),
             requires(PUT, "/users/{id}/role", Permission.USER_ROLE_CHANGE),
@@ -40,6 +41,14 @@ public final class EndpointPermissions {
             requires(POST, "/registers/{id}/revoke", Permission.REGISTER_REVOKE),
             // The enrollment code is the credential: it works once and expires (ADR 0043).
             open(POST, "/registers/enroll"),
+            // Branches split the stock and the cuts of the business (F4-05, ADR 0150): only the owner shapes them.
+            requires(GET, "/branches", Permission.REPORT_VIEW),
+            requires(POST, "/branches", Permission.BRANCH_MANAGE),
+            requires(PUT, "/branches/{id}", Permission.BRANCH_MANAGE),
+            requires(GET, "/branches/stock", Permission.REPORT_VIEW),
+            requires(GET, "/branches/summary", Permission.REPORT_VIEW),
+            requires(GET, "/transfers", Permission.REPORT_VIEW),
+            requires(GET, "/transfers/{id}", Permission.REPORT_VIEW),
             requires(GET, "/products", Permission.PRODUCT_READ),
             requires(POST, "/products", Permission.PRODUCT_WRITE),
             requires(GET, "/products/{id}", Permission.PRODUCT_READ),

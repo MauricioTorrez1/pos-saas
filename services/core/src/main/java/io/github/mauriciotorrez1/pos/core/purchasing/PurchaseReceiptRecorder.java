@@ -99,7 +99,7 @@ class PurchaseReceiptRecorder implements OperationRecorder {
                     lineId, receiptId, Payload.number(line, "orderLineNumber"), productId, Payload.text(line, "description"),
                     Payload.text(line, "unit"), quantityMilli, unitCostE6, Payload.number(line, "lineTotalCents"));
             inventory.recordReceipt(new StockReceipt(lineId, productId, StockReceipt.Source.PURCHASE, quantityMilli, unitCostE6,
-                    receivedAt.toInstant(), receivedBy));
+                    receivedAt.toInstant(), receivedBy, operation.registerId()));
         }
         // The lots and serials that arrived, for the products followed by them (F4-16, F4-17, ADR 0148).
         controlledStock.recordReceipt(operation);

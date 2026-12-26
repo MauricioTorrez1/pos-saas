@@ -113,8 +113,11 @@ public final class StoreBootstrap {
             boolean createdBranch = branches.isEmpty();
             UUID branchId = createdBranch ? Uuid7.next() : branches.get(0);
             if (createdBranch) {
-                jdbc.update("INSERT INTO branch (id, tenant_id, code, name) VALUES (?, ?, ?, ?)", branchId, tenantId, plan.branchCode(),
-                        plan.branchName().strip());
+                // The first branch of a business is its main one (ADR 0150).
+                jdbc.update("""
+                        INSERT INTO branch (id, tenant_id, code, name, is_main)
+                        VALUES (?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM branch WHERE tenant_id = ?))
+                        """, branchId, tenantId, plan.branchCode(), plan.branchName().strip(), tenantId);
             }
             List<UUID[]> registers = jdbc.query("SELECT id, branch_id FROM register WHERE tenant_id = ? AND code = ?",
                     (rs, row) -> new UUID[] {rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class)}, tenantId, plan.registerCode());

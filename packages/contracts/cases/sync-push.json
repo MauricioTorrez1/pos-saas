@@ -1115,6 +1115,102 @@
           }
         ]
       }
+    },
+    {
+      "name": "A transfer sent with a lot line, a serial line and a plain line, then received with one meter short (F4-06, ADR 0150)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005201",
+            "deviceSeq": 3001,
+            "type": "stock.transfer_sent",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000042",
+              "note": "Para la sucursal del centro",
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005013",
+                  "productId": "0193a5c0-0000-7000-8000-000000000050",
+                  "quantityMilli": 12500
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "The destination register receives the transfer; a line may arrive with less than was sent",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000002",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005202",
+            "deviceSeq": 77,
+            "type": "stock.transfer_received",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "receivedBy": "0193a5c0-0000-7000-8000-000000000043",
+              "note": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "receivedMilli": 2000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "receivedMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005013",
+                  "receivedMilli": 12000
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   ],
   "request_rejections": [
@@ -3766,6 +3862,183 @@
               "productId": "0193a5c0-0000-7000-8000-000000003301",
               "registeredBy": "0193a5c0-0000-7000-8000-000000000041",
               "authorizedBy": "0193a5c0-0000-7000-8000-000000000041"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A transfer line with lots and serials at once",
+      "reason": "not",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005203",
+            "deviceSeq": 3002,
+            "type": "stock.transfer_sent",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000042",
+              "note": "Para la sucursal del centro",
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ],
+                  "serials": [
+                    "X-1"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005013",
+                  "productId": "0193a5c0-0000-7000-8000-000000000050",
+                  "quantityMilli": 12500
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A transfer with no lines",
+      "reason": "minItems",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005204",
+            "deviceSeq": 3003,
+            "type": "stock.transfer_sent",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000042",
+              "note": "Para la sucursal del centro",
+              "lines": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A receipt with a negative quantity",
+      "reason": "minimum",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000002",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005205",
+            "deviceSeq": 78,
+            "type": "stock.transfer_received",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "receivedBy": "0193a5c0-0000-7000-8000-000000000043",
+              "note": null,
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "receivedMilli": 2000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "receivedMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005013",
+                  "receivedMilli": -1
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A transfer without its note, which is null when there is none",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005206",
+            "deviceSeq": 3004,
+            "type": "stock.transfer_sent",
+            "schemaVersion": 1,
+            "occurredAt": "2027-02-03T10:00:00.000Z",
+            "payload": {
+              "transferId": "0193a5c0-0000-7000-8000-000000005001",
+              "sourceBranchId": "0193a5c0-0000-7000-8000-000000005101",
+              "destinationBranchId": "0193a5c0-0000-7000-8000-000000005102",
+              "sentBy": "0193a5c0-0000-7000-8000-000000000041",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000042",
+              "lines": [
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005011",
+                  "productId": "0193a5c0-0000-7000-8000-000000003301",
+                  "quantityMilli": 2000,
+                  "lots": [
+                    {
+                      "lotId": "0193a5c0-0000-7000-8000-000000003401",
+                      "code": "L-2701",
+                      "expiresOn": "2027-02-01",
+                      "quantityMilli": 2000
+                    }
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005012",
+                  "productId": "0193a5c0-0000-7000-8000-000000003302",
+                  "quantityMilli": 1000,
+                  "serials": [
+                    "TAL-0001"
+                  ]
+                },
+                {
+                  "lineId": "0193a5c0-0000-7000-8000-000000005013",
+                  "productId": "0193a5c0-0000-7000-8000-000000000050",
+                  "quantityMilli": 12500
+                }
+              ]
             }
           }
         ]

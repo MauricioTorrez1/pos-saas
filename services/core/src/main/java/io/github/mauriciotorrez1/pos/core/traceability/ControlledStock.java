@@ -2,6 +2,7 @@ package io.github.mauriciotorrez1.pos.core.traceability;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.feed.ChangePublisher;
 import io.github.mauriciotorrez1.pos.ingest.OperationRejectedException;
 import io.github.mauriciotorrez1.pos.ingest.Payload;
 import io.github.mauriciotorrez1.pos.ingest.RegisterOperation;
@@ -35,14 +36,20 @@ public class ControlledStock {
     /** The action of the audit entry of stock registered into lots or serials. */
     static final String STOCK_REGISTERED = "controlled_stock.registered";
 
+    /** The source of the movements of a transfer line, once when sent and once when received (ADR 0150). */
+    private static final String TRANSFER_SENT = "transfer_sent";
+    private static final String TRANSFER_RECEIVED = "transfer_received";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final JdbcTemplate jdbc;
     private final AuditLog auditLog;
+    private final ChangePublisher publisher;
 
-    ControlledStock(JdbcTemplate jdbc, AuditLog auditLog) {
+    ControlledStock(JdbcTemplate jdbc, AuditLog auditLog, ChangePublisher publisher) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
+        this.publisher = publisher;
     }
 
     /**
@@ -152,9 +159,40 @@ public class ControlledStock {
         auditLog.record(new AuditEntry(registeredBy, STOCK_REGISTERED, "product", productId, null, value.toString()));
     }
 
+    /**
+     * Writes what a transfer took out of the lots and serials of its source branch when it was sent (F4-06, ADR 0150).
+     *
+     * @param operation the {@code stock.transfer_sent} operation, already stored by the branches
+     * @param line      one line of its payload, with {@code lineId}, {@code productId} and optional {@code lots} or {@code serials}
+     * @param sentBy    who sent it
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordTransferSent(RegisterOperation operation, JsonNode line, UUID sentBy) {
+        UUID lineId = Payload.uuid(line, "lineId");
+        UUID productId = Payload.uuid(line, "productId");
+        forEach(line.get("lots"), take -> moveLot(productId, take, Movement.TRANSFER_OUT, TRANSFER_SENT, lineId, -Payload.number(take, "quantityMilli"), operation));
+        forEach(line.get("serials"), serial -> moveSerial(productId, serial.asString(), Movement.TRANSFER_OUT, TRANSFER_SENT, lineId, operation, sentBy));
+    }
+
+    /**
+     * Writes what entered the lots and serials of the destination branch when a transfer was received (F4-06, ADR 0150).
+     *
+     * @param operation  the {@code stock.transfer_received} operation, already stored by the branches
+     * @param productId  the product of the line
+     * @param line       one line of its payload, with {@code lineId} and optional {@code lots} or {@code serials}
+     * @param receivedBy who received it
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordTransferReceived(RegisterOperation operation, UUID productId, JsonNode line, UUID receivedBy) {
+        UUID lineId = Payload.uuid(line, "lineId");
+        forEach(line.get("lots"), take -> moveLot(productId, take, Movement.TRANSFER_IN, TRANSFER_RECEIVED, lineId, Payload.number(take, "quantityMilli"), operation));
+        forEach(line.get("serials"), serial -> moveSerial(productId, serial.asString(), Movement.TRANSFER_IN, TRANSFER_RECEIVED, lineId, operation, receivedBy));
+    }
+
     /** How a lot or a serial moved, as the ledgers write it. */
     private enum Movement {
-        RECEIPT("receipt"), REGISTRATION("registration"), SALE("sale"), RETURN("return"), WRITE_OFF("write_off");
+        RECEIPT("receipt"), REGISTRATION("registration"), SALE("sale"), RETURN("return"), WRITE_OFF("write_off"),
+        TRANSFER_OUT("transfer_out"), TRANSFER_IN("transfer_in");
 
         private final String code;
 
@@ -164,18 +202,52 @@ public class ControlledStock {
 
         /** Whether the piece arrives at the store for the first time, as opposed to coming back from a sale. */
         boolean entersTheStore() {
-            return this == RECEIPT || this == REGISTRATION;
+            return this == RECEIPT || this == REGISTRATION || this == TRANSFER_IN;
+        }
+
+        /** Whether the piece is no longer in any branch of the store after this movement: sold, or on its way. */
+        static boolean leavesTheStore(String code) {
+            return SALE.code.equals(code) || TRANSFER_OUT.code.equals(code);
         }
     }
 
     private void moveLot(UUID productId, JsonNode take, Movement movement, String source, UUID sourceId, long quantityMilli,
                          RegisterOperation operation) {
-        UUID lotId = lotOf(productId, Payload.uuid(take, "lotId"), Payload.text(take, "code"), Payload.nullableDate(take, "expiresOn"));
-        jdbc.update("""
+        String code = Payload.text(take, "code");
+        LocalDate expiresOn = Payload.nullableDate(take, "expiresOn");
+        UUID lotId = lotOf(productId, Payload.uuid(take, "lotId"), code, expiresOn);
+        List<UUID> stored = jdbc.queryForList("""
                 INSERT INTO stock_lot_movement (lot_id, product_id, kind, quantity_milli, source, source_id, op_id, occurred_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, source, source_id, lot_id) DO NOTHING
-                """, lotId, productId, movement.code, quantityMilli, source, sourceId, operation.opId(), Payload.at(operation.occurredAt()));
+                RETURNING id
+                """, UUID.class, lotId, productId, movement.code, quantityMilli, source, sourceId, operation.opId(), Payload.at(operation.occurredAt()));
+        if (stored.isEmpty()) {
+            return;
+        }
+        // Every register of the branch learns the movement, so all of them see the same lots (ADR 0150).
+        String expiry = jdbc.queryForObject("SELECT expires_on::text FROM stock_lot WHERE id = ?", String.class, lotId);
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("lotId", lotId.toString());
+        payload.put("productId", productId.toString());
+        payload.put("code", jdbc.queryForObject("SELECT code FROM stock_lot WHERE id = ?", String.class, lotId));
+        if (expiry == null) {
+            payload.putNull("expiresOn");
+        } else {
+            payload.put("expiresOn", expiry);
+        }
+        payload.put("kind", movement.code);
+        payload.put("quantityMilli", quantityMilli);
+        payload.put("source", source);
+        payload.put("sourceId", sourceId.toString());
+        payload.put("occurredAt", operation.occurredAt().toString());
+        publisher.publishToBranch(ChangePublisher.LOT_MOVEMENT, stored.get(0), branchOf(operation), payload);
+    }
+
+    /** The branch of the register that sent an operation: a register never changes branch (ADR 0150). */
+    private UUID branchOf(RegisterOperation operation) {
+        List<UUID> branch = jdbc.queryForList("SELECT branch_id FROM register WHERE id = ?", UUID.class, operation.registerId());
+        return branch.isEmpty() ? jdbc.queryForObject("SELECT main_branch_id()", UUID.class) : branch.get(0);
     }
 
     /** The lot of a product with that code: the one the core already knows, or a new one with the id the register gave it. */
@@ -199,10 +271,23 @@ public class ControlledStock {
             return;
         }
         UUID serialId = known.map(KnownSerial::id).orElseGet(() -> insertSerial(productId, serialNumber));
-        jdbc.update("""
+        List<UUID> stored = jdbc.queryForList("""
                 INSERT INTO serial_movement (serial_id, kind, source, source_id, op_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, source, source_id, serial_id) DO NOTHING
-                """, serialId, movement.code, source, sourceId, operation.opId(), Payload.at(operation.occurredAt()));
+                RETURNING id
+                """, UUID.class, serialId, movement.code, source, sourceId, operation.opId(), Payload.at(operation.occurredAt()));
+        if (stored.isEmpty()) {
+            return;
+        }
+        ObjectNode payload = JSON.createObjectNode();
+        payload.put("serialId", serialId.toString());
+        payload.put("productId", productId.toString());
+        payload.put("serialNumber", serialNumber);
+        payload.put("kind", movement.code);
+        payload.put("source", source);
+        payload.put("sourceId", sourceId.toString());
+        payload.put("occurredAt", operation.occurredAt().toString());
+        publisher.publishToBranch(ChangePublisher.SERIAL_MOVEMENT, stored.get(0), branchOf(operation), payload);
     }
 
     private UUID insertSerial(UUID productId, String serialNumber) {
@@ -221,7 +306,7 @@ public class ControlledStock {
                 FROM product_serial s WHERE s.serial_number = ?
                 """, (rs, n) -> {
             String lastKind = rs.getString("last_kind");
-            boolean inStore = lastKind != null && !Movement.SALE.code.equals(lastKind);
+            boolean inStore = lastKind != null && !Movement.leavesTheStore(lastKind);
             return new KnownSerial(rs.getObject("id", UUID.class), rs.getObject("product_id", UUID.class), inStore);
         }, serialNumber);
         return rows.stream().findFirst();
