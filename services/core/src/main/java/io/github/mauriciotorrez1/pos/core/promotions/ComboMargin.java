@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.OptionalLong;
 
 /**
- * The margin of a combo at a price, worked out exactly as the register will charge it (F5-08, ADR 0146): the combo
+ * The margin of a combo at a price, worked out exactly as the register will charge it (F5-08, ADR 0147): the combo
  * price includes VAT like every price of the catalog (ADR 0023), its discount is spread over the lines by largest
  * remainder (ADR 0144), the VAT is split out of each line once, and the margin is measured on what is left before VAT
  * against the current unit cost (ADR 0134). Everything is integer cents; no step uses floating point.

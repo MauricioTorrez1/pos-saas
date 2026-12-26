@@ -1,4 +1,4 @@
--- F5-08: what the owner decided about a combo the analytics service suggested (ADR 0146).
+-- F5-08: what the owner decided about a combo the analytics service suggested (ADR 0147).
 --
 -- An approval creates a bundle_price promotion rule with the same id, so the rule always points back to the suggestion
 -- it came from: the pair, the day the combos were asked for (the suggested_on that F5-09 rebuilds them with, ADR 0143)

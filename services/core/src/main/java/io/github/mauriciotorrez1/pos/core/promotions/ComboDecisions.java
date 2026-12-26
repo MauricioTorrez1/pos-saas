@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The owner's decisions about the combos the analytics service suggests (F5-08, ADR 0146). Approving one checks its
+ * The owner's decisions about the combos the analytics service suggests (F5-08, ADR 0147). Approving one checks its
  * price against the minimum margin with today's costs and creates a {@code bundle_price} promotion rule with the same
  * id; dismissing one hides it for some days. Each decision keeps the suggestion it answered, so F5-09 can compare what
  * was expected with what happened (ADR 0143).

@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Approving and dismissing suggested combos (F5-08, ADR 0146): real PostgreSQL with row-level security, the HTTP layer
+ * Approving and dismissing suggested combos (F5-08, ADR 0147): real PostgreSQL with row-level security, the HTTP layer
  * and permissions, the margin guard with the catalog's costs, the rule the registers download and the audit log.
  */
 @SpringBootTest(classes = CoreApplication.class)

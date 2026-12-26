@@ -17,7 +17,7 @@ interface ComboApprovalFormProps {
   lowest: string;
 }
 
-/** The owner picks the combo price and its days; the core checks the margin again before saving (ADR 0146). */
+/** The owner picks the combo price and its days; the core checks the margin again before saving (ADR 0147). */
 export function ComboApprovalForm({ action, id, hidden, price, validFrom, validUntil, lowest }: ComboApprovalFormProps) {
   const [state, formAction, pending] = useActionState(action, { error: null });
   return (

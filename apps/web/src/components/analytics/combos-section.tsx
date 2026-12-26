@@ -24,7 +24,7 @@ const NOTICES = {
   dismiss_failed: 'No se pudo descartar el combo. Intenta de nuevo en un momento.',
 } as const;
 
-/** The approve link and the dismiss form of a combo the owner has not decided on yet (F5-08, ADR 0146). */
+/** The approve link and the dismiss form of a combo the owner has not decided on yet (F5-08, ADR 0147). */
 function ComboDecisionControls({
   combo,
   suggestedOn,
@@ -120,7 +120,7 @@ function ComboCard({ combo, controls }: { combo: ComboView; controls?: ReactNode
 
 /**
  * «Combos»: pairs of products the customers buy together, none below the owner's minimum margin (F5-04, F5-06,
- * ADR 0134). The analysis only proposes; the owner approves a combo as a promotion or dismisses it (F5-08, ADR 0146).
+ * ADR 0134). The analysis only proposes; the owner approves a combo as a promotion or dismisses it (F5-08, ADR 0147).
  */
 export function CombosSection({ summary, rows, marginForm, states, dismissAction, notice }: CombosSectionProps) {
   const stateOf = (row: ComboView) => states.get(pairKey(row.first.productId, row.second.productId));

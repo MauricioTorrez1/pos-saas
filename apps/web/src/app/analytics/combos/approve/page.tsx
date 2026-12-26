@@ -33,7 +33,7 @@ function BackLink() {
 }
 
 /**
- * Approves a suggested combo as a promotion (F5-08, ADR 0146). The core prices the pair with today's catalog and
+ * Approves a suggested combo as a promotion (F5-08, ADR 0147). The core prices the pair with today's catalog and
  * proposes a price that keeps the owner's minimum margin; it checks that margin again when the owner saves.
  */
 export default async function ApproveComboPage({ searchParams }: ApprovePageProps) {
