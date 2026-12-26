@@ -25,6 +25,9 @@ public final class EndpointPermissions {
             // A register uses the sync endpoints with its device credential, never with a person's token (ADR 0054).
             device(POST, "/sync/push"),
             device(GET, "/sync/pull"),
+            // A register claims a coupon before charging and gives the claim back (F3-15, ADR 0153).
+            device(POST, "/coupons/redemptions"),
+            device(DELETE, "/coupons/redemptions/{id}"),
             requires(GET, "/users", Permission.USER_READ),
             requires(POST, "/users/invitations", Permission.USER_INVITE),
             requires(PUT, "/users/{id}/role", Permission.USER_ROLE_CHANGE),
@@ -104,6 +107,10 @@ public final class EndpointPermissions {
             requires(POST, "/fraud-alerts/{id}/dismiss", Permission.FRAUD_ALERT_MANAGE),
             requires(GET, "/promotions/discrepancies", Permission.PROMOTION_MANAGE),
             requires(POST, "/promotions/discrepancies/{id}/review", Permission.PROMOTION_MANAGE),
+            requires(GET, "/coupons", Permission.PROMOTION_MANAGE),
+            requires(POST, "/coupons", Permission.PROMOTION_MANAGE),
+            requires(PUT, "/coupons/{id}", Permission.PROMOTION_MANAGE),
+            requires(DELETE, "/coupons/{id}", Permission.PROMOTION_MANAGE),
             requires(GET, "/customers", Permission.CUSTOMER_READ),
             requires(POST, "/customers", Permission.CUSTOMER_WRITE),
             requires(GET, "/customers/{id}", Permission.CUSTOMER_PRIVATE_READ),

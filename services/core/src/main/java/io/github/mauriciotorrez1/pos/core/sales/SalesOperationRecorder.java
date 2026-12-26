@@ -1,5 +1,6 @@
 package io.github.mauriciotorrez1.pos.core.sales;
 
+import io.github.mauriciotorrez1.pos.core.promotions.CouponRedemptions;
 import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck;
 import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedDiscount;
 import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedLine;
@@ -45,12 +46,15 @@ class SalesOperationRecorder implements OperationRecorder {
     private final AccountLedger ledger;
     private final SalePromotionCheck promotionCheck;
     private final ControlledStock controlledStock;
+    private final CouponRedemptions coupons;
 
-    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck, ControlledStock controlledStock) {
+    SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck, ControlledStock controlledStock,
+                           CouponRedemptions coupons) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.promotionCheck = promotionCheck;
         this.controlledStock = controlledStock;
+        this.coupons = coupons;
     }
 
     @Override
@@ -116,7 +120,12 @@ class SalesOperationRecorder implements OperationRecorder {
                         Payload.number(payment, "amountCents"), completedAt.toInstant(), Payload.nullableUuid(sale, "cashierId"));
             }
         }
-        promotionCheck.check(saleId, completedAt, promoted);
+        // The use of its coupon, once per redemption id however often the sale arrives (F3-15, ADR 0153).
+        JsonNode coupon = sale.get("coupon");
+        CouponRedemptions.SaleCoupon saleCoupon = coupon == null
+                ? CouponRedemptions.SaleCoupon.NONE
+                : coupons.recordSale(saleId, operation.registerId(), Payload.nullableUuid(sale, "customerId"), completedAt, coupon);
+        promotionCheck.check(saleId, completedAt, promoted, saleCoupon);
         // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0148).
         controlledStock.recordSale(operation);
     }
