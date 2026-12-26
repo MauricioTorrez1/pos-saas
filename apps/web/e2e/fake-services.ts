@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleComboDecisions, resetComboDecisions } from './fake-combo-decisions.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleAccounting, resetAccounting } from './fake-accounting.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
@@ -181,6 +182,16 @@ const server = createServer(async (request, response) => {
     if (await handleAlerts(request, url, catalogContext)) {
       return;
     }
+    const accountingContext = {
+      ...catalogContext,
+      sendFile: (status: number, contentType: string, fileName: string, body: string) => {
+        response.writeHead(status, { 'Content-Type': contentType, 'Content-Disposition': `attachment; filename="${fileName}"` });
+        response.end(body);
+      },
+    };
+    if (await handleAccounting(request, url, accountingContext)) {
+      return;
+    }
     if (await handleCatalog(request, url, catalogContext)) {
       return;
     }
@@ -213,6 +224,7 @@ const server = createServer(async (request, response) => {
         resetCatalog();
         resetPromotions();
         resetAlerts();
+        resetAccounting();
         resetSelfInvoice();
         resetSupabase();
         resetUsers();
