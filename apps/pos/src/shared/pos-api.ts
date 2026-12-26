@@ -20,6 +20,7 @@ import type {
 } from './cash-api';
 import type { PaymentPlan } from './payment-plan';
 import type { PromotionRuleRecord } from './promotions';
+import type { ModifierGroup, RecipeIngredient, SaleModifier } from './composition';
 
 /** Channels between the preload bridge and the main process. */
 export const IPC_CHANNELS = {
@@ -103,6 +104,13 @@ export interface CatalogProduct {
   readonly tracking?: 'lot' | 'serial';
   /** The cashier confirms the age of the buyer once per sale that has it (F4-20). */
   readonly ageRestricted?: true;
+  /**
+   * What one unit takes out of each ingredient, for a product made at the moment such as a crepe (F4-13, ADR 0152). Its
+   * own stock does not move; its ingredients do. Absent for every other product.
+   */
+  readonly recipe?: readonly RecipeIngredient[];
+  /** The groups of options the customer chooses from, such as toppings (F4-14). Absent when it has none. */
+  readonly modifierGroups?: readonly ModifierGroup[];
 }
 
 /** The presentations of one product that a single barcode matched (E1-85). */
@@ -136,7 +144,8 @@ export type PendingSaleRequestLine =
       readonly quantityMilli: number;
       /**
        * The price per unit the cashier saw when adding the product, in ten-thousandths. The main process prices with the
-       * catalog and only honors this one if it is the price the owner just replaced (E1-39, ADR 0047).
+       * catalog and only honors this one if it is the price the owner just replaced (E1-39, ADR 0047). For a product with
+       * options it is the price of the product alone, without what the options add (ADR 0152).
        */
       readonly unitPriceE4?: number;
       /**
@@ -154,6 +163,8 @@ export type PendingSaleRequestLine =
       readonly serialNumbers?: readonly string[];
       /** The lot the cashier chose for a product followed by lot; without it the register takes FEFO (F4-16). */
       readonly lotId?: string;
+      /** The options the customer chose, for a product with modifiers (F4-14); the main process prices them. */
+      readonly modifierOptionIds?: readonly string[];
     }
   | {
       /** What it is, as it will appear on the ticket. */
@@ -172,6 +183,8 @@ export interface PendingSaleLine {
   readonly totalCents: number;
   /** The package it was sold in, to show «1 paquete de 100» (E1-71). Absent for the base unit. */
   readonly packaging?: { readonly name: string; readonly unitsMilli: number };
+  /** The options it was sold with (F4-14). Absent when it has none. */
+  readonly modifiers?: readonly SaleModifier[];
 }
 
 /** A sale saved before being charged, which nobody has confirmed or cancelled yet (ADR 0010). */

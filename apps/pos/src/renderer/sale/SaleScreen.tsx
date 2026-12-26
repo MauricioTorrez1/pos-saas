@@ -1,6 +1,7 @@
 import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 
+import { isComposed, type ModifierGroup } from '../../shared/composition';
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
 import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
@@ -24,6 +25,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LinePriceDialog } from './LinePriceDialog';
 import { MiscItemDialog, type MiscItem } from './MiscItemDialog';
 import { QuantityDialog } from './QuantityDialog';
+import { ModifierPicker } from './ModifierPicker';
 import { PackagingPicker } from './PackagingPicker';
 import { isFractionalPackaging, packagingUnitPriceE4, priceEachE4, type ProductPackaging } from '../../shared/packaging';
 import { needsMeasuring } from './quantity-entry';
@@ -276,6 +278,11 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     /** Set when a code shared by several presentations was scanned: only those are offered (E1-85). */
     readonly sharedCode?: { readonly includesBase: boolean };
   } | null>(null);
+  /** A product with options waiting for the cashier to choose them (F4-14), with how many of it. */
+  const [choosingModifiers, setChoosingModifiers] = useState<{
+    readonly product: CatalogProduct & { readonly modifierGroups: readonly ModifierGroup[] };
+    readonly quantityMilli: number | undefined;
+  } | null>(null);
   /** A piece of a product stocked by the kilo, waiting for the cashier to say how many (E1-75). */
   const [countingPieces, setCountingPieces] = useState<{ readonly product: CatalogProduct; readonly packaging: ProductPackaging } | null>(null);
   /** Whether the quantity of the selected line is being changed (E1-72). */
@@ -376,10 +383,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   // The keys of the sale (F4, F10…) are read in the lookup box. A layout effect gives it the focus in the same step the
   // last dialog closes: a passive effect runs after the paint, and a key pressed in between would land nowhere and be lost.
   useLayoutEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside && controls === null && pickingLot === null) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && choosingModifiers === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside && controls === null && pickingLot === null) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, countingPieces, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside, controls, pickingLot]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, choosingModifiers, countingPieces, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside, controls, pickingLot]);
 
   const setMultiplier = (milli: number | null): void => {
     multiplier.current = milli;
@@ -434,7 +441,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setNotice(EMPTY_SALE_MESSAGE);
       return;
     }
-    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || choosingPackaging !== null || countingPieces !== null || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
+    if (isSaving.current || isKeyboardElsewhere || measuring !== null || isAddingMisc || isPricingLine || isChangingQuantity || choosingPackaging !== null || choosingModifiers !== null || countingPieces !== null || isCancelling || newProduct !== null || productPanel !== null || isPickingCustomer || isSettingAside) {
       return;
     }
     if (!isCashOpen) {
@@ -470,11 +477,13 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       const saveSale = (withSeenPrices: boolean): Promise<SavePendingSaleResult> =>
         posApi.savePendingSale({
           idempotencyKey,
-          lines: sale.lines.map(({ product, quantity, catalogPriceE4, packaging }) => {
-            const choice = traceChoicesRef.current[lineKeyOf({ product, packaging })];
+          lines: sale.lines.map(({ product, quantity, catalogPriceE4, packaging, modifiers }) => {
+            const choice = traceChoicesRef.current[lineKeyOf({ product, packaging, modifiers })];
             const trace = {
               ...(choice?.serialNumbers === undefined || choice.serialNumbers.length === 0 ? {} : { serialNumbers: choice.serialNumbers.slice(0, serialCountOf(quantity.milli)) }),
               ...(choice?.lotId === undefined ? {} : { lotId: choice.lotId }),
+              // The main process prices the options again, so the screen sends only which ones (ADR 0152).
+              ...(modifiers === undefined ? {} : { modifierOptionIds: modifiers.map((modifier) => modifier.optionId) }),
             };
             return isMiscLineId(product.id)
               ? { miscellaneous: { name: product.name, unitPriceE4: product.unitPriceE4 }, quantityMilli: quantity.milli }
@@ -715,7 +724,23 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setMeasuringText(formatQuantity({ milli, unit: product.unit }).replace(/ \S+$/u, ''));
       setMeasuring(product);
     } else {
-      dispatch({ type: 'add-product', product, quantityMilli: quantity.milli });
+      addWithOptions(product, quantity.milli);
+    }
+  };
+
+  /**
+   * Adds a product, asking first for its options when it has them (F4-14). A product without options goes in directly,
+   * as it always did.
+   *
+   * @param product the product
+   * @param quantityMilli how many, or undefined for one
+   */
+  const addWithOptions = (product: CatalogProduct, quantityMilli: number | undefined): void => {
+    const groups = product.modifierGroups;
+    if (groups !== undefined && groups.length > 0) {
+      setChoosingModifiers({ product: { ...product, modifierGroups: groups }, quantityMilli });
+    } else {
+      dispatch({ type: 'add-product', product, ...(quantityMilli === undefined ? {} : { quantityMilli }) });
     }
   };
 
@@ -759,7 +784,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       // What is measured is not added until the cashier says how much, and sees what it costs (RF-012).
       setMeasuring(product);
     } else {
-      dispatch({ type: 'add-product', product });
+      addWithOptions(product, undefined);
     }
   };
 
@@ -1139,7 +1164,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
                 Quitar cliente
               </button>
             )}
-            {customer !== null && layawaysApi !== undefined && sale.lines.length > 0 && !sale.lines.some((line) => isMiscLineId(line.product.id) || line.packaging !== undefined) && (
+            {customer !== null && layawaysApi !== undefined && sale.lines.length > 0 && !sale.lines.some((line) => isMiscLineId(line.product.id) || line.packaging !== undefined || isComposed(line.product)) && (
               <button type="button" className="button" tabIndex={-1} onClick={() => setIsSettingAside(true)}>
                 Apartar
               </button>
@@ -1291,6 +1316,17 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           multiplierText={choosingPackaging.multiplierMilli === null ? null : formatMultiplier(choosingPackaging.multiplierMilli)}
           onChoose={choosePackaging}
           onCancel={() => setChoosingPackaging(null)}
+        />
+      )}
+      {choosingModifiers !== null && (
+        <ModifierPicker
+          product={choosingModifiers.product}
+          onConfirm={(modifiers) => {
+            const { product, quantityMilli } = choosingModifiers;
+            setChoosingModifiers(null);
+            dispatch({ type: 'add-product', product, modifiers, ...(quantityMilli === undefined ? {} : { quantityMilli }) });
+          }}
+          onCancel={() => setChoosingModifiers(null)}
         />
       )}
       {countingPieces !== null && (

@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CompositionEditor } from '@/components/catalog/composition-editor';
 import { DeleteProductButton } from '@/components/catalog/delete-product-button';
 import { PriceForm } from '@/components/catalog/price-form';
 import { ProductForm } from '@/components/catalog/product-form';
+import { draftFromComposition } from '@/lib/catalog/composition';
 import { failureMessage } from '@/lib/catalog/core-api';
 import { formatPrice, formatQuantity } from '@/lib/catalog/decimal-text';
 import { productFormFromProduct } from '@/lib/catalog/product-form';
 import { UNIT_LABELS } from '@/lib/catalog/types';
 import { getCoreApi, getMe } from '@/lib/server';
 import { changePriceAction, deleteProductAction, updateProductAction } from '../actions';
+import { findIngredientsAction, saveCompositionAction } from '../composition-actions';
 
 export const metadata: Metadata = { title: 'Editar producto' };
 export const dynamic = 'force-dynamic';
@@ -29,7 +32,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
     notFound();
   }
   const [api, me] = await Promise.all([getCoreApi(), getMe()]);
-  const result = await api.getProduct(id);
+  const [result, composition] = await Promise.all([api.getProduct(id), api.getComposition(id)]);
   if (!result.ok && result.status === 404) {
     notFound();
   }
@@ -78,6 +81,23 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
             <PriceForm action={changePriceAction.bind(null, product.id)} currentPrice={product.unitPrice} />
           </section>
         )}
+        <section className="panel stack" aria-labelledby="composition-title">
+          <h2 id="composition-title">Receta y extras</h2>
+          {composition.ok ? (
+            <CompositionEditor
+              key={product.updatedAt}
+              unit={product.unit}
+              initial={draftFromComposition(composition.data)}
+              canEdit={isOwner}
+              save={saveCompositionAction.bind(null, product.id)}
+              findIngredients={findIngredientsAction.bind(null, product.id)}
+            />
+          ) : (
+            <p className="notice notice--danger" role="alert">
+              {failureMessage(composition, 'No se pudo leer la receta de este producto.')}
+            </p>
+          )}
+        </section>
         <section className="panel" aria-labelledby="data-title">
           <h2 id="data-title" className="panel__label">
             Datos del producto
