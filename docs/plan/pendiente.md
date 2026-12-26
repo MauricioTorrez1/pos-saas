@@ -41,7 +41,7 @@ Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusion
 Lo que ya corre en la nube desde el 2026-12-14 (`docs/despliegue-en-la-nube.md`, pasos 1 a 12), a $0 al mes:
 
 - ✅ **Núcleo** en Cloud Run (`pos-core`, `us-east1`): `/actuator/health` responde `UP`; sin sesión responde 401, como debe.
-- ✅ **Base de datos** en Supabase Free: RLS activo y `pos_app` con su contraseña. En producción corre hasta la V35; `main` ya llega a la V42 (V36 a V42 esperan tu aprobación del Deploy).
+- ✅ **Base de datos** en Supabase Free: RLS activo y `pos_app` con su contraseña. En producción corre hasta la V42 (Deploy aprobado el 2026-12-25); `main` ya llega a la V44 (V43 roles y V44 promociones en ventas esperan tu aprobación del Deploy).
 - ✅ **Despliegue automático** (`Deploy`): con tu aprobación en el entorno `production`; el primero salió verde con `e9e0b00`.
 - ✅ **Respaldo diario** (`Backups`, 03:17): `pg_dump` cifrado con tu llave post-cuántica y subido a R2; el primero es `daily/pos-saas-2026-12-14T210828-0600.dump.age`.
 - ✅ **Monitoreo** (`Uptime`, cada hora) y **alerta de presupuesto** en la cuenta de facturación.
@@ -51,8 +51,8 @@ Pendiente de operación (tú, sin código):
 - ⚠️ **Urgente: cerrar el Data API de Supabase** (SEC-01, [ADR 0129](../adr/0129-esquema-public-cerrado-al-data-api-de-supabase.md)): Supabase avisó el 2026-12-20 de `rls_disabled_in_public`. El código ya está (migración V36 y Terraform); falta que apagues **Enable Data API** en el tablero, apruebes el Deploy con V36, corras `terraform apply` y confirmes en Advisors → Security Advisor que el aviso ya no sale (paso 21 de `docs/despliegue-en-la-nube.md`).
 - ✅ **Simulacro de restauración** (paso 13): aprobado el 2026-12-19 con el respaldo real (52 tablas, 51 políticas, 30 migraciones). El siguiente toca en marzo de 2027.
 - ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
-- ⚠️ **Aprobar el Deploy del núcleo** más reciente (trae V36 seguridad, V37 y V38 reparaciones, V39 margen mínimo, V40 consulta pública y V41 cobro y garantía de reparaciones). Va antes de instalar la caja 0.2.42.
-- ⚠️ **Caja 0.2.42 en la tienda** (`apps/pos/dist/Caja Setup 0.2.42.exe`): instalarla después del Deploy, abrirla una sola vez (ADR 0108) y recorrer las listas de pruebas de `progreso.md` (E1-83 a E1-85 y F2-17 a F2-25).
+- ⚠️ **Aprobar el Deploy del núcleo** más reciente (trae V43 roles configurables y V44 promociones en las ventas). Va antes de instalar la caja 0.2.44: un núcleo anterior manda a cuarentena las ventas con promoción.
+- ⚠️ **Caja 0.2.44 en la tienda** (`apps/pos/dist/Caja Setup 0.2.44.exe`): instalarla en todas las cajas después del Deploy, abrirla una sola vez (ADR 0108) y recorrer las listas de pruebas de `progreso.md` (E1-83 a E1-85, F2-17 a F2-25, F4-12 y «Probar promociones en la tienda»). No crees promociones hasta que todas las cajas la tengan.
 - ⚠️ **Panel en la nube** (paso 22): Turnstile, dos `terraform apply`, secretos con `gcloud`, **Deploy web** y vincular al primer dueño. Enciende el panel, `/factura` y `/reparacion`.
 - ⚠️ **Analítica en la nube** (paso 23, después del 19 y del 22): `analytics_api_enabled = true`, `apply`, variables de GitHub y **Deploy analytics**. Enciende «Salud del modelo» y «Combos».
 - ⚠️ **Revisión con el contador** de la factura global (E1-32) y los motivos de cancelación (E1-33).
