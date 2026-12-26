@@ -103,14 +103,31 @@ public class SalePromotionCheck {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean check(UUID saleId, OffsetDateTime completedAt, List<ClaimedLine> lines) {
+        return check(saleId, completedAt, lines, CouponRedemptions.SaleCoupon.NONE);
+    }
+
+    /**
+     * Evaluates a sale with a coupon again (F3-15, ADR 0153): the rule of a coupon of a percent or an amount joins the
+     * rules in force, and the rule a coupon unlocks may apply. Everything else is as without a coupon.
+     *
+     * @param saleId      the sale, already stored in this transaction
+     * @param completedAt when the register completed it, which picks the rules and the business day
+     * @param lines       the lines promotions could touch, in the order of the ticket
+     * @param coupon      what the coupon of the sale adds, from {@link CouponRedemptions#recordSale}
+     * @return {@code true} when the sale was flagged
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean check(UUID saleId, OffsetDateTime completedAt, List<ClaimedLine> lines, CouponRedemptions.SaleCoupon coupon) {
         if (lines.isEmpty()) {
             return false;
         }
         long applied = lines.stream().mapToLong(ClaimedLine::discountCents).sum();
         Evaluation evaluation;
         try {
-            evaluation = PromotionEvaluator.evaluate(rulesAt(completedAt), promotionLines(lines), momentOf(completedAt),
-                    BUSINESS_TIME_ZONE);
+            List<StoredRule> rules = new ArrayList<>(rulesAt(completedAt));
+            rules.addAll(coupon.rules());
+            evaluation = PromotionEvaluator.evaluate(rules, promotionLines(lines), momentOf(completedAt),
+                    BUSINESS_TIME_ZONE, coupon.unlockedRuleIds());
         } catch (PromotionException | MoneyException | IllegalArgumentException unusable) {
             ObjectNode detail = JSON.createObjectNode().put("error", unusable.getMessage());
             flag(saleId, COULD_NOT_REVALIDATE, applied, null, detail);

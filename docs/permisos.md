@@ -32,6 +32,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /me` | (authenticated) | Sí | Sí | Sí |
 | `POST /sync/push` | (device) | — | — | — |
 | `GET /sync/pull` | (device) | — | — | — |
+| `POST /coupons/redemptions` | (device) | — | — | — |
+| `DELETE /coupons/redemptions/{id}` | (device) | — | — | — |
 | `GET /users` | `user.read` | Sí | — | — |
 | `POST /users/invitations` | `user.invite` | Sí | — | — |
 | `PUT /users/{id}/role` | `user.role.change` | Sí | — | — |
@@ -107,6 +109,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /fraud-alerts/{id}/dismiss` | `fraud.alert.manage` | Sí | — | — |
 | `GET /promotions/discrepancies` | `promotion.manage` | Sí | — | — |
 | `POST /promotions/discrepancies/{id}/review` | `promotion.manage` | Sí | — | — |
+| `GET /coupons` | `promotion.manage` | Sí | — | — |
+| `POST /coupons` | `promotion.manage` | Sí | — | — |
+| `PUT /coupons/{id}` | `promotion.manage` | Sí | — | — |
+| `DELETE /coupons/{id}` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
