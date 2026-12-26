@@ -2,6 +2,7 @@ package io.github.mauriciotorrez1.pos.core.inventory;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.traceability.ControlledStock;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
 import io.github.mauriciotorrez1.pos.ingest.Payload;
 import io.github.mauriciotorrez1.pos.ingest.RegisterOperation;
@@ -28,10 +29,12 @@ class StockOperationRecorder implements OperationRecorder {
 
     private final JdbcTemplate jdbc;
     private final AuditLog auditLog;
+    private final ControlledStock controlledStock;
 
-    StockOperationRecorder(JdbcTemplate jdbc, AuditLog auditLog) {
+    StockOperationRecorder(JdbcTemplate jdbc, AuditLog auditLog, ControlledStock controlledStock) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
+        this.controlledStock = controlledStock;
     }
 
     @Override
@@ -59,5 +62,7 @@ class StockOperationRecorder implements OperationRecorder {
         value.put("reason", Payload.text(payload, "reason"));
         auditLog.record(new AuditEntry(userId, "stock." + Payload.text(payload, "movementType"), "stock_movement", movementId,
                 null, value.toString()));
+        // A write-off of a lot, such as one that expired, also leaves the lot (F4-16, ADR 0147).
+        controlledStock.recordWriteOff(operation);
     }
 }

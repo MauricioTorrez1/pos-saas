@@ -435,6 +435,42 @@ public class ProductCatalog {
     }
 
     /**
+     * Sets how a product is followed and whether it asks for the age of the buyer, as a register sent it
+     * ({@code product.controls_set}, F4-16, F4-17, F4-20, ADR 0147). The registers learn of it through the change feed.
+     * The lots and serials already recorded stay.
+     *
+     * @param actorId       who changed it
+     * @param productId     the product
+     * @param tracking      {@code none}, {@code lot} or {@code serial}
+     * @param ageRestricted whether the cashier confirms the age of the buyer
+     * @throws ProductNotFoundException if the product does not exist or was deleted
+     * @throws InvalidProductException  if a product not sold by the piece is to be followed by serial
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void setControls(UUID actorId, UUID productId, String tracking, boolean ageRestricted) {
+        Product product = lockLive(productId);
+        if ("serial".equals(tracking) && product.unit() != Unit.PIECE) {
+            throw new InvalidProductException("only a product sold by the piece is followed by serial number");
+        }
+        ObjectNode before = controlsOf(productId);
+        jdbc.update("UPDATE product SET stock_tracking = ?, age_restricted = ?, updated_at = now() WHERE id = ?",
+                tracking, ageRestricted, productId);
+        auditLog.record(new AuditEntry(actorId, "product.controls_set", "product", productId, before.toString(),
+                controlsOf(productId).toString()));
+        publishToFeed(require(productId));
+    }
+
+    /** The controls of a product as the feed and the audit log write them. */
+    private ObjectNode controlsOf(UUID productId) {
+        return jdbc.queryForObject("SELECT stock_tracking, age_restricted FROM product WHERE id = ?", (rs, n) -> {
+            ObjectNode controls = json.createObjectNode();
+            controls.put("tracking", rs.getString("stock_tracking"));
+            controls.put("ageRestricted", rs.getBoolean("age_restricted"));
+            return controls;
+        }, productId);
+    }
+
+    /**
      * Applies to the catalog an edit that a register made ({@code product.updated}, ADR 0058). A previous value that
      * is not the one the catalog holds does not stop the edit, because the register is the one that sells; it is
      * returned so the caller keeps it for the review (RF-022). A changed cost goes to the cost history.
@@ -667,6 +703,9 @@ public class ProductCatalog {
         payload.put("taxRateBp", product.tax().bp());
         var barcodes = payload.putArray("barcodes");
         product.codes().forEach(code -> barcodes.add(code.code()));
+        // Always both, so a register knows the product stopped being followed too (ADR 0147). A register older than
+        // F4-16 ignores them.
+        payload.setAll(controlsOf(product.id()));
         feed.publish(ChangePublisher.PRODUCT, product.id(), payload);
     }
 

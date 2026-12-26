@@ -272,6 +272,15 @@ No detienen el tramo de caja, pero deben estar resueltos antes de vender en para
   6. A un maestro del club con lista de precios, a una línea con precio escrito a mano (F10) y a una presentación con precio propio no se les aplica la promoción.
   7. Pausar la regla en el panel y, sin que la caja sincronice, vender 3 brochas con el 3x2: la venta pasa y en la auditoría del núcleo aparece `promotion.sale.discrepancy` con lo que dio la caja y lo esperado.
   8. Devolver una brocha de una venta con 3x2: se reembolsa lo que se cobró en esa línea, no el precio de lista.
+- **Probar lotes, series y edad en la tienda (F4-16, F4-17, F4-20).** Las pruebas usan productos sembrados y la impresora falsa ([ADR 0147](../adr/0147-lotes-series-y-restriccion-de-edad.md)). Antes: aprobar el Deploy del núcleo con V46 y después instalar la caja que trae la migración local 50; una caja nueva con un núcleo viejo manda a cuarentena las ventas con lotes o series.
+  1. En el panel de una pintura (F5 → panel del producto), «Lotes, series y edad» → «Por lote y caducidad» → «Guardar controles». Registrar lo que ya hay en dos lotes con caducidades distintas («Registrar lo que ya hay»): la existencia no cambia.
+  2. Vender una pintura: bajo la línea dice «Lote … · caduca el …» con el que caduca primero. Cobrar sin ningún paso extra. Vender otra, dar clic en el lote, elegir el otro y cobrar.
+  3. Recibir un pedido de la pintura con lote y caducidad nuevos (Recibir mercancía): el lote aparece en el panel con lo que llegó.
+  4. Con un lote que caduque en menos de 30 días, revisar el aviso «Caducidades» en la barra; «Ver lotes» → «Dar de baja» lo saca como merma.
+  5. En un taladro: «Por número de serie». Registrar dos series. Vender uno: «Antes de cobrar» pide escanear la serie; escanear una ya vendida debe rechazarse. Devolver la venta y revisar que la serie vuelve a la tienda.
+  6. En Reparaciones → Recibir equipo, escribir la serie vendida: debe decir cuándo entró y en qué venta se vendió.
+  7. En un thinner: «Solo para mayores de 18 años». Venderlo con otros productos: se pide confirmar la edad una sola vez. Desconectar el internet y repetir: se pide igual y la venta se cobra.
+  8. Un tornillo o un cable sin controles se venden y se reciben igual que antes, sin pasos nuevos.
 
 ## Fase 0
 | Tarea | Título | Horas | Estado |
@@ -473,11 +482,11 @@ No detienen el tramo de caja, pero deben estar resueltos antes de vender en para
 | F4-13 | Recetas e ingredientes | 6 | Pendiente |
 | F4-14 | Modificadores | 5 | Pendiente |
 | F4-15 | Piloto en la heladería | 4 | Pendiente |
-| F4-16 | Lotes y caducidades | 6 | Pendiente |
-| F4-17 | Números de serie | 3 | Pendiente |
+| F4-16 | Lotes y caducidades | 6 | En revisión |
+| F4-17 | Números de serie | 3 | En revisión |
 | F4-18 | Caja web | 6 | Pendiente |
 | F4-19 | Mesas y comandas | 6 | Pendiente |
-| F4-20 | Restricción de edad | 2 | Pendiente |
+| F4-20 | Restricción de edad | 2 | En revisión |
 | F4-21 | Farmacia y receta | 4 | Pendiente |
 | F4-22 | Firma de código | 3 | Pendiente |
 | F4-23 | Escalar infraestructura | 5 | Pendiente |

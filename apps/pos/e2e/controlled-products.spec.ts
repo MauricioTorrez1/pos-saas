@@ -157,6 +157,7 @@ test('asks for the serial of a serialized product before charging and refuses on
   expect(registered.status).toBe('saved');
 
   await scan(page, DRILL.code);
+  await expect(page.getByRole('row', { name: /Taladro/u })).toBeVisible();
   await page.keyboard.press('F12');
   const controls = page.getByRole('dialog', { name: 'Antes de cobrar' });
   await expect(controls).toContainText('0 de 1 serie');
@@ -167,6 +168,7 @@ test('asks for the serial of a serialized product before charging and refuses on
   await payExactCash(page, 'T1-000001');
 
   await scan(page, DRILL.code);
+  await expect(page.getByRole('row', { name: /Taladro/u })).toBeVisible();
   await page.keyboard.press('F12');
   await page.keyboard.type('TP-0001');
   await page.keyboard.press('Enter');
@@ -191,6 +193,7 @@ test('asks once to confirm the age of the buyer of a product for adults, offline
 
   await scan(page, THINNER.code);
   await scan(page, THINNER.code);
+  await expect(page.getByRole('row', { name: /Thinner 1 L 2 pza/u })).toBeVisible();
   await page.keyboard.press('F12');
   const controls = page.getByRole('dialog', { name: 'Antes de cobrar' });
   await expect(controls.getByRole('note')).toContainText('solo para mayores de 18 años');

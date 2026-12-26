@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 3 de 23 tareas hechas (13 h) · ⚠️ 20 faltan (97 h)
+✅ 6 de 23 tareas hechas (24 h) · ⚠️ 17 faltan (86 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -252,11 +252,11 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-13 · Recetas e ingredientes** (6 h): vender una crepa de fresa descuenta sus ingredientes.
 - ⚠️ **F4-14 · Modificadores** (5 h): waffles y dorilocos admiten toppings con precio.
 - ⚠️ **F4-15 · Piloto en la heladería** (4 h): la heladería opera con el SaaS.
-- ⚠️ **F4-16 · Lotes y caducidades** (6 h): abarrotes vende primero lo que caduca primero.
-- ⚠️ **F4-17 · Números de serie** (3 h): un equipo se rastrea por serie.
+- ✅ **F4-16 · Lotes y caducidades** (6 h) _(En revisión, ADR 0147)_: un producto marcado «por lote y caducidad» recibe su lote y caducidad al llegar, la caja vende primero el lote que caduca antes (FEFO) y deja cambiarlo con un clic, nunca toma un lote caducado sin que lo elijan, y la barra de avisos muestra lo que caduca en 30 días para darlo de baja como merma. Funciona sin internet.
+- ✅ **F4-17 · Números de serie** (3 h) _(En revisión, ADR 0147)_: un producto «por número de serie» recibe sus series al llegar y pide escanear una por pieza al cobrar; una serie vendida o de otro producto se rechaza, la devolución la regresa y la recepción de reparaciones dice cuándo se compró y se vendió. El núcleo no acepta la misma serie dos veces en la tienda.
 - ⚠️ **F4-18 · Caja web** (6 h): un negocio sin hardware vende desde el navegador.
 - ⚠️ **F4-19 · Mesas y comandas** (6 h): un restaurante abre mesas y envía comandas.
-- ⚠️ **F4-20 · Restricción de edad** (2 h): ciertos productos piden confirmar la edad.
+- ✅ **F4-20 · Restricción de edad** (2 h) _(En revisión, ADR 0147)_: un producto «solo para mayores de 18» pide al cajero confirmar la edad del comprador una vez por venta, sin internet; queda registrado quién confirmó y cuándo.
 - ⚠️ **F4-21 · Farmacia y receta** (4 h): productos controlados registran su receta.
 - ⚠️ **F4-22 · Firma de código** (3 h): el instalador se ejecuta sin advertencias.
 - ⚠️ **F4-23 · Escalar infraestructura** (5 h): existe un plan probado para pasar a AWS.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 166 de 207 tareas hechas (712 h de 909 h) · ⚠️ 41 faltan (197 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 169 de 207 tareas hechas (723 h de 909 h) · ⚠️ 38 faltan (186 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
