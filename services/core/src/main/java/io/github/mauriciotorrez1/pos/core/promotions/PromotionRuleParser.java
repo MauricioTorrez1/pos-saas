@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Checks a promotion definition, version 1 or 2, exactly as the register does in {@code promotion-rule.ts}: the same
+ * Checks a promotion definition, version 1, 2 or 3, exactly as the register does in {@code promotion-rule.ts}: the same
  * checks in the same order, so both give the same {@link PromotionErrorCode} for the same definition (ADR 0141,
  * ADR 0144).
  */
@@ -57,6 +57,8 @@ public final class PromotionRuleParser {
 
     private static final List<String> RULE_FIELDS = List.of("schemaVersion", "name", "active", "priority",
             "stackable", "validFrom", "validUntil", "target", "condition", "action");
+    private static final List<String> VERSION_3_FIELDS = List.of("schemaVersion", "name", "active", "priority",
+            "stackable", "validFrom", "validUntil", "target", "condition", "action", "couponOnly");
     private static final Pattern UUID_V7 =
             Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
     private static final Pattern BUSINESS_DATE = Pattern.compile("^20[0-9]{2}-[0-9]{2}-[0-9]{2}$");
@@ -76,12 +78,14 @@ public final class PromotionRuleParser {
             throw fail(PromotionErrorCode.INVALID_RULE, "a definition is a JSON object");
         }
         Long readVersion = integer(definition.get("schemaVersion"));
-        if (readVersion == null || (readVersion != 1 && readVersion != 2)) {
-            throw fail(PromotionErrorCode.UNSUPPORTED_VERSION, "this core knows versions 1 and 2 of the promotion rules");
+        if (readVersion == null || readVersion < 1 || readVersion > PromotionRuleDefinition.SCHEMA_VERSION) {
+            throw fail(PromotionErrorCode.UNSUPPORTED_VERSION, "this core knows versions 1, 2 and 3 of the promotion rules");
         }
         int version = readVersion.intValue();
-        if (!hasExactly(definition, RULE_FIELDS)) {
-            throw fail(PromotionErrorCode.INVALID_RULE, "a definition has exactly " + String.join(", ", RULE_FIELDS));
+        List<String> fields = version == 3 ? VERSION_3_FIELDS : RULE_FIELDS;
+        if (!hasExactly(definition, fields)) {
+            throw fail(PromotionErrorCode.INVALID_RULE,
+                    "a definition of version " + version + " has exactly " + String.join(", ", fields));
         }
         String name = cleanText(definition.get("name"), MAX_NAME_LENGTH);
         if (name == null) {
@@ -102,18 +106,24 @@ public final class PromotionRuleParser {
         if (version == 1 && stackable.booleanValue()) {
             throw fail(PromotionErrorCode.STACKING_NOT_SUPPORTED, "version 1 applies one rule per line");
         }
+        if (version == 3 && !definition.get("couponOnly").isBoolean()) {
+            throw fail(PromotionErrorCode.INVALID_RULE, "couponOnly is true or false");
+        }
+        boolean couponOnly = version == 3 && definition.get("couponOnly").booleanValue();
+        // Version 3 is version 2 plus couponOnly: the same targets, actions and checks (ADR 0150).
+        int shape = version == 1 ? 1 : 2;
         LocalDate validFrom = day(definition.get("validFrom"));
         LocalDate validUntil = day(definition.get("validUntil"));
         if (validFrom != null && validUntil != null && validUntil.isBefore(validFrom)) {
             throw fail(PromotionErrorCode.INVALID_VALIDITY, "validUntil comes before validFrom");
         }
-        Target target = target(definition.get("target"), version);
+        Target target = target(definition.get("target"), shape);
         long minQuantityMilli = condition(definition.get("condition"));
-        Action action = action(definition.get("action"), version);
+        Action action = action(definition.get("action"), shape);
         PromotionRuleDefinition parsed = new PromotionRuleDefinition(version, name,
                 definition.get("active").booleanValue(), priority.intValue(), stackable.booleanValue(), validFrom,
-                validUntil, target, minQuantityMilli, action);
-        if (version == 2) {
+                validUntil, target, minQuantityMilli, action, couponOnly);
+        if (shape == 2) {
             checkVersion2(parsed);
         }
         return parsed;
@@ -353,14 +363,14 @@ public final class PromotionRuleParser {
         return new BundlePrice(items, price);
     }
 
-    private static boolean hasExactly(JsonNode node, List<String> fields) {
+    static boolean hasExactly(JsonNode node, List<String> fields) {
         return node.size() == fields.size() && fields.stream().allMatch(node::has);
     }
 
     /**
      * Reads a whole number the way JavaScript does: {@code 10.0} is 10, {@code 1.5} is not a whole number.
      */
-    private static Long integer(JsonNode node) {
+    static Long integer(JsonNode node) {
         if (node == null || !node.isNumber()) {
             return null;
         }
@@ -378,7 +388,7 @@ public final class PromotionRuleParser {
         }
     }
 
-    private static Long integerBetween(JsonNode node, long min, long max) {
+    static Long integerBetween(JsonNode node, long min, long max) {
         Long value = integer(node);
         return value != null && value >= min && value <= max ? value : null;
     }
@@ -386,7 +396,7 @@ public final class PromotionRuleParser {
     /**
      * Reads a clean text: 1 to {@code maxLength} UTF-16 units, no control characters, no space at either end.
      */
-    private static String cleanText(JsonNode node, int maxLength) {
+    static String cleanText(JsonNode node, int maxLength) {
         if (node == null || !node.isString()) {
             return null;
         }

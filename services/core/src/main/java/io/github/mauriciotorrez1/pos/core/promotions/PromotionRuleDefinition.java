@@ -24,12 +24,15 @@ import tools.jackson.databind.node.ObjectNode;
  * @param target           which lines it can apply to
  * @param minQuantityMilli the quantity every line of the same product must add up to, in thousandths of its unit
  * @param action           what it does to each line it wins
+ * @param couponOnly       {@code true} (version 3 only) when it applies only to a sale whose coupon unlocks it (F3-15,
+ *                         ADR 0150); always {@code false} for versions 1 and 2, which never write the field
  */
 public record PromotionRuleDefinition(int schemaVersion, String name, boolean active, int priority, boolean stackable,
-        LocalDate validFrom, LocalDate validUntil, Target target, long minQuantityMilli, Action action) {
+        LocalDate validFrom, LocalDate validUntil, Target target, long minQuantityMilli, Action action,
+        boolean couponOnly) {
 
-    /** The newest version this core reads; it reads version 1 too. */
-    public static final int SCHEMA_VERSION = 2;
+    /** The newest version this core reads; it reads versions 1 and 2 too. */
+    public static final int SCHEMA_VERSION = 3;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -70,6 +73,9 @@ public record PromotionRuleDefinition(int schemaVersion, String name, boolean ac
         node.set("target", target.toJson());
         node.set("condition", JSON.createObjectNode().put("minQuantityMilli", minQuantityMilli));
         node.set("action", action.toJson());
+        if (schemaVersion == 3) {
+            node.put("couponOnly", couponOnly);
+        }
         return node;
     }
 

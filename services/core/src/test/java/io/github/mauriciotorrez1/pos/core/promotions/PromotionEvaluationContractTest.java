@@ -3,6 +3,7 @@ package io.github.mauriciotorrez1.pos.core.promotions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.AppliedRule;
 import io.github.mauriciotorrez1.pos.core.promotions.PromotionEvaluator.EvaluatedLine;
@@ -15,7 +16,11 @@ import io.github.mauriciotorrez1.pos.money.UnitPrice;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -40,6 +45,8 @@ class PromotionEvaluationContractTest {
             .build();
 
     private static final CaseFile CASES = read("/contracts/cases/promotion-evaluation.json");
+    /** The rules each evaluation unlocks with its coupon (F3-15, ADR 0150), read apart because most cases have none. */
+    private static final Map<String, Set<String>> UNLOCKED = unlockedByCase("/contracts/cases/promotion-evaluation.json");
 
     static Stream<EvaluationCase> evaluations() {
         return CASES.evaluations().stream();
@@ -57,7 +64,7 @@ class PromotionEvaluationContractTest {
     @MethodSource("evaluations")
     void evaluatesLikeTheRegister(EvaluationCase evaluation) {
         Evaluation result = PromotionEvaluator.evaluate(rulesOf(evaluation.rules()), linesOf(evaluation.lines()),
-                evaluation.at(), evaluation.timeZone());
+                evaluation.at(), evaluation.timeZone(), UNLOCKED.getOrDefault(evaluation.name(), Set.of()));
 
         assertThat(result.lines()).containsExactlyElementsOf(evaluation.expectedLines().stream()
                 .map(line -> new EvaluatedLine(line.lineId(), line.ruleId(),
@@ -121,6 +128,24 @@ class PromotionEvaluationContractTest {
         throw new AssertionError("Unexpected error", error);
     }
 
+    private static Map<String, Set<String>> unlockedByCase(String resource) {
+        try (InputStream cases = PromotionEvaluationContractTest.class.getResourceAsStream(resource)) {
+            JsonNode tree = STRICT_MAPPER.readTree(Objects.requireNonNull(cases, resource + " not found"));
+            Map<String, Set<String>> unlocked = new HashMap<>();
+            for (JsonNode evaluation : tree.get("evaluations")) {
+                JsonNode ids = evaluation.get("unlocked_rule_ids");
+                if (ids != null) {
+                    Set<String> set = new HashSet<>();
+                    ids.forEach(id -> set.add(id.asString()));
+                    unlocked.put(evaluation.get("name").asString(), set);
+                }
+            }
+            return unlocked;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static CaseFile read(String resource) {
         try (InputStream cases = PromotionEvaluationContractTest.class.getResourceAsStream(resource)) {
             return STRICT_MAPPER.readValue(Objects.requireNonNull(cases, resource + " not found"), CaseFile.class);
@@ -147,6 +172,8 @@ class PromotionEvaluationContractTest {
             long discountCents, long amountCents) {
     }
 
+    // unlocked_rule_ids is optional, so it is read apart into UNLOCKED instead of here.
+    @JsonIgnoreProperties("unlocked_rule_ids")
     private record EvaluationCase(String name, String at, String timeZone, List<RuleCase> rules, List<LineCase> lines,
             List<ExpectedLine> expectedLines, long expectedTotalDiscountCents, List<String> expectedSkippedRuleIds) {
 
