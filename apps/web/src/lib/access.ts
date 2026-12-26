@@ -20,6 +20,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: '/settings', roles: ['owner'] },
   // promotion.manage: a rule changes what every register charges, so only the owner (ADR 0141).
   { prefix: '/promotions', roles: ['owner'] },
+  // fraud.alert.manage: the alerts speak about the staff, so only the owner sees them (ADR 0146).
+  { prefix: '/alerts', roles: ['owner'] },
   // The analytics service answers only owners; the screen follows it («Análisis», ADR 0114, ADR 0116).
   { prefix: '/analytics', roles: ['owner'] },
   // user.read, user.invite and user.deactivate: only the owner manages who enters the panel (AUTH-05).
