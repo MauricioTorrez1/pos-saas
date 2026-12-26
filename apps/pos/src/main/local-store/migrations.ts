@@ -2364,4 +2364,41 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE TRIGGER sale_age_check_is_never_deleted BEFORE DELETE ON sale_age_check BEGIN SELECT RAISE(ABORT, 'an age check is never deleted'); END;
     `,
   },
+  {
+    version: 51,
+    name: 'record_sale_coupons',
+    // F3-15 (ADR 0153). The coupon a sale used, written with the pending sale like its age check, so the core counts the
+    // use once by its id. And the copy of each coupon the core validated online, so without internet the register accepts
+    // for seven days a coupon of many uses without limits, and tells the cashier why it refuses any other.
+    sql: `
+      CREATE TABLE sale_coupon (
+        sale_id TEXT PRIMARY KEY REFERENCES sale (id),
+        tenant_id TEXT NOT NULL,
+        redemption_id TEXT NOT NULL,
+        coupon_id TEXT NOT NULL,
+        code TEXT NOT NULL,
+        coupon_revision INTEGER NOT NULL CHECK (coupon_revision >= 1),
+        offline INTEGER NOT NULL CHECK (offline IN (0, 1))
+      ) STRICT;
+
+      CREATE INDEX sale_coupon_by_redemption ON sale_coupon (tenant_id, redemption_id);
+
+      CREATE TRIGGER sale_coupon_only_while_pending BEFORE INSERT ON sale_coupon
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'a coupon can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_coupon_never_changes BEFORE UPDATE ON sale_coupon BEGIN SELECT RAISE(ABORT, 'the coupon of a sale never changes'); END;
+      CREATE TRIGGER sale_coupon_is_never_deleted BEFORE DELETE ON sale_coupon BEGIN SELECT RAISE(ABORT, 'the coupon of a sale is never deleted'); END;
+
+      -- A copy, replaced each time the core validates the coupon again.
+      CREATE TABLE coupon_cache (
+        tenant_id TEXT NOT NULL,
+        code TEXT NOT NULL,
+        coupon_id TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision >= 1),
+        definition TEXT NOT NULL,
+        validated_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, code)
+      ) STRICT;
+    `,
+  },
 ];

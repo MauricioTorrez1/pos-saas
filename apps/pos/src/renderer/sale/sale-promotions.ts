@@ -30,9 +30,16 @@ export function isPromotable(line: SaleLine): boolean {
  * @param rules - The rules this register keeps.
  * @param at - When the sale happens, ISO 8601.
  * @param onFailure - Told what went wrong when the promotions could not be applied.
+ * @param unlockedRuleIds - The rules the coupon of the sale unlocks (F3-15); none without a coupon.
  * @returns The lines after their promotions and the totals the customer pays.
  */
-export function promoteSale(lines: readonly SaleLine[], rules: readonly PromotionRuleRecord[], at: string, onFailure?: (error: unknown) => void): PromotedSale {
+export function promoteSale(
+  lines: readonly SaleLine[],
+  rules: readonly PromotionRuleRecord[],
+  at: string,
+  onFailure?: (error: unknown) => void,
+  unlockedRuleIds: readonly string[] = [],
+): PromotedSale {
   if (rules.length === 0 || lines.length === 0) {
     return { lines, totals: saleTotals(lines.map((line) => line.totals)) };
   }
@@ -48,6 +55,7 @@ export function promoteSale(lines: readonly SaleLine[], rules: readonly Promotio
     rules,
     at,
     onFailure,
+    unlockedRuleIds,
   );
   const result = lines.map((line, index) => {
     const { totals, promotion } = promoted[index]!;

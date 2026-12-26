@@ -3227,3 +3227,25 @@ kbd {
 tr[data-expired='true'] td {
   color: var(--danger, #b42318);
 }
+
+/* The coupon of the sale (F3-15): one line under the search, like the customer. */
+.sale-coupon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.sale-coupon-input {
+  width: 14rem;
+  text-transform: uppercase;
+}
+
+.sale-coupon-offline {
+  color: var(--ink-soft);
+}
+
+.sale-coupon-refusal {
+  flex-basis: 100%;
+}

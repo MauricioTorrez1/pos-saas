@@ -1,5 +1,5 @@
 import { MAX_MISC_NAME_LENGTH } from '../../shared/miscellaneous';
-import type { PaymentRequest, PendingSaleRequest } from '../../shared/pos-api';
+import type { ClaimCouponRequest, PaymentRequest, PendingSaleRequest } from '../../shared/pos-api';
 import { MAX_UNIT_PRICE_E4 } from '../../shared/pricing';
 import { MAX_SERIAL_LENGTH, MAX_TRACE_ENTRIES } from '../../shared/traceability';
 
@@ -110,7 +110,48 @@ export function parsePendingSaleRequest(value: unknown): PendingSaleRequest {
       ? {}
       : { customerId: requireMatch(request.customerId, UUID_V7_TEXT, 'the UUIDv7 of a customer') }),
     ...(request.ageConfirmed === true ? { ageConfirmed: true } : {}),
+    ...(request.couponRedemptionId === undefined || request.couponRedemptionId === null
+      ? {}
+      : { couponRedemptionId: requireMatch(request.couponRedemptionId, UUID_V7_TEXT, 'the UUIDv7 of a coupon use') }),
   };
+}
+
+/** Longest code the screen may send: codes have at most 24 characters, and the spaces around them are trimmed. */
+const MAX_TYPED_COUPON_CODE_LENGTH = 40;
+
+/**
+ * Checks what the screen sent to claim a coupon (F3-15). The code itself is checked by the coupon desk, which answers a
+ * bad one with a message for the cashier.
+ *
+ * @param value what came over IPC
+ * @returns the request
+ * @throws TypeError if it is not a code of at most 40 characters and an optional UUIDv7 of a customer
+ */
+export function parseClaimCouponRequest(value: unknown): ClaimCouponRequest {
+  if (typeof value !== 'object' || value === null) {
+    throw new TypeError('Expected a coupon claim');
+  }
+  const request = value as Record<string, unknown>;
+  if (typeof request.code !== 'string' || request.code.length > MAX_TYPED_COUPON_CODE_LENGTH) {
+    throw new TypeError(`Expected a coupon code of at most ${MAX_TYPED_COUPON_CODE_LENGTH} characters`);
+  }
+  return {
+    code: request.code,
+    ...(request.customerId === undefined || request.customerId === null
+      ? {}
+      : { customerId: requireMatch(request.customerId, UUID_V7_TEXT, 'the UUIDv7 of a customer') }),
+  };
+}
+
+/**
+ * Checks the use of a coupon the screen gives back.
+ *
+ * @param value what came over IPC
+ * @returns the UUIDv7 of the use
+ * @throws TypeError if it is not a UUIDv7
+ */
+export function parseCouponRedemptionId(value: unknown): string {
+  return requireMatch(value, UUID_V7_TEXT, 'the UUIDv7 of a coupon use');
 }
 
 /**

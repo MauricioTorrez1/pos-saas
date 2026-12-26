@@ -90,6 +90,8 @@ import { guardWindowClose } from './exit/exit-ipc';
 import { EXIT_CHANNELS } from '../shared/exit-api';
 import { CloudCredentialStore } from './sync/cloud-credential-store';
 import { CloudLink } from './sync/cloud-link';
+import { HttpCouponClient } from './promotions/coupon-client';
+import { CouponDesk } from './promotions/coupon-desk';
 import { startSyncIfConfigured } from './sync/start-sync';
 import { readStoredPromotionRules } from './promotions/promotion-rule-store';
 
@@ -191,12 +193,18 @@ async function start(): Promise<void> {
   const customers = new CustomerBook(store, LOCAL_TENANT_ID, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // The owner connects the register from Administración (E1-82, ADR 0117); POS_SYNC_URL still wins for development and
   // tests. Without either the register sells as usual and keeps its operations until it is connected.
+  let couponClient: HttpCouponClient | null = null;
+  const coupons = new CouponDesk(store, LOCAL_TENANT_ID, () => couponClient);
   const cloud = new CloudLink({
     store,
     tenantId: LOCAL_TENANT_ID,
     credentials: new CloudCredentialStore(app.getPath('userData'), safeStorage),
     environment: { syncUrl: process.env.POS_SYNC_URL, deviceToken: process.env.POS_DEVICE_TOKEN },
-    startSync: (coreUrl, deviceToken, observer) => startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer),
+    startSync: (coreUrl, deviceToken, observer) => {
+      // The coupons ask the same core with the same credential the sync uses (F3-15, ADR 0153).
+      couponClient = new HttpCouponClient({ baseUrl: coreUrl.trim(), ...(deviceToken === undefined ? {} : { deviceToken }) });
+      return startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer);
+    },
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
   cloud.start();
@@ -323,7 +331,8 @@ async function start(): Promise<void> {
         }
       },
       // The serials and the lots a cashier chose are checked before the sale is saved (F4-16, F4-17, ADR 0148).
-    }, new TraceabilityBook(store, LOCAL_TENANT_ID)),
+    }, new TraceabilityBook(store, LOCAL_TENANT_ID), coupons),
+    coupons,
     salePayments: new SalePayments(sales, checkout, {
       printer,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,

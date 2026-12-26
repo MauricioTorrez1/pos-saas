@@ -29,6 +29,7 @@ import {
   type PrintTicketResult,
   type ReprintResult,
   type SavePendingSaleResult,
+  type ClaimCouponResult,
 } from '../shared/pos-api';
 import { parseCreateUserRequest, parseLoginRequest, parseSetupRequest } from './auth/auth-request';
 import { parsePassphraseRequest } from './admin/admin-request';
@@ -59,7 +60,8 @@ import { requireDayText } from './reports/report-request';
 import type { ReportService } from './reports/report-service';
 import { parseFolioText, parseReturnRequest } from './returns/return-request';
 import type { ReturnService } from './returns/return-service';
-import { parsePaymentRequest, parsePendingSaleRequest, parseSaleId } from './checkout/pending-sale-request';
+import { parseClaimCouponRequest, parseCouponRedemptionId, parsePaymentRequest, parsePendingSaleRequest, parseSaleId } from './checkout/pending-sale-request';
+import type { CouponDesk } from './promotions/coupon-desk';
 import type { PendingSales } from './checkout/pending-sales';
 import type { SalePayments } from './checkout/sale-payments';
 import type { AppearanceStore } from './local-store/appearance-store';
@@ -110,6 +112,8 @@ export interface IpcServices {
   readonly missingCosts?: MissingCostReader;
   readonly appearance: AppearanceStore;
   readonly pendingSales: PendingSales;
+  /** The coupons of the sales on the screen (F3-15); absent in tests that do not use them. */
+  readonly coupons?: Pick<CouponDesk, 'claim' | 'release'>;
   readonly salePayments: SalePayments;
   /** The suppliers and the purchase orders (E1-44). */
   readonly purchasing: PurchasingServices;
@@ -171,7 +175,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, coupons, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -289,6 +293,10 @@ export function registerIpcHandlers(
   answerSignedIn(IPC_CHANNELS.savePendingSale, (request): SavePendingSaleResult => pendingSales.save(parsePendingSaleRequest(request)));
   answerSignedIn(IPC_CHANNELS.listPendingSales, (): PendingSale[] => pendingSales.list());
   answerSignedIn(IPC_CHANNELS.listPromotionRules, (): readonly PromotionRuleRecord[] => pendingSales.promotionRules());
+  if (coupons !== undefined) {
+    answerSignedIn(IPC_CHANNELS.claimCoupon, (request): Promise<ClaimCouponResult> => coupons.claim(parseClaimCouponRequest(request)));
+    answerSignedIn(IPC_CHANNELS.releaseCoupon, (redemptionId): Promise<void> => coupons.release(parseCouponRedemptionId(redemptionId)));
+  }
   answerSignedIn(IPC_CHANNELS.checkoutSale, (request): Promise<CheckoutSaleResult> => salePayments.checkout(parsePaymentRequest(request)));
   answerSignedIn(IPC_CHANNELS.reprintLastTicket, (): Promise<ReprintResult> => salePayments.reprintLast());
   answerSignedIn(IPC_CHANNELS.peekCardFolio, (): string => tools.cardFolios.peek());

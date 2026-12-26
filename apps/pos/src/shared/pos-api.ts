@@ -69,6 +69,8 @@ export const IPC_CHANNELS = {
   printSaleTicket: 'sales:print-ticket',
   listPendingSales: 'sales:list-pending',
   listPromotionRules: 'sales:list-promotion-rules',
+  claimCoupon: 'sales:claim-coupon',
+  releaseCoupon: 'sales:release-coupon',
   confirmPendingSale: 'sales:confirm-pending',
   cancelPendingSale: 'sales:cancel-pending',
 } as const;
@@ -126,7 +128,50 @@ export interface PendingSaleRequest {
   readonly customerId?: string;
   /** The cashier confirmed that the buyer is of age, which a sale with a restricted product needs (F4-20, ADR 0148). */
   readonly ageConfirmed?: boolean;
+  /** The coupon the register holds for this sale, from `claimCoupon` (F3-15, ADR 0153). */
+  readonly couponRedemptionId?: string;
 }
+
+/** A coupon the cashier wants to use in the sale on the screen (F3-15, ADR 0153). */
+export interface ClaimCouponRequest {
+  /** As the customer said it; spaces at the ends and small letters do not matter. */
+  readonly code: string;
+  /** The customer attached to the sale, which a coupon with a limit per buyer needs. */
+  readonly customerId?: string;
+}
+
+/** A coupon the register holds for the sale on the screen: the core set one use aside, or it was accepted offline. */
+export interface HeldCoupon {
+  /** UUIDv7 of the use, which the sale carries so the core counts it once. */
+  readonly redemptionId: string;
+  readonly code: string;
+  readonly name: string;
+  /** The rule a coupon of a percent or an amount adds to the sale; none for a coupon that unlocks a rule. */
+  readonly rules: readonly PromotionRuleRecord[];
+  /** The rule marked `couponOnly` that the coupon unlocks; none for a percent or an amount. */
+  readonly unlockedRuleIds: readonly string[];
+  /** True when it was accepted without internet, from the copy this register validated online. */
+  readonly offline: boolean;
+}
+
+/** Why a coupon cannot be used. */
+export type CouponRefusal =
+  | 'invalid_code'
+  | 'coupon_not_found'
+  | 'coupon_inactive'
+  | 'coupon_not_started'
+  | 'coupon_expired'
+  | 'coupon_exhausted'
+  | 'coupon_buyer_limit'
+  | 'coupon_customer_required'
+  | 'coupon_rule_unavailable'
+  | 'offline_single_use'
+  | 'offline_unavailable';
+
+/** What asking for a coupon gives back. */
+export type ClaimCouponResult =
+  | { readonly status: 'held'; readonly coupon: HeldCoupon }
+  | { readonly status: 'refused'; readonly reason: CouponRefusal; readonly message: string };
 
 /** A line of a sale to save: a product of the catalog, or a miscellaneous item with a price the person typed (RF-003). */
 export type PendingSaleRequestLine =
@@ -203,7 +248,9 @@ export type SavePendingSaleResult =
   /** A serial was already sold or belongs to another product. Nothing was saved. */
   | { readonly status: 'serial_unavailable'; readonly serialNumber: string }
   /** The lot chosen for a line is not a lot of its product. Nothing was saved. */
-  | { readonly status: 'lot_not_found' };
+  | { readonly status: 'lot_not_found' }
+  /** The coupon of the sale is no longer held, or another sale already used it (F3-15). Nothing was saved. */
+  | { readonly status: 'coupon_unavailable' };
 
 /** What the customer handed over for a saved sale. The main process works out the payments and the change itself. */
 export interface PaymentRequest {
@@ -554,6 +601,23 @@ ecorded with the new status, or why not
    * @returns the rules with their revisions, or none when they cannot be read
    */
   listPromotionRules?(): Promise<readonly PromotionRuleRecord[]>;
+
+  /**
+   * Asks the core to set a use of a coupon aside for the sale on the screen (F3-15, ADR 0153). Without internet, only a
+   * coupon of many uses without limits that this register validated online in the last seven days is accepted. Optional,
+   * so a screen without it still sells.
+   *
+   * @param request the code and the customer of the sale
+   * @returns `held` with what the coupon adds to the sale, or `refused` with why and a message for the cashier
+   */
+  claimCoupon?(request: ClaimCouponRequest): Promise<ClaimCouponResult>;
+
+  /**
+   * Gives back a coupon the sale on the screen no longer uses, so the core frees its use before it expires.
+   *
+   * @param redemptionId the use, from `claimCoupon`
+   */
+  releaseCoupon?(redemptionId: string): Promise<void>;
 
   /**
    * Confirms that a pending sale was paid, and how. It records the payments but does not open the drawer or print,

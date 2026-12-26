@@ -95,7 +95,7 @@ describe('promotion rules from the core', () => {
   });
 
   it('keeps a rule of a later version without stopping the pull, and the evaluator skips it', () => {
-    const later = { ...TEN_PERCENT, schemaVersion: 3, couponCode: 'MAYO' };
+    const later = { ...TEN_PERCENT, schemaVersion: 4, couponCode: 'MAYO' };
     applier.apply(pageOf(ruleChange(LATER_RULE, 1, later)));
 
     const result = evaluatePromotions(readStoredPromotionRules(store, TENANT), [HAMMER_LINE], {
