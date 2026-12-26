@@ -50,6 +50,7 @@ class PermissionMatrixTest {
         assertThat(Permission.ROLE_MANAGE.ownerOnly()).isTrue();
         assertThat(Permission.USER_ROLE_CHANGE.ownerOnly()).isTrue();
         assertThat(Permission.PROMOTION_MANAGE.ownerOnly()).isTrue();
+        assertThat(Permission.FRAUD_ALERT_MANAGE.ownerOnly()).isTrue();
     }
 
     @Test

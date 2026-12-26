@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 2 de 23 tareas hechas (9 h) · ⚠️ 21 faltan (101 h)
+✅ 3 de 23 tareas hechas (13 h) · ⚠️ 20 faltan (97 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -245,7 +245,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-06 · Traspasos** (4 h): un traspaso crea salida y entrada ligadas.
 - ✅ **F4-07 · Roles configurables** (5 h) _(En revisión, ADR 0142)_: el dueño crea en «Personas» → «Roles» roles a su medida, como «Cajero de fin de semana». Parte de una copia de Encargado o Cajero, marca los permisos agrupados por módulo y se los da a las personas. Los permisos que solo el dueño puede tener no se pueden dar a nadie más, el último dueño sigue siendo dueño, un rol en uso no se borra y el cambio aplica en la siguiente acción.
 - ⚠️ **F4-08 · Credenciales por negocio** (5 h): cada negocio conecta su Mercado Pago y su Facturapi.
-- ⚠️ **F4-09 · Alertas de fraude** (4 h): patrones sospechosos avisan al dueño.
+- ✅ **F4-09 · Alertas de fraude** (4 h) _(En revisión, ADR 0146)_: cuatro reglas explicables comparan a cada persona con lo normal del negocio (devoluciones, faltantes en el corte, bajadas de precio sin el dueño y movimientos a deshoras); el dueño las ve en «Alertas» con el porqué en español y los registros involucrados, las revisa o descarta, ajusta sus umbrales y las recibe por correo.
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
 - ⚠️ **F4-11 · Webhooks salientes** (5 h): un negocio recibe eventos firmados.
 - ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0140)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 165 de 207 tareas hechas (708 h de 909 h) · ⚠️ 42 faltan (201 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 166 de 207 tareas hechas (712 h de 909 h) · ⚠️ 41 faltan (197 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
