@@ -74,6 +74,8 @@ function nameOf(rule: PromotionRuleRecord | undefined): string {
  * @param rules - The rules this register keeps.
  * @param at - When the sale happens, ISO 8601.
  * @param onFailure - Told what went wrong when the promotions could not be applied.
+ * @param unlockedRuleIds - The rules marked `couponOnly` that the coupon of the sale unlocks (F3-15, ADR 0153); none
+ * without a coupon.
  * @returns One line per line, with its totals after the discount and what each promotion took off.
  */
 export function applySalePromotions(
@@ -81,6 +83,7 @@ export function applySalePromotions(
   rules: readonly PromotionRuleRecord[],
   at: string,
   onFailure: (error: unknown) => void = () => undefined,
+  unlockedRuleIds: readonly string[] = [],
 ): PromotedLine[] {
   const promotable = lines.filter((line) => line.promotable);
   const regular = (line: PromotableLine): LineTotals => lineTotals(line.unitPriceE4, line.quantity, line.taxRate);
@@ -103,6 +106,7 @@ export function applySalePromotions(
         quantity: line.quantity,
       })),
       { at, timeZone: BUSINESS_TIME_ZONE },
+      unlockedRuleIds,
     );
     evaluated = new Map(evaluation.lines.map((line) => [line.lineId, line]));
   } catch (error) {

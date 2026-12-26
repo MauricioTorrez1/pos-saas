@@ -64,6 +64,8 @@ export interface RuleRow {
   editable: boolean;
   /** What it does, in a few words. */
   action: string;
+  /** Whether it applies only with a coupon that unlocks it (F3-15). */
+  couponOnly: boolean;
   /** To what it applies. */
   target: string;
   /** When it applies. */
@@ -160,6 +162,7 @@ export function toRow(rule: StoredRule, today: string): RuleRow {
       definition: null,
       editable: false,
       action: 'Un tipo que este panel aún no edita',
+      couponOnly: raw.couponOnly === true,
       target: '—',
       validity: describeValidity(text(raw.validFrom), text(raw.validUntil)),
       priority: typeof raw.priority === 'number' ? raw.priority : null,
@@ -173,6 +176,7 @@ export function toRow(rule: StoredRule, today: string): RuleRow {
     definition,
     editable: isEditable(definition),
     action: describeAction(definition.action),
+    couponOnly: definition.couponOnly === true,
     target: describeTarget(definition),
     validity: describeValidity(definition.validFrom, definition.validUntil),
     priority: definition.priority,

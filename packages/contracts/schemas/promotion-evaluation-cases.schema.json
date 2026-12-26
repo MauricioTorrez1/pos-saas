@@ -130,6 +130,13 @@
           "items": {
             "$ref": "#/$defs/line"
           }
+        },
+        "unlocked_rule_ids": {
+          "description": "The rules the coupon of the sale unlocks (F3-15, ADR 0153); missing means none. A rule of version 3 with couponOnly applies only when it is here.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid_v7"
+          }
         }
       }
     },

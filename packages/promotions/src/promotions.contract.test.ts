@@ -1,7 +1,9 @@
 import type { Unit } from '@pos-saas/money';
+import couponCases from '@pos-saas/contracts/cases/coupon-definition.json' with { type: 'json' };
 import cases from '@pos-saas/contracts/cases/promotion-evaluation.json' with { type: 'json' };
 import { describe, expect, test } from 'vitest';
 
+import { couponPromotionRule, isOfflineEligible, parseCoupon } from './coupon';
 import { evaluatePromotions, type PromotionLine, type StoredPromotionRule } from './promotion-evaluator';
 import { parsePromotionRule } from './promotion-rule';
 
@@ -29,7 +31,8 @@ function lineOf(line: CaseLine): PromotionLine {
 
 describe('promotion evaluation contract', () => {
   test.each(cases.evaluations)('$name', (evaluation) => {
-    const result = evaluatePromotions(evaluation.rules, evaluation.lines.map(lineOf), { at: evaluation.at, timeZone: evaluation.time_zone });
+    const unlocked = 'unlocked_rule_ids' in evaluation ? (evaluation.unlocked_rule_ids as readonly string[]) : [];
+    const result = evaluatePromotions(evaluation.rules, evaluation.lines.map(lineOf), { at: evaluation.at, timeZone: evaluation.time_zone }, unlocked);
 
     expect(
       result.lines.map((line) => ({
@@ -64,7 +67,20 @@ describe('promotion rule contract', () => {
 
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) {
-      expect([1, 2]).toContain(parsePromotionRule(rule.definition).schemaVersion);
+      expect([1, 2, 3]).toContain(parsePromotionRule(rule.definition).schemaVersion);
     }
+  });
+});
+
+describe('coupon definition contract', () => {
+  test.each(couponCases.coupons)('$name', (entry) => {
+    const coupon = parseCoupon(entry.definition);
+
+    expect(couponPromotionRule(entry.coupon_id, coupon)).toEqual(entry.expected_rule === null ? null : { id: entry.coupon_id, definition: entry.expected_rule });
+    expect(isOfflineEligible(coupon)).toBe(entry.expected_offline_eligible);
+  });
+
+  test.each(couponCases.rejections)('$name', ({ definition, expected_error }) => {
+    expect(() => parseCoupon(definition)).toThrow(expect.objectContaining({ code: expected_error }));
   });
 });

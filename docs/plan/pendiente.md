@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-24 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-26 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -211,7 +211,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 3 · Venta en línea, bot y promociones
 
-✅ 6 de 19 tareas hechas · ⚠️ 13 faltan (64 h)
+✅ 7 de 19 tareas hechas · ⚠️ 12 faltan (60 h)
 
 - ⚠️ **F3-01 · Catálogo público** (6 h): los productos se ven en línea con SEO básico.
 - ⚠️ **F3-02 · Existencia web con margen** (3 h): la web no promete lo que quizá ya se vendió sin internet.
@@ -227,7 +227,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F3-12 · Evaluador en Java** (5 h) _(En revisión)_: el servidor evalúa igual que la caja.
 - ✅ **F3-13 · Repartidor de descuentos** (6 h) _(En revisión, ADR 0144)_: 3x2, combos, volumen, descuentos de compra y acumulación en la versión 2 de las reglas; el descuento se reparte entre líneas por residuo mayor en centavos, igual en la caja y en el núcleo.
 - ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas. El dueño las revisa en «Ventas con descuento distinto» del panel (ADR 0147).
-- ⚠️ **F3-15 · Cupones** (4 h): un cupón se valida en línea y se rechaza sin internet si es de un solo uso.
+- ✅ **F3-15 · Cupones** (4 h) _(En revisión, ADR 0153)_: un cupón se valida en línea y se rechaza sin internet si es de un solo uso; uno de varios usos sin límites validado en los últimos 7 días sirve sin internet; cada uso se cuenta una vez por su UUIDv7. El dueño los crea en «Cupones» del panel, y una promoción «Solo con cupón» solo aplica con el cupón que la desbloquea.
 - ✅ **F3-16 · Panel de promociones** (5 h) _(En revisión, ADR 0145)_: el dueño crea promociones sin ver JSON.
 - ⚠️ **F3-17 · Publicación en redes** (5 h): una promoción aprobada se publica en Facebook e Instagram.
 - ⚠️ **F3-18 · Catálogo en Meta** (5 h): el catálogo de WhatsApp e Instagram se sincroniza.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 177 de 207 tareas hechas (763 h de 909 h) · ⚠️ 30 faltan (146 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 178 de 207 tareas hechas (767 h de 909 h) · ⚠️ 29 faltan (142 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

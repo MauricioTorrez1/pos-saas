@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.ToLongFunction;
 import tools.jackson.databind.JsonNode;
@@ -153,6 +154,24 @@ public final class PromotionEvaluator {
      * @throws MoneyException     {@code overflow} when the amounts exceed the range both languages share
      */
     public static Evaluation evaluate(List<StoredRule> rules, List<PromotionLine> lines, String at, String timeZone) {
+        return evaluate(rules, lines, at, timeZone, Set.of());
+    }
+
+    /**
+     * Evaluates a sale whose coupon unlocks some rules (F3-15, ADR 0153). A rule marked {@code couponOnly} applies only
+     * when it is among them; everything else is as {@link #evaluate(List, List, String, String)}.
+     *
+     * @param rules           every stored rule of the business, the rule of the coupon included when it has one
+     * @param lines           the lines of the sale that promotions may touch, in the order of the ticket
+     * @param at              when the sale happens, ISO 8601 with its offset
+     * @param timeZone        the IANA time zone of the business, which picks the business day
+     * @param unlockedRuleIds the rules the coupon of the sale unlocks; empty for a sale without one
+     * @return each line with its rules and discount, the total, and the skipped rules
+     * @throws PromotionException {@code invalid_moment} or {@code invalid_time_zone}
+     * @throws MoneyException     {@code overflow} when the amounts exceed the range both languages share
+     */
+    public static Evaluation evaluate(List<StoredRule> rules, List<PromotionLine> lines, String at, String timeZone,
+                                      Set<String> unlockedRuleIds) {
         LocalDate businessDate = BusinessDate.of(at, timeZone);
         List<WorkLine> work = new ArrayList<>(lines.size());
         for (int index = 0; index < lines.size(); index++) {
@@ -169,7 +188,10 @@ public final class PromotionEvaluator {
                 skipped.add(rule.id());
             }
         }
-        List<UsableRule> inForce = usable.stream().filter(rule -> rule.definition().isInForceOn(businessDate)).toList();
+        List<UsableRule> inForce = usable.stream()
+                .filter(rule -> rule.definition().isInForceOn(businessDate))
+                .filter(rule -> !rule.definition().couponOnly() || unlockedRuleIds.contains(rule.id()))
+                .toList();
 
         applyExclusive(inForce.stream().filter(rule -> !rule.definition().stackable()).toList(), work, quantities);
         applyStacked(inForce.stream().filter(rule -> rule.definition().stackable()).toList(), work, quantities);

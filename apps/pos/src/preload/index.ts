@@ -80,6 +80,8 @@ const posApi: PosApi & PricingApi & ProductAdminApi & DashboardApi = {
   printSaleTicket: (saleId) => ipcRenderer.invoke(IPC_CHANNELS.printSaleTicket, saleId),
   listPendingSales: () => ipcRenderer.invoke(IPC_CHANNELS.listPendingSales),
   listPromotionRules: () => ipcRenderer.invoke(IPC_CHANNELS.listPromotionRules),
+  claimCoupon: (request) => ipcRenderer.invoke(IPC_CHANNELS.claimCoupon, request),
+  releaseCoupon: (redemptionId) => ipcRenderer.invoke(IPC_CHANNELS.releaseCoupon, redemptionId),
   confirmPendingSale: (request) => ipcRenderer.invoke(IPC_CHANNELS.confirmPendingSale, request),
   cancelPendingSale: (saleId) => ipcRenderer.invoke(IPC_CHANNELS.cancelPendingSale, saleId),
 };

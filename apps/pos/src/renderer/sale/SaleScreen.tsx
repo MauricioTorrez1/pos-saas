@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 
 import { isComposed, type ModifierGroup } from '../../shared/composition';
 import { isMiscLineId, MISC_LINE_ID_PREFIX, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
-import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
+import { MAX_LOOKUP_TEXT_LENGTH, type CatalogProduct, type HeldCoupon, type PendingSale, type PosApi, type SavePendingSaleResult } from '../../shared/pos-api';
 import type { SupplierCatalogApi } from '../../shared/supplier-catalog';
 import type { PurchasingApi } from '../../shared/supplier-order';
 import type { PricingApi } from '../../shared/pricing';
@@ -37,6 +37,7 @@ import { SaleControlsDialog, type SerialLineNeed } from './SaleControlsDialog';
 import { allocateFefo, type LotBalance, type TraceabilityApi } from '../../shared/traceability';
 import { EMPTY_SALE, lineKeyOf, saleReducer, type SaleLine, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
+import { CouponField } from './CouponField';
 import { promoteSale } from './sale-promotions';
 import { savingsOf, type PromotionRuleRecord } from '../../shared/promotions';
 import { ScanDetector } from './scan-detector';
@@ -46,6 +47,7 @@ import { useProductSearch } from './use-product-search';
 const CATALOG_FAILURE = 'No se pudo consultar el catálogo. Intenta de nuevo y, si sigue fallando, reinicia la caja.';
 
 const EMPTY_SALE_MESSAGE = 'Agrega al menos un producto para cobrar.';
+const COUPON_UNAVAILABLE = 'El cupón ya no está apartado para esta venta. Vuelve a aplicarlo o cobra sin cupón.';
 const CATALOG_CHANGED =
   'El catálogo cambió mientras armabas la venta, y un precio o un producto ya no es el que ves. No se cobró nada. Quita los productos y vuelve a agregarlos para ver los precios nuevos.';
 const CASH_CLOSED = 'La caja está cerrada. Ábrela con su fondo para poder cobrar.';
@@ -231,7 +233,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   useEffect(() => {
     if (isSaleEmpty) {
       loadPromotionRules();
-      // A new sale asks again for the age of its buyer and starts without lots or serials.
+      // A new sale asks again for the age of its buyer and starts without lots, serials or coupon. The coupon is not
+      // given back: a completed sale used it, and the core frees one that no sale used when its claim expires.
+      setCoupon(null);
       isAgeConfirmed.current = false;
       traceChoicesRef.current = {};
       setTraceChoices({});
@@ -255,9 +259,18 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       isCurrent = false;
     };
   }, [lotProductIds, traceabilityApi]);
+  // The coupon of the sale (F3-15, ADR 0153) adds its rule, or unlocks one the register keeps, on top of the rest.
+  const [coupon, setCoupon] = useState<HeldCoupon | null>(null);
   const promoted = useMemo(
-    () => promoteSale(sale.lines, promotionRules, new Date().toISOString(), (error) => console.warn('Promotions could not be applied; the sale goes at its prices', error)),
-    [sale.lines, promotionRules],
+    () =>
+      promoteSale(
+        sale.lines,
+        coupon === null ? promotionRules : [...promotionRules, ...coupon.rules],
+        new Date().toISOString(),
+        (error) => console.warn('Promotions could not be applied; the sale goes at its prices', error),
+        coupon?.unlockedRuleIds ?? [],
+      ),
+    [sale.lines, promotionRules, coupon],
   );
   const savedCents = promoted.lines.reduce((total, line) => total + savingsOf(line.promotion), 0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -501,6 +514,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           expectedTotalCents: promoted.totals.totalCents,
           ...(hasMisc && ownerPin.current !== undefined ? { ownerPin: ownerPin.current } : {}),
           ...(customer === null ? {} : { customerId: customer.id }),
+          ...(coupon === null ? {} : { couponRedemptionId: coupon.redemptionId }),
         });
       let result = await saveSale(false);
       // The owner may have changed a price while this sale was being rung up. The lines keep the price they show, so the
@@ -532,6 +546,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       } else if (result.status === 'lot_not_found') {
         updateTraceChoices(Object.fromEntries(Object.entries(traceChoicesRef.current).map(([key, { lotId: _lotId, ...choice }]) => [key, choice])));
         setNotice('Ese lote ya no está en la caja: la venta toma el primero en caducar. Cobra de nuevo.');
+      } else if (result.status === 'coupon_unavailable') {
+        setCoupon(null);
+        setNotice(COUPON_UNAVAILABLE);
       } else {
         // A price or a promotion changed while the sale was rung up: the screen reads the rules again before the retry.
         loadPromotionRules();
@@ -1152,6 +1169,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
             {info}
           </p>
         )}
+        <CouponField posApi={posApi} customerId={customer?.id ?? null} coupon={coupon} onCouponChange={setCoupon} onDone={() => inputRef.current?.focus()} />
         {customersApi !== undefined && user !== undefined && (
           <p className="sale-customer" aria-label="Cliente de la venta">
             {customer === null ? 'Sin cliente' : `Cliente: ${customer.name}`}

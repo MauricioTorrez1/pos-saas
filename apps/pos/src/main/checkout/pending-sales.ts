@@ -10,6 +10,7 @@ import type { AuthService } from '../auth/auth-service';
 import type { ProductCatalog } from '../local-store/product-catalog';
 import type { SaleStore } from '../local-store/sale-store';
 import type { PriceHistoryReader } from '../pricing/price-change-service';
+import type { SaleCouponUse } from '../promotions/coupon-desk';
 import type { TraceabilityBook } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 import type { SaleLineToSave, SaleToSave } from './sale-recorder';
@@ -33,6 +34,7 @@ export class PendingSales {
   readonly #listPricer: ListPricer | null;
   readonly #promotions: SalePromotionSource | null;
   readonly #trace: Pick<TraceabilityBook, 'problemWith'> | null;
+  readonly #coupons: SaleCouponSource | null;
 
   /**
    * @param catalog where the prices come from
@@ -46,6 +48,8 @@ export class PendingSales {
    * no promotion applies.
    * @param trace checks the serials and the lots a cashier chose for a controlled product (F4-16, F4-17, ADR 0148). Without
    * it, the choices are kept as they came.
+   * @param coupons the coupons this register holds for the sales on the screen (F3-15, ADR 0153). Without it, a sale with
+   * a coupon is refused as `coupon_unavailable`.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,
@@ -56,6 +60,7 @@ export class PendingSales {
     listPricer: ListPricer | null = null,
     promotions: SalePromotionSource | null = null,
     trace: Pick<TraceabilityBook, 'problemWith'> | null = null,
+    coupons: SaleCouponSource | null = null,
   ) {
     this.#catalog = catalog;
     this.#sales = sales;
@@ -65,13 +70,15 @@ export class PendingSales {
     this.#listPricer = listPricer;
     this.#promotions = promotions;
     this.#trace = trace;
+    this.#coupons = coupons;
   }
 
   /**
    * Saves a sale as pending, priced with the catalog. Asking again with the same key returns the same sale.
    *
    * @param request the products, the quantities, and the total the customer sees
-   * @returns the saved sale, `no_cash_session` if the register is closed, or `catalog_changed` if a product is gone or the total is not the one on the screen
+   * @returns the saved sale, `no_cash_session` if the register is closed, `catalog_changed` if a product is gone or the total
+   * is not the one on the screen, or `coupon_unavailable` if its coupon is not held or another sale already used it
    * @throws MoneyError if a quantity is not valid for its product, or an amount passes the largest supported value
    * @throws Error from SQLite if the key belongs to a sale that was already resolved
    */
@@ -88,8 +95,12 @@ export class PendingSales {
     if ('status' in authorization) {
       return authorization;
     }
+    const coupon = this.#couponOf(request);
+    if (coupon === 'unavailable') {
+      return { status: 'coupon_unavailable' };
+    }
     const overrides: PriceOverride[] = [];
-    const sale = this.#price(request, overrides);
+    const sale = this.#price(request, overrides, coupon);
     if (sale === null) {
       return { status: 'catalog_changed' };
     }
@@ -107,6 +118,7 @@ export class PendingSales {
       ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
       // The cashier of the session confirmed the age, once for the whole sale (F4-20).
       ...(this.#needsAgeCheck(request) ? { ageConfirmedBy: context.cashierId } : {}),
+      ...(coupon === null ? {} : { coupon: coupon.coupon }),
     });
     return { status: 'saved', sale: this.#sales.findPendingByIdempotencyKey(request.idempotencyKey)! };
   }
@@ -173,6 +185,15 @@ export class PendingSales {
     return null;
   }
 
+  /** The coupon of the sale, if it has one; a use this register does not hold, or that a sale already used, is refused. */
+  #couponOf(request: PendingSaleRequest): SaleCouponUse | null | 'unavailable' {
+    if (request.couponRedemptionId === undefined) {
+      return null;
+    }
+    const use = this.#coupons?.use(request.couponRedemptionId) ?? null;
+    return use === null || this.#sales.isCouponUsed(request.couponRedemptionId) ? 'unavailable' : use;
+  }
+
   #needsAgeCheck(request: PendingSaleRequest): boolean {
     return request.lines.some((line) => 'productId' in line && this.#catalog.findById(line.productId)?.ageRestricted === true);
   }
@@ -229,7 +250,7 @@ export class PendingSales {
     }
   }
 
-  #price(request: PendingSaleRequest, overrides: PriceOverride[] = []): SaleToSave | null {
+  #price(request: PendingSaleRequest, overrides: PriceOverride[] = [], coupon: SaleCouponUse | null = null): SaleToSave | null {
     const lines: SaleLineToSave[] = [];
     // Whether promotions may touch each line: never one whose price is already special (ADR 0144).
     const promotable: boolean[] = [];
@@ -288,7 +309,7 @@ export class PendingSales {
         ...composition.fields,
       });
     }
-    const promoted = this.#promote(lines, promotable);
+    const promoted = this.#promote(lines, promotable, coupon);
     const { subtotalCents, taxCents, totalCents } = saleTotals(promoted.map((line) => line.totals));
     if (totalCents !== request.expectedTotalCents) {
       return null;
@@ -305,12 +326,13 @@ export class PendingSales {
    * Applies the promotions in force to the lines they may touch, as the screen did (F3-14, ADR 0144). A failure never
    * stops the sale: the lines keep their price and the failure is written down (fail open).
    */
-  #promote(lines: readonly SaleLineToSave[], promotable: readonly boolean[]): SaleLineToSave[] {
-    if (this.#promotions === null) {
+  #promote(lines: readonly SaleLineToSave[], promotable: readonly boolean[], coupon: SaleCouponUse | null): SaleLineToSave[] {
+    if (this.#promotions === null && coupon === null) {
       return [...lines];
     }
     const source = this.#promotions;
-    const rules = this.promotionRules();
+    // The coupon adds its rule, or unlocks one this register keeps, the same way the screen added it (F3-15, ADR 0153).
+    const rules = [...this.promotionRules(), ...(coupon?.rules ?? [])];
     const promoted = applySalePromotions(
       lines.map((line, index) => ({
         lineId: line.id,
@@ -323,7 +345,8 @@ export class PendingSales {
       })),
       rules,
       new Date().toISOString(),
-      (error) => source.failed(error),
+      (error) => source?.failed(error),
+      coupon?.unlockedRuleIds ?? [],
     );
     return lines.map((line, index) => {
       const { totals, promotion } = promoted[index]!;
@@ -411,6 +434,12 @@ export interface SalePromotionSource {
   rules(): readonly PromotionRuleRecord[];
   /** Writes down that the promotions could not be applied, so the sale went at its prices. */
   failed(error: unknown): void;
+}
+
+/** The coupons this register holds for the sales on the screen (F3-15, ADR 0153). */
+export interface SaleCouponSource {
+  /** @returns what the sale saves and adds to its promotions, or null when the use is not held */
+  use(redemptionId: string): SaleCouponUse | null;
 }
 
 /** Prices a product for a customer of the club (F2-06). */

@@ -1,0 +1,786 @@
+{
+  "$schema": "../schemas/coupon-definition-cases.schema.json",
+  "coupons": [
+    {
+      "name": "A coupon of a percent for many uses with no limit may be used offline",
+      "coupon_id": "0194f000-0000-7000-8000-000000000c01",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_rule": {
+        "schemaVersion": 2,
+        "name": "Cupón VERANO10",
+        "active": true,
+        "priority": 0,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_offline_eligible": true
+    },
+    {
+      "name": "A coupon of an amount with a minimum and a total limit is online only",
+      "coupon_id": "0194f000-0000-7000-8000-000000000c01",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "MENOS-50",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": 100,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "amount_off",
+          "amountCents": 5000,
+          "minOrderCents": 30000
+        }
+      },
+      "expected_rule": {
+        "schemaVersion": 2,
+        "name": "Cupón MENOS-50",
+        "active": true,
+        "priority": 0,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_amount_off",
+          "amountCents": 5000,
+          "minOrderCents": 30000
+        }
+      },
+      "expected_offline_eligible": false
+    },
+    {
+      "name": "A coupon with a limit per customer is online only",
+      "coupon_id": "0194f000-0000-7000-8000-000000000c01",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": 1,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_rule": {
+        "schemaVersion": 2,
+        "name": "Cupón VERANO10",
+        "active": true,
+        "priority": 0,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_offline_eligible": false
+    },
+    {
+      "name": "A single-use coupon that unlocks a rule has no rule of its own",
+      "coupon_id": "0194f000-0000-7000-8000-000000000c01",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "REGALO-7F3K",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "single_use",
+        "validFrom": null,
+        "validUntil": null,
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "rule",
+          "ruleId": "0194f000-0000-7000-8000-000000000301"
+        }
+      },
+      "expected_rule": null,
+      "expected_offline_eligible": false
+    },
+    {
+      "name": "A coupon of 100% for a single day is valid",
+      "coupon_id": "0194f000-0000-7000-8000-000000000c01",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-06-01",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 10000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_rule": {
+        "schemaVersion": 2,
+        "name": "Cupón VERANO10",
+        "active": true,
+        "priority": 0,
+        "stackable": true,
+        "validFrom": null,
+        "validUntil": null,
+        "target": {
+          "kind": "all"
+        },
+        "condition": {
+          "minQuantityMilli": 0
+        },
+        "action": {
+          "type": "order_percent_off",
+          "percentBp": 10000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_offline_eligible": true
+    }
+  ],
+  "rejections": [
+    {
+      "name": "A coupon is an object",
+      "definition": [
+        {
+          "schemaVersion": 1,
+          "code": "VERANO10",
+          "name": "Verano 10%",
+          "active": true,
+          "usage": "multi_use",
+          "validFrom": "2027-06-01",
+          "validUntil": "2027-08-31",
+          "maxRedemptions": null,
+          "maxPerBuyer": null,
+          "benefit": {
+            "kind": "percent_off",
+            "percentBp": 1000,
+            "minOrderCents": 0
+          }
+        }
+      ],
+      "expected_error": "invalid_coupon"
+    },
+    {
+      "name": "A later version is not known",
+      "definition": {
+        "schemaVersion": 2,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "unsupported_version"
+    },
+    {
+      "name": "A missing field",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null
+      },
+      "expected_error": "invalid_coupon"
+    },
+    {
+      "name": "An unknown field",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        },
+        "couponCode": "X"
+      },
+      "expected_error": "invalid_coupon"
+    },
+    {
+      "name": "A code in lowercase",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "verano10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A code of two characters",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "AB",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A code of 25 characters",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "AAAAAAAAAAAAAAAAAAAAAAAAA",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A code that starts with a hyphen",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "-VERANO",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A code with a space",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VER ANO",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A code with an accent",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "CAFÉ10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_code"
+    },
+    {
+      "name": "A name with a space at the end",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano ",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_name"
+    },
+    {
+      "name": "active is true or false",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": "yes",
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_coupon"
+    },
+    {
+      "name": "An unknown usage",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "twice",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_usage"
+    },
+    {
+      "name": "A day that does not exist",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-02-30",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "An end before the start",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-08-31",
+        "validUntil": "2027-06-01",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_validity"
+    },
+    {
+      "name": "A total limit of zero",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": 0,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "A total limit above one million",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": 1000001,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "A limit per customer of half a use",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": 1.5,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "A limit per customer above 1000",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": 1001,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "An unknown benefit",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "free_shipping"
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A percent of zero",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 0,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A percent above 100%",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 10001,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "An amount of zero",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "amount_off",
+          "amountCents": 0,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A negative minimum",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "amount_off",
+          "amountCents": 100,
+          "minOrderCents": -1
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A rule id that is not a UUIDv7",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "rule",
+          "ruleId": "0194f000-0000-4000-8000-000000000301"
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A benefit with an extra field",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0,
+          "stackable": true
+        }
+      },
+      "expected_error": "invalid_benefit"
+    },
+    {
+      "name": "A single-use coupon has no total limit",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "single_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": 1,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "A single-use coupon has no limit per customer",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "single_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": 1,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_limit"
+    },
+    {
+      "name": "The usage is checked before the validity",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "x",
+        "validFrom": "bad",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": null,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "percent_off",
+          "percentBp": 1000,
+          "minOrderCents": 0
+        }
+      },
+      "expected_error": "invalid_usage"
+    },
+    {
+      "name": "The limits are checked before the benefit",
+      "definition": {
+        "schemaVersion": 1,
+        "code": "VERANO10",
+        "name": "Verano 10%",
+        "active": true,
+        "usage": "multi_use",
+        "validFrom": "2027-06-01",
+        "validUntil": "2027-08-31",
+        "maxRedemptions": 0,
+        "maxPerBuyer": null,
+        "benefit": {
+          "kind": "x"
+        }
+      },
+      "expected_error": "invalid_limit"
+    }
+  ]
+}

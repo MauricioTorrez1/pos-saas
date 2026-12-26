@@ -115,3 +115,46 @@ test('the owner reviews the sales whose promotion discount differs', async ({ pa
   await page.getByRole('link', { name: 'Revisadas' }).click();
   await expect(page.getByTestId('discrepancy-review')).toContainText('«Se dio precio de mayoreo»');
 });
+
+test('the owner marks a promotion «Solo con cupón» and creates coupons that give a discount or unlock it (F3-15)', async ({ page }) => {
+  await control(page, { seed: { count: 1, prefix: 'Martillo', price: '150' } });
+  await signIn(page);
+  await fillHammerRule(page, 'Martillos con cupón');
+  await page.getByLabel('Solo con cupón').check();
+  await page.getByRole('button', { name: 'Crear promoción' }).click();
+  await expect(page.getByTestId('rule-row').filter({ hasText: 'Martillos con cupón' })).toContainText('solo con cupón');
+
+  await page.getByRole('link', { name: 'Cupones' }).click();
+  await expect(page.getByText('Aún no tienes cupones')).toBeVisible();
+  await page.getByLabel('Código', { exact: true }).fill('verano10');
+  await page.getByLabel('Nombre').fill('Verano 10%');
+  await page.getByLabel('Descuento (%)').fill('10');
+  await page.getByLabel('Varios usos').check();
+  await page.getByRole('button', { name: 'Crear cupón' }).click();
+  await expect(page.getByText('Cupón creado.')).toBeVisible();
+  const summer = page.getByTestId('coupon-row').filter({ hasText: 'VERANO10' });
+  await expect(summer).toContainText('10% de descuento');
+  await expect(summer).toContainText('Varios usos sin límite · sirve sin internet');
+
+  await page.getByLabel('Código', { exact: true }).fill('VERANO10');
+  await page.getByLabel('Nombre').fill('Otro');
+  await page.getByLabel('Descuento (%)').fill('5');
+  await page.getByRole('button', { name: 'Crear cupón' }).click();
+  await expect(page.getByText('Ya tienes otro cupón con ese código. Elige uno distinto.')).toBeVisible();
+
+  await page.reload();
+  await page.getByLabel('Código', { exact: true }).fill('MARTILLO');
+  await page.getByLabel('Nombre').fill('Martillo con cupón');
+  await page.getByLabel('Desbloquear una promoción').check();
+  await page.getByLabel('Promoción que desbloquea').selectOption({ label: 'Martillos con cupón' });
+  await page.getByRole('button', { name: 'Crear cupón' }).click();
+  const hammer = page.getByTestId('coupon-row').filter({ hasText: 'MARTILLO' });
+  await expect(hammer).toContainText('Desbloquea «Martillos con cupón»');
+  await expect(hammer).toContainText('Un solo uso · requiere internet');
+
+  await summer.getByRole('button', { name: 'Pausar VERANO10' }).click();
+  await expect(summer).toContainText('Pausada');
+  page.once('dialog', (dialog) => dialog.accept());
+  await hammer.getByRole('button', { name: 'Archivar MARTILLO' }).click();
+  await expect(page.getByTestId('coupon-row')).toHaveCount(1);
+});

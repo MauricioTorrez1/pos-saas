@@ -60,6 +60,15 @@ describe('buildDefinition', () => {
     });
   });
 
+  it('saves a promotion «Solo con cupón» as version 3, so a register that predates coupons skips it (F3-15)', () => {
+    const definition = definitionOf({ couponOnly: true });
+
+    expect(definition).toMatchObject({ schemaVersion: 3, couponOnly: true, action: { type: 'percent_off', percentBp: 1500 } });
+    expect(valuesFromDefinition(definition, [HAMMER]).couponOnly).toBe(true);
+    expect(toRow({ id: 'a', revision: 1, definition, updatedAt: '' }, '2027-05-15')).toMatchObject({ couponOnly: true, editable: true });
+    expect(definitionOf({})).not.toHaveProperty('couponOnly');
+  });
+
   it('builds the other actions and targets', () => {
     expect(definitionOf({ actionType: 'amount_off', actionValues: { amount: '5' } }).action).toEqual({ type: 'amount_off', amountPerUnitE4: 50_000 });
     expect(definitionOf({ actionType: 'price_override', actionValues: { price: '0' } }).action).toEqual({ type: 'price_override', unitPriceE4: 0 });

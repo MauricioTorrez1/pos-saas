@@ -196,3 +196,68 @@ test('charges a combo at its price and spreads the saving over its lines (F3-13,
     { line_total_cents: 5_087, promotion_base_cents: 6_500, rule_name: 'Combo pintor', discount_cents: 1_413 },
   ]);
 });
+
+const COUPON_ID = '0194f000-0000-7000-8000-0000000000c1';
+
+/** Leaves two coupons as if the core had validated them online a moment ago (F3-15, ADR 0153). */
+async function seedCoupons(register: ElectronApplication, databasePath: string): Promise<void> {
+  const base = { schemaVersion: 1, active: true, validFrom: null, validUntil: null, maxRedemptions: null, maxPerBuyer: null };
+  const coupons = [
+    { id: COUPON_ID, definition: { ...base, code: 'VERANO10', name: 'Verano 10%', usage: 'multi_use', benefit: { kind: 'percent_off', percentBp: 1000, minOrderCents: 0 } } },
+    { id: '0194f000-0000-7000-8000-0000000000c2', definition: { ...base, code: 'REGALO', name: 'Regalo', usage: 'single_use', benefit: { kind: 'amount_off', amountCents: 2_000, minOrderCents: 0 } } },
+  ];
+  await register.evaluate(
+    (_electron, { path, tenant, rows }) => {
+      const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+      const database = new DatabaseSync(path, { timeout: 5_000 });
+      try {
+        for (const row of rows) {
+          database
+            .prepare('INSERT INTO coupon_cache (tenant_id, code, coupon_id, revision, definition, validated_at) VALUES (?, ?, ?, 1, ?, ?)')
+            .run(tenant, row.definition.code, row.id, JSON.stringify(row.definition), new Date().toISOString());
+        }
+      } finally {
+        database.close();
+      }
+    },
+    { path: databasePath, tenant: LOCAL_TENANT_ID, rows: coupons },
+  );
+}
+
+test('without internet refuses a coupon of one use and takes 10% off with one of many uses (F3-15)', async ({ userDataDir, launch }) => {
+  const { register, page } = await openWith(launch, userDataDir, COMBO);
+  const databasePath = testSalePaths(userDataDir).databasePath;
+  await seedCoupons(register, databasePath);
+
+  await page.keyboard.type('3*');
+  await scan(page, BRUSH.code);
+  await expect(total(page)).toHaveText('$150.00');
+
+  await page.getByRole('button', { name: 'Aplicar cupón' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cupón de la venta' });
+  await dialog.getByLabel('Código del cupón').fill('regalo');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toHaveText('Sin internet no se puede usar un cupón de un solo uso. Cobra sin cupón o espera a que vuelva la conexión.');
+
+  await dialog.getByLabel('Código del cupón').fill(' verano10 ');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('Cupón de la venta')).toContainText('Cupón VERANO10 · Verano 10% · aceptado sin internet');
+  await expect(total(page)).toHaveText('$135.00');
+
+  await payExactCash(page);
+
+  const saved = await register.evaluate((_electron, path) => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const database = new DatabaseSync(path, { readOnly: true });
+    try {
+      const coupon = database.prepare('SELECT coupon_id, code, offline FROM sale_coupon').all();
+      const outbox = database.prepare("SELECT payload FROM sync_outbox WHERE type = 'sale.completed'").all() as { payload: string }[];
+      return { coupon, sent: outbox.map((row) => (JSON.parse(row.payload) as { coupon?: unknown }).coupon) };
+    } finally {
+      database.close();
+    }
+  }, databasePath);
+  expect(saved.coupon).toEqual([{ coupon_id: COUPON_ID, code: 'VERANO10', offline: 1 }]);
+  expect(saved.sent).toEqual([expect.objectContaining({ couponId: COUPON_ID, code: 'VERANO10', couponRevision: 1, offline: true })]);
+});

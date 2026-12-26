@@ -152,6 +152,9 @@ export class SaleStore implements SaleRecorder {
   readonly #sessionOf: StatementSync;
   readonly #findTotals: StatementSync;
   readonly #sessionDay: StatementSync;
+  readonly #insertCoupon: StatementSync;
+  readonly #couponOf: StatementSync;
+  readonly #completedWithCoupon: StatementSync;
   readonly #outbox: SyncOutbox;
   readonly #trace: TraceabilityBook;
   #cardFolios: CardFolioBook;
@@ -168,6 +171,13 @@ export class SaleStore implements SaleRecorder {
     this.#trace = new TraceabilityBook(store, tenantId);
     this.#cardFolios = new CardFolioBook(store, tenantId);
     this.#findTotals = store.prepare('SELECT id, idempotency_key, subtotal_cents, tax_cents, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
+    this.#insertCoupon = store.prepare(
+      'INSERT INTO sale_coupon (sale_id, tenant_id, redemption_id, coupon_id, code, coupon_revision, offline) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    this.#couponOf = store.prepare('SELECT redemption_id, coupon_id, code, coupon_revision, offline FROM sale_coupon WHERE tenant_id = ? AND sale_id = ?');
+    this.#completedWithCoupon = store.prepare(
+      "SELECT 1 FROM sale_coupon c JOIN sale s ON s.id = c.sale_id WHERE c.tenant_id = ? AND c.redemption_id = ? AND s.status = 'completed' LIMIT 1",
+    );
     this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day, customer_id FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionDay = store.prepare('SELECT business_day, session_day FROM cash_session WHERE tenant_id = ? AND id = ?');
     this.#findState = store.prepare('SELECT status, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
@@ -369,6 +379,7 @@ export class SaleStore implements SaleRecorder {
     };
     const lines = this.#readLines(saleId);
     const ageCheck = this.#trace.ageCheckOf(saleId);
+    const coupon = this.#couponOf.get(this.#tenantId, saleId) as unknown as SaleCouponRow | undefined;
     this.#outbox.enqueue(
       'sale.completed',
       {
@@ -418,6 +429,18 @@ export class SaleStore implements SaleRecorder {
             : { ingredients: line.ingredients.map(({ productId, unit, quantityMilli }) => ({ productId, unit, quantityMilli })) }),
         })),
         ...(ageCheck === null ? {} : { ageCheck }),
+        // Only a sale with a coupon carries it, so a core that predates F3-15 never sees the field (ADR 0153).
+        ...(coupon === undefined
+          ? {}
+          : {
+              coupon: {
+                redemptionId: coupon.redemption_id,
+                couponId: coupon.coupon_id,
+                code: coupon.code,
+                couponRevision: coupon.coupon_revision,
+                offline: coupon.offline === 1,
+              },
+            }),
         payments: payments.map((payment, index) => ({
           id: paymentIds[index],
           method: payment.method,
@@ -549,6 +572,16 @@ export class SaleStore implements SaleRecorder {
   }
 
   /**
+   * Tells whether a completed sale already used a coupon (F3-15), so the same use never goes in two sales.
+   *
+   * @param redemptionId the UUIDv7 of the use
+   * @returns `true` when a completed sale carries it
+   */
+  isCouponUsed(redemptionId: string): boolean {
+    return this.#completedWithCoupon.get(this.#tenantId, redemptionId) !== undefined;
+  }
+
+  /**
    * Finds the pending sale created with this key.
    *
    * @param idempotencyKey the key sent when the sale was saved
@@ -586,6 +619,10 @@ export class SaleStore implements SaleRecorder {
     });
     if (sale.ageConfirmedBy !== undefined) {
       this.#trace.confirmAgeWithinTransaction(saleId, sale.ageConfirmedBy);
+    }
+    if (sale.coupon !== undefined) {
+      const { redemptionId, couponId, code, couponRevision, offline } = sale.coupon;
+      this.#insertCoupon.run(saleId, this.#tenantId, redemptionId, couponId, code, couponRevision, offline ? 1 : 0);
     }
   }
 
@@ -711,4 +748,13 @@ function wireLineTrace(trace: LineTrace | undefined): ReturnType<typeof wireTrac
     return {};
   }
   return wireTrace(trace, trace.lots.length > 0 ? 'lot' : 'serial');
+}
+
+/** The coupon of a sale as `sale_coupon` keeps it (F3-15). */
+interface SaleCouponRow {
+  redemption_id: string;
+  coupon_id: string;
+  code: string;
+  coupon_revision: number;
+  offline: number;
 }

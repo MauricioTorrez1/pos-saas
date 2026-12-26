@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POST /coupons/redemptions response",
+  "description": "What the core answers to a claim (F3-15, ADR 0153). 200: the coupon is set aside for this register until expiresAt; rules are what the register adds to the evaluation of the sale (the rule of a coupon of a percent or an amount, whose id is the coupon, or the rule of version 3 it unlocks) and unlockedRuleIds the rules it unlocks. offlineAllowed tells the register it may keep the coupon to accept it without internet. 422 with code: coupon_not_found, coupon_inactive, coupon_not_started, coupon_expired, coupon_exhausted, coupon_buyer_limit, coupon_customer_required or coupon_rule_unavailable. 409: the redemptionId already names a claim of another code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "redemptionId",
+    "expiresAt",
+    "coupon",
+    "rules",
+    "unlockedRuleIds",
+    "offlineAllowed"
+  ],
+  "properties": {
+    "redemptionId": {
+      "$ref": "#/$defs/uuid_v7"
+    },
+    "expiresAt": {
+      "description": "When the claim stops counting if no sale used it, ISO 8601 in UTC.",
+      "type": "string",
+      "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "coupon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "definition"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid_v7"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "definition": {
+          "$ref": "coupon.schema.json"
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "definition"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/uuid_v7"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "definition": {
+            "$ref": "promotion-rule.schema.json"
+          }
+        }
+      }
+    },
+    "unlockedRuleIds": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "$ref": "#/$defs/uuid_v7"
+      }
+    },
+    "offlineAllowed": {
+      "type": "boolean"
+    }
+  },
+  "$defs": {
+    "uuid_v7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * The definition of a promotion, versions 1 (F3-10, ADR 0141) and 2 (F3-13, ADR 0144), and the check that the register
+ * The definition of a promotion, versions 1 (F3-10, ADR 0141), 2 (F3-13, ADR 0144) and 3 (F3-15, ADR 0153), and the check that the register
  * and the core run alike. The shape is in `packages/contracts/schemas/promotion-rule.schema.json`; the Java twin is
  * `PromotionRuleParser`, and both return the same error code for the same bad definition, as
  * `cases/promotion-evaluation.json` proves.
@@ -76,7 +76,7 @@ export const STACKABLE_ACTIONS: ReadonlySet<PromotionAction['type']> = new Set([
 
 /** A promotion as the owner defined it. Its id travels beside it. */
 export interface PromotionRuleDefinition {
-  readonly schemaVersion: 1 | 2;
+  readonly schemaVersion: 1 | 2 | 3;
   readonly name: string;
   readonly active: boolean;
   /** 0 to 1000; the higher wins. */
@@ -86,6 +86,11 @@ export interface PromotionRuleDefinition {
    * already has, after every rule that does not stack (ADR 0144).
    */
   readonly stackable: boolean;
+  /**
+   * Version 3 only, and always there: true when the rule applies only to a sale whose coupon unlocks it (F3-15, ADR
+   * 0153). Versions 1 and 2 never have it, so their definitions read back exactly as they were written.
+   */
+  readonly couponOnly?: boolean;
   /** First business day, `YYYY-MM-DD`, or null for since always. */
   readonly validFrom: string | null;
   /** Last business day, included, or null for no end. */
@@ -111,19 +116,36 @@ export const MAX_BUNDLE_ITEMS = 20;
 export const MAX_GROUP_QUANTITY = 1000;
 
 const RULE_FIELDS = ['schemaVersion', 'name', 'active', 'priority', 'stackable', 'validFrom', 'validUntil', 'target', 'condition', 'action'];
-const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const VERSION_3_FIELDS = [...RULE_FIELDS, 'couponOnly'];
+/** A UUIDv7 in lowercase, as the register and the core write ids. */
+export const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const BUSINESS_DATE = /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/**
+ * @param value - Anything parsed from JSON.
+ * @returns `true` for a plain object (not null, not an array).
+ */
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function hasExactly(body: Record<string, unknown>, fields: readonly string[]): boolean {
+/**
+ * @param body - A JSON object.
+ * @param fields - The fields it must have.
+ * @returns `true` when it has those fields and no other.
+ */
+export function hasExactly(body: Record<string, unknown>, fields: readonly string[]): boolean {
   const keys = Object.keys(body);
   return keys.length === fields.length && fields.every((field) => Object.hasOwn(body, field));
 }
 
-function isIntegerBetween(value: unknown, min: number, max: number): value is number {
+/**
+ * @param value - Anything parsed from JSON.
+ * @param min - The smallest value allowed.
+ * @param max - The largest value allowed.
+ * @returns `true` for a safe integer in the range, both ends included.
+ */
+export function isIntegerBetween(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 }
 
@@ -340,19 +362,20 @@ function checkVersion2(definition: PromotionRuleDefinition): void {
  *
  * @param definition - The parsed JSON of a definition, from the core or from a shared case.
  * @returns The same definition, now typed.
- * @throws {PromotionError} With the first problem found: the shape, the version, then each field in schema order, and
- *   for version 2 the checks across fields last.
+ * @throws {PromotionError} With the first problem found: the shape, the version, then each field in schema order
+ *   (couponOnly right after stackable), and for versions 2 and 3 the checks across fields last.
  */
 export function parsePromotionRule(definition: unknown): PromotionRuleDefinition {
   if (!isRecord(definition)) {
     throw new PromotionError('invalid_rule', 'a definition is a JSON object');
   }
   const version = definition.schemaVersion;
-  if (version !== 1 && version !== 2) {
-    throw new PromotionError('unsupported_version', 'this register knows versions 1 and 2 of the promotion rules');
+  if (version !== 1 && version !== 2 && version !== 3) {
+    throw new PromotionError('unsupported_version', 'this register knows versions 1, 2 and 3 of the promotion rules');
   }
-  if (!hasExactly(definition, RULE_FIELDS)) {
-    throw new PromotionError('invalid_rule', `a definition has exactly ${RULE_FIELDS.join(', ')}`);
+  const fields = version === 3 ? VERSION_3_FIELDS : RULE_FIELDS;
+  if (!hasExactly(definition, fields)) {
+    throw new PromotionError('invalid_rule', `a definition of version ${version} has exactly ${fields.join(', ')}`);
   }
   if (!isCleanText(definition.name, MAX_NAME_LENGTH)) {
     throw new PromotionError('invalid_name', `a name has 1 to ${MAX_NAME_LENGTH} characters and no space at either end`);
@@ -369,18 +392,24 @@ export function parsePromotionRule(definition: unknown): PromotionRuleDefinition
   if (version === 1 && definition.stackable) {
     throw new PromotionError('stacking_not_supported', 'version 1 applies one rule per line');
   }
+  if (version === 3 && typeof definition.couponOnly !== 'boolean') {
+    throw new PromotionError('invalid_rule', 'couponOnly is true or false');
+  }
+  // Version 3 is version 2 plus couponOnly: the same targets, actions and checks.
+  const shape = version === 1 ? 1 : 2;
   const parsed: PromotionRuleDefinition = {
     schemaVersion: version,
     name: definition.name,
     active: definition.active,
     priority: definition.priority,
     stackable: definition.stackable,
+    ...(version === 3 ? { couponOnly: definition.couponOnly as boolean } : {}),
     ...parseValidity(definition),
-    target: parseTarget(definition.target, version),
+    target: parseTarget(definition.target, shape),
     condition: parseCondition(definition.condition),
-    action: parseAction(definition.action, version),
+    action: parseAction(definition.action, shape),
   };
-  if (version === 2) {
+  if (shape === 2) {
     checkVersion2(parsed);
   }
   return parsed;

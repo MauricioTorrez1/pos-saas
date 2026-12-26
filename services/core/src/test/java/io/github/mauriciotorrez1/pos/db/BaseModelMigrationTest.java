@@ -42,7 +42,7 @@ class BaseModelMigrationTest {
                 SELECT success::text FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1
                 """, String.class);
         assertThat(tables).containsExactly("account_entry", "accounting_setting", "app_user", "audit_log", "auth_identity", "branch", "cash_cut", "cash_cut_revision", "cash_movement", "cash_session",
-                "combo_decision", "credit_note", "customer", "cut_report_delivery", "enrollment_code", "event_publication", "fraud_alert", "fraud_alert_setting", "global_invoice",
+                "combo_decision", "coupon", "coupon_redemption", "credit_note", "customer", "cut_report_delivery", "enrollment_code", "event_publication", "fraud_alert", "fraud_alert_setting", "global_invoice",
                 "global_invoice_sale", "invoice", "invoice_payment", "invoicing_setting", "journal_entry", "journal_line", "ledger_account", "loyalty_entry", "pricing_setting", "product",
                 "product_code", "product_code_history", "product_controls_change", "product_cost_history", "product_modifier_group", "product_modifier_option", "product_modifier_option_ingredient",
                 "product_presentation", "product_price_change", "product_price_history", "product_recipe_item", "product_register_change", "product_reorder_level", "product_serial",

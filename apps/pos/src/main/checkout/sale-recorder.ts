@@ -90,6 +90,18 @@ export interface SaleToSave {
   readonly customerId?: string;
   /** The cashier who confirmed the age of the buyer, when the sale has a restricted product (F4-20, ADR 0148). */
   readonly ageConfirmedBy?: string;
+  /** The coupon the sale used, which the core counts once by its use (F3-15, ADR 0153). */
+  readonly coupon?: SaleCouponToSave;
+}
+
+/** The coupon of a sale, as it is saved and sent to the core. */
+export interface SaleCouponToSave {
+  readonly redemptionId: string;
+  readonly couponId: string;
+  readonly code: string;
+  readonly couponRevision: number;
+  /** True when the register accepted it without internet. */
+  readonly offline: boolean;
 }
 
 /** How the customer pays one attempt: at the counter with cash and transfers, or on the card terminal. */
