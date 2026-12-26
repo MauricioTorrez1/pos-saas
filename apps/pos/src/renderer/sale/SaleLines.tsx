@@ -1,5 +1,5 @@
 import { formatCents, formatUnitPriceE4 } from '@pos-saas/money';
-import { memo, useEffect, useRef, type ReactElement } from 'react';
+import { memo, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 
 import { formatQuantity } from './format';
 import { isFractionalPackaging, packagingCountLabel, priceEachE4 } from '../../shared/packaging';
@@ -9,10 +9,12 @@ interface SaleLineRowProps {
   readonly line: SaleLine;
   readonly isSelected: boolean;
   readonly onSelect: (lineKey: string) => void;
+  /** Something more about the line, such as the lot it is taken from (F4-16). Null for a plain product, which keeps the memo. */
+  readonly note?: ReactNode;
 }
 
 /** Memoized because the lines that did not change keep their identity: adding a product redraws one row, not all. */
-const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: SaleLineRowProps): ReactElement {
+const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect, note = null }: SaleLineRowProps): ReactElement {
   const rowRef = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ const SaleLineRow = memo(function SaleLineRow({ line, isSelected, onSelect }: Sa
     <tr ref={rowRef} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(lineKeyOf(line))}>
       <td className="line-name">
         {line.product.name}
+        {note}
         {line.promotion?.promotions.map((promotion) => (
           <small key={promotion.ruleId} className="line-promotion">
             {promotion.ruleName}: ahorras {formatCents(promotion.discountCents)}
@@ -72,6 +75,8 @@ interface SaleLinesProps {
   readonly lines: readonly SaleLine[];
   readonly selectedLineKey: string | null;
   readonly onSelect: (lineKey: string) => void;
+  /** Gives the note of a line, such as its lot, or null. */
+  readonly noteOf?: (line: SaleLine) => ReactNode;
 }
 
 /**
@@ -80,9 +85,10 @@ interface SaleLinesProps {
  * @param props.lines the lines, in the order they were added
  * @param props.selectedLineKey the line that the keys act on
  * @param props.onSelect called when a line is clicked
+ * @param props.noteOf gives the note of a line
  * @returns the table, or an invitation to start when the sale is empty
  */
-export function SaleLines({ lines, selectedLineKey, onSelect }: SaleLinesProps): ReactElement {
+export function SaleLines({ lines, selectedLineKey, onSelect, noteOf }: SaleLinesProps): ReactElement {
   if (lines.length === 0) {
     return (
       <div className="sale-empty">
@@ -110,7 +116,7 @@ export function SaleLines({ lines, selectedLineKey, onSelect }: SaleLinesProps):
         </thead>
         <tbody>
           {lines.map((line) => (
-            <SaleLineRow key={lineKeyOf(line)} line={line} isSelected={lineKeyOf(line) === selectedLineKey} onSelect={onSelect} />
+            <SaleLineRow key={lineKeyOf(line)} line={line} isSelected={lineKeyOf(line) === selectedLineKey} onSelect={onSelect} note={noteOf?.(line) ?? null} />
           ))}
         </tbody>
       </table>

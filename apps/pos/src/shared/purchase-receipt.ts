@@ -1,6 +1,7 @@
 import type { Unit } from '@pos-saas/money';
 
 import type { OwnerRefusalResult } from './supplier-order';
+import type { LotEntry } from './traceability';
 
 /** The longest folio of an invoice or a delivery note that the receipt keeps. */
 export const MAX_DOCUMENT_FOLIO_LENGTH = 40;
@@ -23,6 +24,8 @@ export interface ReceivingLine {
   readonly pendingMilli: number;
   /** The cost the order estimated, in millionths of a peso, when it had one. */
   readonly estimatedCostE6: number | null;
+  /** How the product is followed, so the screen asks for its lot or serials (F4-16, F4-17). Absent for a plain product. */
+  readonly tracking?: 'lot' | 'serial';
 }
 
 /** A receipt already recorded against an order. */
@@ -61,7 +64,14 @@ export interface ReceiptLineRequest {
   readonly quantityMilli: number;
   /** The real cost per unit before VAT, in millionths of a peso. */
   readonly unitCostE6: number;
+  /** The lots of a product followed by lot, which add up to the quantity (F4-16, ADR 0147). */
+  readonly lots?: readonly LotEntry[];
+  /** One serial per piece of a product followed by serial (F4-17). */
+  readonly serials?: readonly string[];
 }
+
+/** Why the lots or the serials of a line cannot be received. */
+export type TraceProblem = 'lots_do_not_add_up' | 'serials_do_not_add_up' | 'duplicate_serial';
 
 /** A receipt to record. */
 export interface RecordReceiptRequest {
@@ -95,6 +105,8 @@ export type RecordReceiptResult =
   | { readonly status: 'not_found' }
   | { readonly status: 'not_sent' }
   | { readonly status: 'empty' }
+  /** The lots or serials of a line do not match what arrived, or a serial is already in the register. Nothing was recorded. */
+  | { readonly status: 'trace_problem'; readonly productName: string; readonly problem: TraceProblem }
   | OwnerRefusalResult;
 
 /**

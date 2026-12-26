@@ -13,6 +13,7 @@ const CURSOR_PATTERN = /^(0|[1-9][0-9]{0,15})$/;
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const UNITS: readonly string[] = ['piece', 'meter', 'kilogram', 'liter'];
 const TAX_FACTORS: readonly string[] = ['rate', 'exempt'];
+const TRACKINGS: readonly string[] = ['none', 'lot', 'serial'];
 const ROLES: readonly string[] = ['owner', 'manager', 'cashier'];
 const RESOLVED_AT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$/;
 const PERMISSION_ID = /^[a-z]+(\.[a-z]+)+$/;
@@ -25,6 +26,10 @@ export interface ProductState {
   readonly taxFactor: TaxFactor;
   readonly taxRateBp: number;
   readonly barcodes: readonly string[];
+  /** How its stock is followed (ADR 0147); absent from a core older than F4-16, so the register keeps its own. */
+  readonly tracking?: 'none' | 'lot' | 'serial';
+  /** Whether the buyer's age is confirmed (F4-20); absent from a core older than F4-20. */
+  readonly ageRestricted?: boolean;
 }
 
 /** A person and what the register lets them do. Its id is the `entityId` of the change. */
@@ -179,6 +184,9 @@ function parseProduct(value: unknown): ProductState {
   if (new Set(barcodes).size !== barcodes.length) {
     throw new SyncProtocolError('barcodes has a repeated code');
   }
+  if ((body.tracking === undefined) !== (body.ageRestricted === undefined)) {
+    throw new SyncProtocolError('tracking and ageRestricted come together');
+  }
   return {
     name: text(body.name, 'name', 200),
     baseUnit: oneOf<Unit>(body.baseUnit, UNITS, 'baseUnit'),
@@ -186,7 +194,16 @@ function parseProduct(value: unknown): ProductState {
     taxFactor,
     taxRateBp,
     barcodes,
+    ...(body.tracking === undefined ? {} : { tracking: oneOf<'none' | 'lot' | 'serial'>(body.tracking, TRACKINGS, 'tracking') }),
+    ...(body.ageRestricted === undefined ? {} : { ageRestricted: flag(body.ageRestricted, 'ageRestricted') }),
   };
+}
+
+function flag(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new SyncProtocolError(`${field} is not true or false`);
+  }
+  return value;
 }
 
 function parseStaffMember(value: unknown): StaffMemberState {

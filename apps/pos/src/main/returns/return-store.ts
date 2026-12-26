@@ -6,6 +6,7 @@ import type { RefundShare } from '../../shared/returns';
 import type { LocalStore } from '../local-store/local-store';
 import { INSERT_STOCK_MOVEMENT_SQL, postWith } from '../inventory/stock-store';
 import { SyncOutbox } from '../sync/sync-outbox';
+import { TraceabilityBook, wireTrace } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 
 /** A completed sale, as the database has it. */
@@ -44,7 +45,8 @@ export interface ReturnRecord {
   readonly authorizedBy: string;
   readonly reason: string;
   readonly totalCents: number;
-  readonly lines: readonly { readonly saleLineId: string; readonly quantityMilli: number; readonly refundCents: number }[];
+  /** `serialNumbers` names the serials that come back of a serialized line; without them the first ones sold come back. */
+  readonly lines: readonly { readonly saleLineId: string; readonly quantityMilli: number; readonly refundCents: number; readonly serialNumbers?: readonly string[] }[];
   readonly refunds: readonly RefundShare[];
 }
 
@@ -87,6 +89,7 @@ export class ReturnStore {
   readonly #insertStock: StatementSync;
   readonly #productOfLine: StatementSync;
   readonly #outbox: SyncOutbox;
+  readonly #trace: TraceabilityBook;
   #returnListener: ((returnId: string, saleId: string, occurredAt: string) => void) | null = null;
 
   /**
@@ -107,6 +110,7 @@ export class ReturnStore {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#outbox = new SyncOutbox(store, tenantId);
+    this.#trace = new TraceabilityBook(store, tenantId);
     this.#findByFolio = store.prepare(`
       SELECT id, folio, resolved_at, total_cents FROM sale WHERE tenant_id = ? AND folio = ? AND status = 'completed'
     `);
@@ -221,14 +225,22 @@ export class ReturnStore {
         record.totalCents,
         occurredAt,
       );
-      const queuedLines: { id: string; saleLineId: string; quantityMilli: number; refundCents: number }[] = [];
+      const queuedLines: Record<string, unknown>[] = [];
       for (const line of record.lines) {
         const lineId = uuidV7();
-        queuedLines.push({ id: lineId, saleLineId: line.saleLineId, quantityMilli: line.quantityMilli, refundCents: line.refundCents });
         this.#insertLine.run(lineId, this.#tenantId, id, line.saleLineId, line.quantityMilli, line.refundCents);
         // What comes back goes back on the shelf, in the same transaction as the return.
         const { product_id: productId } = this.#productOfLine.get(this.#tenantId, line.saleLineId) as unknown as { product_id: string };
         postWith(this.#insertStock, this.#tenantId, [{ productId, type: 'return', quantityMilli: line.quantityMilli, source: 'return_line', sourceId: lineId }]);
+        // A lot or a serial goes back to where the sale took it from (F4-16, F4-17, ADR 0147); a plain product sends nothing more.
+        const trace = this.#trace.returnLineWithinTransaction(line.saleLineId, lineId, productId, line.quantityMilli, occurredAt, line.serialNumbers);
+        queuedLines.push({
+          id: lineId,
+          saleLineId: line.saleLineId,
+          quantityMilli: line.quantityMilli,
+          refundCents: line.refundCents,
+          ...wireTrace(trace, this.#trace.flagsOf(productId).tracking),
+        });
       }
       const queuedRefunds: { id: string; method: string; amountCents: number; reference: string | null }[] = [];
       for (const refund of record.refunds) {

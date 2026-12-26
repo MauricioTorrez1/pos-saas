@@ -43,6 +43,7 @@ import { LayawaysDialog } from './layaways/LayawaysDialog';
 import { ReceivablesDialog } from './layaways/ReceivablesDialog';
 import { ClubDialog } from './club/ClubDialog';
 import type { ClubApi } from '../shared/club';
+import type { TraceabilityApi } from '../shared/traceability';
 import type { CloudApi } from '../shared/cloud-link';
 import { ReceivingDialog } from './purchasing/ReceivingDialog';
 import { SupplierOrderDialog } from './purchasing/SupplierOrderDialog';
@@ -52,6 +53,7 @@ import { SettingsDialog } from './tools/SettingsDialog';
 import { buildMenuSlots } from './header/menu-groups';
 import { RegisterMenuBar } from './header/RegisterMenuBar';
 import { CompactNotice } from './ui/CompactNotice';
+import { ExpiryNotice } from './products/ExpiryNotice';
 
 type AppInfoState = { status: 'loading' } | { status: 'ready'; version: string } | { status: 'failed' };
 
@@ -149,6 +151,8 @@ interface AppProps {
   readonly layawaysApi?: LayawaysApi;
   /** Bridge for the tradesmen club (F2-06). */
   readonly clubApi?: ClubApi;
+  /** Lots, serials and expiry of controlled products (F4-16, F4-17). */
+  readonly traceabilityApi?: TraceabilityApi;
   /** «Conectar a la nube» in Administración (E1-82). Without it, the administration does not offer it. */
   readonly cloudApi?: CloudApi;
 }
@@ -174,10 +178,11 @@ interface AppProps {
  * @param props.accountsApi bridge for the customer accounts
  * @param props.layawaysApi bridge for the layaways
  * @param props.clubApi bridge for the tradesmen club
+ * @param props.traceabilityApi bridge for lots, serials and expiry
  * @param props.cloudApi bridge to connect the register to the cloud
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, cloudApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -280,6 +285,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(accountsApi === undefined ? {} : { accountsApi })}
       {...(layawaysApi === undefined ? {} : { layawaysApi })}
       {...(clubApi === undefined ? {} : { clubApi })}
+      {...(traceabilityApi === undefined ? {} : { traceabilityApi })}
       {...(cloudApi === undefined ? {} : { cloudApi })}
       user={authState.current}
       captureDay={authState.captureDay ?? null}
@@ -316,6 +322,7 @@ interface RegisterScreenProps {
   readonly layawaysApi?: LayawaysApi;
   /** Bridge for the tradesmen club (F2-06). */
   readonly clubApi?: ClubApi;
+  readonly traceabilityApi?: TraceabilityApi;
   readonly cloudApi?: CloudApi;
   readonly user: UserSummary;
   /** The past day this session captures, or null when it sells today (E1-60). */
@@ -329,7 +336,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -492,6 +499,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The review of the products to link to the price lists, opened from its notice after the upgrade (E1-79).
   const [isReviewingLinks, setIsReviewingLinks] = useState(false);
+  const [isReviewingExpiry, setIsReviewingExpiry] = useState(false);
   // The suggestion to withdraw cash can be closed, and comes back the next time the drawer is too full.
   const [isWithdrawDismissed, setIsWithdrawDismissed] = useState(false);
   const dismissWithdraw = useCallback(() => setIsWithdrawDismissed(true), []);
@@ -607,6 +615,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
           />
         )}
         {isOwner && catalogApi?.linkReview !== undefined && <LinkReviewOffer api={catalogApi.linkReview} onOpenChange={setIsReviewingLinks} />}
+        {traceabilityApi !== undefined && <ExpiryNotice api={traceabilityApi} isOwner={isOwner} onOpenChange={setIsReviewingExpiry} />}
         {shouldWithdraw && !isWithdrawDismissed && (
           <CompactNotice
             tone="warning"
@@ -621,7 +630,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingRepairs || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingRepairs || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks || isReviewingExpiry}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -640,6 +649,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
         {...(layawaysApi === undefined ? {} : { layawaysApi, onOpenLayaways: openLayaways })}
         {...(clubApi === undefined ? {} : { clubApi, onOpenClub: openClub })}
+        {...(traceabilityApi === undefined ? {} : { traceabilityApi })}
         onCashChanged={refreshCash}
         isCashOpen={cash === null || cash.session !== null}
         keymap={keymap}
@@ -728,7 +738,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
       )}
       {isViewingRepairs && !hasPendingSales && repairsApi !== undefined && (
-        <RepairsDialog repairsApi={repairsApi} posApi={posApi} user={user} onClose={() => setIsViewingRepairs(false)} />
+        <RepairsDialog repairsApi={repairsApi} posApi={posApi} user={user} onClose={() => setIsViewingRepairs(false)} {...(traceabilityApi === undefined ? {} : { traceSerial: traceabilityApi.traceSerial })} />
       )}
       {isReturning && !hasPendingSales && <ReturnDialog posApi={posApi} user={user} onReturned={refreshCash} onClose={closeReturns} initialFolio={saleFolio} />}
       {exitCut !== undefined && !hasPendingSales && cash !== null && (

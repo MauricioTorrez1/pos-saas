@@ -9,6 +9,7 @@ import type { AuthService } from '../auth/auth-service';
 import type { ProductCatalog } from '../local-store/product-catalog';
 import type { SaleStore } from '../local-store/sale-store';
 import type { PriceHistoryReader } from '../pricing/price-change-service';
+import type { TraceabilityBook } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
 import type { SaleLineToSave, SaleToSave } from './sale-recorder';
 
@@ -30,6 +31,7 @@ export class PendingSales {
   readonly #priceHistory: PriceHistoryReader | null;
   readonly #listPricer: ListPricer | null;
   readonly #promotions: SalePromotionSource | null;
+  readonly #trace: Pick<TraceabilityBook, 'problemWith'> | null;
 
   /**
    * @param catalog where the prices come from
@@ -41,6 +43,8 @@ export class PendingSales {
    * @param listPricer the price a club member pays with his list (F2-06, ADR 0101). Without it, everyone pays the catalog price.
    * @param promotions the rules this register keeps and where a failure of them is written (F3-14, ADR 0144). Without it,
    * no promotion applies.
+   * @param trace checks the serials and the lots a cashier chose for a controlled product (F4-16, F4-17, ADR 0147). Without
+   * it, the choices are kept as they came.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,
@@ -50,6 +54,7 @@ export class PendingSales {
     priceHistory: PriceHistoryReader | null = null,
     listPricer: ListPricer | null = null,
     promotions: SalePromotionSource | null = null,
+    trace: Pick<TraceabilityBook, 'problemWith'> | null = null,
   ) {
     this.#catalog = catalog;
     this.#sales = sales;
@@ -58,6 +63,7 @@ export class PendingSales {
     this.#priceHistory = priceHistory;
     this.#listPricer = listPricer;
     this.#promotions = promotions;
+    this.#trace = trace;
   }
 
   /**
@@ -86,6 +92,10 @@ export class PendingSales {
     if (sale === null) {
       return { status: 'catalog_changed' };
     }
+    const controlled = this.#checkControls(request, sale);
+    if (controlled !== null) {
+      return controlled;
+    }
     // The entries come first: if saving fails, the log says a price was typed and approved, and a sale that was saved
     // always has its entries, even when the screen asks again with the same key (ADR 0033).
     this.#recordMiscItems(sale, authorization.authorizedBy);
@@ -94,6 +104,8 @@ export class PendingSales {
       ...sale,
       ...context,
       ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
+      // The cashier of the session confirmed the age, once for the whole sale (F4-20).
+      ...(this.#needsAgeCheck(request) ? { ageConfirmedBy: context.cashierId } : {}),
     });
     return { status: 'saved', sale: this.#sales.findPendingByIdempotencyKey(request.idempotencyKey)! };
   }
@@ -134,6 +146,34 @@ export class PendingSales {
    */
   cancel(saleId: string): void {
     this.#sales.cancel(saleId);
+  }
+
+  /**
+   * A sale with a product for adults needs the cashier to confirm the age of the buyer, and a controlled product needs its
+   * serials or a lot of its own (ADR 0147). Nothing else stops a sale: a lot is never required.
+   */
+  #checkControls(request: PendingSaleRequest, sale: SaleToSave): Extract<SavePendingSaleResult, { status: 'age_confirmation_required' | 'serial_required' | 'serial_unavailable' | 'lot_not_found' }> | null {
+    if (this.#needsAgeCheck(request) && request.ageConfirmed !== true) {
+      return { status: 'age_confirmation_required' };
+    }
+    if (this.#trace === null) {
+      return null;
+    }
+    for (const line of sale.lines) {
+      const product = line.productId === MISC_PRODUCT_ID ? null : this.#catalog.findById(line.productId);
+      if (product?.tracking === undefined) {
+        continue;
+      }
+      const problem = this.#trace.problemWith(line.productId, line.productName, line.quantity.milli, line.choice ?? {});
+      if (problem !== null) {
+        return problem;
+      }
+    }
+    return null;
+  }
+
+  #needsAgeCheck(request: PendingSaleRequest): boolean {
+    return request.lines.some((line) => 'productId' in line && this.#catalog.findById(line.productId)?.ageRestricted === true);
   }
 
   /** A price typed by hand needs the owner: the owner signed in, or the PIN of the owner when a cashier sells it. */
@@ -210,7 +250,7 @@ export class PendingSales {
         }
         const packaging = product.packagings?.find((candidate) => candidate.id === requested.packagingId);
         promotable.push(packaging?.packagePriceCents === null && !this.#hasListPrice(request, product));
-        lines.push(line);
+        lines.push({ ...line, ...choiceOf(requested, product) });
         continue;
       }
       // A member pays the price of his list; the main process works it out again, so the screen cannot choose it.
@@ -233,6 +273,7 @@ export class PendingSales {
         quantity,
         unitPriceE4,
         totals: lineTotals(unitPriceE4, quantity, product.taxRate),
+        ...choiceOf(requested, product),
       });
     }
     const promoted = this.#promote(lines, promotable);
@@ -361,4 +402,25 @@ export interface ListPricer {
 export interface MiscSupport {
   readonly auth: Pick<AuthService, 'currentUser' | 'authorizeWithOwnerPin'>;
   readonly audit: Pick<AuditLog, 'record'>;
+}
+
+/**
+ * What the cashier chose for a line of a controlled product, as the sale keeps it; nothing for any other product, so a
+ * screen that sends a choice for a plain product changes nothing (ADR 0147).
+ *
+ * @param requested the line as the screen sent it
+ * @param product the product of the catalog
+ * @returns `{ choice }` or nothing
+ */
+function choiceOf(
+  requested: { readonly serialNumbers?: readonly string[]; readonly lotId?: string },
+  product: CatalogProduct,
+): Pick<SaleLineToSave, 'choice'> {
+  if (product.tracking === 'serial') {
+    return { choice: { serialNumbers: requested.serialNumbers ?? [] } };
+  }
+  if (product.tracking === 'lot' && requested.lotId !== undefined) {
+    return { choice: { lotId: requested.lotId } };
+  }
+  return {};
 }

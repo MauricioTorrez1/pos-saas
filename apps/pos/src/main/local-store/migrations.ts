@@ -2258,4 +2258,110 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'a promotion of a sale line is never deleted'); END;
     `,
   },
+  {
+    version: 50,
+    name: 'create_controlled_products',
+    // F4-16, F4-17 and F4-20 (ADR 0147). A product may be followed by lot and expiry or by serial number, and may ask the
+    // cashier to confirm the age of the buyer; every other product stays exactly as it was. The lots and the serials are
+    // ledgers of their own next to stock_movement: the stock of a product is still the sum of its movements, and the
+    // movements of its lots say how part of it splits by lot. Nothing here is ever edited or deleted.
+    sql: `
+      ALTER TABLE product ADD COLUMN stock_tracking TEXT NOT NULL DEFAULT 'none' CHECK (stock_tracking IN ('none', 'lot', 'serial'));
+      ALTER TABLE product ADD COLUMN age_restricted INTEGER NOT NULL DEFAULT 0 CHECK (age_restricted IN (0, 1));
+
+      CREATE TABLE stock_lot (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        code TEXT NOT NULL CHECK (length(code) BETWEEN 1 AND 40),
+        expires_on TEXT CHECK (expires_on IS NULL OR expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+        created_at TEXT NOT NULL,
+        UNIQUE (tenant_id, product_id, code)
+      ) STRICT;
+
+      CREATE TABLE stock_lot_movement (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        lot_id TEXT NOT NULL REFERENCES stock_lot (id),
+        product_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('receipt', 'registration', 'sale', 'return', 'write_off')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli <> 0),
+        source TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        UNIQUE (tenant_id, source, source_id, lot_id)
+      ) STRICT;
+
+      CREATE INDEX stock_lot_movement_by_lot ON stock_lot_movement (tenant_id, lot_id);
+      CREATE INDEX stock_lot_movement_by_source ON stock_lot_movement (tenant_id, source, source_id);
+
+      CREATE TABLE product_serial (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        serial_number TEXT NOT NULL CHECK (length(serial_number) BETWEEN 1 AND 60 AND serial_number = upper(trim(serial_number))),
+        created_at TEXT NOT NULL,
+        UNIQUE (tenant_id, serial_number)
+      ) STRICT;
+
+      CREATE INDEX product_serial_by_product ON product_serial (tenant_id, product_id);
+
+      CREATE TABLE serial_movement (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        serial_id TEXT NOT NULL REFERENCES product_serial (id),
+        kind TEXT NOT NULL CHECK (kind IN ('receipt', 'registration', 'sale', 'return')),
+        source TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        UNIQUE (tenant_id, source, source_id, serial_id)
+      ) STRICT;
+
+      CREATE INDEX serial_movement_by_serial ON serial_movement (tenant_id, serial_id);
+      CREATE INDEX serial_movement_by_source ON serial_movement (tenant_id, source, source_id);
+
+      -- What the cashier chose for a line before it was paid: the serials of a serialized product, or the lot to take
+      -- first. Written with the pending sale, like its lines.
+      CREATE TABLE sale_line_choice (
+        sale_line_id TEXT NOT NULL REFERENCES sale_line (id),
+        position INTEGER NOT NULL CHECK (position >= 1),
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        serial_number TEXT,
+        lot_id TEXT REFERENCES stock_lot (id),
+        CHECK ((serial_number IS NULL) <> (lot_id IS NULL)),
+        PRIMARY KEY (sale_line_id, position)
+      ) STRICT;
+
+      CREATE INDEX sale_line_choice_by_sale ON sale_line_choice (sale_id);
+
+      -- The cashier confirmed the age of the buyer of a sale with a restricted product: one per sale.
+      CREATE TABLE sale_age_check (
+        sale_id TEXT PRIMARY KEY REFERENCES sale (id),
+        tenant_id TEXT NOT NULL,
+        confirmed_by TEXT NOT NULL,
+        confirmed_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TRIGGER sale_line_choice_only_while_pending BEFORE INSERT ON sale_line_choice
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'a choice can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_age_check_only_while_pending BEFORE INSERT ON sale_age_check
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'an age check can only be added to a pending sale'); END;
+
+      CREATE TRIGGER stock_lot_never_changes BEFORE UPDATE ON stock_lot BEGIN SELECT RAISE(ABORT, 'a lot never changes'); END;
+      CREATE TRIGGER stock_lot_is_never_deleted BEFORE DELETE ON stock_lot BEGIN SELECT RAISE(ABORT, 'a lot is never deleted'); END;
+      CREATE TRIGGER stock_lot_movement_never_changes BEFORE UPDATE ON stock_lot_movement BEGIN SELECT RAISE(ABORT, 'a lot movement never changes'); END;
+      CREATE TRIGGER stock_lot_movement_is_never_deleted BEFORE DELETE ON stock_lot_movement BEGIN SELECT RAISE(ABORT, 'a lot movement is never deleted'); END;
+      CREATE TRIGGER product_serial_never_changes BEFORE UPDATE ON product_serial BEGIN SELECT RAISE(ABORT, 'a serial never changes'); END;
+      CREATE TRIGGER product_serial_is_never_deleted BEFORE DELETE ON product_serial BEGIN SELECT RAISE(ABORT, 'a serial is never deleted'); END;
+      CREATE TRIGGER serial_movement_never_changes BEFORE UPDATE ON serial_movement BEGIN SELECT RAISE(ABORT, 'a serial movement never changes'); END;
+      CREATE TRIGGER serial_movement_is_never_deleted BEFORE DELETE ON serial_movement BEGIN SELECT RAISE(ABORT, 'a serial movement is never deleted'); END;
+      CREATE TRIGGER sale_line_choice_never_changes BEFORE UPDATE ON sale_line_choice BEGIN SELECT RAISE(ABORT, 'a choice of a sale line never changes'); END;
+      CREATE TRIGGER sale_line_choice_is_never_deleted BEFORE DELETE ON sale_line_choice BEGIN SELECT RAISE(ABORT, 'a choice of a sale line is never deleted'); END;
+      CREATE TRIGGER sale_age_check_never_changes BEFORE UPDATE ON sale_age_check BEGIN SELECT RAISE(ABORT, 'an age check never changes'); END;
+      CREATE TRIGGER sale_age_check_is_never_deleted BEFORE DELETE ON sale_age_check BEGIN SELECT RAISE(ABORT, 'an age check is never deleted'); END;
+    `,
+  },
 ];

@@ -30,6 +30,7 @@ import { DaySalesService } from './reports/day-sales-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
 import { RepairBook } from './repairs/repair-book';
+import { TraceabilityBook } from './traceability/traceability-book';
 import { AccountBook } from './customers/account-book';
 import { ClubBook } from './club/club-book';
 import { CustomerBook } from './customers/customer-book';
@@ -321,7 +322,8 @@ async function start(): Promise<void> {
           new AuditLog(store, LOCAL_TENANT_ID).record({ userId, action: 'promotion.evaluation_failed', entity: 'promotion', entityId: 'checkout', detail: String(error) });
         }
       },
-    }),
+      // The serials and the lots a cashier chose are checked before the sale is saved (F4-16, F4-17, ADR 0147).
+    }, new TraceabilityBook(store, LOCAL_TENANT_ID)),
     salePayments: new SalePayments(sales, checkout, {
       printer,
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
@@ -399,6 +401,12 @@ async function start(): Promise<void> {
       ticketDesign: () => tools.ticketDesign(),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     },
+    // Lots with their expiry, serial numbers and products for adults; every other product works as before (ADR 0147).
+    traceability: new TraceabilityBook(store, LOCAL_TENANT_ID, {
+      auth,
+      audit: new AuditLog(store, LOCAL_TENANT_ID),
+      gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+    }),
     // A repair folio shares the prefix of the card folio and its register segment, with its own series and counter; a
     // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0132).
     repairs: {

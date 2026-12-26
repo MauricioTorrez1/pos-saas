@@ -6,8 +6,9 @@
 import type { TaxRate, Unit } from '@pos-saas/money';
 
 import { costWithTaxE6 } from './pricing';
-import type { ReceiptDifference } from './purchase-receipt';
+import type { ReceiptDifference, TraceProblem } from './purchase-receipt';
 import { MAX_ORDER_QUANTITY_MILLI, orderLineCents, type OwnerRefusalResult } from './supplier-order';
+import type { LotEntry } from './traceability';
 
 /** The longest text that is read as a code: anything longer is a mistake of the scanner or of the keyboard. */
 export const MAX_SCAN_LENGTH = 60;
@@ -33,6 +34,8 @@ export interface ReceivingProduct {
   readonly stockMilli: number;
   /** The sale price with VAT, in ten-thousandths of a peso (E1-81). */
   readonly unitPriceE4: number;
+  /** How the product is followed, so the panel asks for its lots or serials (F4-16, F4-17). Absent for a plain product. */
+  readonly tracking?: 'lot' | 'serial';
 }
 
 /** A line of the panel: a product with what was ordered, what arrived before and what is arriving now. */
@@ -47,6 +50,10 @@ export interface ReceivingLine extends ReceivingProduct {
   readonly unitCostE6: number | null;
   /** The cost the order estimated, or null. */
   readonly orderCostE6: number | null;
+  /** The lots that arrive, which add up to the quantity. */
+  readonly lots?: readonly LotEntry[];
+  /** The serials that arrive, one per piece. */
+  readonly serials?: readonly string[];
 }
 
 /** What the panel saves of a receipt in progress. */
@@ -179,6 +186,8 @@ export type FinishReceivingResult =
   | { readonly status: 'missing_cost'; readonly productName: string }
   /** The order is no longer open to receive. */
   | { readonly status: 'order_not_open' }
+  /** The lots or serials of a line do not match what arrived (ADR 0147). */
+  | { readonly status: 'trace_problem'; readonly productName: string; readonly problem: TraceProblem }
   | OwnerRefusalResult;
 
 /** The channels of the fast receiving panel. */

@@ -14,7 +14,7 @@ import { MAX_DOCUMENT_FOLIO_LENGTH } from '../../shared/purchase-receipt';
 import { MAX_ORDER_LINES, MAX_ORDER_QUANTITY_MILLI, MAX_ORDER_UNIT_COST_E6 } from '../../shared/supplier-order';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
-import { parseUuid } from './purchasing-request';
+import { parseLotEntries, parseSerials, parseUuid } from './purchasing-request';
 
 /** A name or a code longer than this is not one: the draft is refused before it reaches the database. */
 const MAX_NAME_LENGTH = 300;
@@ -87,6 +87,10 @@ function lineOf(value: unknown): ReceivingLine {
     quantityMilli: wholeNumber(line.quantityMilli, 'what arrives', MAX_ORDER_QUANTITY_MILLI),
     unitCostE6: nullableWholeNumber(line.unitCostE6, 'a cost', MAX_ORDER_UNIT_COST_E6),
     orderCostE6: nullableWholeNumber(line.orderCostE6, 'the cost of the order', MAX_ORDER_UNIT_COST_E6),
+    // A controlled product keeps the lots or serials typed so far (F4-16, F4-17, ADR 0147); finishing checks them again.
+    ...(line.tracking === 'lot' || line.tracking === 'serial' ? { tracking: line.tracking } : {}),
+    ...(line.lots === undefined ? {} : { lots: parseLotEntries(line.lots) }),
+    ...(line.serials === undefined ? {} : { serials: parseSerials(line.serials) }),
   };
 }
 

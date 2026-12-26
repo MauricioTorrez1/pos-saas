@@ -30,7 +30,10 @@ import { needsMeasuring } from './quantity-entry';
 import { formatMultiplier, multipliedQuantity, MULTIPLIER_KEY, readMultiplier } from './quantity-multiplier';
 import { formatQuantity } from './format';
 import { SaleLines } from './SaleLines';
-import { EMPTY_SALE, lineKeyOf, saleReducer, type SaleState } from './sale-state';
+import { LotPickerDialog, lotExpiryText } from './LotPickerDialog';
+import { SaleControlsDialog, type SerialLineNeed } from './SaleControlsDialog';
+import { allocateFefo, type LotBalance, type TraceabilityApi } from '../../shared/traceability';
+import { EMPTY_SALE, lineKeyOf, saleReducer, type SaleLine, type SaleState } from './sale-state';
 import { SaleSummary } from './SaleSummary';
 import { promoteSale } from './sale-promotions';
 import { savingsOf, type PromotionRuleRecord } from '../../shared/promotions';
@@ -144,6 +147,26 @@ interface SaleScreenProps {
   readonly layawaysApi?: LayawaysApi;
   /** The club, so a member buys at the price of his list and pays with points (F2-06). */
   readonly clubApi?: ClubApi;
+  /** The lots and serials of controlled products (F4-16, F4-17). Without it, the main process picks lots and asks for serials. */
+  readonly traceabilityApi?: Pick<TraceabilityApi, 'lotsOf' | 'checkSerial' | 'controlsOf' | 'setControls' | 'registerStock'>;
+}
+
+/** The serials or the lot chosen for a line of the sale (ADR 0147). */
+interface LineTraceChoice {
+  readonly serialNumbers?: readonly string[];
+  readonly lotId?: string;
+}
+
+/** Today in the time zone of the register, as `YYYY-MM-DD`, to tell expired lots apart. */
+function localToday(): string {
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** How many serials a line needs: one per piece. */
+function serialCountOf(quantityMilli: number): number {
+  return Math.floor(quantityMilli / 1000);
 }
 
 const SALE_NOT_EMPTY_FOR_QUOTE = 'La venta en curso ya tiene productos. Cóbrala o cancélala y vuelve a convertir la cotización.';
@@ -189,7 +212,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi, traceabilityApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   // The promotions of the register (F3-14, ADR 0144): read again whenever a sale starts, so a rule that arrived from the
   // core applies from the next sale on. The main process applies the same rules when the sale is saved.
@@ -204,8 +227,30 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   useEffect(() => {
     if (isSaleEmpty) {
       loadPromotionRules();
+      // A new sale asks again for the age of its buyer and starts without lots or serials.
+      isAgeConfirmed.current = false;
+      traceChoicesRef.current = {};
+      setTraceChoices({});
     }
   }, [isSaleEmpty, loadPromotionRules]);
+  // The lots of the products followed by lot, so each line shows the one it will be taken from (FEFO).
+  const lotProductIds = [...new Set(sale.lines.filter((line) => line.product.tracking === 'lot').map((line) => line.product.id))].join(',');
+  useEffect(() => {
+    if (traceabilityApi === undefined || lotProductIds === '') {
+      return;
+    }
+    let isCurrent = true;
+    Promise.all(lotProductIds.split(',').map(async (productId) => [productId, await traceabilityApi.lotsOf(productId)] as const))
+      .then((entries) => {
+        if (isCurrent) {
+          setLotsByProduct(Object.fromEntries(entries));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [lotProductIds, traceabilityApi]);
   const promoted = useMemo(
     () => promoteSale(sale.lines, promotionRules, new Date().toISOString(), (error) => console.warn('Promotions could not be applied; the sale goes at its prices', error)),
     [sale.lines, promotionRules],
@@ -250,6 +295,20 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const [newProduct, setNewProduct] = useState<{ readonly initial: ProductFormValues; readonly lookedFor: string | null } | null>(null);
   /** The quote this sale comes from (F2-07), until it is collected or dropped. */
   const [fromQuote, setFromQuote] = useState<{ readonly id: string; readonly folio: string } | null>(null);
+  /** The serials or lot chosen for each line, by its key. A ref as well, so a checkout right after a choice reads it. */
+  const [traceChoices, setTraceChoices] = useState<Readonly<Record<string, LineTraceChoice>>>({});
+  const traceChoicesRef = useRef<Readonly<Record<string, LineTraceChoice>>>({});
+  const updateTraceChoices = (next: Readonly<Record<string, LineTraceChoice>>): void => {
+    traceChoicesRef.current = next;
+    setTraceChoices(next);
+  };
+  /** Whether the cashier confirmed the age of the buyer in this sale (F4-20): asked once per sale. */
+  const isAgeConfirmed = useRef(false);
+  /** What the sale needs before it is charged, while the dialog asks for it. */
+  const [controls, setControls] = useState<{ readonly needsAge: boolean; readonly serialLines: readonly SerialLineNeed[] } | null>(null);
+  /** The line whose lot is being chosen (F4-16). */
+  const [pickingLot, setPickingLot] = useState<{ readonly lineKey: string; readonly product: CatalogProduct } | null>(null);
+  const [lotsByProduct, setLotsByProduct] = useState<Readonly<Record<string, readonly LotBalance[]>>>({});
   const isSaving = useRef(false);
   /** The PIN the owner typed for the miscellaneous items of this sale. It lives only until the sale is saved or cleared. */
   const ownerPin = useRef<string | undefined>(undefined);
@@ -315,10 +374,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   // The keys of the sale (F4, F10…) are read in the lookup box. A layout effect gives it the focus in the same step the
   // last dialog closes: a passive effect runs after the paint, and a key pressed in between would land nowhere and be lost.
   useLayoutEffect(() => {
-    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside) {
+    if (!isKeyboardElsewhere && savedSale === null && measuring === null && !isAddingMisc && !isPricingLine && !isChangingQuantity && choosingPackaging === null && countingPieces === null && !isCancelling && newProduct === null && productPanel === null && !isPickingCustomer && !isSettingAside && controls === null && pickingLot === null) {
       inputRef.current?.focus();
     }
-  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, countingPieces, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside]);
+  }, [isKeyboardElsewhere, savedSale, measuring, isAddingMisc, isPricingLine, isChangingQuantity, choosingPackaging, countingPieces, isCancelling, newProduct, productPanel, isPickingCustomer, isSettingAside, controls, pickingLot]);
 
   const setMultiplier = (milli: number | null): void => {
     multiplier.current = milli;
@@ -381,6 +440,27 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       onOpenCash();
       return;
     }
+    if (controls !== null || pickingLot !== null) {
+      return;
+    }
+    // A product for adults or sold by serial asks once, together, before the payment screen (ADR 0147).
+    const needsAge = !isAgeConfirmed.current && sale.lines.some((line) => line.product.ageRestricted === true);
+    const serialLines: SerialLineNeed[] =
+      traceabilityApi === undefined
+        ? []
+        : sale.lines
+            .filter((line) => line.product.tracking === 'serial' && (traceChoicesRef.current[lineKeyOf(line)]?.serialNumbers?.length ?? 0) !== serialCountOf(line.quantity.milli))
+            .map((line) => ({
+              lineKey: lineKeyOf(line),
+              productId: line.product.id,
+              productName: line.product.name,
+              count: serialCountOf(line.quantity.milli),
+              serials: traceChoicesRef.current[lineKeyOf(line)]?.serialNumbers ?? [],
+            }));
+    if (needsAge || serialLines.length > 0) {
+      setControls({ needsAge, serialLines });
+      return;
+    }
     isSaving.current = true;
     try {
       const hasMisc = sale.lines.some((line) => isMiscLineId(line.product.id));
@@ -388,18 +468,25 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       const saveSale = (withSeenPrices: boolean): Promise<SavePendingSaleResult> =>
         posApi.savePendingSale({
           idempotencyKey,
-          lines: sale.lines.map(({ product, quantity, catalogPriceE4, packaging }) =>
-            isMiscLineId(product.id)
+          lines: sale.lines.map(({ product, quantity, catalogPriceE4, packaging }) => {
+            const choice = traceChoicesRef.current[lineKeyOf({ product, packaging })];
+            const trace = {
+              ...(choice?.serialNumbers === undefined || choice.serialNumbers.length === 0 ? {} : { serialNumbers: choice.serialNumbers.slice(0, serialCountOf(quantity.milli)) }),
+              ...(choice?.lotId === undefined ? {} : { lotId: choice.lotId }),
+            };
+            return isMiscLineId(product.id)
               ? { miscellaneous: { name: product.name, unitPriceE4: product.unitPriceE4 }, quantityMilli: quantity.milli }
               : catalogPriceE4 !== undefined
-                ? { productId: product.id, quantityMilli: quantity.milli, saleUnitPriceE4: product.unitPriceE4 }
+                ? { productId: product.id, quantityMilli: quantity.milli, saleUnitPriceE4: product.unitPriceE4, ...trace }
                 : {
                     productId: product.id,
                     quantityMilli: quantity.milli,
                     ...(withSeenPrices ? { unitPriceE4: product.unitPriceE4 } : {}),
                     ...(packaging === undefined ? {} : { packagingId: packaging.id }),
-                  },
-          ),
+                    ...trace,
+                  };
+          }),
+          ...(isAgeConfirmed.current ? { ageConfirmed: true } : {}),
           expectedTotalCents: promoted.totals.totalCents,
           ...(hasMisc && ownerPin.current !== undefined ? { ownerPin: ownerPin.current } : {}),
           ...(customer === null ? {} : { customerId: customer.id }),
@@ -419,6 +506,21 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       } else if (result.status === 'authorization_required' || result.status === 'wrong_pin' || result.status === 'locked') {
         ownerPin.current = undefined;
         setNotice(describeMiscRefusal(result));
+      } else if (result.status === 'age_confirmation_required') {
+        isAgeConfirmed.current = false;
+        setNotice(`Confirma la edad del comprador antes de cobrar.`);
+      } else if (result.status === 'serial_required') {
+        setNotice(`Escanea el número de serie de ${result.productName} antes de cobrar.`);
+      } else if (result.status === 'serial_unavailable') {
+        updateTraceChoices(
+          Object.fromEntries(
+            Object.entries(traceChoicesRef.current).map(([key, choice]) => [key, { ...choice, serialNumbers: (choice.serialNumbers ?? []).filter((serial) => serial !== result.serialNumber) }]),
+          ),
+        );
+        setNotice(`La serie ${result.serialNumber} ya no está disponible. Escanea otra y cobra de nuevo.`);
+      } else if (result.status === 'lot_not_found') {
+        updateTraceChoices(Object.fromEntries(Object.entries(traceChoicesRef.current).map(([key, { lotId: _lotId, ...choice }]) => [key, choice])));
+        setNotice('Ese lote ya no está en la caja: la venta toma el primero en caducar. Cobra de nuevo.');
       } else {
         // A price or a promotion changed while the sale was rung up: the screen reads the rules again before the retry.
         loadPromotionRules();
@@ -461,6 +563,41 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       unitPriceE4 === catalogPriceE4
         ? `${line.product.name} vuelve a su precio del catálogo: ${formatUnitPriceE4(catalogPriceE4)}.`
         : `${line.product.name} se cobra a ${formatUnitPriceE4(unitPriceE4)} solo en esta venta. El catálogo sigue en ${formatUnitPriceE4(catalogPriceE4)}.`,
+    );
+  };
+
+  // The checkout goes on once the dialog of the controls is closed and the screen drew its choices.
+  const [resumeCheckout, setResumeCheckout] = useState(0);
+  useEffect(() => {
+    if (resumeCheckout > 0) {
+      void startCheckout();
+    }
+  }, [resumeCheckout]);
+
+  /** The lot a line of a product followed by lot is taken from, and a way to choose another (F4-16). */
+  const lotNoteOf = (line: SaleLine): ReactElement | null => {
+    if (line.product.tracking !== 'lot' || traceabilityApi === undefined) {
+      return null;
+    }
+    const lots = lotsByProduct[line.product.id] ?? [];
+    if (lots.length === 0) {
+      return null;
+    }
+    const lineKey = lineKeyOf(line);
+    const today = localToday();
+    const first = allocateFefo(lots, line.quantity.milli, today, traceChoices[lineKey]?.lotId ?? null)[0];
+    return (
+      <button
+        type="button"
+        className="button-link line-lot"
+        tabIndex={-1}
+        onClick={(event) => {
+          event.stopPropagation();
+          setPickingLot({ lineKey, product: line.product });
+        }}
+      >
+        {first === undefined ? 'Sin lote vigente' : `Lote ${first.code} · ${lotExpiryText(first, today)}`} · cambiar
+      </button>
     );
   };
 
@@ -1004,7 +1141,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
             )}
           </p>
         )}
-        <SaleLines lines={promoted.lines} selectedLineKey={sale.selectedLineKey} onSelect={handleSelectLine} />
+        <SaleLines lines={promoted.lines} selectedLineKey={sale.selectedLineKey} onSelect={handleSelectLine} noteOf={lotNoteOf} />
       </section>
       <SaleSummary lineCount={sale.lines.length} totals={promoted.totals} savedCents={savedCents} />
       {isPickingCustomer && customersApi !== undefined && user !== undefined && (
@@ -1041,6 +1178,52 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           onCancel={() => setIsSettingAside(false)}
         />
       )}
+      {controls !== null && traceabilityApi !== undefined && (
+        <SaleControlsDialog
+          needsAge={controls.needsAge}
+          serialLines={controls.serialLines}
+          checkSerial={traceabilityApi.checkSerial}
+          onConfirm={(serialsByLine) => {
+            const next = { ...traceChoicesRef.current };
+            for (const [lineKey, serialNumbers] of Object.entries(serialsByLine)) {
+              next[lineKey] = { ...next[lineKey], serialNumbers };
+            }
+            updateTraceChoices(next);
+            isAgeConfirmed.current = isAgeConfirmed.current || controls.needsAge;
+            setControls(null);
+            setResumeCheckout((count) => count + 1);
+          }}
+          onCancel={() => setControls(null)}
+        />
+      )}
+      {controls !== null && traceabilityApi === undefined && controls.needsAge && (
+        <SaleControlsDialog
+          needsAge
+          serialLines={[]}
+          checkSerial={() => Promise.resolve({ status: 'new' })}
+          onConfirm={() => {
+            isAgeConfirmed.current = true;
+            setControls(null);
+            setResumeCheckout((count) => count + 1);
+          }}
+          onCancel={() => setControls(null)}
+        />
+      )}
+      {pickingLot !== null && (
+        <LotPickerDialog
+          productName={pickingLot.product.name}
+          unit={pickingLot.product.unit}
+          lots={lotsByProduct[pickingLot.product.id] ?? []}
+          chosenLotId={traceChoices[pickingLot.lineKey]?.lotId ?? null}
+          today={localToday()}
+          onChoose={(lotId) => {
+            const { lotId: _previous, ...rest } = traceChoicesRef.current[pickingLot.lineKey] ?? {};
+            updateTraceChoices({ ...traceChoicesRef.current, [pickingLot.lineKey]: lotId === null ? rest : { ...rest, lotId } });
+            setPickingLot(null);
+          }}
+          onCancel={() => setPickingLot(null)}
+        />
+      )}
       {isAddingMisc && <MiscItemDialog isOwner={isOwner} onAdd={addMiscItem} onCancel={() => setIsAddingMisc(false)} />}
       {isPricingLine && sale.lines.some((line) => lineKeyOf(line) === sale.selectedLineKey) && (
         <LinePriceDialog
@@ -1075,6 +1258,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           {...(purchasingApi === undefined ? {} : { purchasingApi })}
           isOwner={isOwner}
           {...(catalogApi === undefined || !isOwner ? {} : { catalogApi })}
+          {...(traceabilityApi === undefined ? {} : { traceabilityApi })}
           initialProduct={productPanel.product}
           onClose={() => {
             setProductPanel(null);

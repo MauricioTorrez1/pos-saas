@@ -16,6 +16,7 @@ import { Field, Message, useAction } from '../ui/form-parts';
 import { keepNumeric } from '../ui/numeric';
 import { useWindowKeys } from '../ui/use-window-keys';
 import { describeRefusal, quantityInputText } from './order-form';
+import { describeTraceProblem, EMPTY_TRACE, readTypedTrace, TraceInputs, type TypedTrace } from './trace-input';
 
 interface ReceiveOrderScreenProps {
   readonly api: PurchasingApi;
@@ -30,6 +31,8 @@ interface ReceiveOrderScreenProps {
 interface TypedLine {
   readonly quantity: string;
   readonly cost: string;
+  /** The lot or serials, for a followed product (F4-16, F4-17). */
+  readonly trace?: TypedTrace;
 }
 
 /** What reading one typed line gave: nothing (it did not arrive), the line to record, or what to fix. */
@@ -63,7 +66,16 @@ export function readTypedLine(line: ReceivingLine, typed: TypedLine): TypedReadi
   if (!cost.ok) {
     return { ok: false, problem: cost.message };
   }
-  return { ok: true, line: { lineNumber: line.lineNumber, quantityMilli, unitCostE6: cost.unitCostE6 }, totalCents: orderLineCents(cost.unitCostE6, quantityMilli) };
+  const trace = readTypedTrace(line.tracking, typed.trace ?? EMPTY_TRACE, quantityMilli);
+  if (!trace.ok) {
+    return { ok: false, problem: trace.problem };
+  }
+  const { ok: _ok, ...traced } = trace;
+  return {
+    ok: true,
+    line: { lineNumber: line.lineNumber, quantityMilli, unitCostE6: cost.unitCostE6, ...traced },
+    totalCents: orderLineCents(cost.unitCostE6, quantityMilli),
+  };
 }
 
 /**
@@ -193,6 +205,8 @@ export function ReceiveOrderScreen({ api, isOwner, orderId, onBack }: ReceiveOrd
         setMessage('Escribe lo que llegó de al menos un producto.');
       } else if (result.status === 'not_sent' || result.status === 'not_found') {
         setMessage('Solo se recibe un pedido enviado.');
+      } else if (result.status === 'trace_problem') {
+        setMessage(describeTraceProblem(result.productName, result.problem));
       } else {
         setMessage(describeRefusal(result));
       }
@@ -252,6 +266,12 @@ export function ReceiveOrderScreen({ api, isOwner, orderId, onBack }: ReceiveOrd
                         onChange={(event) => change(line.lineNumber, { quantity: keepNumeric(event.target.value, 'decimal') })}
                       />{' '}
                       {unitLabel(line.unit)}
+                      <TraceInputs
+                        tracking={line.tracking}
+                        productName={line.description}
+                        typed={current.trace ?? EMPTY_TRACE}
+                        onChange={(patch) => change(line.lineNumber, { trace: { ...(current.trace ?? EMPTY_TRACE), ...patch } })}
+                      />
                       {problem !== undefined && <small className="payment-field-problem">{problem}</small>}
                     </td>
                     <td>
