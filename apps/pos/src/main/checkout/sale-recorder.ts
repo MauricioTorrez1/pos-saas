@@ -50,7 +50,7 @@ export interface SaleLineToSave {
    */
   readonly promotion?: LinePromotion;
   /**
-   * What the cashier chose for a controlled product (F4-16, F4-17, ADR 0147): the serials of a serialized one, or the lot
+   * What the cashier chose for a controlled product (F4-16, F4-17, ADR 0148): the serials of a serialized one, or the lot
    * to take first. Absent for every other line.
    */
   readonly choice?: { readonly serialNumbers?: readonly string[]; readonly lotId?: string };
@@ -75,7 +75,7 @@ export interface SaleToSave {
   readonly cashierId?: string;
   /** The customer attached to the sale, if any (F2-04). */
   readonly customerId?: string;
-  /** The cashier who confirmed the age of the buyer, when the sale has a restricted product (F4-20, ADR 0147). */
+  /** The cashier who confirmed the age of the buyer, when the sale has a restricted product (F4-20, ADR 0148). */
   readonly ageConfirmedBy?: string;
 }
 

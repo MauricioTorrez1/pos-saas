@@ -322,7 +322,7 @@ async function start(): Promise<void> {
           new AuditLog(store, LOCAL_TENANT_ID).record({ userId, action: 'promotion.evaluation_failed', entity: 'promotion', entityId: 'checkout', detail: String(error) });
         }
       },
-      // The serials and the lots a cashier chose are checked before the sale is saved (F4-16, F4-17, ADR 0147).
+      // The serials and the lots a cashier chose are checked before the sale is saved (F4-16, F4-17, ADR 0148).
     }, new TraceabilityBook(store, LOCAL_TENANT_ID)),
     salePayments: new SalePayments(sales, checkout, {
       printer,
@@ -401,7 +401,7 @@ async function start(): Promise<void> {
       ticketDesign: () => tools.ticketDesign(),
       businessName: () => appearance.read().businessName || UNNAMED_BUSINESS,
     },
-    // Lots with their expiry, serial numbers and products for adults; every other product works as before (ADR 0147).
+    // Lots with their expiry, serial numbers and products for adults; every other product works as before (ADR 0148).
     traceability: new TraceabilityBook(store, LOCAL_TENANT_ID, {
       auth,
       audit: new AuditLog(store, LOCAL_TENANT_ID),

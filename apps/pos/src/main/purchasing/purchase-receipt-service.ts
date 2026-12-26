@@ -165,7 +165,7 @@ export class PurchaseReceiptService {
     const lines = prepareLines(sheet, request.lines);
     const documentFolio = documentFolioOf(request.documentFolio);
     const documentSubtotalCents = documentSubtotalOf(request.documentSubtotalCents);
-    // The lots and serials are checked before anything is approved, so a mistake never leaves half a receipt (ADR 0147).
+    // The lots and serials are checked before anything is approved, so a mistake never leaves half a receipt (ADR 0148).
     for (const line of lines) {
       const problem = this.#trace.receiptProblem(line.order.productId, line.quantityMilli, line.lots, line.serials);
       if (problem !== null) {
@@ -257,7 +257,7 @@ export class PurchaseReceiptService {
           quantityMilli: line.quantityMilli,
           unitCostE6: line.unitCostE6,
           lineTotalCents: line.lineTotalCents,
-          // Only a line of a controlled product that arrived with its lots or serials carries them (ADR 0147).
+          // Only a line of a controlled product that arrived with its lots or serials carries them (ADR 0148).
           ...wireTrace(traces.get(line.id)!, this.#trace.flagsOf(line.order.productId).tracking),
         })),
         totalCents,

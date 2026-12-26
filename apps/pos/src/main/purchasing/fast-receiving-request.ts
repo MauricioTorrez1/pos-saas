@@ -87,7 +87,7 @@ function lineOf(value: unknown): ReceivingLine {
     quantityMilli: wholeNumber(line.quantityMilli, 'what arrives', MAX_ORDER_QUANTITY_MILLI),
     unitCostE6: nullableWholeNumber(line.unitCostE6, 'a cost', MAX_ORDER_UNIT_COST_E6),
     orderCostE6: nullableWholeNumber(line.orderCostE6, 'the cost of the order', MAX_ORDER_UNIT_COST_E6),
-    // A controlled product keeps the lots or serials typed so far (F4-16, F4-17, ADR 0147); finishing checks them again.
+    // A controlled product keeps the lots or serials typed so far (F4-16, F4-17, ADR 0148); finishing checks them again.
     ...(line.tracking === 'lot' || line.tracking === 'serial' ? { tracking: line.tracking } : {}),
     ...(line.lots === undefined ? {} : { lots: parseLotEntries(line.lots) }),
     ...(line.serials === undefined ? {} : { serials: parseSerials(line.serials) }),

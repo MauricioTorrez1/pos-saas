@@ -2261,7 +2261,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 50,
     name: 'create_controlled_products',
-    // F4-16, F4-17 and F4-20 (ADR 0147). A product may be followed by lot and expiry or by serial number, and may ask the
+    // F4-16, F4-17 and F4-20 (ADR 0148). A product may be followed by lot and expiry or by serial number, and may ask the
     // cashier to confirm the age of the buyer; every other product stays exactly as it was. The lots and the serials are
     // ledgers of their own next to stock_movement: the stock of a product is still the sum of its movements, and the
     // movements of its lots say how part of it splits by lot. Nothing here is ever edited or deleted.

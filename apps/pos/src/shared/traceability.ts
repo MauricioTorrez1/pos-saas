@@ -3,7 +3,7 @@ import type { Unit } from '@pos-saas/money';
 import type { OwnerRefusalResult } from './supplier-order';
 
 /**
- * How a product's stock is followed (F4-16, F4-17, ADR 0147): as a quantity like every product of the hardware store, by lot
+ * How a product's stock is followed (F4-16, F4-17, ADR 0148): as a quantity like every product of the hardware store, by lot
  * and expiry, or one piece at a time by serial number.
  */
 export const STOCK_TRACKINGS = ['none', 'lot', 'serial'] as const;
@@ -114,7 +114,7 @@ export function daysUntil(expiresOn: string, today: string): number {
  * The lots a quantity comes out of, first expired first out (FEFO, F4-16): the lot the cashier chose goes first, then the
  * lots that are still good, the earliest expiry first and those without a date last. A lot that already expired is only
  * taken when the cashier chose it, because it should be written off rather than sold. What no lot covers is left out: the
- * sale never waits for a lot, because the register must always be able to sell (ADR 0147).
+ * sale never waits for a lot, because the register must always be able to sell (ADR 0148).
  *
  * @param lots the lots of the product with what is left of each
  * @param quantityMilli what the line takes, in thousandths of the unit
@@ -161,7 +161,7 @@ export function sortByExpiry<T extends Pick<LotBalance, 'code' | 'expiresOn'>>(l
   });
 }
 
-/** How a product is followed and what of its stock is in lots or serials (ADR 0147). */
+/** How a product is followed and what of its stock is in lots or serials (ADR 0148). */
 export interface ProductControls {
   readonly productId: string;
   readonly productName: string;

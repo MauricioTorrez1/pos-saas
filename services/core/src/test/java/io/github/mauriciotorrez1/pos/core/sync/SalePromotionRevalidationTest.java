@@ -3,6 +3,8 @@ package io.github.mauriciotorrez1.pos.core.sync;
 import static io.github.mauriciotorrez1.pos.core.sync.SyncFixtures.JSON;
 import static io.github.mauriciotorrez1.pos.core.sync.SyncFixtures.batch;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -160,6 +163,100 @@ class SalePromotionRevalidationTest {
         assertThat(admin.queryForList("""
                 SELECT revision FROM promotion_rule_revision WHERE tenant_id = ? AND rule_id = ? ORDER BY revision
                 """, Long.class, tenant, rule)).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void theOwnerListsAFlaggedSaleWithItsLinesRulesAndRevisions() throws Exception {
+        createThreeForTwo();
+        UUID saleId = Uuid7.next();
+        UUID lineId = Uuid7.next();
+        push(threeBrushes(saleId, lineId, 6_000, 6_000, now()));
+
+        JsonNode listed = getJson("/promotions/discrepancies", token(tenant, "owner"));
+
+        assertThat(listed).hasSize(1);
+        JsonNode sale = listed.get(0);
+        assertThat(sale.get("saleId").asString()).isEqualTo(saleId.toString());
+        assertThat(sale.get("folio").asLong()).isEqualTo(120);
+        assertThat(sale.get("registerId").asString()).isEqualTo(register.toString());
+        assertThat(sale.get("reason").asString()).isEqualTo("discount_differs");
+        assertThat(sale.get("appliedDiscountCents").asLong()).isEqualTo(6_000);
+        assertThat(sale.get("expectedDiscountCents").asLong()).isEqualTo(5_000);
+        assertThat(sale.get("review").isNull()).isTrue();
+        JsonNode line = sale.get("lines").get(0);
+        assertThat(line.get("lineNumber").asInt()).isEqualTo(1);
+        assertThat(line.get("productName").asString()).isEqualTo("Brocha de 4 pulgadas");
+        assertThat(line.get("appliedRules").get(0).get("ruleName").asString()).isEqualTo(RULE_NAME);
+        assertThat(line.get("appliedRules").get(0).get("ruleRevision").asLong()).isEqualTo(1);
+        assertThat(line.get("expectedRules").get(0).get("ruleRevision").asLong()).isEqualTo(1);
+        assertThat(line.get("expectedRules").get(0).get("ruleName").asString()).isEqualTo(RULE_NAME);
+        assertThat(line.get("expectedRules").get(0).get("discountCents").asLong()).isEqualTo(5_000);
+    }
+
+    @Test
+    void theListFiltersByDayAndRegister() throws Exception {
+        createThreeForTwo();
+        push(threeBrushes(Uuid7.next(), Uuid7.next(), 6_000, 6_000, now()));
+        JwtRequestPostProcessor owner = token(tenant, "owner");
+
+        assertThat(getJson("/promotions/discrepancies?registerId=" + Uuid7.next(), owner)).isEmpty();
+        assertThat(getJson("/promotions/discrepancies?registerId=" + register, owner)).hasSize(1);
+        assertThat(getJson("/promotions/discrepancies?from=2020-01-01&to=2020-01-31", owner)).isEmpty();
+        assertThat(mvc.perform(get("/promotions/discrepancies?from=2026-02-01&to=2026-01-01").with(owner))
+                .andReturn().getResponse().getStatus()).isEqualTo(422);
+        assertThat(mvc.perform(get("/promotions/discrepancies?state=maybe").with(owner))
+                .andReturn().getResponse().getStatus()).isEqualTo(422);
+    }
+
+    @Test
+    void reviewingAFlaggedSaleIsAuditedOnceAndMovesItOutOfThePendingList() throws Exception {
+        createThreeForTwo();
+        UUID saleId = Uuid7.next();
+        push(threeBrushes(saleId, Uuid7.next(), 6_000, 6_000, now()));
+        JwtRequestPostProcessor owner = token(tenant, "owner");
+        String id = getJson("/promotions/discrepancies", owner).get(0).get("id").asString();
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            String body = mvc.perform(post("/promotions/discrepancies/" + id + "/review").with(owner)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"Se le dio precio de mayoreo\"}"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(JSON.readTree(body).get("review").get("note").asString()).isEqualTo("Se le dio precio de mayoreo");
+        }
+
+        assertThat(getJson("/promotions/discrepancies", owner)).isEmpty();
+        assertThat(getJson("/promotions/discrepancies?state=reviewed", owner)).hasSize(1);
+        assertThat(getJson("/promotions/discrepancies?state=all", owner)).hasSize(1);
+        assertThat(admin.queryForObject("""
+                SELECT count(*) FROM audit_log WHERE tenant_id = ? AND action = 'promotion.discrepancy.reviewed' AND entity_id = ?::uuid
+                """, Integer.class, tenant, id)).isEqualTo(1);
+    }
+
+    @Test
+    void onlyTheOwnerOfTheBusinessSeesItsFlaggedSales() throws Exception {
+        createThreeForTwo();
+        push(threeBrushes(Uuid7.next(), Uuid7.next(), 6_000, 6_000, now()));
+        UUID otherTenant = Uuid7.next();
+        admin.update("INSERT INTO tenant (id, name) VALUES (?, 'Other business')", otherTenant);
+        String id = getJson("/promotions/discrepancies", token(tenant, "owner")).get(0).get("id").asString();
+
+        assertThat(mvc.perform(get("/promotions/discrepancies").with(token(tenant, "manager")))
+                .andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(getJson("/promotions/discrepancies?state=all", token(otherTenant, "owner"))).isEmpty();
+        assertThat(mvc.perform(post("/promotions/discrepancies/" + id + "/review").with(token(otherTenant, "owner")))
+                .andReturn().getResponse().getStatus()).isEqualTo(404);
+    }
+
+    private JsonNode getJson(String path, JwtRequestPostProcessor caller) throws Exception {
+        String body = mvc.perform(get(path).with(caller)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JSON.readTree(body);
+    }
+
+    private JwtRequestPostProcessor token(UUID business, String role) {
+        String subject = role + "-" + business;
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                Uuid7.next(), business, role, role, subject);
+        // aal2: the session passed the second factor, which Supabase Auth requires of an owner (ADR 0118).
+        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()).claim("aal", "aal2"));
     }
 
     private void createThreeForTwo() {

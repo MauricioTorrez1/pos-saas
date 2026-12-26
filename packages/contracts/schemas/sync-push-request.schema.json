@@ -130,12 +130,12 @@
         "taxCents": { "$ref": "#/$defs/cents" },
         "lineTotalCents": { "$ref": "#/$defs/cents" },
         "promotion": { "$ref": "#/$defs/line_promotion" },
-        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a line of a product followed by lot took, FEFO unless the cashier chose one (F4-16, ADR 0147). What no lot covered is not here: the sale never waits for a lot. Only a line of a product followed by lot carries it, and no register before 0.2.45." },
-        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0147)." }
+        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a line of a product followed by lot took, FEFO unless the cashier chose one (F4-16, ADR 0148). What no lot covered is not here: the sale never waits for a lot. Only a line of a product followed by lot carries it, and no register before 0.2.45." },
+        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0148)." }
       }
     },
     "age_check": {
-      "description": "The cashier confirmed that the buyer of a sale with an age-restricted product is of age (F4-20, ADR 0147): one confirmation per sale, never per line. Only such a sale carries it, and no register before 0.2.45.",
+      "description": "The cashier confirmed that the buyer of a sale with an age-restricted product is of age (F4-20, ADR 0148): one confirmation per sale, never per line. Only such a sale carries it, and no register before 0.2.45.",
       "type": "object",
       "additionalProperties": false,
       "required": ["confirmedBy", "confirmedAt"],
@@ -224,8 +224,8 @@
               "saleLineId": { "$ref": "#/$defs/uuid_v7" },
               "quantityMilli": { "$ref": "#/$defs/positive_int" },
               "refundCents": { "$ref": "#/$defs/positive_cents" },
-              "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a returned line went back to, the last one the sale took first (F4-16, ADR 0147)." },
-              "serials": { "$ref": "#/$defs/serial_numbers", "description": "The serials that came back (F4-17, ADR 0147)." }
+              "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots a returned line went back to, the last one the sale took first (F4-16, ADR 0148)." },
+              "serials": { "$ref": "#/$defs/serial_numbers", "description": "The serials that came back (F4-17, ADR 0148)." }
             }
           }
         },
@@ -315,7 +315,7 @@
         "userId": { "$ref": "#/$defs/uuid_v7" },
         "authorizedBy": { "$ref": "#/$defs/uuid_v7", "description": "The owner whose PIN approved it, when a cashier asked (E1-43). Absent when the owner did it themselves." },
         "lot": {
-          "description": "The lot a write-off took out, such as one that expired (F4-16, ADR 0147). Only a waste of a product followed by lot carries it, and no register before 0.2.45.",
+          "description": "The lot a write-off took out, such as one that expired (F4-16, ADR 0148). Only a waste of a product followed by lot carries it, and no register before 0.2.45.",
           "type": "object",
           "additionalProperties": false,
           "required": ["lotId", "code", "expiresOn"],
@@ -331,7 +331,7 @@
     },
 
     "product_controls_set": {
-      "description": "The owner, or a cashier with the PIN of an owner, set how a product is followed and whether it asks for the age of the buyer (F4-16, F4-17, F4-20, ADR 0147). tracking none is a plain product, as every product was before; serial is only for a product sold by the piece. Lots and serials already recorded stay when it changes. changeId identifies the change and the core stores it once.",
+      "description": "The owner, or a cashier with the PIN of an owner, set how a product is followed and whether it asks for the age of the buyer (F4-16, F4-17, F4-20, ADR 0148). tracking none is a plain product, as every product was before; serial is only for a product sold by the piece. Lots and serials already recorded stay when it changes. changeId identifies the change and the core stores it once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["changeId", "productId", "tracking", "ageRestricted", "changedBy", "authorizedBy"],
@@ -345,7 +345,7 @@
       }
     },
     "controlled_stock_registered": {
-      "description": "Stock already on the shelf that the owner put into lots or serials when a product started being followed (ADR 0147). The stock of the product does not move: only the ledger of its lots or of its serials does. It carries lots or serials, never both. entryId identifies it and the core stores it once.",
+      "description": "Stock already on the shelf that the owner put into lots or serials when a product started being followed (ADR 0148). The stock of the product does not move: only the ledger of its lots or of its serials does. It carries lots or serials, never both. entryId identifies it and the core stores it once.",
       "type": "object",
       "additionalProperties": false,
       "required": ["entryId", "productId", "registeredBy", "authorizedBy"],
@@ -589,8 +589,8 @@
         "quantityMilli": { "$ref": "values.schema.json#/$defs/quantity_milli", "type": "integer", "minimum": 1, "maximum": 100000000 },
         "unitCostE6": { "$ref": "#/$defs/unit_cost_e6" },
         "lineTotalCents": { "$ref": "#/$defs/cents" },
-        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots that arrived, which add up to quantityMilli (F4-16, ADR 0147). Only a line of a product followed by lot that arrived with its lots carries it." },
-        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece that arrived (F4-17, ADR 0147). The core keeps each serial once per business." }
+        "lots": { "$ref": "#/$defs/lot_takes", "description": "The lots that arrived, which add up to quantityMilli (F4-16, ADR 0148). Only a line of a product followed by lot that arrived with its lots carries it." },
+        "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece that arrived (F4-17, ADR 0148). The core keeps each serial once per business." }
       }
     },
     "purchase_receipt_recorded": {

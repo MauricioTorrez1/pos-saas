@@ -26,7 +26,7 @@ export interface ProductState {
   readonly taxFactor: TaxFactor;
   readonly taxRateBp: number;
   readonly barcodes: readonly string[];
-  /** How its stock is followed (ADR 0147); absent from a core older than F4-16, so the register keeps its own. */
+  /** How its stock is followed (ADR 0148); absent from a core older than F4-16, so the register keeps its own. */
   readonly tracking?: 'none' | 'lot' | 'serial';
   /** Whether the buyer's age is confirmed (F4-20); absent from a core older than F4-20. */
   readonly ageRestricted?: boolean;

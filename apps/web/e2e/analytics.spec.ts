@@ -111,3 +111,36 @@ test('the owner sees the combos within their stored margin and the ones that sti
   await page.getByRole('button', { name: 'Guardar margen' }).click();
   await expect(page.getByTestId('margin-form').getByRole('alert')).toContainText('entre 0 y 90');
 });
+
+test('the owner sees whether the forecasts, the combos and the promotions worked', async ({ page }) => {
+  await control(page, { analytics: 'ready' });
+  await signIn(page);
+  await page.goto('/analytics?tab=outcomes');
+
+  const forecast = page.getByTestId('outcomes-forecast');
+  await expect(forecast).toContainText('Acierto total: 70.0 %');
+  await expect(forecast).toContainText('Mejorando');
+  await expect(page.getByTestId('outcomes-forecast-row')).toHaveCount(2);
+  await expect(page.getByTestId('outcomes-forecast-row').last()).toContainText('80.0 %');
+
+  const combos = page.getByTestId('outcomes-combos');
+  await expect(combos).toContainText('Se sostuvo: 1');
+  await expect(page.getByTestId('outcomes-combo-row')).toContainText('Taladro percutor 1/2 + Pegamento blanco 1 L');
+
+  // Before the sales say which promotion priced them, the screen says so instead of guessing.
+  await expect(page.getByTestId('outcomes-promotions-empty')).toContainText('qué promoción se aplicó');
+});
+
+test('a business without a forecast yet and an analytics service older than F5-09 see empty states', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/analytics?tab=outcomes');
+  await expect(page.getByTestId('outcomes-forecast-empty')).toContainText('Aún no hay resultados');
+  await expect(page.getByTestId('outcomes-combos-empty')).toBeVisible();
+
+  await control(page, { analytics: 'old_service' });
+  await page.reload();
+  for (const part of ['forecast', 'combos', 'promotions']) {
+    await expect(page.getByTestId(`outcomes-${part}-empty`)).toContainText('falta desplegar su versión nueva');
+  }
+  await expect(page.locator('.notice--danger')).toHaveCount(0);
+});

@@ -297,7 +297,7 @@ export class SaleStore implements SaleRecorder {
           ...(businessDay === null ? {} : { businessDay }),
         })),
       );
-      // A lot or a serial leaves with its line, FEFO unless the cashier chose the lot (F4-16, F4-17, ADR 0147).
+      // A lot or a serial leaves with its line, FEFO unless the cashier chose the lot (F4-16, F4-17, ADR 0148).
       const traces = this.#trace.completeSaleWithinTransaction(saleId, completedAt);
       // The core hears about the sale in the same transaction, so a completed sale is never left out of the outbox.
       this.#queueCompletedSale(saleId, folio, completedAt, written, paymentIds, traces);
@@ -360,7 +360,7 @@ export class SaleStore implements SaleRecorder {
                   discounts: line.promotion.promotions.map(({ ruleId, ruleRevision, ruleName, discountCents }) => ({ ruleId, ruleRevision, ruleName, discountCents })),
                 },
               }),
-          // Only a line of a controlled product carries its lots or serials, so a plain sale reads as before (ADR 0147).
+          // Only a line of a controlled product carries its lots or serials, so a plain sale reads as before (ADR 0148).
           ...wireLineTrace(traces.get(line.id)),
         })),
         ...(ageCheck === null ? {} : { ageCheck }),

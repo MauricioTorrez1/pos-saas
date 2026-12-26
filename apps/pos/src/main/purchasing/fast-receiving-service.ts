@@ -517,7 +517,7 @@ function trackingOf(tracking: StockTracking): Pick<ReceivingProduct, 'tracking'>
 
 /**
  * The part of the lots or serials of an arriving line that goes to one line of the order, when the line is split across
- * several lines of the order: the serials in order and the lots consumed from the first (ADR 0147).
+ * several lines of the order: the serials in order and the lots consumed from the first (ADR 0148).
  *
  * @param line the arriving line
  * @param offsetMilli what earlier lines of the order already took of it

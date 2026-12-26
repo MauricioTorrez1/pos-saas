@@ -43,7 +43,7 @@ export class PendingSales {
    * @param listPricer the price a club member pays with his list (F2-06, ADR 0101). Without it, everyone pays the catalog price.
    * @param promotions the rules this register keeps and where a failure of them is written (F3-14, ADR 0144). Without it,
    * no promotion applies.
-   * @param trace checks the serials and the lots a cashier chose for a controlled product (F4-16, F4-17, ADR 0147). Without
+   * @param trace checks the serials and the lots a cashier chose for a controlled product (F4-16, F4-17, ADR 0148). Without
    * it, the choices are kept as they came.
    */
   constructor(
@@ -150,7 +150,7 @@ export class PendingSales {
 
   /**
    * A sale with a product for adults needs the cashier to confirm the age of the buyer, and a controlled product needs its
-   * serials or a lot of its own (ADR 0147). Nothing else stops a sale: a lot is never required.
+   * serials or a lot of its own (ADR 0148). Nothing else stops a sale: a lot is never required.
    */
   #checkControls(request: PendingSaleRequest, sale: SaleToSave): Extract<SavePendingSaleResult, { status: 'age_confirmation_required' | 'serial_required' | 'serial_unavailable' | 'lot_not_found' }> | null {
     if (this.#needsAgeCheck(request) && request.ageConfirmed !== true) {
@@ -406,7 +406,7 @@ export interface MiscSupport {
 
 /**
  * What the cashier chose for a line of a controlled product, as the sale keeps it; nothing for any other product, so a
- * screen that sends a choice for a plain product changes nothing (ADR 0147).
+ * screen that sends a choice for a plain product changes nothing (ADR 0148).
  *
  * @param requested the line as the screen sent it
  * @param product the product of the catalog

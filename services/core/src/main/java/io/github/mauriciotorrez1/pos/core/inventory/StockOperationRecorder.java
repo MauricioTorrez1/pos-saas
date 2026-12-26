@@ -62,7 +62,7 @@ class StockOperationRecorder implements OperationRecorder {
         value.put("reason", Payload.text(payload, "reason"));
         auditLog.record(new AuditEntry(userId, "stock." + Payload.text(payload, "movementType"), "stock_movement", movementId,
                 null, value.toString()));
-        // A write-off of a lot, such as one that expired, also leaves the lot (F4-16, ADR 0147).
+        // A write-off of a lot, such as one that expired, also leaves the lot (F4-16, ADR 0148).
         controlledStock.recordWriteOff(operation);
     }
 }

@@ -137,3 +137,35 @@ export async function searchProductsAction(query: string): Promise<{ products: P
     .map(({ id, name, unitPrice, unit }) => ({ id, name, unitPrice, unit }));
   return { products, error: null };
 }
+
+const DISCREPANCY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MAX_NOTE_LENGTH = 500;
+
+/**
+ * Marks a sale with a different promotion discount as reviewed (ADR 0147). The core audits it; a second click answers
+ * the first review, so nothing is recorded twice.
+ *
+ * @param id - The flagged sale (the discrepancy id).
+ * @param note - What the owner found, optional.
+ * @returns The sentence to show when it fails.
+ */
+export async function reviewDiscrepancyAction(id: string, note: string): Promise<{ error: string | null }> {
+  if (!DISCREPANCY_ID.test(id)) {
+    return { error: 'Recarga la página y vuelve a intentarlo.' };
+  }
+  const clean = note.trim();
+  if (clean.length > MAX_NOTE_LENGTH) {
+    return { error: `La nota puede tener hasta ${MAX_NOTE_LENGTH} letras.` };
+  }
+  const result = await (await getPromotionsApi()).reviewDiscrepancy(id, clean.length > 0 ? clean : null);
+  if (!result.ok) {
+    return {
+      error:
+        result.status === 404
+          ? 'Esta venta ya no está en la lista; recarga la página.'
+          : 'El sistema central no respondió. Intenta de nuevo en un momento.',
+    };
+  }
+  revalidatePath('/promotions/discrepancies');
+  return { error: null };
+}

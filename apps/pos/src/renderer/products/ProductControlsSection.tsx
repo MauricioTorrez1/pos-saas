@@ -27,7 +27,7 @@ interface ProductControlsSectionProps {
 }
 
 /**
- * The controls of a product in its panel (F4-16, F4-17, F4-20, ADR 0147): whether it is followed by lot and expiry or by
+ * The controls of a product in its panel (F4-16, F4-17, F4-20, ADR 0148): whether it is followed by lot and expiry or by
  * serial number, and whether it is only for adults. Every product starts as a plain quantity, so the hardware store keeps
  * working as before; the owner turns a control on only for the products that need it. Once on, the stock already on the
  * shelf can be registered into lots or serials without moving the stock.

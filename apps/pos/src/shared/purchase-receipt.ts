@@ -64,7 +64,7 @@ export interface ReceiptLineRequest {
   readonly quantityMilli: number;
   /** The real cost per unit before VAT, in millionths of a peso. */
   readonly unitCostE6: number;
-  /** The lots of a product followed by lot, which add up to the quantity (F4-16, ADR 0147). */
+  /** The lots of a product followed by lot, which add up to the quantity (F4-16, ADR 0148). */
   readonly lots?: readonly LotEntry[];
   /** One serial per piece of a product followed by serial (F4-17). */
   readonly serials?: readonly string[];

@@ -101,7 +101,7 @@ class PurchaseReceiptRecorder implements OperationRecorder {
             inventory.recordReceipt(new StockReceipt(lineId, productId, StockReceipt.Source.PURCHASE, quantityMilli, unitCostE6,
                     receivedAt.toInstant(), receivedBy));
         }
-        // The lots and serials that arrived, for the products followed by them (F4-16, F4-17, ADR 0147).
+        // The lots and serials that arrived, for the products followed by them (F4-16, F4-17, ADR 0148).
         controlledStock.recordReceipt(operation);
         ObjectNode value = JSON.createObjectNode();
         value.put("folio", Payload.number(payload, "folio"));

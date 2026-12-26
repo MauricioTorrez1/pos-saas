@@ -40,7 +40,7 @@ function withPin<T extends object>(request: T, pin: string | undefined): T & { o
 }
 
 /**
- * Checks what the panel of a product sends to set its controls (ADR 0147).
+ * Checks what the panel of a product sends to set its controls (ADR 0148).
  *
  * @param value whatever crossed the bridge
  * @returns the request
@@ -95,7 +95,7 @@ export function parseWriteOffLotRequest(value: unknown): WriteOffLotRequest {
 
 /**
  * Answers the screen about the controlled products: their flags, their lots and serials, the alerts of expiry and the
- * history of a serial (F4-16, F4-17, F4-20, ADR 0147).
+ * history of a serial (F4-16, F4-17, F4-20, ADR 0148).
  *
  * @param answerSignedIn registers a channel that only answers a person signed in
  * @param book the controlled products of the business

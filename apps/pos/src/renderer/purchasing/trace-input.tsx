@@ -45,7 +45,7 @@ export function splitSerials(text: string): string[] {
 
 /**
  * Reads the lot or the serials typed for an arriving line. Both are optional: a line of a followed product that arrives
- * without them adds to the stock that is in no lot, so receiving is never blocked (ADR 0147). One lot covers the whole line;
+ * without them adds to the stock that is in no lot, so receiving is never blocked (ADR 0148). One lot covers the whole line;
  * serials must be one per piece and never repeated.
  *
  * @param tracking how the product is followed

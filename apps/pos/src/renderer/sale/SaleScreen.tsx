@@ -151,7 +151,7 @@ interface SaleScreenProps {
   readonly traceabilityApi?: Pick<TraceabilityApi, 'lotsOf' | 'checkSerial' | 'controlsOf' | 'setControls' | 'registerStock'>;
 }
 
-/** The serials or the lot chosen for a line of the sale (ADR 0147). */
+/** The serials or the lot chosen for a line of the sale (ADR 0148). */
 interface LineTraceChoice {
   readonly serialNumbers?: readonly string[];
   readonly lotId?: string;
@@ -443,7 +443,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     if (controls !== null || pickingLot !== null) {
       return;
     }
-    // A product for adults or sold by serial asks once, together, before the payment screen (ADR 0147).
+    // A product for adults or sold by serial asks once, together, before the payment screen (ADR 0148).
     const needsAge = !isAgeConfirmed.current && sale.lines.some((line) => line.product.ageRestricted === true);
     const serialLines: SerialLineNeed[] =
       traceabilityApi === undefined

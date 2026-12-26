@@ -99,7 +99,7 @@ export interface CatalogProduct {
    * base unit, if the code is also the product's, and the packagings that have it. The sale asks which one, base first.
    */
   readonly scannedChoices?: ScannedChoices;
-  /** How its stock is followed when it is not a plain product: by lot and expiry, or by serial (F4-16, F4-17, ADR 0147). */
+  /** How its stock is followed when it is not a plain product: by lot and expiry, or by serial (F4-16, F4-17, ADR 0148). */
   readonly tracking?: 'lot' | 'serial';
   /** The cashier confirms the age of the buyer once per sale that has it (F4-20). */
   readonly ageRestricted?: true;
@@ -124,7 +124,7 @@ export interface PendingSaleRequest {
   readonly ownerPin?: string;
   /** The customer the cashier attached to the sale, if any (F2-04). */
   readonly customerId?: string;
-  /** The cashier confirmed that the buyer is of age, which a sale with a restricted product needs (F4-20, ADR 0147). */
+  /** The cashier confirmed that the buyer is of age, which a sale with a restricted product needs (F4-20, ADR 0148). */
   readonly ageConfirmed?: boolean;
 }
 

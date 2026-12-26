@@ -1,4 +1,4 @@
--- F4-16, F4-17, F4-20: controlled products, opt-in per product (ADR 0147).
+-- F4-16, F4-17, F4-20: controlled products, opt-in per product (ADR 0148).
 --
 -- A product is followed as a quantity, like every product of the hardware store, by lot and expiry, or one piece at a
 -- time by serial number; and it may ask the cashier to confirm the age of the buyer. Every product starts as a plain
@@ -11,11 +11,11 @@
 -- its last movement. The stock that is in no lot is the product's stock minus what its lots hold.
 
 ALTER TABLE product
-    ADD COLUMN stock_tracking text NOT NULL DEFAULT 'none'
-        CONSTRAINT product_stock_tracking_known CHECK (stock_tracking IN ('none', 'lot', 'serial')),
+    ADD COLUMN tracking text NOT NULL DEFAULT 'none'
+        CONSTRAINT product_tracking_known CHECK (tracking IN ('none', 'lot', 'serial')),
     ADD COLUMN age_restricted boolean NOT NULL DEFAULT false,
     -- One serial is one piece: a product sold by the meter or the kilo cannot carry one.
-    ADD CONSTRAINT product_serial_needs_pieces CHECK (stock_tracking <> 'serial' OR unit = 'piece');
+    ADD CONSTRAINT product_serial_needs_pieces CHECK (tracking <> 'serial' OR unit = 'piece');
 
 -- Each change of the controls a register sent, once (changeId), with who asked and who authorized it.
 CREATE TABLE product_controls_change
@@ -24,7 +24,7 @@ CREATE TABLE product_controls_change
     id             uuid        NOT NULL,
     op_id          uuid        NOT NULL,
     product_id     uuid        NOT NULL,
-    stock_tracking text        NOT NULL CHECK (stock_tracking IN ('none', 'lot', 'serial')),
+    tracking text        NOT NULL CHECK (tracking IN ('none', 'lot', 'serial')),
     age_restricted boolean     NOT NULL,
     changed_by     uuid        NOT NULL,
     authorized_by  uuid        NOT NULL,

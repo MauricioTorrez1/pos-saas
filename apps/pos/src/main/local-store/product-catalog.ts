@@ -253,7 +253,7 @@ function toCatalogProduct(row: ProductRow): CatalogProduct {
     unit: row.base_unit,
     unitPriceE4: row.unit_price_e4,
     taxRate: { factor: row.tax_factor, rateBp: row.tax_rate_bp },
-    // Only a controlled product carries its flags, so every other product reads exactly as before (ADR 0147).
+    // Only a controlled product carries its flags, so every other product reads exactly as before (ADR 0148).
     ...(row.stock_tracking === 'none' ? {} : { tracking: row.stock_tracking }),
     ...(row.age_restricted === 1 ? { ageRestricted: true } : {}),
   };

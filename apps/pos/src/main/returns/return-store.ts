@@ -232,7 +232,7 @@ export class ReturnStore {
         // What comes back goes back on the shelf, in the same transaction as the return.
         const { product_id: productId } = this.#productOfLine.get(this.#tenantId, line.saleLineId) as unknown as { product_id: string };
         postWith(this.#insertStock, this.#tenantId, [{ productId, type: 'return', quantityMilli: line.quantityMilli, source: 'return_line', sourceId: lineId }]);
-        // A lot or a serial goes back to where the sale took it from (F4-16, F4-17, ADR 0147); a plain product sends nothing more.
+        // A lot or a serial goes back to where the sale took it from (F4-16, F4-17, ADR 0148); a plain product sends nothing more.
         const trace = this.#trace.returnLineWithinTransaction(line.saleLineId, lineId, productId, line.quantityMilli, occurredAt, line.serialNumbers);
         queuedLines.push({
           id: lineId,

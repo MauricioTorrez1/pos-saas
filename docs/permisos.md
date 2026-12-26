@@ -101,6 +101,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /fraud-alerts/{id}` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/acknowledge` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/dismiss` | `fraud.alert.manage` | Sí | — | — |
+| `GET /promotions/discrepancies` | `promotion.manage` | Sí | — | — |
+| `POST /promotions/discrepancies/{id}/review` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |

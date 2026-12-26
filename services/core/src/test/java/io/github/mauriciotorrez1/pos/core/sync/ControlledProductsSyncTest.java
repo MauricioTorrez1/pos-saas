@@ -29,7 +29,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Controlled products reach the core (F4-16, F4-17, F4-20, ADR 0147), on real PostgreSQL with row-level security: the
+ * Controlled products reach the core (F4-16, F4-17, F4-20, ADR 0148), on real PostgreSQL with row-level security: the
  * controls of a product go to the change feed, the lots and serials of sales, returns, receipts, registrations and
  * write-offs fill their own ledgers, and the age check is kept with the sale. A lot or a serial that does not fit never
  * sends a sale to quarantine: it is audited for the owner.
@@ -66,8 +66,8 @@ class ControlledProductsSyncTest {
 
         assertThat(push(controlsSet(changeId, paint, "lot", true))).isEqualTo("accepted");
 
-        assertThat(admin.queryForMap("SELECT stock_tracking, age_restricted FROM product WHERE tenant_id = ? AND id = ?", tenant, paint))
-                .containsEntry("stock_tracking", "lot").containsEntry("age_restricted", true);
+        assertThat(admin.queryForMap("SELECT tracking, age_restricted FROM product WHERE tenant_id = ? AND id = ?", tenant, paint))
+                .containsEntry("tracking", "lot").containsEntry("age_restricted", true);
         JsonNode published = JSON.readTree(admin.queryForObject("""
                 SELECT payload::text FROM sync_change WHERE tenant_id = ? AND entity_id = ? ORDER BY seq DESC LIMIT 1
                 """, String.class, tenant, paint));
@@ -83,7 +83,7 @@ class ControlledProductsSyncTest {
 
         assertThat(push(controlsSet(Uuid7.next(), cable, "serial", false))).isEqualTo("quarantined");
         assertThat(push(controlsSet(Uuid7.next(), Uuid7.next(), "lot", false))).isEqualTo("quarantined");
-        assertThat(admin.queryForObject("SELECT stock_tracking FROM product WHERE tenant_id = ? AND id = ?", String.class, tenant, cable))
+        assertThat(admin.queryForObject("SELECT tracking FROM product WHERE tenant_id = ? AND id = ?", String.class, tenant, cable))
                 .isEqualTo("none");
     }
 

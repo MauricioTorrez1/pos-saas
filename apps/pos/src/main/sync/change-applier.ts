@@ -242,7 +242,7 @@ export class ChangeApplier {
       }
       const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted } = change.payload;
       this.#saveProduct.run(change.entityId, this.#tenantId, name, baseUnit, unitPriceE4, taxFactor, taxRateBp);
-      // A core older than F4-16 sends no controls, so the register keeps the ones it has (ADR 0147).
+      // A core older than F4-16 sends no controls, so the register keeps the ones it has (ADR 0148).
       if (tracking !== undefined && ageRestricted !== undefined) {
         this.#saveControls.run(tracking, ageRestricted ? 1 : 0, this.#tenantId, change.entityId);
       }

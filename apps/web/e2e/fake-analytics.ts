@@ -6,11 +6,15 @@
  * longer history, a challenger that won a segment and slow movers with explanations; `untrained` answers 404.
  * `/combos` gives one combo with a known cost, whose margin (30.09 %) passes or not the margin asked, and one without
  * cost. The core's `/pricing/settings` lives here too, because only the combos read it.
+ *
+ * `/outcomes/*` (F5-09): `ready` has two scored forecasts, a combo that held and promotions without data yet;
+ * `short_history` has no forecast and no tickets to suggest from; `old_service` answers FastAPI's 404 of a service
+ * older than F5-09.
  */
 import type { IncomingMessage } from 'node:http';
 import { putProduct } from './fake-core.ts';
 
-export type AnalyticsScenario = 'short_history' | 'ready' | 'untrained';
+export type AnalyticsScenario = 'short_history' | 'ready' | 'untrained' | 'old_service';
 
 const DRILL = '0193a000-0000-7000-8000-000000000001';
 const GLUE = '0193a000-0000-7000-8000-000000000002';
@@ -211,7 +215,8 @@ export async function handlePricingSettings(
  */
 export function handleAnalytics(request: IncomingMessage, url: URL, io: AnalyticsIo): boolean {
   const paths = ['/model-health', '/demand-forecast', '/abc-classification', '/slow-movers', '/combos'];
-  if (request.method !== 'GET' || !paths.includes(url.pathname)) {
+  const outcomePaths = ['/outcomes/forecasts', '/outcomes/combos', '/outcomes/promotions'];
+  if (request.method !== 'GET' || ![...paths, ...outcomePaths].includes(url.pathname)) {
     return false;
   }
   if (io.role === null) {
@@ -223,6 +228,10 @@ export function handleAnalytics(request: IncomingMessage, url: URL, io: Analytic
     return true;
   }
   const ready = io.scenario === 'ready';
+  if (url.pathname.startsWith('/outcomes/')) {
+    outcomes(io, url, ready);
+    return true;
+  }
   if (io.scenario === 'untrained' && (url.pathname === '/model-health' || url.pathname === '/demand-forecast')) {
     io.send(404, { detail: 'no_forecast' });
   } else if (url.pathname === '/model-health') {
@@ -237,4 +246,60 @@ export function handleAnalytics(request: IncomingMessage, url: URL, io: Analytic
     io.send(200, slowMovers(ready, url));
   }
   return true;
+}
+
+/** The outcome endpoints (F5-09, ADR 0143) of the scenario. */
+function outcomes(io: AnalyticsIo, url: URL, ready: boolean): void {
+  if (io.scenario === 'old_service') {
+    io.send(404, { detail: 'Not Found' });
+  } else if (url.pathname === '/outcomes/forecasts') {
+    if (!ready) {
+      io.send(404, { detail: 'no_forecast' });
+      return;
+    }
+    io.send(200, {
+      summary: {
+        published_versions: 2,
+        scored_versions: 2,
+        versions_waiting_for_a_closed_week: 0,
+        wape: 0.3,
+        naive_wape: 0.45,
+        wape_vs_naive: 0.6667,
+        trend: 'improving',
+      },
+      versions: [
+        { model_version: '20261207-20261208T060000Z', trained_at: null, first_week: '2026-12-07', horizon_weeks: 2, product_weeks_scored: 6, wape: 0.4, naive_wape: 0.45, wape_vs_naive: 0.8889 },
+        { model_version: '20261214-20261215T060000Z', trained_at: null, first_week: '2026-12-14', horizon_weeks: 2, product_weeks_scored: 6, wape: 0.2, naive_wape: 0.45, wape_vs_naive: 0.4444 },
+      ],
+      products: [],
+    });
+  } else if (url.pathname === '/outcomes/combos') {
+    if (!ready) {
+      io.send(404, { detail: 'no_history' });
+      return;
+    }
+    const suggestedOn = url.searchParams.get('suggested_on') ?? '';
+    io.send(200, {
+      summary: {
+        suggested_on: suggestedOn,
+        follow_window: { start: suggestedOn, end: suggestedOn, days: 28 },
+        window_complete: true,
+        suggested_pairs: 1,
+        by_status: { held: 1, weakened: 0, vanished: 0, too_few_tickets: 0 },
+        held_share: 1,
+      },
+      pairs: [{ rank: 1, product_a: DRILL, product_b: GLUE, suggested_lift: 2.5, realized_lift: 2.25, status: 'held' }],
+    });
+  } else {
+    io.send(200, {
+      summary: {
+        status: 'no_promotion_data',
+        message: 'Las ventas todavía no dicen qué promoción se aplicó en cada renglón.',
+        expected_table: 'sale_line_promotion',
+        rules: 0,
+      },
+      rules: [],
+      products: [],
+    });
+  }
 }

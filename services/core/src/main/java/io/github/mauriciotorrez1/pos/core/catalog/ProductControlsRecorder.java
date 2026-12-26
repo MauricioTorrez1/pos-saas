@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Applies the controls the owner set on a product at a register ({@code product.controls_set}, F4-16, F4-17, F4-20,
- * ADR 0147): whether it is followed by lot, by serial or as a plain quantity, and whether it asks for the age of the
+ * ADR 0148): whether it is followed by lot, by serial or as a plain quantity, and whether it asks for the age of the
  * buyer. The change is kept once by its {@code changeId}, and a product the core does not have, or a serial on a product
  * not sold by the piece, goes to quarantine for the owner.
  */
@@ -53,7 +53,7 @@ class ProductControlsRecorder implements OperationRecorder {
             throw new OperationRejectedException(refused.getMessage());
         }
         jdbc.update("""
-                INSERT INTO product_controls_change (id, op_id, product_id, stock_tracking, age_restricted, changed_by,
+                INSERT INTO product_controls_change (id, op_id, product_id, tracking, age_restricted, changed_by,
                                                      authorized_by, occurred_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, changeId, operation.opId(), productId, tracking, ageRestricted, changedBy,

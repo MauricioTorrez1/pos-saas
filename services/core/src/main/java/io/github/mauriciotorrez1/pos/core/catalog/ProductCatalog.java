@@ -436,7 +436,7 @@ public class ProductCatalog {
 
     /**
      * Sets how a product is followed and whether it asks for the age of the buyer, as a register sent it
-     * ({@code product.controls_set}, F4-16, F4-17, F4-20, ADR 0147). The registers learn of it through the change feed.
+     * ({@code product.controls_set}, F4-16, F4-17, F4-20, ADR 0148). The registers learn of it through the change feed.
      * The lots and serials already recorded stay.
      *
      * @param actorId       who changed it
@@ -453,7 +453,7 @@ public class ProductCatalog {
             throw new InvalidProductException("only a product sold by the piece is followed by serial number");
         }
         ObjectNode before = controlsOf(productId);
-        jdbc.update("UPDATE product SET stock_tracking = ?, age_restricted = ?, updated_at = now() WHERE id = ?",
+        jdbc.update("UPDATE product SET tracking = ?, age_restricted = ?, updated_at = now() WHERE id = ?",
                 tracking, ageRestricted, productId);
         auditLog.record(new AuditEntry(actorId, "product.controls_set", "product", productId, before.toString(),
                 controlsOf(productId).toString()));
@@ -462,9 +462,9 @@ public class ProductCatalog {
 
     /** The controls of a product as the feed and the audit log write them. */
     private ObjectNode controlsOf(UUID productId) {
-        return jdbc.queryForObject("SELECT stock_tracking, age_restricted FROM product WHERE id = ?", (rs, n) -> {
+        return jdbc.queryForObject("SELECT tracking, age_restricted FROM product WHERE id = ?", (rs, n) -> {
             ObjectNode controls = json.createObjectNode();
-            controls.put("tracking", rs.getString("stock_tracking"));
+            controls.put("tracking", rs.getString("tracking"));
             controls.put("ageRestricted", rs.getBoolean("age_restricted"));
             return controls;
         }, productId);
@@ -703,7 +703,7 @@ public class ProductCatalog {
         payload.put("taxRateBp", product.tax().bp());
         var barcodes = payload.putArray("barcodes");
         product.codes().forEach(code -> barcodes.add(code.code()));
-        // Always both, so a register knows the product stopped being followed too (ADR 0147). A register older than
+        // Always both, so a register knows the product stopped being followed too (ADR 0148). A register older than
         // F4-16 ignores them.
         payload.setAll(controlsOf(product.id()));
         feed.publish(ChangePublisher.PRODUCT, product.id(), payload);

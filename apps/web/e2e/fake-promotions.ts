@@ -19,9 +19,103 @@ interface StoredRule {
 
 const rules = new Map<string, StoredRule>();
 
-/** Forgets every rule. */
+const MOSTRADOR = '0193a000-0000-7000-8000-0000000000c1';
+const BODEGA = '0193a000-0000-7000-8000-0000000000c2';
+const BRUSH_DEAL = '0193a000-0000-7000-8000-0000000000a1';
+
+interface FakeDiscrepancy {
+  id: string;
+  folio: number;
+  registerId: string;
+  registerName: string;
+  completedAt: string;
+  reason: 'discount_differs' | 'could_not_revalidate';
+  appliedDiscountCents: number;
+  expectedDiscountCents: number | null;
+  error: string | null;
+  lines: unknown[];
+  review: { reviewedAt: string; reviewedBy: string; reviewerName: string; note: string | null } | null;
+}
+
+/** Two sales the core flagged (ADR 0144): one with a discount above the 3x2, one it could not check. */
+function seededDiscrepancies(): FakeDiscrepancy[] {
+  return [
+    {
+      id: '0193a000-0000-7000-8000-0000000000d1',
+      folio: 120,
+      registerId: MOSTRADOR,
+      registerName: 'Mostrador',
+      completedAt: '2026-12-20T18:00:00Z',
+      reason: 'discount_differs',
+      appliedDiscountCents: 6_000,
+      expectedDiscountCents: 5_000,
+      error: null,
+      lines: [
+        {
+          lineId: '0193a000-0000-7000-8000-0000000000e1',
+          lineNumber: 1,
+          productName: 'Brocha de 4 pulgadas',
+          appliedBaseCents: 15_000,
+          expectedBaseCents: 15_000,
+          appliedDiscountCents: 6_000,
+          expectedDiscountCents: 5_000,
+          appliedRules: [{ ruleId: BRUSH_DEAL, ruleRevision: 1, ruleName: '3x2 en brochas', discountCents: 6_000 }],
+          expectedRules: [{ ruleId: BRUSH_DEAL, ruleRevision: 2, ruleName: '3x2 en brochas', discountCents: 5_000 }],
+        },
+      ],
+      review: null,
+    },
+    {
+      id: '0193a000-0000-7000-8000-0000000000d2',
+      folio: 45,
+      registerId: BODEGA,
+      registerName: 'Bodega',
+      completedAt: '2026-12-10T18:00:00Z',
+      reason: 'could_not_revalidate',
+      appliedDiscountCents: 1_000,
+      expectedDiscountCents: null,
+      error: 'quantity has more than 3 decimals',
+      lines: [],
+      review: null,
+    },
+  ];
+}
+
+let discrepancies = seededDiscrepancies();
+
+/** Forgets every rule and brings back the flagged sales. */
 export function resetPromotions(): void {
   rules.clear();
+  discrepancies = seededDiscrepancies();
+}
+
+/** Serves `GET /promotions/discrepancies` with its filters and `POST /promotions/discrepancies/{id}/review`. */
+async function handleDiscrepancies(request: IncomingMessage, url: URL, context: CoreContext): Promise<void> {
+  const review = /^\/promotions\/discrepancies\/([0-9a-f-]{36})\/review$/.exec(url.pathname);
+  if (review && request.method === 'POST') {
+    const found = discrepancies.find((item) => item.id === review[1]);
+    if (!found) {
+      context.send(404, { detail: 'No such flagged sale', code: 'discrepancy_not_found' });
+      return;
+    }
+    const body = JSON.parse((await context.readBody()) || '{}') as { note?: string | null };
+    found.review ??= { reviewedAt: new Date().toISOString(), reviewedBy: 'owner', reviewerName: 'Dueña', note: body.note ?? null };
+    context.send(200, { ...found, saleId: `${found.id}-sale`, detectedAt: found.completedAt });
+    return;
+  }
+  const state = url.searchParams.get('state') ?? 'pending';
+  const from = url.searchParams.get('from');
+  const to = url.searchParams.get('to');
+  const register = url.searchParams.get('registerId');
+  const day = (item: FakeDiscrepancy) => item.completedAt.slice(0, 10);
+  context.send(
+    200,
+    discrepancies
+      .filter((item) => state === 'all' || (state === 'reviewed') === (item.review !== null))
+      .filter((item) => (!from || day(item) >= from) && (!to || day(item) <= to))
+      .filter((item) => !register || item.registerId === register)
+      .map((item) => ({ ...item, saleId: `${item.id}-sale`, detectedAt: item.completedAt })),
+  );
 }
 
 function refusal(definition: Record<string, unknown>): string | null {
@@ -38,13 +132,14 @@ function save(id: string, revision: number, definition: Record<string, unknown>)
 }
 
 /**
- * Serves `GET`/`POST /promotions/rules` and `PUT`/`DELETE /promotions/rules/{id}`.
+ * Serves `GET`/`POST /promotions/rules`, `PUT`/`DELETE /promotions/rules/{id}` and the flagged sales.
  *
  * @returns `true` if it handled the request.
  */
 export async function handlePromotions(request: IncomingMessage, url: URL, context: CoreContext): Promise<boolean> {
   const one = /^\/promotions\/rules\/([0-9a-f-]{36})$/.exec(url.pathname);
-  if (url.pathname !== '/promotions/rules' && !one) {
+  const flagged = url.pathname.startsWith('/promotions/discrepancies');
+  if (url.pathname !== '/promotions/rules' && !one && !flagged) {
     return false;
   }
   if (context.role === null) {
@@ -53,6 +148,10 @@ export async function handlePromotions(request: IncomingMessage, url: URL, conte
   }
   if (context.role !== 'owner') {
     context.send(403, { detail: 'Forbidden' });
+    return true;
+  }
+  if (flagged) {
+    await handleDiscrepancies(request, url, context);
     return true;
   }
   if (!one && request.method === 'GET') {

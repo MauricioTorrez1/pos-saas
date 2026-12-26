@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Writes the lots, serials and age checks that come inside the operations of other modules (ADR 0147). The sales, the
+ * Writes the lots, serials and age checks that come inside the operations of other modules (ADR 0148). The sales, the
  * purchasing and the inventory call it in the transaction of their own operation, after their rows are written.
  *
  * <p>The register already checked everything and the customer already paid, so a lot or a serial that does not fit is

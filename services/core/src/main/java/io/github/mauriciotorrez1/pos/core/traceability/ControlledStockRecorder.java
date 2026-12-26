@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Stores the stock already on the shelf that the owner put into lots or serials when a product started being followed
- * ({@code controlled_stock.registered}, ADR 0147). Only the lot and serial ledgers move: the stock of the product was
+ * ({@code controlled_stock.registered}, ADR 0148). Only the lot and serial ledgers move: the stock of the product was
  * already counted by the inventory.
  */
 @Component

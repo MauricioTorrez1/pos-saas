@@ -117,7 +117,7 @@ class SalesOperationRecorder implements OperationRecorder {
             }
         }
         promotionCheck.check(saleId, completedAt, promoted);
-        // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0147).
+        // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0148).
         controlledStock.recordSale(operation);
     }
 

@@ -186,7 +186,7 @@ export type FinishReceivingResult =
   | { readonly status: 'missing_cost'; readonly productName: string }
   /** The order is no longer open to receive. */
   | { readonly status: 'order_not_open' }
-  /** The lots or serials of a line do not match what arrived (ADR 0147). */
+  /** The lots or serials of a line do not match what arrived (ADR 0148). */
   | { readonly status: 'trace_problem'; readonly productName: string; readonly problem: TraceProblem }
   | OwnerRefusalResult;
 

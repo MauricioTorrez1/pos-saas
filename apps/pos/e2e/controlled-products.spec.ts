@@ -3,7 +3,7 @@ import { test as base, expect, type ElectronApplication, type Locator, type Page
 import { LOCAL_TENANT_ID } from '../src/main/local-store/local-tenant';
 import { createTemporaryUserData, forceClose, launchRegister, readMainPid, recordStartupOptions, removeTemporaryUserData, signInWindow, testSalePaths } from './register-harness.ts';
 
-/** Products this test adds, with codes no sample product uses (F4-16, F4-17, F4-20, ADR 0147). */
+/** Products this test adds, with codes no sample product uses (F4-16, F4-17, F4-20, ADR 0148). */
 const PAINT = { id: '0194f000-0000-7000-8000-000000000a51', code: '4000000000510', name: 'Pintura vinílica 1 L', priceE4: 1_200_000, tracking: 'lot', ageRestricted: 0 };
 const DRILL = { id: '0194f000-0000-7000-8000-000000000a52', code: '4000000000527', name: 'Taladro 1/2 pulgada', priceE4: 9_990_000, tracking: 'serial', ageRestricted: 0 };
 const THINNER = { id: '0194f000-0000-7000-8000-000000000a53', code: '4000000000534', name: 'Thinner 1 L', priceE4: 650_000, tracking: 'none', ageRestricted: 1 };

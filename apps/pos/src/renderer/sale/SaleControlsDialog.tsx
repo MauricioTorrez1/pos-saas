@@ -45,7 +45,7 @@ export function serialProblem(check: SerialCheck, serial: string): string | null
 /**
  * What a sale needs before it is charged, asked once and together (RNF-13): the serial of each piece of a product sold by
  * serial number, scanned one after another, and the confirmation that the buyer of a product for adults is of age. The
- * confirmation never needs the internet, so a cash sale goes on offline (ADR 0147). A plain sale never sees this dialog.
+ * confirmation never needs the internet, so a cash sale goes on offline (ADR 0148). A plain sale never sees this dialog.
  *
  * Enter adds the serial typed in the box; with the box empty it confirms. Esc goes back to the sale.
  *

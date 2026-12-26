@@ -99,7 +99,7 @@ export interface TraceabilityDependencies {
 }
 
 /**
- * The controlled products of one business (F4-16, F4-17, F4-20, ADR 0147): the lots with their expiry, the serial numbers,
+ * The controlled products of one business (F4-16, F4-17, F4-20, ADR 0148): the lots with their expiry, the serial numbers,
  * and which products ask for the age of the buyer. The lots and the serials are ledgers of their own: nothing is edited or
  * deleted, and what is left of a lot is the sum of its movements. Every product that is not followed works as before.
  */

@@ -3182,7 +3182,7 @@ kbd {
   margin: 0;
 }
 
-/* Controlled products (F4-16, F4-17, F4-20, ADR 0147): only products that need them show these. */
+/* Controlled products (F4-16, F4-17, F4-20, ADR 0148): only products that need them show these. */
 .line-lot {
   display: block;
   font-size: 0.78rem;
