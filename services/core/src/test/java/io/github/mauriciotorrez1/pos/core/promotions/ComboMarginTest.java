@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The margin guard of an approved combo (F5-08, ADR 0147): integer cents, the same charge as the register. */
+/** The margin guard of an approved combo (F5-08, ADR 0149): integer cents, the same charge as the register. */
 class ComboMarginTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

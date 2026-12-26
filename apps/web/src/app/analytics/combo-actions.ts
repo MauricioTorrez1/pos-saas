@@ -38,7 +38,7 @@ function suggestionOf(data: FormData) {
 
 /**
  * Approves a combo: the core checks the price against the minimum margin with today's costs and creates the
- * `bundle_price` rule the registers download (ADR 0147). The page renders the UUIDv7, so a double click never makes two.
+ * `bundle_price` rule the registers download (ADR 0149). The page renders the UUIDv7, so a double click never makes two.
  *
  * Fields: `id`, `price` (pesos, VAT included), `validFrom`, `validUntil` (empty for no end) and the suggestion.
  */
@@ -75,7 +75,7 @@ export async function approveComboAction(_previous: ApprovalState, data: FormDat
 }
 
 /**
- * Dismisses a combo for the days the owner picked; the tab stops showing it until then (ADR 0147).
+ * Dismisses a combo for the days the owner picked; the tab stops showing it until then (ADR 0149).
  *
  * Fields: `id` (the UUIDv7 the page rendered), `days` and the suggestion.
  */

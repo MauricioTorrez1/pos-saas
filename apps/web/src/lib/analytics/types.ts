@@ -263,6 +263,6 @@ export interface ComboView {
   /** Most the owner could take off, in money and in percent, or `null` when a cost is unknown. */
   maxDiscount: string | null;
   unknownCost: boolean;
-  /** What the analysis measured, sent with an approval or a dismissal so F5-09 can compare (ADR 0147). */
+  /** What the analysis measured, sent with an approval or a dismissal so F5-09 can compare (ADR 0149). */
   measured: { lift: number; attachRate: number; basketsTogether: number };
 }

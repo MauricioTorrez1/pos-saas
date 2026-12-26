@@ -1,5 +1,5 @@
 /**
- * The owner's decisions about suggested combos (F5-08, ADR 0147): the core prices a pair with today's catalog, turns an
+ * The owner's decisions about suggested combos (F5-08, ADR 0149): the core prices a pair with today's catalog, turns an
  * approved combo into a `bundle_price` promotion rule after checking the minimum margin, and hides a dismissed one for
  * some days. Server-side only; only the owner holds `promotion.manage`.
  */

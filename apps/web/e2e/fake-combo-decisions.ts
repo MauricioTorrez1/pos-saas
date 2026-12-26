@@ -1,5 +1,5 @@
 /**
- * The combo decisions of the core (`/promotions/combos/*`, F5-08, ADR 0147), in memory, for the Playwright tests. It
+ * The combo decisions of the core (`/promotions/combos/*`, F5-08, ADR 0149), in memory, for the Playwright tests. It
  * keeps the contract the panel relies on: only the owner, a quote with the lowest price that keeps the margin, a 422
  * `below_minimum_margin` with that price, the client's UUIDv7 as idempotency key and dismissals with their last day.
  * The real margin guard is tested by ComboMarginTest and ComboDecisionsTest in the core.

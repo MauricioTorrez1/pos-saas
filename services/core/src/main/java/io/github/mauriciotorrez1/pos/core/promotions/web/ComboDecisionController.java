@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * {@code /promotions/combos}: the owner turns a suggested combo into a promotion or dismisses it (F5-08, ADR 0147).
+ * {@code /promotions/combos}: the owner turns a suggested combo into a promotion or dismisses it (F5-08, ADR 0149).
  * Only the owner ({@code promotion.manage}), because an approval changes what every register charges.
  */
 @RestController

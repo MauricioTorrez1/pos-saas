@@ -115,7 +115,7 @@ async function renderTab(
 /**
  * The «Combos» tab: the minimum margin stored in the core goes to the analytics service, which hides every combo
  * below it (ADR 0134, ADR 0136). The margin form shows even when the analysis cannot run yet. The owner's decisions
- * hide dismissed pairs and mark approved ones (F5-08, ADR 0147); without them every combo shows as undecided.
+ * hide dismissed pairs and mark approved ones (F5-08, ADR 0149); without them every combo shows as undecided.
  */
 async function renderCombos(
   api: AnalyticsApi,
