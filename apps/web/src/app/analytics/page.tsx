@@ -8,10 +8,12 @@ import { MarginForm } from '@/components/analytics/margin-form';
 import { ModelHealthCard } from '@/components/analytics/model-health-card';
 import { SlowMoversSection } from '@/components/analytics/slow-movers-section';
 import { createAnalyticsApi, readProductNames, type AnalyticsApi } from '@/lib/analytics/analytics-api';
+import { businessToday, createComboDecisionsApi, pairStates, type ComboDecisionsApi } from '@/lib/analytics/combo-decisions';
 import { toAbcRows, toComboRows, toForecastRows, toModelHealth, toSlowMoverRows, type NameLookup } from '@/lib/analytics/mapping';
 import { createPricingSettingsApi, readMinMargin, type PricingSettingsApi } from '@/lib/analytics/pricing-settings-api';
 import type { AnalyticsResult } from '@/lib/analytics/types';
 import { getConfig, requireSession } from '@/lib/server';
+import { dismissComboAction } from './combo-actions';
 import { marginAction } from './margin-actions';
 
 export const metadata: Metadata = { title: 'Análisis' };
@@ -27,11 +29,17 @@ const TABS: readonly { id: Tab; label: string }[] = [
 ];
 
 interface AnalyticsPageProps {
-  searchParams: Promise<{ tab?: string | string[]; q?: string | string[]; metric?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; q?: string | string[]; metric?: string | string[]; combo?: string | string[] }>;
 }
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+}
+
+type ComboNotice = 'approved' | 'dismissed' | 'dismiss_failed';
+
+function readComboNotice(raw: string): ComboNotice | null {
+  return raw === 'approved' || raw === 'dismissed' || raw === 'dismiss_failed' ? raw : null;
 }
 
 function readTab(raw: string): Tab {
@@ -62,6 +70,7 @@ function Failure({ result }: { result: Extract<AnalyticsResult<unknown>, { ok: f
  * @param query - Product search of the forecast.
  * @param metric - Metric of the ABC.
  * @param pricing - Client of the core's pricing settings, for the minimum margin of the combos.
+ * @param combos - Client of the owner's combo decisions, and the notice of the last one.
  */
 async function renderTab(
   tab: Tab,
@@ -70,9 +79,10 @@ async function renderTab(
   query: string,
   metric: 'gross_profit' | 'revenue',
   pricing: PricingSettingsApi,
+  combos: { api: ComboDecisionsApi; notice: ComboNotice | null },
 ): Promise<ReactNode> {
   if (tab === 'combos') {
-    return renderCombos(api, namesPromise, pricing);
+    return renderCombos(api, namesPromise, pricing, combos);
   }
   if (tab === 'forecast') {
     const [result, names] = await Promise.all([api.demandForecast(), namesPromise]);
@@ -104,21 +114,27 @@ async function renderTab(
 
 /**
  * The «Combos» tab: the minimum margin stored in the core goes to the analytics service, which hides every combo
- * below it (ADR 0134, ADR 0136). The margin form shows even when the analysis cannot run yet.
+ * below it (ADR 0134, ADR 0136). The margin form shows even when the analysis cannot run yet. The owner's decisions
+ * hide dismissed pairs and mark approved ones (F5-08, ADR 0146); without them every combo shows as undecided.
  */
 async function renderCombos(
   api: AnalyticsApi,
   namesPromise: Promise<NameLookup>,
   pricing: PricingSettingsApi,
+  combos: { api: ComboDecisionsApi; notice: ComboNotice | null },
 ): Promise<ReactNode> {
   const margin = await readMinMargin(pricing);
-  const [result, names] = await Promise.all([api.combos(margin.basisPoints), namesPromise]);
+  const [result, names, decisions] = await Promise.all([api.combos(margin.basisPoints), namesPromise, combos.api.list()]);
+  const states = pairStates(decisions.ok ? decisions.data : [], businessToday());
   const form = <MarginForm action={marginAction} basisPoints={margin.basisPoints} stored={margin.stored} />;
   return result.ok ? (
     <CombosSection
       summary={result.data.summary}
       rows={toComboRows(result.data.combos, names, result.data.summary.baskets)}
       marginForm={form}
+      states={states}
+      dismissAction={dismissComboAction}
+      notice={combos.notice}
     />
   ) : (
     <div className="stack stack--wide">
@@ -141,9 +157,10 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   const config = getConfig();
   const api = createAnalyticsApi(config, session.accessToken);
   const pricing = createPricingSettingsApi(config, session.accessToken);
+  const combos = { api: createComboDecisionsApi(config, session.accessToken), notice: readComboNotice(first(params.combo)) };
 
   const names = readProductNames(config, session.accessToken);
-  const [health, body] = await Promise.all([api.modelHealth(), renderTab(tab, api, names, query, metric, pricing)]);
+  const [health, body] = await Promise.all([api.modelHealth(), renderTab(tab, api, names, query, metric, pricing, combos)]);
 
   return (
     <>

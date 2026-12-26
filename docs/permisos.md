@@ -94,6 +94,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /promotions/rules` | `promotion.manage` | Sí | — | — |
 | `PUT /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
 | `DELETE /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
+| `GET /promotions/combos/quote` | `promotion.manage` | Sí | — | — |
+| `GET /promotions/combos/decisions` | `promotion.manage` | Sí | — | — |
+| `POST /promotions/combos/approvals` | `promotion.manage` | Sí | — | — |
+| `POST /promotions/combos/dismissals` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
@@ -119,7 +123,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `invoice.cancel` | Cancelar una factura ante el SAT |
 | `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `pricing.settings` | Ver y cambiar los ajustes de precios del negocio, como el margen mínimo que debe respetar cualquier combo sugerido (ADR 0136) |
-| `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141) |
+| `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141), y aprobar o descartar los combos sugeridos (ADR 0146) |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |

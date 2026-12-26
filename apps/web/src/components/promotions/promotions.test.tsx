@@ -114,6 +114,6 @@ describe('RuleRowActions', () => {
 describe('RegisterVersionBanner', () => {
   it('names the first register version that understands promotions', () => {
     render(<RegisterVersionBanner />);
-    expect(screen.getByTestId('register-version-banner').textContent).toContain('0.2.43');
+    expect(screen.getByTestId('register-version-banner').textContent).toContain('0.2.44');
   });
 });
