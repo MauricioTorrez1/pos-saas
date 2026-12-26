@@ -20,9 +20,9 @@ test('the owner gives a waffle its recipe and its toppings, and marks the flour 
   await section.getByLabel('Cantidad de Harina de trigo').fill('0.08');
 
   await section.getByRole('button', { name: 'Agregar grupo de extras' }).click();
-  await section.getByLabel('Nombre del grupo').fill('Toppings');
-  await section.getByLabel('Máximo').fill('2');
-  await section.getByLabel('Opción').fill('Nutella');
+  await section.getByLabel('Nombre del grupo', { exact: true }).fill('Toppings');
+  await section.getByLabel('Máximo', { exact: true }).fill('2');
+  await section.getByLabel('Opción', { exact: true }).fill('Nutella');
   await section.getByLabel('Precio extra (pesos)').fill('15');
   await section.getByLabel('Buscar ingrediente para Nutella').fill('nutella');
   await section.getByRole('button', { name: 'Agregar Nutella 3 kg (kilogramo)' }).click();
