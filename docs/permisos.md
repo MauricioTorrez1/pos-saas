@@ -94,12 +94,10 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /promotions/rules` | `promotion.manage` | Sí | — | — |
 | `PUT /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
 | `DELETE /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
-<<<<<<< HEAD
 | `GET /promotions/combos/quote` | `promotion.manage` | Sí | — | — |
 | `GET /promotions/combos/decisions` | `promotion.manage` | Sí | — | — |
 | `POST /promotions/combos/approvals` | `promotion.manage` | Sí | — | — |
 | `POST /promotions/combos/dismissals` | `promotion.manage` | Sí | — | — |
-=======
 | `GET /fraud-alerts` | `fraud.alert.manage` | Sí | — | — |
 | `GET /fraud-alerts/settings` | `fraud.alert.manage` | Sí | — | — |
 | `PUT /fraud-alerts/settings` | `fraud.alert.manage` | Sí | — | — |
@@ -107,7 +105,6 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /fraud-alerts/{id}` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/acknowledge` | `fraud.alert.manage` | Sí | — | — |
 | `POST /fraud-alerts/{id}/dismiss` | `fraud.alert.manage` | Sí | — | — |
->>>>>>> origin/main
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
 | `POST /customers` | `customer.write` | Sí | Sí | — |
 | `GET /customers/{id}` | `customer.private.read` | Sí | Sí | — |
@@ -133,12 +130,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `invoice.cancel` | Cancelar una factura ante el SAT |
 | `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `pricing.settings` | Ver y cambiar los ajustes de precios del negocio, como el margen mínimo que debe respetar cualquier combo sugerido (ADR 0136) |
-<<<<<<< HEAD
 | `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141), y aprobar o descartar los combos sugeridos (ADR 0147) |
-=======
-| `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141) |
 | `fraud.alert.manage` | Ver las alertas de posible fraude (devoluciones, faltantes en el corte, bajadas de precio y movimientos a deshoras), marcarlas como revisadas o descartadas y elegir sus umbrales (ADR 0146). Solo el dueño, porque hablan del personal |
->>>>>>> origin/main
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
