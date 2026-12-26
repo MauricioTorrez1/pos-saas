@@ -7,6 +7,7 @@ import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
 import { createAlertsApi, type AlertsApi } from './alerts/alerts-api';
 import { createPromotionsApi, type PromotionsApi } from './promotions/promotions-api';
+import { createCouponsApi, type CouponsApi } from './promotions/coupons-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
 import { readSession } from './session-cookies';
 import { sessionEnd, type Session } from './session';
@@ -141,6 +142,16 @@ export async function getRolesApi(): Promise<RolesApi> {
 export async function getPromotionsApi(): Promise<PromotionsApi> {
   const session = await requireSession();
   return createPromotionsApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the coupon endpoints for the current session (F3-15).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getCouponsApi(): Promise<CouponsApi> {
+  const session = await requireSession();
+  return createCouponsApi(getConfig(), session.accessToken);
 }
 
 /**

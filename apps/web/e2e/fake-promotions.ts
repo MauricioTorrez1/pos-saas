@@ -19,6 +19,18 @@ interface StoredRule {
 
 const rules = new Map<string, StoredRule>();
 
+interface StoredCoupon {
+  id: string;
+  revision: number;
+  definition: Record<string, unknown>;
+  updatedAt: string;
+  redeemed: number;
+  held: number;
+}
+
+/** The coupons of the business (F3-15), with the uses the core would count. */
+const coupons = new Map<string, StoredCoupon>();
+
 const MOSTRADOR = '0193a000-0000-7000-8000-0000000000c1';
 const BODEGA = '0193a000-0000-7000-8000-0000000000c2';
 const BRUSH_DEAL = '0193a000-0000-7000-8000-0000000000a1';
@@ -86,6 +98,7 @@ let discrepancies = seededDiscrepancies();
 /** Forgets every rule and brings back the flagged sales. */
 export function resetPromotions(): void {
   rules.clear();
+  coupons.clear();
   discrepancies = seededDiscrepancies();
 }
 
@@ -119,7 +132,8 @@ async function handleDiscrepancies(request: IncomingMessage, url: URL, context: 
 }
 
 function refusal(definition: Record<string, unknown>): string | null {
-  if (definition.schemaVersion !== 1) {
+  // Version 3 is a rule marked «Solo con cupón» (F3-15).
+  if (definition.schemaVersion !== 1 && definition.schemaVersion !== 3) {
     return 'unsupported_version';
   }
   return definition.name === REFUSED_NAME ? 'invalid_name' : null;
@@ -139,7 +153,8 @@ function save(id: string, revision: number, definition: Record<string, unknown>)
 export async function handlePromotions(request: IncomingMessage, url: URL, context: CoreContext): Promise<boolean> {
   const one = /^\/promotions\/rules\/([0-9a-f-]{36})$/.exec(url.pathname);
   const flagged = url.pathname.startsWith('/promotions/discrepancies');
-  if (url.pathname !== '/promotions/rules' && !one && !flagged) {
+  const coupon = url.pathname === '/coupons' || /^\/coupons\/[0-9a-f-]{36}$/.test(url.pathname);
+  if (url.pathname !== '/promotions/rules' && !one && !flagged && !coupon) {
     return false;
   }
   if (context.role === null) {
@@ -152,6 +167,10 @@ export async function handlePromotions(request: IncomingMessage, url: URL, conte
   }
   if (flagged) {
     await handleDiscrepancies(request, url, context);
+    return true;
+  }
+  if (coupon) {
+    await handleCoupons(request, url, context);
     return true;
   }
   if (!one && request.method === 'GET') {
@@ -194,4 +213,55 @@ export async function handlePromotions(request: IncomingMessage, url: URL, conte
   }
   context.send(405);
   return true;
+}
+
+/**
+ * Serves `GET`/`POST /coupons` and `PUT`/`DELETE /coupons/{id}` (F3-15, ADR 0153): a code is unique among the coupons
+ * that were not archived, and it never changes.
+ */
+async function handleCoupons(request: IncomingMessage, url: URL, context: CoreContext): Promise<void> {
+  const id = /^\/coupons\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+  const codeTaken = (code: unknown, except: string | null) => [...coupons.values()].some((other) => other.id !== except && other.definition.code === code);
+  if (id === undefined && request.method === 'GET') {
+    context.send(200, [...coupons.values()].sort((a, b) => a.id.localeCompare(b.id)));
+    return;
+  }
+  if (id === undefined && request.method === 'POST') {
+    const body = JSON.parse(await context.readBody()) as { id: string; definition: Record<string, unknown> };
+    const earlier = coupons.get(body.id);
+    if (earlier) {
+      context.send(200, earlier);
+    } else if (codeTaken(body.definition.code, null)) {
+      context.send(409, { detail: 'Another coupon has this code', code: 'coupon_code_taken' });
+    } else {
+      const created = { id: body.id, revision: 1, definition: body.definition, updatedAt: new Date().toISOString(), redeemed: 0, held: 0 };
+      coupons.set(body.id, created);
+      context.send(201, created);
+    }
+    return;
+  }
+  const stored = id === undefined ? undefined : coupons.get(id);
+  if (!stored) {
+    context.send(404, { detail: 'No such coupon', code: 'coupon_not_found' });
+    return;
+  }
+  if (request.method === 'PUT') {
+    const body = JSON.parse(await context.readBody()) as { revision: number; definition: Record<string, unknown> };
+    if (body.definition.code !== stored.definition.code) {
+      context.send(409, { detail: 'The code never changes', code: 'coupon_code_immutable' });
+    } else if (body.revision !== stored.revision) {
+      context.send(409, { detail: 'The coupon changed', code: 'coupon_conflict' });
+    } else {
+      const updated = { ...stored, revision: stored.revision + 1, definition: body.definition, updatedAt: new Date().toISOString() };
+      coupons.set(stored.id, updated);
+      context.send(200, updated);
+    }
+    return;
+  }
+  if (request.method === 'DELETE') {
+    coupons.delete(stored.id);
+    context.send(204);
+    return;
+  }
+  context.send(405);
 }

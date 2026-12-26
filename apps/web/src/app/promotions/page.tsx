@@ -102,7 +102,10 @@ export default async function PromotionsPage({ searchParams }: PromotionsPagePro
                         <td>
                           <span className="table__strong">{row.name}</span>
                           <br />
-                          <span className="table__hint">{row.action}</span>
+                          <span className="table__hint">
+                            {row.action}
+                            {row.couponOnly && ' · solo con cupón'}
+                          </span>
                         </td>
                         <td>{row.target}</td>
                         <td>{row.validity}</td>

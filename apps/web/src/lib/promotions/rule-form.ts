@@ -20,6 +20,8 @@ export type TargetKind = PromotionTarget['kind'];
 export interface RuleFormValues {
   name: string;
   active: boolean;
+  /** Applies only to a sale whose coupon unlocks it (F3-15, ADR 0153); it is then saved as schema version 3. */
+  couponOnly: boolean;
   priority: string;
   /** `YYYY-MM-DD` or empty. */
   validFrom: string;
@@ -39,6 +41,7 @@ export interface RuleFormValues {
 export const EMPTY_RULE_FORM: RuleFormValues = {
   name: '',
   active: true,
+  couponOnly: false,
   priority: '0',
   validFrom: '',
   validUntil: '',
@@ -105,7 +108,9 @@ function fieldErrors(values: RuleFormValues): RuleErrors {
 }
 
 /**
- * Turns the form into a definition of schema version 1, checked by the same parser the register and the core use.
+ * Turns the form into a definition, checked by the same parser the register and the core use: schema version 1, or 3
+ * when it applies only with a coupon, so a register that predates coupons skips it instead of applying it to everyone.
+ * Version 3 has the shape of version 2, whose fields are those of version 1, plus `couponOnly`.
  *
  * @param values - What the form holds.
  * @returns The definition, or the problems by field in Spanish.
@@ -121,7 +126,7 @@ export function buildDefinition(values: RuleFormValues): { ok: true; definition:
   }
   const minQuantity = parseDecimalInput(values.minQuantity.trim() || '0', 3) ?? '0.000';
   const candidate = {
-    schemaVersion: 1,
+    schemaVersion: values.couponOnly ? 3 : 1,
     name: values.name.trim(),
     active: values.active,
     priority: Number(values.priority.trim()),
@@ -131,6 +136,7 @@ export function buildDefinition(values: RuleFormValues): { ok: true; definition:
     target: buildTarget(values),
     condition: { minQuantityMilli: Number(minQuantity.replace('.', '')) },
     action: action.action,
+    ...(values.couponOnly ? { couponOnly: true } : {}),
   };
   try {
     return { ok: true, definition: parsePromotionRule(candidate) };
@@ -165,6 +171,7 @@ export function valuesFromDefinition(definition: PromotionRuleDefinition, produc
   return {
     name: definition.name,
     active: definition.active,
+    couponOnly: definition.couponOnly === true,
     priority: String(definition.priority),
     validFrom: definition.validFrom ?? '',
     validUntil: definition.validUntil ?? '',

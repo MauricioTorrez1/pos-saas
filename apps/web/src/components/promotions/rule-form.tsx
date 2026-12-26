@@ -214,6 +214,13 @@ export function RuleForm({ initial, today, others, save, search, submitLabel, do
         <label className="check">
           <input type="checkbox" checked={values.active} onChange={(event) => set('active', event.target.checked)} /> Activa (desmárcala para guardarla en pausa)
         </label>
+        <label className="check">
+          <input type="checkbox" checked={values.couponOnly} onChange={(event) => set('couponOnly', event.target.checked)} /> Solo con cupón
+        </label>
+        <p className="field__hint">
+          Marcada, la caja no la aplica sola: solo a la venta con un cupón que la desbloquee. Créalo en Cupones. Una caja que
+          aún no conoce los cupones no la aplica.
+        </p>
       </fieldset>
 
       <section className="panel stack" aria-labelledby="preview-title" aria-live="polite">
