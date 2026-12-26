@@ -9,10 +9,13 @@ import io.github.mauriciotorrez1.pos.money.TaxRate;
 import io.github.mauriciotorrez1.pos.money.Unit;
 import io.github.mauriciotorrez1.pos.money.UnitPrice;
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -419,9 +422,18 @@ public class ComboDecisions {
         }
     }
 
-    /** «Combo: Tubo + Teflón», shortened to fit the 120 characters of a rule name. */
+    /**
+     * «Combo: Cinta teflón + Tubo PVC 1/2»: the names in Spanish alphabetical order (ties by id), so the same pair always
+     * gets the same name whatever the ids, shortened to fit the 120 characters of a rule name.
+     *
+     * @param products the two products of the combo, in any order
+     * @return the rule name the owner sees in the panel and the cashier on the ticket
+     */
     static String nameOf(List<Product> products) {
-        String full = "Combo: " + products.stream().map(Product::name).collect(Collectors.joining(" + "));
+        Collator spanish = Collator.getInstance(Locale.forLanguageTag("es-MX"));
+        Comparator<Product> byName = Comparator.comparing(Product::name, spanish);
+        String full = "Combo: " + products.stream().sorted(byName.thenComparing(product -> product.id().toString()))
+                .map(Product::name).collect(Collectors.joining(" + "));
         if (full.length() <= PromotionRuleParser.MAX_NAME_LENGTH) {
             return full;
         }
