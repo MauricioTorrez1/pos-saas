@@ -21,7 +21,7 @@ test('the owner creates a promotion, sees its price, pauses, resumes and archive
   await signIn(page);
   await page.getByRole('link', { name: 'Promociones' }).click();
   await expect(page.getByText('Aún no tienes promociones')).toBeVisible();
-  await expect(page.getByTestId('register-version-banner')).toContainText('0.2.43');
+  await expect(page.getByTestId('register-version-banner')).toContainText('0.2.44');
 
   await fillHammerRule(page, 'Martillos al 15%');
   const preview = page.getByTestId('rule-preview');

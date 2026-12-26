@@ -9,6 +9,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
+import { handleComboDecisions, resetComboDecisions } from './fake-combo-decisions.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
@@ -171,6 +172,9 @@ const server = createServer(async (request, response) => {
     if (await handleUsers(request, url, usersIo)) {
       return;
     }
+    if (await handleComboDecisions(request, url, catalogContext)) {
+      return;
+    }
     if (await handlePromotions(request, url, catalogContext)) {
       return;
     }
@@ -213,6 +217,7 @@ const server = createServer(async (request, response) => {
         resetSupabase();
         resetUsers();
         resetAnalytics();
+        resetComboDecisions();
       }
       if (supabaseFactor) {
         resetSupabase(true);

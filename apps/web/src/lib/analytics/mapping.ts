@@ -282,6 +282,11 @@ export function toComboRows(rows: RawComboRow[], names: NameLookup, baskets: num
           ? null
           : `${formatCents(row.max_discount_cents)} (${formatBasisPoints(row.max_discount_bp)})`,
       unknownCost,
+      measured: {
+        lift: row.lift,
+        attachRate: Math.max(row.confidence_a_to_b, row.confidence_b_to_a),
+        basketsTogether: row.baskets_together,
+      },
     };
   });
   return [...views.filter((view) => !view.unknownCost), ...views.filter((view) => view.unknownCost)];

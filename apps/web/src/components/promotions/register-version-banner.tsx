@@ -1,5 +1,8 @@
-/** The first register version that understands promotion rules (F3-10, ADR 0141). */
-export const MIN_REGISTER_VERSION = '0.2.43';
+/**
+ * The first register version that applies every promotion the panel can create: 0.2.43 understood the rules of
+ * F3-10, and 0.2.44 added the version 2 rules (combos, 3x2, volume) of F3-13 and F3-14 that an approved combo uses.
+ */
+export const MIN_REGISTER_VERSION = '0.2.44';
 
 /**
  * Warns the owner that a register older than {@link MIN_REGISTER_VERSION} stops syncing when it receives the first

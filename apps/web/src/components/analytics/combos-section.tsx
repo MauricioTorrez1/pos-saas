@@ -1,16 +1,73 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { DISMISS_DAYS, pairKey, suggestionQuery, type PairState } from '@/lib/analytics/combo-decisions';
 import { formatBasisPoints } from '@/lib/analytics/margin';
 import type { ComboView, RawComboReport } from '@/lib/analytics/types';
+import { uuidv7 } from '@/lib/uuid7';
 
 interface CombosSectionProps {
   summary: RawComboReport['summary'];
   rows: ComboView[];
   /** The margin form, drawn above the combos. */
   marginForm: ReactNode;
+  /** What the owner already decided about each pair, by `pairKey` (F5-08). */
+  states: ReadonlyMap<string, PairState>;
+  /** Dismisses a combo for some days. */
+  dismissAction: (data: FormData) => Promise<void>;
+  /** The outcome of the last approval or dismissal, from the query. */
+  notice: 'approved' | 'dismissed' | 'dismiss_failed' | null;
 }
 
-function ComboCard({ combo }: { combo: ComboView }) {
+const NOTICES = {
+  approved: 'Listo: el combo ya es una promoción. Las cajas lo cobran en cuanto reciben los cambios.',
+  dismissed: 'Listo: ese combo no volverá a aparecer durante el tiempo que elegiste.',
+  dismiss_failed: 'No se pudo descartar el combo. Intenta de nuevo en un momento.',
+} as const;
+
+/** The approve link and the dismiss form of a combo the owner has not decided on yet (F5-08, ADR 0149). */
+function ComboDecisionControls({
+  combo,
+  suggestedOn,
+  dismissAction,
+}: {
+  combo: ComboView;
+  suggestedOn: string;
+  dismissAction: (data: FormData) => Promise<void>;
+}) {
+  const productIds: [string, string] = [combo.first.productId, combo.second.productId];
+  const suggestion = { suggestedOn, ...combo.measured };
+  return (
+    <div className="form__actions" data-testid="combo-decision">
+      <Link className="button" href={`/analytics/combos/approve?${suggestionQuery(productIds, suggestion)}`}>
+        Aprobar como promoción
+      </Link>
+      <form action={dismissAction} className="form__row">
+        <input type="hidden" name="id" value={uuidv7()} />
+        <input type="hidden" name="a" value={productIds[0]} />
+        <input type="hidden" name="b" value={productIds[1]} />
+        <input type="hidden" name="on" value={suggestedOn} />
+        <input type="hidden" name="lift" value={String(combo.measured.lift)} />
+        <input type="hidden" name="attach" value={String(combo.measured.attachRate)} />
+        <input type="hidden" name="baskets" value={String(combo.measured.basketsTogether)} />
+        <label className="visually-hidden" htmlFor={`dismiss-${combo.key}`}>
+          Ocultar durante
+        </label>
+        <select id={`dismiss-${combo.key}`} name="days" defaultValue="90">
+          {DISMISS_DAYS.map((days) => (
+            <option key={days} value={days}>
+              {days} días
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="button button--quiet">
+          Descartar
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function ComboCard({ combo, controls }: { combo: ComboView; controls?: ReactNode }) {
   return (
     <li className="panel stack stack--wide" data-testid={combo.unknownCost ? 'combo-unknown-cost' : 'combo-row'}>
       <div className="analytics__card-head">
@@ -56,16 +113,19 @@ function ComboCard({ combo }: { combo: ComboView }) {
           </div>
         </dl>
       )}
+      {controls}
     </li>
   );
 }
 
 /**
  * «Combos»: pairs of products the customers buy together, none below the owner's minimum margin (F5-04, F5-06,
- * ADR 0134). The analysis only proposes; turning a combo into a rule is F5-08.
+ * ADR 0134). The analysis only proposes; the owner approves a combo as a promotion or dismisses it (F5-08, ADR 0149).
  */
-export function CombosSection({ summary, rows, marginForm }: CombosSectionProps) {
-  const ready = rows.filter((row) => !row.unknownCost);
+export function CombosSection({ summary, rows, marginForm, states, dismissAction, notice }: CombosSectionProps) {
+  const stateOf = (row: ComboView) => states.get(pairKey(row.first.productId, row.second.productId));
+  const hidden = rows.filter((row) => stateOf(row)?.kind === 'dismissed').length;
+  const ready = rows.filter((row) => !row.unknownCost && stateOf(row)?.kind !== 'dismissed');
   const unknown = rows.filter((row) => row.unknownCost);
   const unknownCount = summary.flagged_unknown_cost + summary.left_out.unknown_cost;
 
@@ -75,6 +135,11 @@ export function CombosSection({ summary, rows, marginForm }: CombosSectionProps)
         Combos
       </h2>
       {marginForm}
+      {notice && (
+        <p className={notice === 'dismiss_failed' ? 'notice notice--danger' : 'notice notice--ok'} role="status" data-testid="combo-notice">
+          {NOTICES[notice]}
+        </p>
+      )}
       <dl className="figures">
         <div>
           <dt>Combos sugeridos</dt>
@@ -123,10 +188,32 @@ export function CombosSection({ summary, rows, marginForm }: CombosSectionProps)
         </div>
       ) : (
         <ul className="analytics__slow-list">
-          {ready.map((combo) => (
-            <ComboCard key={combo.key} combo={combo} />
-          ))}
+          {ready.map((combo) => {
+            const state = stateOf(combo);
+            return (
+              <ComboCard
+                key={combo.key}
+                combo={combo}
+                controls={
+                  state?.kind === 'approved' ? (
+                    <p className="panel__detail" data-testid="combo-approved">
+                      <span className="pill">Ya es promoción</span> Archívala en <Link href="/promotions">Promociones</Link> si
+                      quieres cambiar su precio.
+                    </p>
+                  ) : (
+                    <ComboDecisionControls combo={combo} suggestedOn={summary.window.end} dismissAction={dismissAction} />
+                  )
+                }
+              />
+            );
+          })}
         </ul>
+      )}
+      {hidden > 0 && (
+        <p className="panel__detail" data-testid="combos-dismissed">
+          {hidden === 1 ? '1 combo descartado está oculto' : `${hidden} combos descartados están ocultos`} hasta que pase el
+          tiempo que elegiste.
+        </p>
       )}
       {unknown.length > 0 && (
         <details className="panel" id="combos-unknown">
