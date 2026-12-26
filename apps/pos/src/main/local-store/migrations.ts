@@ -2364,4 +2364,100 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE TRIGGER sale_age_check_is_never_deleted BEFORE DELETE ON sale_age_check BEGIN SELECT RAISE(ABORT, 'an age check is never deleted'); END;
     `,
   },
+  {
+    version: 51,
+    name: 'create_recipes_and_modifiers',
+    // F4-13 and F4-14 (ADR 0150). A product sold by the piece may have a recipe and groups of modifiers, which the owner
+    // sets in the panel and the pull brings inside the product; an ingredient may be a product that is never rung up. The
+    // configuration is replaced whole by each pull of the product. What a line took is copied onto the sale while it is
+    // pending, so completing it posts exactly what the ticket showed, and a sale never changes afterwards.
+    sql: `
+      ALTER TABLE product ADD COLUMN sellable INTEGER NOT NULL DEFAULT 1 CHECK (sellable IN (0, 1));
+
+      CREATE TABLE product_recipe_item (
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        ingredient_id TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 30),
+        unit TEXT NOT NULL CHECK (unit IN ('piece', 'meter', 'kilogram', 'liter')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        PRIMARY KEY (tenant_id, product_id, ingredient_id)
+      ) STRICT;
+
+      CREATE TABLE product_modifier_group (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 10),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        min_selections INTEGER NOT NULL CHECK (min_selections >= 0),
+        max_selections INTEGER NOT NULL CHECK (max_selections >= 1),
+        CHECK (min_selections <= max_selections)
+      ) STRICT;
+
+      CREATE INDEX product_modifier_group_by_product ON product_modifier_group (tenant_id, product_id, position);
+
+      CREATE TABLE product_modifier_option (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        group_id TEXT NOT NULL REFERENCES product_modifier_group (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 30),
+        name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+        price_cents INTEGER NOT NULL CHECK (price_cents >= 0)
+      ) STRICT;
+
+      CREATE INDEX product_modifier_option_by_group ON product_modifier_option (group_id, position);
+
+      CREATE TABLE product_modifier_option_ingredient (
+        option_id TEXT NOT NULL REFERENCES product_modifier_option (id) ON DELETE CASCADE,
+        ingredient_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 30),
+        unit TEXT NOT NULL CHECK (unit IN ('piece', 'meter', 'kilogram', 'liter')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        PRIMARY KEY (option_id, ingredient_id)
+      ) STRICT;
+
+      -- A line of a product with a recipe is made at the moment: its own stock does not move, its ingredients do.
+      ALTER TABLE sale_line ADD COLUMN made_to_order INTEGER NOT NULL DEFAULT 0 CHECK (made_to_order IN (0, 1));
+
+      CREATE TABLE sale_line_modifier (
+        sale_line_id TEXT NOT NULL REFERENCES sale_line (id),
+        position INTEGER NOT NULL CHECK (position >= 1),
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        option_id TEXT NOT NULL,
+        group_name TEXT NOT NULL,
+        option_name TEXT NOT NULL,
+        price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+        PRIMARY KEY (sale_line_id, position)
+      ) STRICT;
+
+      CREATE INDEX sale_line_modifier_by_sale ON sale_line_modifier (sale_id);
+
+      CREATE TABLE sale_line_ingredient (
+        sale_line_id TEXT NOT NULL REFERENCES sale_line (id),
+        product_id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        position INTEGER NOT NULL CHECK (position >= 1),
+        unit TEXT NOT NULL CHECK (unit IN ('piece', 'meter', 'kilogram', 'liter')),
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        PRIMARY KEY (sale_line_id, product_id)
+      ) STRICT;
+
+      CREATE INDEX sale_line_ingredient_by_sale ON sale_line_ingredient (sale_id);
+
+      CREATE TRIGGER sale_line_modifier_only_while_pending BEFORE INSERT ON sale_line_modifier
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'a modifier can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_line_ingredient_only_while_pending BEFORE INSERT ON sale_line_ingredient
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'an ingredient can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_line_modifier_never_changes BEFORE UPDATE ON sale_line_modifier BEGIN SELECT RAISE(ABORT, 'a modifier of a sale line never changes'); END;
+      CREATE TRIGGER sale_line_modifier_is_never_deleted BEFORE DELETE ON sale_line_modifier BEGIN SELECT RAISE(ABORT, 'a modifier of a sale line is never deleted'); END;
+      CREATE TRIGGER sale_line_ingredient_never_changes BEFORE UPDATE ON sale_line_ingredient BEGIN SELECT RAISE(ABORT, 'an ingredient of a sale line never changes'); END;
+      CREATE TRIGGER sale_line_ingredient_is_never_deleted BEFORE DELETE ON sale_line_ingredient BEGIN SELECT RAISE(ABORT, 'an ingredient of a sale line is never deleted'); END;
+    `,
+  },
 ];

@@ -52,15 +52,17 @@ public class ProductCatalog {
     private final JsonMapper json;
     private final ChangePublisher feed;
     private final SatCatalog sat;
+    private final CompositionStore compositions;
 
     ProductCatalog(JdbcTemplate jdbc, AuditLog auditLog, ApplicationEventPublisher events, JsonMapper json,
-                   ChangePublisher feed, SatCatalog sat) {
+                   ChangePublisher feed, SatCatalog sat, CompositionStore compositions) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
         this.events = events;
         this.json = json;
         this.feed = feed;
         this.sat = sat;
+        this.compositions = compositions;
     }
 
     /** The result of {@link #create}: the product, and whether this call made it or only found it again. */
@@ -706,7 +708,31 @@ public class ProductCatalog {
         // Always both, so a register knows the product stopped being followed too (ADR 0148). A register older than
         // F4-16 ignores them.
         payload.setAll(controlsOf(product.id()));
+        // Always the three, so a register knows a recipe or a group was removed too (ADR 0150). Older ones ignore them.
+        payload.setAll(compositions.feedFields(product.id()));
         feed.publish(ChangePublisher.PRODUCT, product.id(), payload);
+    }
+
+    /**
+     * Locks a product that is not deleted, for a change of its composition (ADR 0150).
+     *
+     * @param productId the product
+     * @return the product
+     * @throws ProductNotFoundException if it does not exist or was deleted
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    Product lockForComposition(UUID productId) {
+        return lockLive(productId);
+    }
+
+    /**
+     * Republishes a product to the registers after its composition changed, in the same transaction (ADR 0150).
+     *
+     * @param productId the product
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void republish(UUID productId) {
+        publishToFeed(require(productId));
     }
 
     // -- reads -------------------------------------------------------------------------------------------------
