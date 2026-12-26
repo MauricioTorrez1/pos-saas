@@ -38,6 +38,22 @@ final class AverageCostCalculator {
      * @throws ArithmeticException if a result does not fit a {@code long}
      */
     static ProductCost replay(UUID productId, List<CostEvent> events) {
+        return run(productId, events).cost();
+    }
+
+    /**
+     * Returns the unit cost each sale line of one product left at, by the same replay as {@link #replay}.
+     *
+     * @param productId the product
+     * @param events    its events, in any order
+     * @return the unit cost in millionths of a peso by sale line id; the value is {@code null} when no cost was known yet
+     * @throws ArithmeticException if a result does not fit a {@code long}
+     */
+    static Map<UUID, Long> saleLineCosts(UUID productId, List<CostEvent> events) {
+        return run(productId, events).saleLineCosts();
+    }
+
+    private static Replay run(UUID productId, List<CostEvent> events) {
         State state = new State();
         Map<UUID, Long> costOfSaleLine = new HashMap<>();
         for (CostEvent event : events.stream().sorted(CostEvent.REPLAY_ORDER).toList()) {
@@ -59,7 +75,11 @@ final class AverageCostCalculator {
                 }
             }
         }
-        return new ProductCost(productId, state.stock, state.average);
+        return new Replay(new ProductCost(productId, state.stock, state.average), costOfSaleLine);
+    }
+
+    /** What one replay leaves: the cost state and the unit cost of every sale line, which may be {@code null}. */
+    private record Replay(ProductCost cost, Map<UUID, Long> saleLineCosts) {
     }
 
     /**
