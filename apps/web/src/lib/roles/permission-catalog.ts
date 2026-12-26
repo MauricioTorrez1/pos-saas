@@ -37,6 +37,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
     label: 'Ventas y reportes',
     permissions: [
       { id: 'report.view', description: 'Ver los reportes de ventas y lo que aún no se puede facturar' },
+      { id: 'fraud.alert.manage', description: 'Ver y revisar las alertas de posible fraude y elegir sus umbrales' },
       { id: 'discrepancy.view', description: 'Ver las diferencias entre la caja y el servidor, y lo apartado en cuarentena' },
       { id: 'discrepancy.resolve', description: 'Resolver esas diferencias: aplicarlas, corregirlas o rechazarlas' },
     ],

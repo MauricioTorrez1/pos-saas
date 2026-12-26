@@ -29,6 +29,8 @@ The tokens live only inside an encrypted (AES-256-GCM), `HttpOnly`, `SameSite=La
 
 `/promotions` is only for the owner (`promotion.manage`, ADR 0145). It lists the promotion rules with their status on today's business day in Mexico City (active, scheduled, paused, expired) and filters by status. The form builds a schema version 1 rule without JSON (percent off, pesos off per unit or a special price, for products, categories or brands, with dates, priority and a minimum quantity) and previews the price of a sample product with `evaluatePromotions` from `@pos-saas/promotions`, the same code the register runs. Pausing is a `PUT` with `active: false` over the revision shown; archiving is the `DELETE`. A banner reminds the owner that registers older than 0.2.43 stop syncing when they receive a rule.
 
+`/alerts` is only for the owner (`fraud.alert.manage`, ADR 0146). It lists the fraud alerts the core found (returns far above a person's usual, repeated cash shortages, steep price drops without the owner, activity at hours the business almost never works) with the plain-Spanish reason, filters them by status and opens each one with the sales, returns, cuts or price changes involved. The owner marks an alert as reviewed or dismisses it once, with an optional note, runs the rules on demand («Revisar ahora») and tunes their thresholds in `/alerts/settings`.
+
 Every new password (invitation, reset, change) is checked against Pwned Passwords with k-anonymity: only the first five characters of its SHA-1 leave the server, with `Add-Padding`. A leaked password is refused. If the service does not answer within 3 s the password is accepted and a warning is logged (fail open, ADR 0122).
 
 ## Catalog screens

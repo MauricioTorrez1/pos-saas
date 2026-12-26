@@ -10,6 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { handleAnalytics, handlePricingSettings, resetAnalytics, seedAnalyticsCatalog, type AnalyticsScenario } from './fake-analytics.ts';
 import { handleCatalog, resetCatalog, seedProducts } from './fake-core.ts';
+import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
@@ -173,6 +174,9 @@ const server = createServer(async (request, response) => {
     if (await handlePromotions(request, url, catalogContext)) {
       return;
     }
+    if (await handleAlerts(request, url, catalogContext)) {
+      return;
+    }
     if (await handleCatalog(request, url, catalogContext)) {
       return;
     }
@@ -204,6 +208,7 @@ const server = createServer(async (request, response) => {
         stats = { pagesRead: 0 };
         resetCatalog();
         resetPromotions();
+        resetAlerts();
         resetSelfInvoice();
         resetSupabase();
         resetUsers();
