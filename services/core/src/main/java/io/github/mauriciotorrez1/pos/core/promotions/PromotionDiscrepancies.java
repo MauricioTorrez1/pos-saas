@@ -20,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The sales of the current business whose promotion discount the core could not confirm (F3-14, ADR 0144), as the
- * owner reviews them (ADR 0146). Each one shows, line by line, what the register took off and what the rules in force
+ * owner reviews them (ADR 0147). Each one shows, line by line, what the register took off and what the rules in force
  * when the sale was completed give, with the rule and revision behind each amount. The owner marks one as reviewed;
  * the mark is a record of its own, written with its audit entry in the same transaction.
  */

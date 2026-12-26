@@ -226,7 +226,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F3-11 · Evaluador en TypeScript** (5 h) _(En revisión)_: la caja evalúa reglas sin internet.
 - ✅ **F3-12 · Evaluador en Java** (5 h) _(En revisión)_: el servidor evalúa igual que la caja.
 - ✅ **F3-13 · Repartidor de descuentos** (6 h) _(En revisión, ADR 0144)_: 3x2, combos, volumen, descuentos de compra y acumulación en la versión 2 de las reglas; el descuento se reparte entre líneas por residuo mayor en centavos, igual en la caja y en el núcleo.
-- ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas. El dueño las revisa en «Ventas con descuento distinto» del panel (ADR 0146).
+- ✅ **F3-14 · Promociones en caja** (4 h) _(En revisión, ADR 0144)_: la caja aplica las promociones al cobrar, también sin internet, las muestra en pantalla y en el ticket y guarda regla y revisión en cada línea; el núcleo las revalida y marca para el dueño las ventas con otro descuento, sin rechazarlas. El dueño las revisa en «Ventas con descuento distinto» del panel (ADR 0147).
 - ⚠️ **F3-15 · Cupones** (4 h): un cupón se valida en línea y se rechaza sin internet si es de un solo uso.
 - ✅ **F3-16 · Panel de promociones** (5 h) _(En revisión, ADR 0145)_: el dueño crea promociones sin ver JSON.
 - ⚠️ **F3-17 · Publicación en redes** (5 h): una promoción aprobada se publica en Facebook e Instagram.
@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 2 de 23 tareas hechas (9 h) · ⚠️ 21 faltan (101 h)
+✅ 3 de 23 tareas hechas (13 h) · ⚠️ 20 faltan (97 h)
 
 - ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
 - ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
@@ -245,7 +245,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ⚠️ **F4-06 · Traspasos** (4 h): un traspaso crea salida y entrada ligadas.
 - ✅ **F4-07 · Roles configurables** (5 h) _(En revisión, ADR 0142)_: el dueño crea en «Personas» → «Roles» roles a su medida, como «Cajero de fin de semana». Parte de una copia de Encargado o Cajero, marca los permisos agrupados por módulo y se los da a las personas. Los permisos que solo el dueño puede tener no se pueden dar a nadie más, el último dueño sigue siendo dueño, un rol en uso no se borra y el cambio aplica en la siguiente acción.
 - ⚠️ **F4-08 · Credenciales por negocio** (5 h): cada negocio conecta su Mercado Pago y su Facturapi.
-- ⚠️ **F4-09 · Alertas de fraude** (4 h): patrones sospechosos avisan al dueño.
+- ✅ **F4-09 · Alertas de fraude** (4 h) _(En revisión, ADR 0146)_: cuatro reglas explicables comparan a cada persona con lo normal del negocio (devoluciones, faltantes en el corte, bajadas de precio sin el dueño y movimientos a deshoras); el dueño las ve en «Alertas» con el porqué en español y los registros involucrados, las revisa o descarta, ajusta sus umbrales y las recibe por correo.
 - ⚠️ **F4-10 · API pública** (6 h): un negocio consulta su API con una llave.
 - ⚠️ **F4-11 · Webhooks salientes** (5 h): un negocio recibe eventos firmados.
 - ✅ **F4-12 · Importar Excel** (4 h) _(En revisión, ADR 0140)_: un negocio trae su catálogo desde un libro de Excel `.xlsx`: elige la hoja y qué columna es cada dato viendo las primeras filas, y sigue la misma revisión, reporte por fila y carga del CSV. El núcleo rechaza bombas ZIP, macros, vínculos, DTD y `.xls` antiguos, toma el valor guardado de las fórmulas y lee números sin coma flotante, con los ceros de los códigos.
@@ -273,7 +273,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-06 · Filtro de margen** (3 h) _(En revisión, ADR 0134)_: ningún combo se muestra bajo el margen mínimo del dueño; cada uno dice hasta cuánto puede bajar, y los que tienen un producto sin costo se excluyen o se marcan, nunca con costo cero.
 - ✅ **F5-07 · Explicación con Claude** (5 h) _(En revisión, ADR 0120)_: cada sugerencia (lento, ABC o semana del pronóstico) trae dos o tres frases en español y los lentos un texto de publicación sin precio. Claude Haiku 5.5 solo redacta las cifras ya calculadas; si una cifra no coincide se usa una plantilla. Sin `ANTHROPIC_API_KEY` todo sale de plantillas y cuesta $0.
 - ⚠️ **F5-08 · Aprobación del dueño** (4 h): una sugerencia aprobada se vuelve regla activa.
-- ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones leen la tabla `sale_line_promotion` de F3-14 (primera regla de cada renglón) y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`. Desde el ADR 0146 el núcleo da `sale_line_promotion` al rol de analítica (V45) y el panel muestra los tres resultados en «Análisis» → «Resultados».
+- ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones leen la tabla `sale_line_promotion` de F3-14 (primera regla de cada renglón) y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`. Desde el ADR 0147 el núcleo da `sale_line_promotion` al rol de analítica (V46) y el panel muestra los tres resultados en «Análisis» → «Resultados».
 - ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
 - ✅ **F5-11 · ABC y rotación** (4 h) _(En revisión)_: se clasifican productos por su aporte.
 - ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 165 de 207 tareas hechas (708 h de 909 h) · ⚠️ 42 faltan (201 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 166 de 207 tareas hechas (712 h de 909 h) · ⚠️ 41 faltan (197 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

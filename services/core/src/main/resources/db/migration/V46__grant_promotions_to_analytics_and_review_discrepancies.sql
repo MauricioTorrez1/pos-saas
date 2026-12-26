@@ -1,4 +1,4 @@
--- Follow-ups of F3-14 (ADR 0144) and F5-09 (ADR 0143), ADR 0146.
+-- Follow-ups of F3-14 (ADR 0144) and F5-09 (ADR 0143), ADR 0147.
 
 -- The analytics role measures each promotion from the rule that priced each line (F5-09). It reads the lines'
 -- promotions and nothing else of them: neither the rule revisions nor the discrepancies, which are the owner's review.

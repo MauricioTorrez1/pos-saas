@@ -498,7 +498,7 @@ def test_the_rules_hold_in_the_core_frames(core_source: PostgresSalesSource) -> 
     assert dict(stock.iter_rows()) [DRILL] == 15_000 - 2_000 + 1_000 - 1_000 - 3_000 + 1_000
 
 
-# Promotions (F5-09 over F3-14, ADR 0146) ---------------------------------------------------------------------
+# Promotions (F5-09 over F3-14, ADR 0147) ---------------------------------------------------------------------
 
 
 def test_the_core_gives_each_line_its_first_promotion_rule(core_source: PostgresSalesSource) -> None:
@@ -565,7 +565,7 @@ def test_a_pinned_tenant_sees_only_its_own_rows_even_without_a_filter(core_datab
         f"VALUES ('{uid(0x70, 1)}', '{uid(0x70, 1)}', '{DRILL}', 'adjustment', 1, 'x', '{USER}', now())",
         "SELECT raw_operation FROM sync_operation",
         "SELECT * FROM app_user",
-        # The owner's review of the promotions stays out of analytics (ADR 0146).
+        # The owner's review of the promotions stays out of analytics (ADR 0147).
         "SELECT * FROM promotion_discrepancy",
         "SELECT * FROM promotion_discrepancy_review",
         "SELECT * FROM promotion_rule_revision",

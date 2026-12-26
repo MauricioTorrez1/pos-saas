@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings` y `customer.erase`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase` y `fraud.alert.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -94,6 +94,13 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /promotions/rules` | `promotion.manage` | Sí | — | — |
 | `PUT /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
 | `DELETE /promotions/rules/{id}` | `promotion.manage` | Sí | — | — |
+| `GET /fraud-alerts` | `fraud.alert.manage` | Sí | — | — |
+| `GET /fraud-alerts/settings` | `fraud.alert.manage` | Sí | — | — |
+| `PUT /fraud-alerts/settings` | `fraud.alert.manage` | Sí | — | — |
+| `POST /fraud-alerts/evaluate` | `fraud.alert.manage` | Sí | — | — |
+| `GET /fraud-alerts/{id}` | `fraud.alert.manage` | Sí | — | — |
+| `POST /fraud-alerts/{id}/acknowledge` | `fraud.alert.manage` | Sí | — | — |
+| `POST /fraud-alerts/{id}/dismiss` | `fraud.alert.manage` | Sí | — | — |
 | `GET /promotions/discrepancies` | `promotion.manage` | Sí | — | — |
 | `POST /promotions/discrepancies/{id}/review` | `promotion.manage` | Sí | — | — |
 | `GET /customers` | `customer.read` | Sí | Sí | Sí |
@@ -122,6 +129,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `invoice.settings` | Cambiar los ajustes de facturación del negocio, como qué hacer con una venta que ya está en una global (ADR 0093) |
 | `pricing.settings` | Ver y cambiar los ajustes de precios del negocio, como el margen mínimo que debe respetar cualquier combo sugerido (ADR 0136) |
 | `promotion.manage` | Ver, crear, cambiar y quitar las reglas de promoción, que cambian lo que cobra cada caja (ADR 0141) |
+| `fraud.alert.manage` | Ver las alertas de posible fraude (devoluciones, faltantes en el corte, bajadas de precio y movimientos a deshoras), marcarlas como revisadas o descartadas y elegir sus umbrales (ADR 0146). Solo el dueño, porque hablan del personal |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |

@@ -142,7 +142,7 @@ const DISCREPANCY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const MAX_NOTE_LENGTH = 500;
 
 /**
- * Marks a sale with a different promotion discount as reviewed (ADR 0146). The core audits it; a second click answers
+ * Marks a sale with a different promotion discount as reviewed (ADR 0147). The core audits it; a second click answers
  * the first review, so nothing is recorded twice.
  *
  * @param id - The flagged sale (the discrepancy id).

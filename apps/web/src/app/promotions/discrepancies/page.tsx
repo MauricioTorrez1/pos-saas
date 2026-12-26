@@ -100,7 +100,7 @@ function DiscrepancyCard({ sale }: { sale: Discrepancy }) {
 }
 
 /**
- * «Ventas con descuento distinto» (ADR 0146): the sales whose promotion discount the core did not confirm when it
+ * «Ventas con descuento distinto» (ADR 0147): the sales whose promotion discount the core did not confirm when it
  * checked them again with the rules of their moment (ADR 0144). The sale stands as charged; the owner looks at why and
  * marks it as reviewed.
  */

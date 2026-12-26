@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * {@code /promotions/discrepancies}: the sales whose promotion discount the core could not confirm (ADR 0144, ADR 0146).
+ * {@code /promotions/discrepancies}: the sales whose promotion discount the core could not confirm (ADR 0144, ADR 0147).
  * Only the owner reads and reviews them ({@code promotion.manage}); every review is audited.
  */
 @RestController

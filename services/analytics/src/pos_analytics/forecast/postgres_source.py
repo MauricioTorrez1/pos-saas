@@ -7,8 +7,8 @@ shows one business and nothing else; the queries also filter by tenant themselve
 Since V34 (ADR 0121) the core keeps the cost the owner typed in the register and the first stock of a product as an
 `opening_balance` entry, so the cost is the typed one, else the one of the last stock entry with a cost, else null,
 exactly as the register reads it. What the core still does not have degrades as ADR 0119 says: `is_sample` is
-always false. Since V44 (ADR 0144) it keeps the rules of each line in `sale_line_promotion`, which V45 grants to
-the read-only role (ADR 0146), so the promotions are measured from the core too (ADR 0143).
+always false. Since V44 (ADR 0144) it keeps the rules of each line in `sale_line_promotion`, which V46 grants to
+the read-only role (ADR 0147), so the promotions are measured from the core too (ADR 0143).
 """
 
 import os
@@ -34,7 +34,7 @@ from .sources import (
     SourceError,
 )
 
-# What a core before V44 (no table) or V45 (no grant) answers: the promotions are not there yet, not an outage.
+# What a core before V44 (no table) or V46 (no grant) answers: the promotions are not there yet, not an outage.
 _PROMOTIONS_NOT_READABLE: Final = (psycopg.errors.UndefinedTable, psycopg.errors.InsufficientPrivilege)
 
 PASSWORD_VARIABLE: Final = "ANALYTICS_DB_PASSWORD"
@@ -267,7 +267,7 @@ class PostgresSalesSource:
 
         Raises:
             SourceError: When the database cannot be read or the tenant is not a UUID.
-            PromotionDataUnavailable: When the core predates V44, or V45 has not granted the table to the role yet.
+            PromotionDataUnavailable: When the core predates V44, or V46 has not granted the table to the role yet.
         """
         sql = _demand_sql(revenue=_REVENUE_COLUMN, by_sale=True, with_promotion=True)
         try:

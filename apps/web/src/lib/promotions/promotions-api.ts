@@ -36,7 +36,7 @@ export interface DiscrepancyLine {
   expectedRules: RuleAmount[];
 }
 
-/** A sale the core flagged, as `GET /promotions/discrepancies` returns it (ADR 0146). */
+/** A sale the core flagged, as `GET /promotions/discrepancies` returns it (ADR 0147). */
 export interface Discrepancy {
   id: string;
   saleId: string;
