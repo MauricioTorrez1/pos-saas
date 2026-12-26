@@ -20,6 +20,13 @@ describe('canAccess', () => {
     expect(canAccess('/settings', 'cashier')).toBe(false);
   });
 
+  it('lets only the owner open the accounting, like accounting.manage in the core', () => {
+    expect(canAccess('/accounting', 'owner')).toBe(true);
+    expect(canAccess('/accounting/trial-balance', 'owner')).toBe(true);
+    expect(canAccess('/accounting', 'manager')).toBe(false);
+    expect(canAccess('/accounting/export', 'cashier')).toBe(false);
+  });
+
   it('lets only the owner open the fraud alerts, like fraud.alert.manage in the core', () => {
     expect(canAccess('/alerts', 'owner')).toBe(true);
     expect(canAccess('/alerts/settings', 'owner')).toBe(true);

@@ -22,6 +22,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: '/promotions', roles: ['owner'] },
   // fraud.alert.manage: the alerts speak about the staff, so only the owner sees them (ADR 0146).
   { prefix: '/alerts', roles: ['owner'] },
+  // accounting.manage: the books and the files for the accountant are the owner's (ADR 0150).
+  { prefix: '/accounting', roles: ['owner'] },
   // The analytics service answers only owners; the screen follows it («Análisis», ADR 0114, ADR 0116).
   { prefix: '/analytics', roles: ['owner'] },
   // user.read, user.invite and user.deactivate: only the owner manages who enters the panel (AUTH-05).

@@ -263,7 +263,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 5 · Analítica, IA y contabilidad
 
-✅ 18 de 21 tareas hechas · ⚠️ 3 faltan (16 h)
+✅ 21 de 21 tareas hechas
 
 - ✅ **F5-01 · Lectura del núcleo** (5 h) _(En revisión)_: la analítica lee las ventas del PostgreSQL del núcleo con un rol de solo lectura y RLS (ADR 0119; Redpanda queda para después).
 - ✅ **F5-02 · Modelos dbt** (6 h) _(En revisión)_: existen tablas limpias de ventas por producto, día y negocio.
@@ -276,9 +276,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-09 · Medición de resultados** (5 h) _(En revisión, ADR 0143)_: cada versión publicada del pronóstico se califica en las semanas ya cerradas contra el pronóstico ingenuo, con su tendencia; los combos sugeridos un día se miden en los tickets siguientes (se sostuvo, se debilitó, desapareció o faltan tickets); y cada promoción contra los días previos y el resto de la tienda, con su efecto en el margen. Las promociones leen la tabla `sale_line_promotion` de F3-14 (primera regla de cada renglón) y sin ella lo dicen sin adivinar. `GET /outcomes/*` solo del dueño y `pos-outcomes`. Desde el ADR 0147 el núcleo da `sale_line_promotion` al rol de analítica (V46) y el panel muestra los tres resultados en «Análisis» → «Resultados».
 - ✅ **F5-10 · Pronóstico de demanda** (6 h) _(En revisión)_: se estima la demanda con su margen de error.
 - ✅ **F5-11 · ABC y rotación** (4 h) _(En revisión)_: se clasifican productos por su aporte.
-- ⚠️ **F5-12 · Catálogo de cuentas y pólizas** (6 h): cada corte genera una póliza con código agrupador del SAT.
-- ⚠️ **F5-13 · Balanza y estado de resultados** (6 h): el sistema emite balanza y estado de resultados.
-- ⚠️ **F5-14 · IVA y exportación** (4 h): el contador recibe el IVA y un archivo para su sistema.
+- ✅ **F5-12 · Catálogo de cuentas y pólizas** (6 h) _(En revisión, ADR 0150)_: cada corte genera una póliza con código agrupador del SAT; también los abonos a cuenta, las correcciones de corte, las compras y los pagos a proveedor. Pólizas cuadradas en centavos e inmutables; se corrigen con una reversa.
+- ✅ **F5-13 · Balanza y estado de resultados** (6 h) _(En revisión, ADR 0150)_: el sistema emite balanza y estado de resultados de cualquier periodo a partir de las pólizas.
+- ✅ **F5-14 · IVA y exportación** (4 h) _(En revisión, ADR 0150)_: el contador recibe el IVA cobrado y acreditable en flujo de efectivo, CSV de pólizas, balanza e IVA, y el XML del SAT (1.3) del catálogo y la balanza.
 - ✅ **F5-15 · Evaluación de sugerencias** (3 h) _(En revisión, ADR 0139)_: un conjunto sintético fijo y versionado califica pronóstico, combos y temporadas con `pos-evaluate` y en CI; el reentrenamiento semanal no publica modelos si el código empeora contra la última corrida aceptada.
 - ✅ **F5-16 · Costo y existencia inicial en el núcleo** (4 h) _(En revisión, ADR 0121)_: el núcleo guarda los productos que la caja crea y edita, con el costo tecleado y su historial, y la existencia inicial como entrada del libro; la analítica usa ese costo.
 - ✅ **F5-17 · Extractor del núcleo a la bodega** (4 h) _(En revisión, ADR 0123)_: un comando copia las tablas del núcleo, negocio por negocio y con `pos_analytics`, a la bodega DuckDB de dbt.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 172 de 207 tareas hechas (736 h de 909 h) · ⚠️ 35 faltan (173 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 175 de 207 tareas hechas (752 h de 909 h) · ⚠️ 32 faltan (157 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
