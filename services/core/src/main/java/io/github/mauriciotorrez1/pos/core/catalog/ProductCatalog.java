@@ -2,6 +2,8 @@ package io.github.mauriciotorrez1.pos.core.catalog;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.tenancy.LimitedResource;
+import io.github.mauriciotorrez1.pos.core.tenancy.PlanLimits;
 import io.github.mauriciotorrez1.pos.feed.ChangePublisher;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
 import io.github.mauriciotorrez1.pos.money.Quantity;
@@ -53,9 +55,11 @@ public class ProductCatalog {
     private final ChangePublisher feed;
     private final SatCatalog sat;
     private final CompositionStore compositions;
+    private final PlanLimits plans;
 
     ProductCatalog(JdbcTemplate jdbc, AuditLog auditLog, ApplicationEventPublisher events, JsonMapper json,
-                   ChangePublisher feed, SatCatalog sat, CompositionStore compositions) {
+                   ChangePublisher feed, SatCatalog sat, CompositionStore compositions, PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.auditLog = auditLog;
         this.events = events;
@@ -94,6 +98,8 @@ public class ProductCatalog {
         if (earlier.isPresent()) {
             return new Created(earlier.get(), true);
         }
+        // Only the panel creates products here; those a register creates offline arrive through the sync and never count.
+        plans.requireRoomFor(LimitedResource.PRODUCTS, 1);
         UUID id = Uuid7.next();
         int inserted = jdbc.update("""
                 INSERT INTO product (id, name, status, unit, idempotency_key, unit_price_e4, tax_factor, tax_rate_bp,

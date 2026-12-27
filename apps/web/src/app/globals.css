@@ -870,3 +870,8 @@ textarea[aria-invalid='true'] {
   color: var(--text-muted);
   font-size: 0.8rem;
 }
+
+/* Text that keeps its line breaks, such as the header of a ticket (ADR 0156). */
+.pre-line {
+  white-space: pre-line;
+}

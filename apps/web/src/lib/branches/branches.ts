@@ -14,12 +14,13 @@ const STATUS_LABELS: Readonly<Record<TransferStatus, string>> = {
 };
 
 /** What went wrong with a call, as the screens say it. */
-export type BranchFailure = 'forbidden' | 'not_found' | 'code_taken' | 'invalid' | 'unavailable' | 'unknown';
+export type BranchFailure = 'forbidden' | 'not_found' | 'code_taken' | 'plan_limit' | 'invalid' | 'unavailable' | 'unknown';
 
 const FAILURE_TEXT: Readonly<Record<BranchFailure, string>> = {
   forbidden: 'Solo el dueño puede dar de alta sucursales o cambiarles el nombre.',
   not_found: 'No encontramos esa sucursal o ese traspaso.',
   code_taken: 'Ya hay una sucursal con esa clave. Usa otra.',
+  plan_limit: 'Tu plan ya no permite más sucursales o cajas. Revisa «Plan» para cambiarlo; las ventas siguen igual.',
   invalid: 'Revisa la clave y el nombre: la clave lleva de 1 a 10 letras mayúsculas o números, y el nombre hasta 80 letras.',
   unavailable: 'El servidor no respondió. Intenta de nuevo en un momento.',
   unknown: 'Algo salió mal. Intenta de nuevo.',
@@ -63,6 +64,9 @@ export function branchFailureOf(status: number, code?: unknown): BranchFailure {
   }
   if (status === 404) {
     return 'not_found';
+  }
+  if (status === 402 || code === 'plan_limit_reached') {
+    return 'plan_limit';
   }
   if (status === 409 || code === 'code_taken') {
     return 'code_taken';

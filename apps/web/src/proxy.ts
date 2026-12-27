@@ -148,5 +148,5 @@ export const config = {
   // Everything except the home page, the auth routes (but the two that a signed-in person uses, so their token is
   // renewed and their activity counted), the no-permission page, the public self-invoicing portal
   // (ADR 0091), the public status page of a repair (ADR 0137), and Next's own files.
-  matcher: ['/((?!$|auth/(?!new-password$|mfa/enroll$)|forbidden|factura(?:/|$)|reparacion(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
+  matcher: ['/((?!$|auth/(?!new-password$|mfa/enroll$)|forbidden|factura(?:/|$)|reparacion(?:/|$)|alta(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
 };

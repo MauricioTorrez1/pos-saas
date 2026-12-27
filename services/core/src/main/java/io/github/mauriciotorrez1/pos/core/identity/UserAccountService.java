@@ -2,6 +2,8 @@ package io.github.mauriciotorrez1.pos.core.identity;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.tenancy.LimitedResource;
+import io.github.mauriciotorrez1.pos.core.tenancy.PlanLimits;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -32,8 +34,11 @@ public class UserAccountService {
     private final TransactionTemplate transaction;
     private final IdentityProviderAdmin provider;
     private final AuditLog auditLog;
+    private final PlanLimits plans;
 
-    UserAccountService(JdbcTemplate jdbc, TransactionTemplate transaction, IdentityProviderAdmin provider, AuditLog auditLog) {
+    UserAccountService(JdbcTemplate jdbc, TransactionTemplate transaction, IdentityProviderAdmin provider, AuditLog auditLog,
+                       PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.provider = provider;
@@ -130,10 +135,13 @@ public class UserAccountService {
         if (earlier.isPresent()) {
             return new Invited(earlier.get(), true);
         }
+        // Checked before the e-mail goes out, and again with the plan row locked where the person is stored (ADR 0156).
+        transaction.executeWithoutResult(status -> plans.requireRoomFor(LimitedResource.USERS, 1));
 
         UUID accountId = provider.invite(email);
         try {
             UserAccount created = transaction.execute(status -> {
+                plans.requireRoomFor(LimitedResource.USERS, 1);
                 jdbc.update("""
                         INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject)
                         VALUES (?, ?, ?, ?, ?)

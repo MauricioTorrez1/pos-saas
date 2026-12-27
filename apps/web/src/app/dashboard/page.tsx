@@ -75,6 +75,12 @@ export default async function DashboardPage() {
                 </Link>{' '}
                 <Link className="button button--quiet" href="/accounting">
                   Contabilidad
+                </Link>{' '}
+                <Link className="button button--quiet" href="/setup">
+                  Giro y ajustes
+                </Link>{' '}
+                <Link className="button button--quiet" href="/plan">
+                  Plan
                 </Link>
               </>
             )}

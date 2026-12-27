@@ -50,6 +50,10 @@ public final class EndpointPermissions {
             requires(PUT, "/branches/{id}", Permission.BRANCH_MANAGE),
             requires(GET, "/branches/stock", Permission.REPORT_VIEW),
             requires(GET, "/branches/summary", Permission.REPORT_VIEW),
+            // The setup wizard and the plan of the business (F4-02, F4-03, ADR 0156): only the owner.
+            requires(GET, "/setup", Permission.BUSINESS_SETUP),
+            requires(PUT, "/setup", Permission.BUSINESS_SETUP),
+            requires(GET, "/plan", Permission.BUSINESS_SETUP),
             requires(GET, "/transfers", Permission.REPORT_VIEW),
             requires(GET, "/transfers/{id}", Permission.REPORT_VIEW),
             requires(GET, "/products", Permission.PRODUCT_READ),
@@ -98,6 +102,9 @@ public final class EndpointPermissions {
             // The status page of a repair (ADR 0137): no session; a solved bot challenge plus the folio and the phone.
             open(GET, "/public/repair-status/challenge"),
             open(POST, "/public/repair-status/lookup"),
+            // The self-service sign-up (ADR 0156): no session; a solved bot challenge, and the core limits how many.
+            open(GET, "/public/signup/challenge"),
+            open(POST, "/public/signup"),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
             requires(GET, "/pricing/settings", Permission.PRICING_SETTINGS),

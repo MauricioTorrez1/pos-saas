@@ -3,7 +3,7 @@
  *
  * Supabase Auth comes from `fake-supabase.ts` (under `/auth/v1`). This file serves `GET /me` like the core, the
  * catalog endpoints of the core from `fake-core.ts`, the photo reader and the «Análisis» endpoints of the analytics
- * service (`fake-analytics.ts`), the self-invoice portal and the status page of a repair (`fake-repair-status.ts`).
+ * service (`fake-analytics.ts`), the sign-up, setup and plan of a business (`fake-onboarding.ts`), the self-invoice portal and the status page of a repair (`fake-repair-status.ts`).
  * The tests steer it through `POST /__control` and read what happened from `GET /__stats`.
  * The real Supabase Auth is covered by the core's tests and by the manual check in apps/web/README.md.
  */
@@ -14,6 +14,7 @@ import { handleCatalog, resetCatalog, seedIceCream, seedProducts } from './fake-
 import { handleAccounting, resetAccounting } from './fake-accounting.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handleBranches, resetBranches } from './fake-branches.ts';
+import { handleOnboarding, onboardingStats, resetOnboarding } from './fake-onboarding.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
@@ -193,6 +194,9 @@ const server = createServer(async (request, response) => {
     if (await handleAccounting(request, url, accountingContext)) {
       return;
     }
+    if (await handleOnboarding(request, url, catalogContext)) {
+      return;
+    }
     if (await handleBranches(request, url, catalogContext)) {
       return;
     }
@@ -232,6 +236,7 @@ const server = createServer(async (request, response) => {
         resetAlerts();
         resetAccounting();
         resetBranches();
+        resetOnboarding();
         resetSelfInvoice();
         resetSupabase();
         resetUsers();
@@ -253,7 +258,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, control);
     }
     if (url.pathname === '/__stats') {
-      return send(response, 200, { ...stats, supabase: supabaseStats(), users: usersStatsOf() });
+      return send(response, 200, { ...stats, supabase: supabaseStats(), users: usersStatsOf(), onboarding: onboardingStats() });
     }
     return send(response, 404);
   } catch (error) {

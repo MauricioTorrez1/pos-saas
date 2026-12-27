@@ -18,6 +18,9 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // invoice.issue: the owner and the manager (ADR 0080).
   { prefix: '/invoices', roles: ['owner', 'manager'] },
   { prefix: '/settings', roles: ['owner'] },
+  // business.setup: the setup wizard and the plan shape the whole business, so only the owner (ADR 0156).
+  { prefix: '/setup', roles: ['owner'] },
+  { prefix: '/plan', roles: ['owner'] },
   // promotion.manage: a rule changes what every register charges, so only the owner (ADR 0141).
   { prefix: '/promotions', roles: ['owner'] },
   // fraud.alert.manage: the alerts speak about the staff, so only the owner sees them (ADR 0146).

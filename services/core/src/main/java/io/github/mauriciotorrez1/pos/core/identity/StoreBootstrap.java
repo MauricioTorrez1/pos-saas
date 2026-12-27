@@ -108,6 +108,8 @@ public final class StoreBootstrap {
             jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenantId.toString());
             if (createdTenant) {
                 jdbc.update("INSERT INTO tenant (id, name) VALUES (?, ?)", tenantId, plan.tenantName().strip());
+                // A business the operator sets up by hand has no limits (ADR 0156).
+                jdbc.update("INSERT INTO tenant_plan (tenant_id, plan) VALUES (?, 'internal')", tenantId);
             }
             List<UUID> branches = jdbc.queryForList("SELECT id FROM branch WHERE tenant_id = ? AND code = ?", UUID.class, tenantId, plan.branchCode());
             boolean createdBranch = branches.isEmpty();
