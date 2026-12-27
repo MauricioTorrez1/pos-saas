@@ -5,6 +5,7 @@ import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { createBranchesApi, type BranchesApi } from './branches/branches-api';
 import { createOnboardingApi, type OnboardingApi } from './onboarding/onboarding-api';
+import { createIntegrationsApi, type IntegrationsApi } from './integrations/integrations-api';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
 import { createAccountingApi, type AccountingApi } from './accounting/accounting-api';
@@ -186,6 +187,16 @@ export async function getBranchesApi(): Promise<BranchesApi> {
 export async function getOnboardingApi(): Promise<OnboardingApi> {
   const session = await requireSession();
   return createOnboardingApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the API keys and webhooks for the current session (F4-10, F4-11).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getIntegrationsApi(): Promise<IntegrationsApi> {
+  const session = await requireSession();
+  return createIntegrationsApi(getConfig(), session.accessToken);
 }
 
 /**

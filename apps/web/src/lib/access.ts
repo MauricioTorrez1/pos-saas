@@ -38,6 +38,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // report.view: the owner and the manager see the branches, their stock and transfers; only the owner creates one
   // (branch.manage), which the core checks (ADR 0151).
   { prefix: '/branches', roles: ['owner', 'manager'] },
+  // integration.manage: only the owner creates API keys and webhooks (ADR 0157).
+  { prefix: '/integrations', roles: ['owner'] },
   // receivables.read: the owner and the manager see what customers owe (ADR 0097).
   { prefix: '/receivables', roles: ['owner', 'manager'] },
 ];

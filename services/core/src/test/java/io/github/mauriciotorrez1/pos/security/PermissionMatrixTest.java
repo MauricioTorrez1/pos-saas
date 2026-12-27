@@ -94,7 +94,9 @@ class PermissionMatrixTest {
         StringBuilder table = new StringBuilder("| Endpoint | Permiso | Dueño | Encargado | Cajero |\n| --- | --- | :---: | :---: | :---: |");
         for (EndpointRule rule : EndpointPermissions.RULES) {
             table.append("\n| `").append(rule.method()).append(' ').append(rule.pattern()).append("` | ")
-                    .append(rule.permission() == null ? "(" + rule.access().name().toLowerCase() + ")" : "`" + rule.permission().id() + "`")
+                    .append(rule.permission() != null ? "`" + rule.permission().id() + "`"
+                            : rule.scope() != null ? "(llave `" + rule.scope().id() + "`)"
+                            : "(" + rule.access().name().toLowerCase() + ")")
                     .append(" |");
             Arrays.stream(Role.values()).forEach(role -> table.append(' ').append(cell(rule, role)).append(" |"));
         }
@@ -104,7 +106,7 @@ class PermissionMatrixTest {
     private static String cell(EndpointRule rule, Role role) {
         return switch (rule.access()) {
             case PUBLIC, AUTHENTICATED -> "Sí";
-            case DEVICE -> "—";
+            case DEVICE, API_KEY -> "—";
             case PERMISSION -> rule.permission().grantedTo(role) ? "Sí" : "—";
         };
     }

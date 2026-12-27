@@ -15,6 +15,7 @@ import { handleAccounting, resetAccounting } from './fake-accounting.ts';
 import { handleAlerts, resetAlerts } from './fake-alerts.ts';
 import { handleBranches, resetBranches } from './fake-branches.ts';
 import { handleOnboarding, onboardingStats, resetOnboarding } from './fake-onboarding.ts';
+import { handleIntegrations, resetIntegrations } from './fake-integrations.ts';
 import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
@@ -198,6 +199,9 @@ const server = createServer(async (request, response) => {
     if (await handleOnboarding(request, url, catalogContext)) {
       return;
     }
+    if (await handleIntegrations(request, url, catalogContext)) {
+      return;
+    }
     if (await handleBranches(request, url, catalogContext)) {
       return;
     }
@@ -242,6 +246,7 @@ const server = createServer(async (request, response) => {
         resetBranches();
         resetOnboarding();
         resetStorefront();
+        resetIntegrations();
         resetSelfInvoice();
         resetSupabase();
         resetUsers();

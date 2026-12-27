@@ -1,0 +1,175 @@
+openapi: 3.1.0
+info:
+  title: pos-saas public API
+  version: 1.0.0
+  description: |
+    Read-only API of one business: its catalog, stock and sales (F4-10, ADR 0157).
+    Authenticate with `Authorization: ApiKey posk_...`. The owner creates keys in the panel («Integraciones»);
+    a key is shown once and holds scopes: `catalog:read`, `stock:read`, `sales:read`.
+    Each key may make 120 calls per minute; over that the API answers 429 with `Retry-After`.
+    Money is integer: totals in cents, unit prices in ten-thousandths of a peso (`*E4`). Quantities are thousandths
+    of the unit (`*Milli`). Lists page by cursor: send `nextCursor` as `after` until it is `null`.
+    Version 1 only ever gains optional fields; a breaking change gets `/api/v2`.
+
+    Webhooks: every delivery is a POST with `Pos-Webhook-Id` (event id, deduplicate on it), `Pos-Webhook-Event`,
+    `Pos-Webhook-Timestamp` (Unix seconds) and `Pos-Webhook-Signature: v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>`.
+    Reject timestamps older than 5 minutes and compare the signature in constant time. Answer 2xx within 10 seconds;
+    other answers are retried with exponential backoff up to 8 times.
+servers:
+  - url: /api/v1
+security:
+  - apiKey: []
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "`ApiKey posk_<business>_<secret>`"
+  parameters:
+    After:
+      name: after
+      in: query
+      required: false
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+  responses:
+    Unauthorized:
+      description: Missing, unknown or revoked key (`invalid_api_key`).
+    Forbidden:
+      description: The key lacks the scope of the endpoint.
+    RateLimited:
+      description: Too many calls; wait `Retry-After` seconds.
+    NotFound:
+      description: Not in this business.
+    Invalid:
+      description: A parameter breaks a rule (`invalid_request`).
+  schemas:
+    Product:
+      type: object
+      required: [id, name, status, unit, unitPriceE4, taxFactor, taxRateBp, codes, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, inactive] }
+        unit: { type: string, enum: [piece, meter, kilogram, liter] }
+        unitPriceE4: { type: integer, format: int64, description: Price per unit with VAT, ten-thousandths of a peso }
+        taxFactor: { type: string, enum: [rate, exempt] }
+        taxRateBp: { type: integer, description: VAT in basis points (1600 = 16%) }
+        codes: { type: array, items: { type: string } }
+        updatedAt: { type: string, format: date-time }
+    ProductPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        nextCursor: { type: [string, 'null'], format: uuid }
+    Stock:
+      type: object
+      required: [productId, totalMilli, inTransitMilli, byBranchMilli]
+      properties:
+        productId: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        totalMilli: { type: integer, format: int64 }
+        inTransitMilli: { type: integer, format: int64 }
+        byBranchMilli:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+    SaleLine:
+      type: object
+      properties:
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        unit: { type: string }
+        quantityMilli: { type: integer, format: int64 }
+        unitPriceE4: { type: integer, format: int64 }
+        lineTotalCents: { type: integer, format: int64 }
+    Payment:
+      type: object
+      properties:
+        method: { type: string, enum: [cash, transfer, card, card_manual] }
+        amountCents: { type: integer, format: int64 }
+    Sale:
+      type: object
+      required: [id, folio, registerId, completedAt, subtotalCents, taxCents, totalCents, lines, payments]
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: integer, format: int64 }
+        registerId: { type: string, format: uuid }
+        completedAt: { type: string, format: date-time }
+        subtotalCents: { type: integer, format: int64 }
+        taxCents: { type: integer, format: int64 }
+        totalCents: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: '#/components/schemas/SaleLine' }, description: Empty in a list }
+        payments: { type: array, items: { $ref: '#/components/schemas/Payment' }, description: Empty in a list }
+    SalePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Sale' } }
+        nextCursor: { type: [string, 'null'], format: uuid }
+paths:
+  /products:
+    get:
+      summary: List the products (catalog:read)
+      parameters: [{ $ref: '#/components/parameters/After' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200': { description: A page, content: { application/json: { schema: { $ref: '#/components/schemas/ProductPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /products/{id}:
+    get:
+      summary: Read one product (catalog:read)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /stock:
+    get:
+      summary: The stock of the products, summed from the inventory ledger (stock:read)
+      parameters: [{ name: productId, in: query, required: false, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Up to 500 products, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Stock' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /sales:
+    get:
+      summary: List the completed sales (sales:read)
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time }, description: Included }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time }, description: Excluded }
+        - { $ref: '#/components/parameters/After' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: A page, content: { application/json: { schema: { $ref: '#/components/schemas/SalePage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /sales/{id}:
+    get:
+      summary: Read one sale with its lines and payments (sales:read)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The sale, content: { application/json: { schema: { $ref: '#/components/schemas/Sale' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /openapi.yaml:
+    get:
+      summary: This document
+      security: []
+      responses:
+        '200': { description: The contract, content: { application/yaml: {} } }
