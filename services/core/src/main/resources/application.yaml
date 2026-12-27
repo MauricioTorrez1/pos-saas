@@ -41,6 +41,15 @@ core:
     supabase-admin:
       url: ${SUPABASE_URL:}
       secret-key: ${SUPABASE_SECRET_KEY:}
+  repairs:
+    photos:
+      # The photos of the repairs (F2-18, ADR 0164) go to a private bucket of Supabase Storage with the same address and
+      # secret key as the invitations, so there is no new secret. Without them a register keeps its photos and waits.
+      # "memory" keeps them in the process, only for development and tests.
+      storage: ${CORE_REPAIR_PHOTOS_STORAGE:supabase}
+      url: ${SUPABASE_URL:}
+      secret-key: ${SUPABASE_SECRET_KEY:}
+      bucket: ${CORE_REPAIR_PHOTOS_BUCKET:repair-photos}
   public-api:
     # Calls one API key may make each minute (F4-10, ADR 0157); over that the API answers 429 with Retry-After.
     calls-per-minute: ${CORE_PUBLIC_API_CALLS_PER_MINUTE:120}
