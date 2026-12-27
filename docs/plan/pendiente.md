@@ -215,8 +215,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 - ✅ **F3-01 · Catálogo público** (6 h) _(En revisión, ADR 0155)_: cada negocio tiene su tienda en `/tienda/{dirección}`, armada en el servidor, con los productos que el dueño publicó (nombre, foto opcional, precio con IVA, categoría y búsqueda), página de cada producto, título y descripción, Open Graph, URL canónica, JSON-LD `Product` y `Store`, `robots.txt` y `sitemap.xml`. El dueño la enciende o apaga y elige qué se publica en «Tienda en línea» (`storefront.manage`). Sin inicio de sesión y sin carrito todavía.
 - ✅ **F3-02 · Existencia web con margen** (3 h) _(En revisión, ADR 0155)_: la tienda dice «Disponible», «Pocas piezas» o «Agotado» con la existencia del libro (sin lo que va en tránsito) menos un margen de la tienda o del producto; nunca muestra el número, el costo ni datos internos.
-- ⚠️ **F3-03 · Carrito y pago** (6 h): el cliente arma un pedido y elige entrega.
-- ⚠️ **F3-04 · Reserva con expiración** (5 h): el inventario se reserva durante el pago y se libera al vencer.
+- ✅ **F3-03 · Carrito y pago** (6 h) _(En revisión, ADR 0162)_: el comprador arma un carrito sin cuenta, elige recoger en tienda o entrega a domicilio (con costo y zona del dueño) y deja el pedido «Esperando pago» con su página para consultarlo. El dueño lo ve en «Pedidos web» y lo puede cancelar. Falta el cobro en línea (F3-05).
+- ✅ **F3-04 · Reserva con expiración** (5 h) _(En revisión, ADR 0162)_: cada pedido aparta sus productos (30 minutos por omisión, el dueño lo cambia) sin tocar el inventario; al vencer, una tarea cada minuto los libera una sola vez. Dos compradores nunca se quedan con la misma última pieza.
 - ⚠️ **F3-05 · Link de pago** (6 h): un pedido se paga con un link y se confirma por webhook.
 - ⚠️ **F3-06 · Pedido a venta** (4 h): un pedido pagado se vuelve venta y descuenta inventario.
 - ⚠️ **F3-07 · Entrega y avisos** (4 h): el cliente recibe avisos de entrega o recolección.
