@@ -5,7 +5,7 @@ import { SyncTransportError } from '../sync/sync-transport';
 export interface BusinessSetupTransport {
   /**
    * @returns the modules, the tables of this branch and the kitchen stations
-   * @throws SyncTransportError if there was no usable answer: 404 while the core predates V57
+   * @throws SyncTransportError if there was no usable answer: 404 while the core predates V58
    */
   businessSetup(): Promise<BusinessSetup>;
 }

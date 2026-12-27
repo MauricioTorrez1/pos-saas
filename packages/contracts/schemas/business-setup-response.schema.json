@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GET /sync/business-setup response",
-  "description": "The setup of the business a register needs for its modules (F4-19, F4-21, ADR 0157): which modules the owner turned on, the tables of the register's branch with their place on the map, and the kitchen stations with the products each one prepares. It is read whole every time and replaces what the register had: there is no cursor. A register older than 0.2.47 never asks for it; a core older than V57 answers 404 and the register keeps what it had. Only active tables come; a table that is no longer here was turned off.",
+  "description": "The setup of the business a register needs for its modules (F4-19, F4-21, ADR 0157): which modules the owner turned on, the tables of the register's branch with their place on the map, and the kitchen stations with the products each one prepares. It is read whole every time and replaces what the register had: there is no cursor. A register older than 0.2.47 never asks for it; a core older than V58 answers 404 and the register keeps what it had. Only active tables come; a table that is no longer here was turned off.",
   "type": "object",
   "additionalProperties": false,
   "required": ["modules", "tables", "stations"],
