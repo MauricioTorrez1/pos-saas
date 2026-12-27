@@ -351,3 +351,50 @@ test('charges a repair by card with its local folio and opens a warranty claim a
   const delivered = rows.outbox.map(({ payload }) => JSON.parse(payload) as { toStatus?: string; delivery?: { payments?: { method: string }[] } }).find(({ toStatus }) => toStatus === 'delivered');
   expect(delivered?.delivery?.payments?.map(({ method }) => method)).toEqual(['card_manual']);
 });
+
+/** A real PNG of one pixel, which the register re-encodes as a JPEG before keeping it. */
+const ONE_PIXEL_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('keeps an intake photo of a received device in its own folder, re-encoded as a JPEG, until it can be uploaded (F2-18)', async ({ userDataDir, launch }) => {
+  test.setTimeout(90_000);
+  const { databasePath } = testSalePaths(userDataDir);
+  const register = await launch();
+  const page = await signInWindow(register);
+
+  await page.keyboard.press('Control+F1');
+  await receiveDevice(page, { name: 'Luis Pérez', phone: '5598765432', device: 'Esmeriladora', fault: 'Hace ruido' });
+  const photos = panel(page).getByRole('region', { name: 'Fotos de recepción' });
+  await expect(photos).toContainText('0 de 10');
+
+  await photos.getByLabel('Archivo de la foto').setInputFiles({ name: 'equipo.png', mimeType: 'image/png', buffer: ONE_PIXEL_PNG });
+
+  const thumbnail = photos.getByRole('img', { name: /^Foto 1 de / });
+  await expect(thumbnail).toBeVisible();
+  await expect(thumbnail).toHaveJSProperty('complete', true);
+  expect(await thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+  await expect(photos).toContainText('En la caja, se sube al haber internet');
+  await expect(photos).toContainText('1 de 10');
+
+  const stored = await register.evaluate((_electron, { path, folder }) => {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const { readFileSync } = process.getBuiltinModule('node:fs');
+    const { join } = process.getBuiltinModule('node:path');
+    const database = new DatabaseSync(path, { readOnly: true });
+    try {
+      const row = database.prepare('SELECT order_id, file_name, content_type, size_bytes, upload_status FROM repair_photo').get() as {
+        order_id: string;
+        file_name: string;
+        content_type: string;
+        size_bytes: number;
+        upload_status: string;
+      };
+      const file = readFileSync(join(folder, 'repair-photos', row.order_id, row.file_name));
+      return { ...row, startsLikeAJpeg: file[0] === 0xff && file[1] === 0xd8, fileSize: file.length };
+    } finally {
+      database.close();
+    }
+  }, { path: databasePath, folder: userDataDir });
+  expect(stored).toMatchObject({ content_type: 'image/jpeg', upload_status: 'pending', startsLikeAJpeg: true });
+  expect(stored.file_name).toMatch(/\.jpg$/u);
+  expect(stored.size_bytes).toBe(stored.fileSize);
+});
