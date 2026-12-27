@@ -121,11 +121,13 @@ export class DiningBook implements TableCheckSource {
     this.#tableById = store.prepare('SELECT id, name FROM dining_table WHERE tenant_id = ? AND id = ?');
     this.#openOrders = store.prepare("SELECT id, table_id, table_name, covers, status, opened_at FROM table_order WHERE tenant_id = ? AND status = 'open'");
     this.#orderById = store.prepare('SELECT id, table_id, table_name, covers, status, opened_at FROM table_order WHERE tenant_id = ? AND id = ?');
+    // Lines added in the same millisecond, and the piece a split takes out, keep the order they were written in: the id
+    // cannot tell them apart, because a UUIDv7 is random within its millisecond.
     this.#linesOf = store.prepare(`
       SELECT l.id, l.order_id, l.product_id, l.product_name, l.quantity_milli, l.modifier_option_ids, l.note, l.ticket_id,
         t.number AS ticket_number, l.voided_at, l.void_reason, l.charged_sale_id
       FROM table_order_line l LEFT JOIN kitchen_ticket t ON t.id = l.ticket_id
-      WHERE l.tenant_id = ? AND l.order_id = ? ORDER BY l.added_at, l.id
+      WHERE l.tenant_id = ? AND l.order_id = ? ORDER BY l.added_at, l.rowid
     `);
     this.#lineById = store.prepare(`
       SELECT l.id, l.order_id, l.product_id, l.product_name, l.quantity_milli, l.modifier_option_ids, l.note, l.ticket_id,
