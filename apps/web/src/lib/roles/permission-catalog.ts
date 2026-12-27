@@ -73,6 +73,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'register.enrollment.issue', description: 'Generar el código que registra una caja nueva' },
       { id: 'register.revoke', description: 'Dar de baja una caja perdida, robada o reemplazada' },
       { id: 'branch.manage', description: 'Dar de alta sucursales y cambiarles el nombre' },
+      { id: 'business.setup', description: 'Correr el asistente por giro y ver el plan del negocio' },
     ],
   },
   {

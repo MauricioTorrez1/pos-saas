@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { createCoreApi, type CoreApi } from './catalog/core-api';
 import { loadConfig, type PanelConfig } from './config';
 import { createBranchesApi, type BranchesApi } from './branches/branches-api';
+import { createOnboardingApi, type OnboardingApi } from './onboarding/onboarding-api';
 import { fetchMe, type MeResult } from './core-client';
 import { createInvoicingApi, type InvoicingApi } from './invoicing/invoicing-api';
 import { createAccountingApi, type AccountingApi } from './accounting/accounting-api';
@@ -174,6 +175,16 @@ export async function getAlertsApi(): Promise<AlertsApi> {
 export async function getBranchesApi(): Promise<BranchesApi> {
   const session = await requireSession();
   return createBranchesApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the setup wizard and plan endpoints for the current session (F4-02, F4-03).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getOnboardingApi(): Promise<OnboardingApi> {
+  const session = await requireSession();
+  return createOnboardingApi(getConfig(), session.accessToken);
 }
 
 /**

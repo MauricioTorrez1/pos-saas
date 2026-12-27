@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { branchFailureOf, branchFailureText, readBranchForm, readBranchName, readRegisterForm } from '@/lib/branches/branches';
+import { planLimitMessage } from '@/lib/onboarding/onboarding';
 import { getBranchesApi } from '@/lib/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -60,6 +61,8 @@ export async function issueRegisterCodeAction(_previous: RegisterCodeState, form
   if (result.ok) {
     return { code: result.data.code, expiresAt: result.data.expiresAt, error: null };
   }
-  const error = result.status === 409 ? 'Ya hay una caja con esa clave. Usa otra.' : branchFailureText(branchFailureOf(result.status));
+  const error =
+    planLimitMessage(result.status, result.problem) ??
+    (result.status === 409 ? 'Ya hay una caja con esa clave. Usa otra.' : branchFailureText(branchFailureOf(result.status)));
   return { code: null, expiresAt: null, error };
 }

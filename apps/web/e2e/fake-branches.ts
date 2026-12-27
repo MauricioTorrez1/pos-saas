@@ -12,6 +12,8 @@ export const NORTH_BRANCH_ID = '0192f3a4-7b1c-7e2d-8a3f-5c9d1e2b4b02';
 export const TRANSFER_ID = '0192f3a4-7b1c-7e2d-8a3f-5c9d1e2b4b21';
 const PRODUCT_ID = '0192f3a4-7b1c-7e2d-8a3f-5c9d1e2b4b11';
 const CODE = /^[A-Z0-9]{1,10}$/;
+/** A register code the fake refuses as if the plan had no room for another register (402, ADR 0156). */
+export const OVER_PLAN_REGISTER = 'X9';
 
 interface StoredBranch {
   id: string;
@@ -78,6 +80,8 @@ async function issueCode(context: CoreContext): Promise<void> {
   const branch = branches.find((candidate) => candidate.id === body.branchId);
   if (!branch) {
     context.send(404, { code: 'not_found' });
+  } else if (body.registerCode === OVER_PLAN_REGISTER) {
+    context.send(402, { code: 'plan_limit_reached', resource: 'registers', limit: 1, used: 1, plan: 'free' });
   } else if (branches.some((candidate) => candidate.registers.some((register) => register.code === body.registerCode))) {
     context.send(409, { code: 'register_code_taken' });
   } else {

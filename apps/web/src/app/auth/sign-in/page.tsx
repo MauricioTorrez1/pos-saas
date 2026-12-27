@@ -25,6 +25,9 @@ export default async function SignInPage() {
       <p className="home__hint">
         <Link href="/auth/reset">¿Olvidaste tu contraseña?</Link>
       </p>
+      <p className="home__hint">
+        ¿Aún no tienes cuenta? <Link href="/alta">Crea tu negocio</Link>
+      </p>
     </AuthCard>
   );
 }

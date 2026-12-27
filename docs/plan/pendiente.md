@@ -235,11 +235,11 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 10 de 23 tareas hechas (44 h) · ⚠️ 13 faltan (66 h)
+✅ 13 de 23 tareas hechas (60 h) · ⚠️ 10 faltan (50 h)
 
-- ⚠️ **F4-01 · Alta de negocio** (6 h): una persona crea su negocio en autoservicio.
-- ⚠️ **F4-02 · Asistente por giro** (5 h): ferretería o heladería arrancan con su configuración.
-- ⚠️ **F4-03 · Planes y límites** (5 h): cada plan habilita módulos y límites sin frenar ventas.
+- ✅ **F4-01 · Alta de negocio** (6 h) _(En revisión, ADR 0156)_: en «Crea tu negocio» (`/alta`, desde la página de entrada) una persona da su nombre, correo, nombre del negocio, dirección corta, RFC opcional y giro; el núcleo crea negocio, sucursal principal, dueño y ajustes en una sola transacción idempotente y le manda el correo para crear su contraseña. Al entrar, el dueño registra su app de autenticación. Protegido con reto anti-robots, campo trampa y límites por IP, por correo y en total.
+- ✅ **F4-02 · Asistente por giro** (5 h) _(En revisión, ADR 0156)_: en «Giro y ajustes» el dueño elige ferretería, heladería u otro y el negocio arranca con sus unidades, categorías sugeridas, IVA, módulos, atajos de la caja y encabezado del ticket; se puede repetir sin duplicar nada y nunca cambia un margen mínimo ya capturado.
+- ✅ **F4-03 · Planes y límites** (5 h) _(En revisión, ADR 0156)_: Gratis, Básico y Pro definen módulos y límites de sucursales, cajas, personas y productos; al pasarse, el panel lo dice con claridad y solo no deja agregar más. Las ventas y la sincronización nunca se detienen, ni sin internet. La tienda familiar queda en un plan Interno sin límites por migración; «Plan» muestra lo que se usa.
 - ⚠️ **F4-04 · Cobro de suscripción** (6 h): cada negocio paga su plan mensual.
 - ✅ **F4-05 · Sucursales y cajas** (5 h) _(En revisión, ADR 0151)_: el dueño da de alta sucursales en el panel («Sucursales») y cada una agrega sus cajas con su código de alta. Cada caja vende en su sucursal; la existencia, las ventas y los cortes se ven por sucursal y del negocio completo. Los negocios de una sola sucursal siguen igual: la migración crea su sucursal principal.
 - ✅ **F4-06 · Traspasos** (4 h) _(En revisión, ADR 0151)_: la caja de la sucursal que envía da de alta el traspaso (Inventario → «Traspasos», con PIN del dueño para un cajero) y la de la que recibe cuenta lo que llegó; la salida y la entrada son movimientos ligados del libro, el estado (en camino, recibido, recibido con diferencias) se calcula y todo funciona sin internet con UUIDv7 e idempotencia. Los lotes y las series viajan con el traspaso y bajan a todas las cajas de la sucursal.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 178 de 207 tareas hechas (767 h de 909 h) · ⚠️ 29 faltan (142 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 181 de 207 tareas hechas (783 h de 909 h) · ⚠️ 26 faltan (126 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
