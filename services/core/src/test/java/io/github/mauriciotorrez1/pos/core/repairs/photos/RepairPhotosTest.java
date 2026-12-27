@@ -181,8 +181,8 @@ class RepairPhotosTest {
     void theOwnerAndTheManagerReadThePhotosThroughShortSignedAddresses() throws Exception {
         UUID first = Uuid7.next();
         UUID second = Uuid7.next();
-        upload(device, order, first, "image/jpeg", PhotoSamples.jpeg(false));
-        upload(device, order, second, "image/webp", PhotoSamples.webp(false));
+        upload(device, order, second, "image/webp", PhotoSamples.webp(false), "2026-12-27T10:05:00-06:00");
+        upload(device, order, first, "image/jpeg", PhotoSamples.jpeg(false), "2026-12-27T10:00:00-06:00");
 
         for (String role : new String[] {"owner", "manager"}) {
             MockHttpServletResponse listed = mvc.perform(get("/repairs/" + order + "/photos").with(token(tenant, role)))
@@ -224,8 +224,13 @@ class RepairPhotosTest {
     }
 
     private MockHttpServletResponse upload(String credential, UUID orderId, UUID photoId, String type, byte[] bytes) throws Exception {
+        return upload(credential, orderId, photoId, type, bytes, "2026-12-27T10:00:00-06:00");
+    }
+
+    private MockHttpServletResponse upload(String credential, UUID orderId, UUID photoId, String type, byte[] bytes, String takenAt)
+            throws Exception {
         return mvc.perform(put("/repairs/" + orderId + "/photos/" + photoId)
-                        .queryParam("takenAt", "2026-12-27T10:00:00-06:00").queryParam("takenBy", TAKEN_BY)
+                        .queryParam("takenAt", takenAt).queryParam("takenBy", TAKEN_BY)
                         .contentType(type).content(bytes).with(DeviceFixtures.device(credential)))
                 .andReturn().getResponse();
     }

@@ -8,6 +8,7 @@ import { EXPENSE_CHANNELS, type ExpensesApi } from '../shared/expenses';
 import { MISSING_CHANNELS, type MissingItemsApi } from '../shared/missing-items';
 import { IPC_CHANNELS, type PosApi } from '../shared/pos-api';
 import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
+import { REPAIR_PHOTO_CHANNELS, type RepairPhotosApi } from '../shared/repair-photos';
 import { REPAIR_CHANNELS, type RepairsApi } from '../shared/repairs';
 import { TRACEABILITY_CHANNELS, type TraceabilityApi } from '../shared/traceability';
 import { TRANSFER_CHANNELS, type TransfersApi } from '../shared/branches';
@@ -226,6 +227,13 @@ const repairsApi: RepairsApi = {
   peekCardFolio: () => ipcRenderer.invoke(REPAIR_CHANNELS.peekCardFolio),
 };
 
+/** The photos a register takes when it receives a device (F2-18, ADR 0164). */
+const repairPhotosApi: RepairPhotosApi = {
+  list: (orderId) => ipcRenderer.invoke(REPAIR_PHOTO_CHANNELS.list, orderId),
+  add: (request) => ipcRenderer.invoke(REPAIR_PHOTO_CHANNELS.add, request),
+  read: (photoId) => ipcRenderer.invoke(REPAIR_PHOTO_CHANNELS.read, photoId),
+};
+
 /** The lots, the serials and the products for adults (F4-16, F4-17, F4-20). */
 const transfersApi: TransfersApi = {
   overview: () => ipcRenderer.invoke(TRANSFER_CHANNELS.overview),
@@ -374,6 +382,7 @@ contextBridge.exposeInMainWorld('catalogExport', catalogExportApi);
 contextBridge.exposeInMainWorld('expenses', expensesApi);
 contextBridge.exposeInMainWorld('quotes', quotesApi);
 contextBridge.exposeInMainWorld('repairs', repairsApi);
+contextBridge.exposeInMainWorld('repairPhotos', repairPhotosApi);
 contextBridge.exposeInMainWorld('traceability', traceabilityApi);
 contextBridge.exposeInMainWorld('transfers', transfersApi);
 contextBridge.exposeInMainWorld('dining', diningApi);

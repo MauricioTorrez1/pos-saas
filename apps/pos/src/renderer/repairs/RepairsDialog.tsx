@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import type { UserSummary } from '../../shared/auth';
 import type { PosApi } from '../../shared/pos-api';
+import type { RepairPhotosApi } from '../../shared/repair-photos';
 import type { SerialTrace, TraceabilityApi } from '../../shared/traceability';
 import { localDay } from '../../shared/quotes';
 import {
@@ -26,6 +27,7 @@ import { Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { Modal } from '../ui/Modal';
 import { RepairDeliveryForm, type DeliveryOutcome } from './RepairDeliveryForm';
 import { RepairPartsPanel } from './RepairPartsPanel';
+import { RepairPhotosPanel } from './RepairPhotosPanel';
 import { RepairWarrantyClaim } from './RepairWarrantyClaim';
 import { formatWarrantyDay } from './warranty-day';
 
@@ -44,6 +46,8 @@ interface RepairsDialogProps {
   readonly onClose: () => void;
   /** Finds where a serial was bought and sold, for the warranty (F4-17). Without it, the reception does not look. */
   readonly traceSerial?: TraceabilityApi['traceSerial'];
+  /** The photos of the orders (F2-18). Without it, an order shows no photos. */
+  readonly photosApi?: RepairPhotosApi;
 }
 
 /**
@@ -57,7 +61,7 @@ interface RepairsDialogProps {
  * @param props.onClose closes the panel
  * @returns the dialog
  */
-export function RepairsDialog({ repairsApi, posApi, user, onClose, traceSerial }: RepairsDialogProps): ReactElement {
+export function RepairsDialog({ repairsApi, posApi, user, onClose, traceSerial, photosApi }: RepairsDialogProps): ReactElement {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [info, setInfo] = useState<string | null>(null);
   // While the balance is charged, Esc belongs to the payment form, which goes back to the total.
@@ -93,6 +97,7 @@ export function RepairsDialog({ repairsApi, posApi, user, onClose, traceSerial }
           key={view.orderId}
           repairsApi={repairsApi}
           posApi={posApi}
+          {...(photosApi === undefined ? {} : { photosApi })}
           orderId={view.orderId}
           user={user}
           onBack={() => goTo({ kind: 'list' })}
@@ -326,6 +331,7 @@ interface RepairDetailProps {
   readonly onInfo: (text: string | null) => void;
   /** Tells the panel while the balance is being charged, so Esc goes back to the total instead of closing. */
   readonly onChargingChange: (isCharging: boolean) => void;
+  readonly photosApi?: RepairPhotosApi;
 }
 
 interface PendingChange {
@@ -336,7 +342,7 @@ interface PendingChange {
   readonly pin: string;
 }
 
-function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onOpen, onInfo, onChargingChange }: RepairDetailProps): ReactElement {
+function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onOpen, onInfo, onChargingChange, photosApi }: RepairDetailProps): ReactElement {
   const [order, setOrder] = useState<RepairOrder | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
@@ -458,6 +464,7 @@ function RepairDetail({ repairsApi, posApi, orderId, user, onBack, onOpen, onInf
         <dd>{formatCents(order.depositCents)}</dd>
         {order.delivery !== null && <DeliveryFacts delivery={order.delivery} />}
       </dl>
+      {photosApi !== undefined && <RepairPhotosPanel order={order} photosApi={photosApi} />}
       <RepairPartsPanel
         order={order}
         posApi={posApi}

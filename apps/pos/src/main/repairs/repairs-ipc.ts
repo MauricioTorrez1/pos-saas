@@ -25,7 +25,17 @@ import { DeviceError } from '../hardware/device-error';
 import type { PrinterProvider } from '../hardware/printer-provider';
 import type { AnswerSignedInWithUser } from '../missing/missing-items-ipc';
 import type { CardFolioBook } from '../local-store/card-folio-book';
+import {
+  MAX_REPAIR_PHOTO_BYTES,
+  REPAIR_PHOTO_CHANNELS,
+  REPAIR_PHOTO_TYPES,
+  type AddRepairPhotoRequest,
+  type AddRepairPhotoResult,
+  type RepairPhotoSummary,
+  type RepairPhotoType,
+} from '../../shared/repair-photos';
 import type { RepairBook } from './repair-book';
+import type { RepairPhotoBook } from './repair-photo-book';
 import { composeRepairDeliveryTicket, composeRepairTicket } from './repair-ticket';
 
 /** The longest text the bridge takes; the book checks the real limits and answers in words. */
@@ -40,6 +50,8 @@ export interface RepairServices {
   readonly printer: Pick<PrinterProvider, 'print'> & { isConfigured(): boolean };
   readonly ticketDesign: () => TicketDesign;
   readonly businessName: () => string;
+  /** The photos of the orders (F2-18, ADR 0164); without it the screen shows no photos. */
+  readonly photos?: Pick<RepairPhotoBook, 'add' | 'list' | 'read'>;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -249,13 +261,32 @@ function center(line: string, width: number): string {
 }
 
 /**
+ * Reads a photo as the screen sent it. The book checks its real type; here only the shape and the size are checked, so a
+ * huge buffer never reaches the disk.
+ *
+ * @param value anything
+ * @returns the request
+ * @throws TypeError if it is not an order, a photo type and the bytes of a photo
+ */
+export function parseAddRepairPhotoRequest(value: unknown): AddRepairPhotoRequest {
+  const { orderId, contentType, bytes } = record(value);
+  if (!(REPAIR_PHOTO_TYPES as readonly unknown[]).includes(contentType)) {
+    throw new TypeError('Expected a JPEG, PNG or WebP photo');
+  }
+  if (!(bytes instanceof Uint8Array) || bytes.length > MAX_REPAIR_PHOTO_BYTES) {
+    throw new TypeError(`Expected the bytes of a photo of at most ${String(MAX_REPAIR_PHOTO_BYTES)} bytes`);
+  }
+  return { orderId: requireId(orderId), contentType: contentType as RepairPhotoType, bytes };
+}
+
+/**
  * Registers the channels of the repairs. Anyone signed in receives, moves, finds and prints orders; the book decides who
  * may cancel one.
  *
  * @param answerSignedIn registers a channel that needs a person signed in
  * @param services the book, the printer and the design of the ticket
  */
-export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, { book, cardFolios, printer, ticketDesign, businessName }: RepairServices): void {
+export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, { book, cardFolios, printer, ticketDesign, businessName, photos }: RepairServices): void {
   const requireOrder = (orderId: string): RepairOrder => {
     const order = book.get(orderId);
     if (order === null) {
@@ -272,6 +303,11 @@ export function registerRepairHandlers(answerSignedIn: AnswerSignedInWithUser, {
   answerSignedIn(REPAIR_CHANNELS.deliver, (value, user): DeliverRepairResult => book.deliver(parseDeliverRepairRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.claimWarranty, (value, user): ClaimWarrantyResult => book.claimWarranty(parseClaimWarrantyRequest(value), user));
   answerSignedIn(REPAIR_CHANNELS.peekCardFolio, (): string => cardFolios.peek());
+  if (photos !== undefined) {
+    answerSignedIn(REPAIR_PHOTO_CHANNELS.list, (value): RepairPhotoSummary[] => photos.list(requireId(value)));
+    answerSignedIn(REPAIR_PHOTO_CHANNELS.add, (value, user): AddRepairPhotoResult => photos.add(parseAddRepairPhotoRequest(value), user));
+    answerSignedIn(REPAIR_PHOTO_CHANNELS.read, (value): Uint8Array | null => photos.read(requireId(value)));
+  }
   answerSignedIn(REPAIR_CHANNELS.preview, (value): string[] => {
     const order = requireOrder(requireId(value));
     const design = ticketDesign();

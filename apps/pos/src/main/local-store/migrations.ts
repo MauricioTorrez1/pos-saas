@@ -2800,4 +2800,35 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE TRIGGER sale_line_prescription_is_never_deleted BEFORE DELETE ON sale_line_prescription BEGIN SELECT RAISE(ABORT, 'a prescription is never deleted'); END;
     `,
   },
+  {
+    version: 55,
+    name: 'create_repair_photos',
+    // F2-18 (ADR 0164). The photos of a received device. The file lives in the repair-photos folder of the register, never in
+    // this database, so neither the database nor its backup before migrating grows with them; this row keeps what the core
+    // needs to receive it once (its UUIDv7 and SHA-256) and whether it already reached the private storage of the core.
+    sql: `
+      CREATE TABLE repair_photo (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES repair_order (id),
+        file_name TEXT NOT NULL CHECK (length(file_name) BETWEEN 1 AND 80),
+        content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+        size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 1 AND 2097152),
+        sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+        taken_at TEXT NOT NULL,
+        taken_by TEXT NOT NULL,
+        upload_status TEXT NOT NULL DEFAULT 'pending' CHECK (upload_status IN ('pending', 'uploaded', 'rejected')),
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+        last_error TEXT CHECK (last_error IS NULL OR length(last_error) <= 300),
+        uploaded_at TEXT
+      ) STRICT;
+
+      CREATE INDEX repair_photo_by_order ON repair_photo (tenant_id, order_id, taken_at);
+      CREATE INDEX repair_photo_pending ON repair_photo (tenant_id, upload_status, taken_at);
+
+      CREATE TRIGGER repair_photo_file_never_changes BEFORE UPDATE OF id, tenant_id, order_id, file_name, content_type, size_bytes, sha256, taken_at, taken_by ON repair_photo
+      BEGIN SELECT RAISE(ABORT, 'a repair photo never changes'); END;
+      CREATE TRIGGER repair_photo_is_never_deleted BEFORE DELETE ON repair_photo BEGIN SELECT RAISE(ABORT, 'a repair photo is never deleted'); END;
+    `,
+  },
 ];
