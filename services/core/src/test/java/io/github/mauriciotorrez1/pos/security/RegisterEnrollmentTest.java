@@ -163,6 +163,19 @@ class RegisterEnrollmentTest extends SecuredApiTest {
     }
 
     @Test
+    void aSignedInPersonOfAnotherBusinessEnrollsTheRegisterInTheBusinessOfTheKey() {
+        String registerCode = uniqueCode();
+        String code = issue(owner, registerCode).get("code").asString();
+        Actor stranger = seedActor(seedTenant(), Role.CASHIER, true);
+
+        Reply reply = call(stranger, HttpMethod.POST, "/registers/enroll", "{\"code\": \"" + code + "\"}");
+
+        assertThat(reply.status()).as(reply.body()).isEqualTo(201);
+        assertThat(DeviceToken.tenantOf(json.readTree(reply.body()).get("deviceToken").asString())).contains(tenant);
+        assertThat(admin.queryForObject("SELECT tenant_id FROM register WHERE code = ?", UUID.class, registerCode)).isEqualTo(tenant);
+    }
+
+    @Test
     void tenWrongKeysFromOneAddressCloseTheDoorEvenToARightKeyUntilTheWindowEnds() {
         String code = issue(owner, uniqueCode()).get("code").asString();
         for (int attempt = 0; attempt < 10; attempt++) {

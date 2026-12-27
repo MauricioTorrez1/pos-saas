@@ -1,7 +1,10 @@
 import { BUSINESS_TYPES, type BusinessType } from '../signup/signup';
 import type { LimitedResource, ModuleKey, ResourceUsage, SetupRequest } from './onboarding-api';
 
-/** Every module, in the order the screens list them, with what it means for the owner. */
+/**
+ * Every module the wizard offers, in the order the screens list them, with what it means for the owner. Tables and the
+ * prescription report are turned on in «Módulos» instead (ADR 0158, ADR 0160).
+ */
 export const MODULES: readonly { key: ModuleKey; label: string; hint: string }[] = [
   { key: 'recipes', label: 'Recetas y extras', hint: 'Productos que se arman al venderse, como un cono con dos bolas y toppings.' },
   { key: 'traceability', label: 'Lotes y series', hint: 'Caducidades y números de serie de cada pieza.' },
@@ -11,6 +14,12 @@ export const MODULES: readonly { key: ModuleKey; label: string; hint: string }[]
   { key: 'repairs', label: 'Reparaciones', hint: 'Órdenes de reparación y su consulta pública.' },
   { key: 'accounting', label: 'Contabilidad', hint: 'Pólizas, balanza e IVA para tu contador.' },
 ];
+
+/** The modules the plans count but the owner turns on in «Módulos», not in the wizard. */
+const OTHER_MODULE_LABELS: Readonly<Partial<Record<ModuleKey, string>>> = {
+  dining: 'Mesas y comandas',
+  pharmacy: 'Ventas con receta',
+};
 
 const RESOURCE_LABELS: Readonly<Record<LimitedResource, { one: string; many: string }>> = {
   branches: { one: 'sucursal', many: 'sucursales' },
@@ -52,7 +61,7 @@ export function resourceLabel(resource: LimitedResource, count: number): string 
  * @returns Such as «Recetas y extras».
  */
 export function moduleLabel(key: ModuleKey): string {
-  return MODULES.find((module) => module.key === key)?.label ?? key;
+  return MODULES.find((module) => module.key === key)?.label ?? OTHER_MODULE_LABELS[key] ?? key;
 }
 
 /**

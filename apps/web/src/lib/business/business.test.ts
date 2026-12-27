@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlledSale, DiningTable } from './business-api';
-import { controlledSalesCsv, firstFreeCell, mapOf, mergeStationProducts, quantityText, readName, readTableForm, reportRange } from './business';
+import { controlledSalesCsv, firstFreeCell, mapOf, mergeStationProducts, moduleRow, quantityText, readName, readTableForm, reportRange } from './business';
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -58,5 +58,28 @@ describe('the controlled sales report (F4-21)', () => {
     expect(reportRange('2027-02-01', '2027-01-01', '2027-02-01')).toEqual({ from: '2027-01-03', to: '2027-02-01' });
     expect(reportRange(undefined, undefined, '2027-02-01').to).toBe('2027-02-01');
     expect(quantityText(1500, 'kilogram')).toBe('1.500 kilogram');
+  });
+});
+
+describe('moduleRow (ADR 0160)', () => {
+  const free = { plan: 'free', planName: 'Gratis', available: { dining: false, pharmacy: false } };
+  const basic = { plan: 'basic', planName: 'Básico', available: { dining: true, pharmacy: true } };
+
+  it('lets the owner turn on a module the plan includes', () => {
+    expect(moduleRow('dining', false, basic)).toEqual({ canToggle: true, planNote: null });
+  });
+
+  it('shows a module the plan leaves out as unavailable, without the button', () => {
+    expect(moduleRow('dining', false, free)).toEqual({ canToggle: false, planNote: 'No está incluido en tu plan Gratis.' });
+  });
+
+  it('keeps a module already on and lets the owner turn it off, warning it will not come back', () => {
+    const row = moduleRow('pharmacy', true, free);
+    expect(row.canToggle).toBe(true);
+    expect(row.planNote).toContain('no podrás volver a encenderlo');
+  });
+
+  it('leaves the row as it was when the plan cannot be read: the core still refuses', () => {
+    expect(moduleRow('dining', false, null)).toEqual({ canToggle: true, planNote: null });
   });
 });

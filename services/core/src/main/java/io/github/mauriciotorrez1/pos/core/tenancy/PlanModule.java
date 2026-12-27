@@ -22,7 +22,11 @@ public enum PlanModule {
     /** Repair orders and their public status page. */
     REPAIRS("repairs"),
     /** The journal, the trial balance and the VAT report (ADR 0150). */
-    ACCOUNTING("accounting");
+    ACCOUNTING("accounting"),
+    /** Tables and kitchen tickets (F4-19, ADR 0158). The owner turns it on in «Módulos» (ADR 0160). */
+    DINING("dining"),
+    /** The report of sales with a prescription (F4-21, ADR 0158). The prescription rule works on every plan. */
+    PHARMACY("pharmacy");
 
     private final String key;
 

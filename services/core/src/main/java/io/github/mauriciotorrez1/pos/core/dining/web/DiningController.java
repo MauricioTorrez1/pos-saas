@@ -58,6 +58,17 @@ class DiningController {
     }
 
     /**
+     * Says which modules the plan of the business lets the owner turn on (ADR 0160).
+     *
+     * @return the plan and {@code dining} and {@code pharmacy}, each true when the plan includes it
+     */
+    @GetMapping("/business/modules/available")
+    AvailabilityResponse availableModules() {
+        BusinessModules.Availability found = modules.availability();
+        return new AvailabilityResponse(found.plan().code(), found.plan().displayName(), found.available());
+    }
+
+    /**
      * Turns a module on or off.
      *
      * @param module  {@code dining} or {@code pharmacy}
@@ -221,5 +232,15 @@ class DiningController {
      * @param pharmacy the report of sales with a prescription
      */
     record ModulesResponse(boolean dining, boolean pharmacy) {
+    }
+
+    /**
+     * What {@code GET /business/modules/available} answers.
+     *
+     * @param plan      the code of the plan, such as {@code free}
+     * @param planName  its name in Spanish, such as {@code Gratis}
+     * @param available each module with whether the plan includes it
+     */
+    record AvailabilityResponse(String plan, String planName, Map<String, Boolean> available) {
     }
 }
