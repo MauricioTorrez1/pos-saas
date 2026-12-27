@@ -389,7 +389,7 @@ export function ProductPanelDialog({ posApi, productApi, pricingApi, purchasingA
             <ProductReorderLevel key={`level-${product.id}`} api={purchasingApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} />
           )}
           {traceabilityApi !== undefined && product.isActive && (
-            <ProductControlsSection key={`controls-${product.id}`} api={traceabilityApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} today={new Date().toLocaleDateString('en-CA')} />
+            <ProductControlsSection key={`controls-${product.id}`} api={traceabilityApi} productId={product.id} unit={product.unit} isOwner={isOwner} ownerPin={pin} />
           )}
         </>
       )}

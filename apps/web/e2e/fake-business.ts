@@ -97,6 +97,8 @@ export async function handleBusiness(request: IncomingMessage, url: URL, context
   const stationMatch = /^\/dining\/stations\/([0-9a-f-]{36})$/u.exec(path);
   if (path === '/business/modules' && request.method === 'GET') {
     context.send(200, modules);
+  } else if (path === '/business/modules/available' && request.method === 'GET') {
+    context.send(200, { plan: 'internal', planName: 'Interno', available: { dining: true, pharmacy: true } });
   } else if (moduleMatch && request.method === 'PUT') {
     modules = { ...modules, [moduleMatch[1]!]: (await body()).enabled === true };
     context.send(200, modules);

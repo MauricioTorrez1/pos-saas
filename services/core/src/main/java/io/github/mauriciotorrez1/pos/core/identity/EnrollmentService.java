@@ -149,7 +149,8 @@ public class EnrollmentService {
     public Enrollment enroll(String typedKey, UUID requestId, String client) {
         guard.check(client);
         Optional<String> key = EnrollmentKey.normalize(typedKey);
-        Optional<UUID> tenant = key.flatMap(this::tenantOfKey);
+        // A register enrolled from a signed-in browser sends that business; the key alone decides which one it joins.
+        Optional<UUID> tenant = key.flatMap(found -> TenantContext.callWithout(() -> tenantOfKey(found)));
         if (tenant.isEmpty()) {
             guard.recordFailure(client);
             throw new InvalidEnrollmentCodeException();
