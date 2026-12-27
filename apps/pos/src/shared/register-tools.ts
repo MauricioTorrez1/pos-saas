@@ -35,6 +35,8 @@ export const KEY_ACTIONS = [
   'signOut',
   // New actions go last, so the spare keys an older keymap hands out keep their order (F4-06).
   'transfers',
+  // The tables of a restaurant, offered only when the owner turned the module on (F4-19, ADR 0157).
+  'tables',
 ] as const;
 
 export type KeyAction = (typeof KEY_ACTIONS)[number];
@@ -58,6 +60,7 @@ export const KEY_ACTION_LABELS: Readonly<Record<KeyAction, string>> = {
   supplierOrder: 'Pedido',
   receiveGoods: 'Recibir mercancía',
   transfers: 'Traspasos',
+  tables: 'Mesas',
   missingItems: 'Faltantes',
   missingCosts: 'Productos sin costo',
   quotes: 'Cotizaciones',
@@ -88,6 +91,7 @@ export const DEFAULT_KEYMAP: Keymap = {
   supplierOrder: 'Shift+F11',
   receiveGoods: 'Shift+F10',
   transfers: 'Ctrl+F2',
+  tables: 'Ctrl+F3',
   missingItems: 'Shift+F2',
   missingCosts: 'Shift+F1',
   quotes: 'Shift+F12',

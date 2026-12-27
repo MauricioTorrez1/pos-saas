@@ -341,7 +341,10 @@ export class TraceabilityBook {
       });
       this.#outbox.enqueue(
         'product.controls_set',
-        { changeId: uuidV7(), productId: row.id, tracking: request.tracking, ageRestricted: request.ageRestricted, prescription, changedBy: user.id, authorizedBy: approval.ownerId },
+        { changeId: uuidV7(), productId: row.id, tracking: request.tracking, ageRestricted: request.ageRestricted,
+          // Only a product that asks or asked for the prescription sends it, so a core that predates F4-21 reads the rest as before.
+          ...(prescription === 'none' && row.prescription === 'none' ? {} : { prescription }),
+          changedBy: user.id, authorizedBy: approval.ownerId },
         now,
       );
     });

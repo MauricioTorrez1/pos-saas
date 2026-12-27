@@ -262,8 +262,8 @@
             "schemaVersion": 1,
             "changedAt": "2027-01-11T09:05:00Z",
             "payload": {
-              "name": "Pegamento blanco 1 L",
-              "baseUnit": "liter",
+              "name": "Amoxicilina 500 mg, 12 cápsulas",
+              "baseUnit": "piece",
               "unitPriceE4": 950000,
               "taxFactor": "rate",
               "taxRateBp": 1600,
@@ -274,7 +274,7 @@
             }
           }
         ],
-        "nextCursor": "8",
+        "nextCursor": "7",
         "hasMore": false
       }
     }

@@ -2,6 +2,9 @@ import { parsePushResponse, type SyncPushRequest, type SyncPushResponse } from '
 import { parsePullResponse, type PullPage } from './pull-protocol';
 import { parseBranchFeedResponse, type BranchFeedPage } from '../branches/branch-feed-protocol';
 import type { BranchFeedTransport } from '../branches/branch-feed-puller';
+import { parseBusinessSetupResponse } from '../dining/business-setup-protocol';
+import type { BusinessSetupTransport } from '../dining/business-setup-puller';
+import type { BusinessSetup } from '../../shared/dining';
 import { SyncTransportError, type PullTransport, type SyncTransport } from './sync-transport';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -23,10 +26,11 @@ export interface HttpSyncTransportOptions {
 }
 
 /** Sends batches to `POST /sync/push` and reads `GET /sync/pull` over HTTP. The register signs in with its device credential (E1-41). */
-export class HttpSyncTransport implements SyncTransport, PullTransport, BranchFeedTransport {
+export class HttpSyncTransport implements SyncTransport, PullTransport, BranchFeedTransport, BusinessSetupTransport {
   readonly #url: string;
   readonly #pullUrl: string;
   readonly #branchPullUrl: string;
+  readonly #setupUrl: string;
   readonly #timeoutMs: number;
   readonly #fetch: typeof fetch;
   readonly #auth: Record<string, string>;
@@ -37,6 +41,7 @@ export class HttpSyncTransport implements SyncTransport, PullTransport, BranchFe
     this.#url = `${root}/sync/push`;
     this.#pullUrl = `${root}/sync/pull`;
     this.#branchPullUrl = `${root}/sync/branch-pull`;
+    this.#setupUrl = `${root}/sync/business-setup`;
     this.#timeoutMs = timeoutMs;
     this.#fetch = fetchImpl;
     const token = deviceToken?.trim();
@@ -80,10 +85,19 @@ export class HttpSyncTransport implements SyncTransport, PullTransport, BranchFe
     return parseBranchFeedResponse(await this.#getPage(this.#branchPullUrl, cursor, limit));
   }
 
+  /** {@inheritDoc BusinessSetupTransport.businessSetup} */
+  async businessSetup(): Promise<BusinessSetup> {
+    return parseBusinessSetupResponse(await this.#getJson(this.#setupUrl));
+  }
+
   async #getPage(url: string, cursor: string, limit: number): Promise<unknown> {
+    return this.#getJson(`${url}?${new URLSearchParams({ cursor, limit: String(limit) })}`);
+  }
+
+  async #getJson(url: string): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.#fetch(`${url}?${new URLSearchParams({ cursor, limit: String(limit) })}`, {
+      response = await this.#fetch(url, {
         method: 'GET',
         headers: { Accept: 'application/json', ...this.#auth },
         signal: AbortSignal.timeout(this.#timeoutMs),

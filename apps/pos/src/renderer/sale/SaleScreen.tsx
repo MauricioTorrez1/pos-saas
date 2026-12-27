@@ -10,6 +10,8 @@ import type { PricingApi } from '../../shared/pricing';
 import { actionOf, comboLabel, DEFAULT_KEYMAP, type KeyAction, type Keymap, type ToolsApi } from '../../shared/register-tools';
 import type { ProductAdminApi, ProductDetail } from '../../shared/product-admin';
 import type { PrepareConversionResult } from '../../shared/quotes';
+import type { TableCharge } from '../../shared/dining';
+import type { SalePrescription } from '../../shared/prescription';
 import type { UserSummary } from '../../shared/auth';
 import type { ClubApi } from '../../shared/club';
 import type { CustomerSummary, CustomersApi } from '../../shared/customers';
@@ -129,6 +131,8 @@ interface SaleScreenProps {
   readonly onOpenRepairs?: () => void;
   /** Opens «Traspasos» between branches (F4-06). Without it, its key does nothing. */
   readonly onOpenTransfers?: () => void;
+  /** Opens the tables of a restaurant (F4-19). Without it, its key does nothing. */
+  readonly onOpenTables?: () => void;
   /** Opens the list of customers (E1-67). Without it, its key does nothing. */
   readonly onOpenCustomers?: () => void;
   /** Opens the layaways (E1-67). Without it, its key does nothing. */
@@ -143,6 +147,12 @@ interface SaleScreenProps {
   readonly onIncomingQuoteTaken?: () => void;
   /** Called after the sale of a quote was collected, to mark the quote as sold with its sale. */
   readonly onQuoteSold?: (quoteId: string, saleId: string) => void;
+  /** Part of the check of a table the waiter chose to charge, to ring up in place of an empty sale (F4-19). */
+  readonly incomingTable?: TableCharge | null;
+  /** Called once the incoming check was rung up or refused, so it is not taken twice. */
+  readonly onIncomingTableTaken?: () => void;
+  /** Called after the sale of a check was collected; the register already marked its lines charged. */
+  readonly onTableSold?: (orderId: string) => void;
   /** The customers, so the cashier can attach one to the sale (F2-04). */
   readonly customersApi?: CustomersApi;
   /** Who is signed in; the customers dialog needs it. */
@@ -218,7 +228,7 @@ function describeLoadedQuote(quote: Extract<PrepareConversionResult, { status: '
  * @param props.isCashOpen false while the cash is not open, so a sale cannot be charged
  * @returns the screen
  */
-export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenTransfers, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi, traceabilityApi }: SaleScreenProps): ReactElement {
+export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere, isOwner = false, onOpenAppearance, onSignOut, onOpenCash, onOpenReturns, onOpenAdmin, onOpenDashboard, onOpenSupplierOrder, onOpenReceiving, onCashChanged, isCashOpen = true, keymap = DEFAULT_KEYMAP, toolsApi, onOpenSettings, onOpenSalesHistory, onOpenMissingItems, onOpenMissingCosts, onOpenQuotes, onOpenRepairs, onOpenTransfers, onOpenTables, onOpenCustomers, onOpenLayaways, onOpenReceivables, onOpenClub, incomingQuote = null, onIncomingQuoteTaken, onQuoteSold, incomingTable = null, onIncomingTableTaken, onTableSold, purchasingApi, catalogApi, customersApi, user, accountsApi, layawaysApi, clubApi, traceabilityApi }: SaleScreenProps): ReactElement {
   const [sale, dispatch] = useReducer(saleReducer, EMPTY_SALE);
   // The promotions of the register (F3-14, ADR 0144): read again whenever a sale starts, so a rule that arrived from the
   // core applies from the next sale on. The main process applies the same rules when the sale is saved.
@@ -237,6 +247,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       // given back: a completed sale used it, and the core frees one that no sale used when its claim expires.
       setCoupon(null);
       isAgeConfirmed.current = false;
+      prescriptionRef.current = null;
       traceChoicesRef.current = {};
       setTraceChoices({});
     }
@@ -317,6 +328,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const [newProduct, setNewProduct] = useState<{ readonly initial: ProductFormValues; readonly lookedFor: string | null } | null>(null);
   /** The quote this sale comes from (F2-07), until it is collected or dropped. */
   const [fromQuote, setFromQuote] = useState<{ readonly id: string; readonly folio: string } | null>(null);
+  // The check of the table this sale charges, which the main process checks again before saving it (F4-19, ADR 0157).
+  const [fromTable, setFromTable] = useState<{ readonly orderId: string; readonly tableName: string; readonly lineIds: readonly string[] } | null>(null);
   /** The serials or lot chosen for each line, by its key. A ref as well, so a checkout right after a choice reads it. */
   const [traceChoices, setTraceChoices] = useState<Readonly<Record<string, LineTraceChoice>>>({});
   const traceChoicesRef = useRef<Readonly<Record<string, LineTraceChoice>>>({});
@@ -327,7 +340,13 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   /** Whether the cashier confirmed the age of the buyer in this sale (F4-20): asked once per sale. */
   const isAgeConfirmed = useRef(false);
   /** What the sale needs before it is charged, while the dialog asks for it. */
-  const [controls, setControls] = useState<{ readonly needsAge: boolean; readonly serialLines: readonly SerialLineNeed[] } | null>(null);
+  const [controls, setControls] = useState<{
+    readonly needsAge: boolean;
+    readonly serialLines: readonly SerialLineNeed[];
+    readonly prescription: { readonly retained: boolean } | null;
+  } | null>(null);
+  // The prescription captured for this sale, once, for every product of it that asks for one (F4-21, ADR 0157).
+  const prescriptionRef = useRef<SalePrescription | null>(null);
   /** The line whose lot is being chosen (F4-16). */
   const [pickingLot, setPickingLot] = useState<{ readonly lineKey: string; readonly product: CatalogProduct } | null>(null);
   const [lotsByProduct, setLotsByProduct] = useState<Readonly<Record<string, readonly LotBalance[]>>>({});
@@ -391,6 +410,29 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       setFromQuote(null);
     }
   }, [sale.lines.length, fromQuote]);
+
+  useEffect(() => {
+    if (incomingTable === null) {
+      return;
+    }
+    onIncomingTableTaken?.();
+    if (sale.lines.length > 0 || savedSale !== null) {
+      setNotice('Termina o cancela la venta en pantalla antes de cobrar una mesa.');
+      return;
+    }
+    dispatch({ type: 'load-table', lines: incomingTable.lines });
+    setFromTable({ orderId: incomingTable.orderId, tableName: incomingTable.tableName, lineIds: incomingTable.lineIds });
+    setNotice(null);
+    setInfo(`Cobrando la mesa ${incomingTable.tableName}. Cambiar los productos cancela el cobro de la mesa.`);
+    // Only a new check is taken; the sale it lands on is read as it was at that moment.
+  }, [incomingTable]);
+
+  // A sale emptied by hand is no longer the sale of its table.
+  useEffect(() => {
+    if (sale.lines.length === 0 && fromTable !== null) {
+      setFromTable(null);
+    }
+  }, [sale.lines.length, fromTable]);
   const search = useProductSearch(posApi, showCatalogFailure);
 
   // The keys of the sale (F4, F10…) are read in the lookup box. A layout effect gives it the focus in the same step the
@@ -479,8 +521,10 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
               count: serialCountOf(line.quantity.milli),
               serials: traceChoicesRef.current[lineKeyOf(line)]?.serialNumbers ?? [],
             }));
-    if (needsAge || serialLines.length > 0) {
-      setControls({ needsAge, serialLines });
+    const prescribed = sale.lines.filter((line) => line.product.prescription !== undefined);
+    const prescription = prescriptionRef.current === null && prescribed.length > 0 ? { retained: prescribed.some((line) => line.product.prescription === 'retained') } : null;
+    if (needsAge || serialLines.length > 0 || prescription !== null) {
+      setControls({ needsAge, serialLines, prescription });
       return;
     }
     isSaving.current = true;
@@ -515,6 +559,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           ...(hasMisc && ownerPin.current !== undefined ? { ownerPin: ownerPin.current } : {}),
           ...(customer === null ? {} : { customerId: customer.id }),
           ...(coupon === null ? {} : { couponRedemptionId: coupon.redemptionId }),
+          ...(prescriptionRef.current === null ? {} : { prescription: prescriptionRef.current }),
+          ...(fromTable === null ? {} : { tableCheck: { orderId: fromTable.orderId, lineIds: fromTable.lineIds } }),
         });
       let result = await saveSale(false);
       // The owner may have changed a price while this sale was being rung up. The lines keep the price they show, so the
@@ -546,6 +592,16 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       } else if (result.status === 'lot_not_found') {
         updateTraceChoices(Object.fromEntries(Object.entries(traceChoicesRef.current).map(([key, { lotId: _lotId, ...choice }]) => [key, choice])));
         setNotice('Ese lote ya no está en la caja: la venta toma el primero en caducar. Cobra de nuevo.');
+      } else if (result.status === 'prescription_required') {
+        prescriptionRef.current = null;
+        setNotice('Captura la receta médica antes de cobrar.');
+      } else if (result.status === 'prescription_invalid') {
+        prescriptionRef.current = null;
+        setNotice(result.message);
+      } else if (result.status === 'table_check_changed') {
+        setFromTable(null);
+        dispatch({ type: 'clear' });
+        setNotice('La cuenta de la mesa cambió mientras cobrabas. Ábrela otra vez desde Mesas.');
       } else if (result.status === 'coupon_unavailable') {
         setCoupon(null);
         setNotice(COUPON_UNAVAILABLE);
@@ -641,6 +697,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     setIsCancelling(false);
     ownerPin.current = undefined;
     setFromQuote(null);
+    setFromTable(null);
     setCustomer(null);
     setMultiplier(null);
     dispatch({ type: 'clear' });
@@ -697,7 +754,11 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       if (fromQuote !== null && collectedId !== undefined) {
         onQuoteSold?.(fromQuote.id, collectedId);
       }
+      if (fromTable !== null) {
+        onTableSold?.(fromTable.orderId);
+      }
       setFromQuote(null);
+      setFromTable(null);
       setCustomer(null);
       ownerPin.current = undefined;
       dispatch({ type: 'clear' });
@@ -977,6 +1038,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       case 'transfers':
         onOpenTransfers?.();
         return;
+      case 'tables':
+        onOpenTables?.();
+        return;
       case 'customers':
         onOpenCustomers?.();
         return;
@@ -1231,7 +1295,9 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           needsAge={controls.needsAge}
           serialLines={controls.serialLines}
           checkSerial={traceabilityApi.checkSerial}
-          onConfirm={(serialsByLine) => {
+          prescription={controls.prescription}
+          onConfirm={(serialsByLine, prescription) => {
+            prescriptionRef.current = prescription ?? prescriptionRef.current;
             const next = { ...traceChoicesRef.current };
             for (const [lineKey, serialNumbers] of Object.entries(serialsByLine)) {
               next[lineKey] = { ...next[lineKey], serialNumbers };
@@ -1244,13 +1310,15 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           onCancel={() => setControls(null)}
         />
       )}
-      {controls !== null && traceabilityApi === undefined && controls.needsAge && (
+      {controls !== null && traceabilityApi === undefined && (controls.needsAge || controls.prescription !== null) && (
         <SaleControlsDialog
-          needsAge
+          needsAge={controls.needsAge}
           serialLines={[]}
           checkSerial={() => Promise.resolve({ status: 'new' })}
-          onConfirm={() => {
-            isAgeConfirmed.current = true;
+          prescription={controls.prescription}
+          onConfirm={(_serials, prescription) => {
+            prescriptionRef.current = prescription ?? prescriptionRef.current;
+            isAgeConfirmed.current = isAgeConfirmed.current || controls.needsAge;
             setControls(null);
             setResumeCheckout((count) => count + 1);
           }}

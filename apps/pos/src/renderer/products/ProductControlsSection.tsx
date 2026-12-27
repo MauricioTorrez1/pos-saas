@@ -1,6 +1,7 @@
 import { MoneyError, parseQuantity, type Unit } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { PRESCRIPTION_RULE_LABELS, PRESCRIPTION_RULES, type PrescriptionRule } from '../../shared/prescription';
 import { MINIMUM_BUYER_AGE, type ProductControls, type StockTracking, type TraceabilityApi } from '../../shared/traceability';
 import { describeRefusal } from '../purchasing/order-form';
 import { EMPTY_TRACE, readTypedTrace, TraceInputs, type TypedTrace } from '../purchasing/trace-input';
@@ -44,6 +45,7 @@ export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin
   const [controls, setControls] = useState<ProductControls | null>(null);
   const [tracking, setTracking] = useState<StockTracking>('none');
   const [ageRestricted, setAgeRestricted] = useState(false);
+  const [prescription, setPrescription] = useState<PrescriptionRule>('none');
   const [quantity, setQuantity] = useState('');
   const [typed, setTyped] = useState<TypedTrace>(EMPTY_TRACE);
   const [note, setNote] = useState<string | null>(null);
@@ -53,6 +55,7 @@ export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin
     setControls(loaded);
     setTracking(loaded.tracking);
     setAgeRestricted(loaded.ageRestricted);
+    setPrescription(loaded.prescription);
   };
 
   useEffect(
@@ -75,7 +78,7 @@ export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin
       return;
     }
     run(async () => {
-      const result = await api.setControls({ productId, tracking, ageRestricted, ...pinRequest });
+      const result = await api.setControls({ productId, tracking, ageRestricted, prescription, ...pinRequest });
       if (result.status === 'saved') {
         show(result.controls);
         setNote('Listo. La caja ya sigue el producto así.');
@@ -145,7 +148,7 @@ export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin
   };
 
   return (
-    <section className="product-controls" aria-label="Lotes, series y edad">
+    <section className="product-controls" aria-label="Lotes, series, edad y receta">
       <h3>Lotes, series y edad</h3>
       <label className="payment-field">
         <span>Cómo se sigue la existencia</span>
@@ -159,6 +162,16 @@ export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin
       </label>
       <label className="checkbox-field">
         <input type="checkbox" checked={ageRestricted} onChange={(event) => setAgeRestricted(event.target.checked)} /> Solo para mayores de {MINIMUM_BUYER_AGE} años (la caja pide confirmar la edad al cobrar)
+      </label>
+      <label className="payment-field">
+        <span>Receta médica</span>
+        <select aria-label="Receta médica" value={prescription} onChange={(event) => setPrescription(event.target.value as PrescriptionRule)}>
+          {PRESCRIPTION_RULES.map((rule) => (
+            <option key={rule} value={rule}>
+              {PRESCRIPTION_RULE_LABELS[rule]}
+            </option>
+          ))}
+        </select>
       </label>
       <button type="button" className="button" disabled={isBusy || controls === null} onClick={save}>
         Guardar controles

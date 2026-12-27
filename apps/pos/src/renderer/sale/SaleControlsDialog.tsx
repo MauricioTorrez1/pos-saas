@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 
+import { prescriptionProblem, type SalePrescription } from '../../shared/prescription';
 import { MAX_SERIAL_LENGTH, MINIMUM_BUYER_AGE, normalizeSerial, type SerialCheck } from '../../shared/traceability';
 
 /** A line of a product sold by serial number, with the serials it needs. */
@@ -19,8 +20,15 @@ interface SaleControlsDialogProps {
   /** The lines that still need their serials (F4-17). */
   readonly serialLines: readonly SerialLineNeed[];
   readonly checkSerial: (productId: string, serialNumber: string) => Promise<SerialCheck>;
+  /**
+   * Whether the sale needs the medical prescription, and whether the pharmacy keeps it (F4-21, ADR 0157); null when it
+   * does not.
+   */
+  readonly prescription?: { readonly retained: boolean } | null;
+  /** The local day of the register, `YYYY-MM-DD`, to check the date of the prescription. */
+  readonly today?: string;
   /** Called with the serials of each line once everything is in place, and the age confirmed when it was asked. */
-  readonly onConfirm: (serialsByLine: Readonly<Record<string, readonly string[]>>) => void;
+  readonly onConfirm: (serialsByLine: Readonly<Record<string, readonly string[]>>, prescription: SalePrescription | null) => void;
   readonly onCancel: () => void;
 }
 
@@ -56,24 +64,37 @@ export function serialProblem(check: SerialCheck, serial: string): string | null
  * @param props.onCancel goes back to the sale
  * @returns the dialog
  */
-export function SaleControlsDialog({ needsAge, serialLines, checkSerial, onConfirm, onCancel }: SaleControlsDialogProps): ReactElement {
+export function SaleControlsDialog({ needsAge, serialLines, checkSerial, prescription = null, today = localToday(), onConfirm, onCancel }: SaleControlsDialogProps): ReactElement {
+  const [doctorName, setDoctorName] = useState('');
+  const [doctorLicense, setDoctorLicense] = useState('');
+  const [issuedOn, setIssuedOn] = useState(today);
+  const [folio, setFolio] = useState('');
+  const [retained, setRetained] = useState(prescription?.retained ?? false);
+  const typedPrescription: SalePrescription | null =
+    prescription === null ? null : { doctorName, doctorLicense, issuedOn, ...(folio.trim() === '' ? {} : { folio }), retained: retained || prescription.retained };
+  const prescriptionIssue = typedPrescription === null ? null : prescriptionProblem(typedPrescription, today, prescription?.retained ?? false);
   const [serials, setSerials] = useState<Record<string, readonly string[]>>(() => Object.fromEntries(serialLines.map((line) => [line.lineKey, line.serials.slice(0, line.count)])));
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const doctorRef = useRef<HTMLInputElement>(null);
 
   const current = serialLines.find((line) => (serials[line.lineKey]?.length ?? 0) < line.count);
-  const isComplete = current === undefined;
+  const isComplete = current === undefined && prescriptionIssue === null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog !== null && !dialog.open) {
       dialog.showModal();
     }
-    inputRef.current?.focus();
-  }, []);
+    if (serialLines.length > 0) {
+      inputRef.current?.focus();
+    } else {
+      doctorRef.current?.focus();
+    }
+  }, [serialLines.length]);
 
   const addSerial = async (): Promise<void> => {
     if (current === undefined || isChecking) {
@@ -115,7 +136,7 @@ export function SaleControlsDialog({ needsAge, serialLines, checkSerial, onConfi
         if (text.trim() !== '') {
           void addSerial();
         } else if (isComplete) {
-          onConfirm(serials);
+          onConfirm(serials, typedPrescription);
         }
       }
     };
@@ -163,6 +184,36 @@ export function SaleControlsDialog({ needsAge, serialLines, checkSerial, onConfi
           />
         </label>
       )}
+      {prescription !== null && (
+        <fieldset className="sale-controls-prescription" aria-label="Receta médica">
+          <legend>Receta médica</legend>
+          <label className="payment-field">
+            <span>Nombre del médico</span>
+            <input ref={doctorRef} aria-label="Nombre del médico" type="text" autoComplete="off" maxLength={120} value={doctorName} onChange={(event) => setDoctorName(event.target.value)} />
+          </label>
+          <label className="payment-field">
+            <span>Cédula profesional</span>
+            <input aria-label="Cédula profesional" type="text" inputMode="numeric" autoComplete="off" maxLength={8} value={doctorLicense} onChange={(event) => setDoctorLicense(event.target.value.replace(/\D/g, ''))} />
+          </label>
+          <label className="payment-field">
+            <span>Fecha de la receta</span>
+            <input aria-label="Fecha de la receta" type="date" max={today} value={issuedOn} onChange={(event) => setIssuedOn(event.target.value)} />
+          </label>
+          <label className="payment-field">
+            <span>Folio (opcional)</span>
+            <input aria-label="Folio de la receta" type="text" autoComplete="off" maxLength={40} value={folio} onChange={(event) => setFolio(event.target.value)} />
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" aria-label="Se retiene la receta" checked={retained || prescription.retained} disabled={prescription.retained} onChange={(event) => setRetained(event.target.checked)} />
+            {prescription.retained ? 'Se retiene la receta: este medicamento lo exige.' : 'Se retiene la receta'}
+          </label>
+          {prescriptionIssue !== null && doctorName !== '' && (
+            <p className="notice" role="status">
+              {prescriptionIssue}
+            </p>
+          )}
+        </fieldset>
+      )}
       {problem !== null && (
         <p className="notice" role="alert">
           {problem}
@@ -177,10 +228,16 @@ export function SaleControlsDialog({ needsAge, serialLines, checkSerial, onConfi
         <button type="button" className="button" tabIndex={-1} onClick={onCancel}>
           Volver <kbd>Esc</kbd>
         </button>
-        <button type="button" className="button button-primary" tabIndex={-1} disabled={!isComplete} onClick={() => onConfirm(serials)}>
+        <button type="button" className="button button-primary" tabIndex={-1} disabled={!isComplete} onClick={() => onConfirm(serials, typedPrescription)}>
           {needsAge ? 'Es mayor de edad · cobrar' : 'Cobrar'} <kbd>Enter</kbd>
         </button>
       </div>
     </dialog>
   );
+}
+
+/** The local day of this computer, `YYYY-MM-DD`. */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }

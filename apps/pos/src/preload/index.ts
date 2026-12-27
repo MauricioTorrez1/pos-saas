@@ -11,6 +11,7 @@ import { QUOTE_CHANNELS, type QuotesApi } from '../shared/quotes';
 import { REPAIR_CHANNELS, type RepairsApi } from '../shared/repairs';
 import { TRACEABILITY_CHANNELS, type TraceabilityApi } from '../shared/traceability';
 import { TRANSFER_CHANNELS, type TransfersApi } from '../shared/branches';
+import { DINING_CHANNELS, type DiningApi } from '../shared/dining';
 import { CUT_TICKET_CHANNELS, type CutTicketApi } from '../shared/cut-ticket';
 import { ACCOUNT_CHANNELS, type AccountsApi, type LayawaysApi } from '../shared/accounts';
 import { CLUB_CHANNELS, type ClubApi } from '../shared/club';
@@ -233,6 +234,24 @@ const transfersApi: TransfersApi = {
   incomingCount: () => ipcRenderer.invoke(TRANSFER_CHANNELS.incomingCount),
 };
 
+/** The tables and the kitchen tickets of a restaurant (F4-19, ADR 0157). */
+const diningApi: DiningApi = {
+  overview: () => ipcRenderer.invoke(DINING_CHANNELS.overview),
+  check: (orderId) => ipcRenderer.invoke(DINING_CHANNELS.check, orderId),
+  open: (request) => ipcRenderer.invoke(DINING_CHANNELS.open, request),
+  addLine: (request) => ipcRenderer.invoke(DINING_CHANNELS.addLine, request),
+  removeLine: (request) => ipcRenderer.invoke(DINING_CHANNELS.removeLine, request),
+  voidLine: (request) => ipcRenderer.invoke(DINING_CHANNELS.voidLine, request),
+  splitLine: (request) => ipcRenderer.invoke(DINING_CHANNELS.splitLine, request),
+  sendToKitchen: (orderId) => ipcRenderer.invoke(DINING_CHANNELS.sendToKitchen, orderId),
+  move: (request) => ipcRenderer.invoke(DINING_CHANNELS.move, request),
+  merge: (request) => ipcRenderer.invoke(DINING_CHANNELS.merge, request),
+  cancel: (orderId) => ipcRenderer.invoke(DINING_CHANNELS.cancel, orderId),
+  prepareCharge: (request) => ipcRenderer.invoke(DINING_CHANNELS.prepareCharge, request),
+  setStationPrinter: (request) => ipcRenderer.invoke(DINING_CHANNELS.setStationPrinter, request),
+  pharmacyEnabled: () => ipcRenderer.invoke(DINING_CHANNELS.pharmacyEnabled),
+};
+
 const traceabilityApi: TraceabilityApi = {
   controlsOf: (productId) => ipcRenderer.invoke(TRACEABILITY_CHANNELS.controlsOf, productId),
   setControls: (request) => ipcRenderer.invoke(TRACEABILITY_CHANNELS.setControls, request),
@@ -357,6 +376,7 @@ contextBridge.exposeInMainWorld('quotes', quotesApi);
 contextBridge.exposeInMainWorld('repairs', repairsApi);
 contextBridge.exposeInMainWorld('traceability', traceabilityApi);
 contextBridge.exposeInMainWorld('transfers', transfersApi);
+contextBridge.exposeInMainWorld('dining', diningApi);
 contextBridge.exposeInMainWorld('cutTicket', cutTicketApi);
 contextBridge.exposeInMainWorld('customers', customersApi);
 contextBridge.exposeInMainWorld('accounts', accountsApi);

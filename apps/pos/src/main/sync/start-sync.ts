@@ -1,6 +1,8 @@
 import { BranchFeedApplier, BranchFeedPuller } from '../branches/branch-feed-puller';
 import type { TransferBook } from '../branches/transfer-book';
 import type { CustomerBook } from '../customers/customer-book';
+import { BusinessSetupPuller } from '../dining/business-setup-puller';
+import type { BusinessSetup } from '../../shared/dining';
 import type { LocalStore } from '../local-store/local-store';
 import type { TraceabilityBook } from '../traceability/traceability-book';
 import { ChangeApplier } from './change-applier';
@@ -23,6 +25,8 @@ export interface SyncObserver {
 export interface BranchFeedTargets {
   readonly transfers: Pick<TransferBook, 'saveDirectoryWithinTransaction' | 'applyFromCoreWithinTransaction'>;
   readonly traceability: Pick<TraceabilityBook, 'applyLotMovementFromCore' | 'applySerialMovementFromCore'>;
+  /** Where the setup of the modules is written (F4-19, ADR 0157); without it the register does not read it. */
+  readonly businessSetup?: (setup: BusinessSetup) => void;
 }
 
 /** The two loops that keep the register and the core in step, stopped together. */
@@ -77,11 +81,16 @@ export function startSyncIfConfigured(
   const puller = new ChangePuller({ applier: new ChangeApplier(store, tenantId, customers), transport });
   // The branch feed runs after the catalog in the same loop, and its own failure never hides the catalog's (ADR 0151).
   const branchPuller = branchFeed === null ? null : new BranchFeedPuller(new BranchFeedApplier(store, tenantId, branchFeed.transfers, branchFeed.traceability), transport);
+  const setupPuller = branchFeed?.businessSetup === undefined ? null : new BusinessSetupPuller(transport, branchFeed.businessSetup);
   const pullBoth = async (): Promise<{ readonly failure: Error | null }> => {
     const catalog = await puller.pullAll();
     const branch = branchPuller === null ? null : await branchPuller.pullAll();
     if (branch?.failure) {
       console.warn(`Branch updates are waiting: ${branch.failure.message}`);
+    }
+    const setupFailure = setupPuller === null ? null : await setupPuller.pull();
+    if (setupFailure !== null) {
+      console.warn(`The setup of the modules is waiting: ${setupFailure.message}`);
     }
     return catalog;
   };

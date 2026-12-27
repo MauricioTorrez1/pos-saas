@@ -231,7 +231,11 @@ export class PendingSales {
       return null;
     }
     const check = this.#tables?.chargeable(request.tableCheck.orderId, request.tableCheck.lineIds) ?? null;
-    return check === null ? 'changed' : { ...check, orderId: request.tableCheck.orderId, lineIds: request.tableCheck.lineIds };
+    if (check === null || !sameDishes(check.lines, request.lines)) {
+      return 'changed';
+    }
+    const { tableId, tableName, covers } = check;
+    return { orderId: request.tableCheck.orderId, tableId, tableName, covers, lineIds: request.tableCheck.lineIds };
   }
 
   /** The coupon of the sale, if it has one; a use this register does not hold, or that a sale already used, is refused. */
@@ -494,10 +498,18 @@ export interface SaleCouponSource {
 /** The open checks of the tables, which a sale may charge (F4-19, ADR 0157). */
 export interface TableCheckSource {
   /**
-   * @returns the table of the check when it is open and every line is of it, sent to the kitchen or not, and neither
-   *   charged nor voided; null otherwise
+   * @returns the table of the check and what those lines hold when it is open and every line is of it, sent to the
+   *   kitchen or not, and neither charged nor voided; null otherwise
    */
-  chargeable(orderId: string, lineIds: readonly string[]): { readonly tableId: string; readonly tableName: string; readonly covers: number } | null;
+  chargeable(orderId: string, lineIds: readonly string[]): ChargeableCheck | null;
+}
+
+/** The table of a check and the dishes of the lines a sale charges. */
+export interface ChargeableCheck {
+  readonly tableId: string;
+  readonly tableName: string;
+  readonly covers: number;
+  readonly lines: readonly { readonly productId: string; readonly modifierOptionIds: readonly string[]; readonly quantityMilli: number }[];
 }
 
 /** Prices a product for a customer of the club (F2-06). */
@@ -509,6 +521,29 @@ export interface ListPricer {
 export interface MiscSupport {
   readonly auth: Pick<AuthService, 'currentUser' | 'authorizeWithOwnerPin'>;
   readonly audit: Pick<AuditLog, 'record'>;
+}
+
+/**
+ * Tells whether a sale holds exactly the dishes of the lines of a check it charges: the same products with the same
+ * options in the same quantities, however the screen grouped them (F4-19).
+ */
+function sameDishes(checkLines: ChargeableCheck['lines'], saleLines: PendingSaleRequest['lines']): boolean {
+  const count = (entries: readonly { readonly key: string; readonly milli: number }[]): Map<string, number> => {
+    const totals = new Map<string, number>();
+    for (const { key, milli } of entries) {
+      totals.set(key, (totals.get(key) ?? 0) + milli);
+    }
+    return totals;
+  };
+  const keyOf = (productId: string, optionIds: readonly string[]): string => `${productId}+${[...optionIds].sort().join('+')}`;
+  if (saleLines.some((line) => 'miscellaneous' in line || line.packagingId !== undefined)) {
+    return false;
+  }
+  const fromCheck = count(checkLines.map((line) => ({ key: keyOf(line.productId, line.modifierOptionIds), milli: line.quantityMilli })));
+  const fromSale = count(
+    saleLines.map((line) => ('productId' in line ? { key: keyOf(line.productId, line.modifierOptionIds ?? []), milli: line.quantityMilli } : { key: '', milli: 0 })),
+  );
+  return fromCheck.size === fromSale.size && [...fromCheck].every(([key, milli]) => fromSale.get(key) === milli);
 }
 
 /**

@@ -10,6 +10,7 @@ import type { QuotesApi } from '../shared/quotes';
 import type { RepairsApi } from '../shared/repairs';
 import type { TraceabilityApi } from '../shared/traceability';
 import type { TransfersApi } from '../shared/branches';
+import type { DiningApi } from '../shared/dining';
 import type { CutTicketApi } from '../shared/cut-ticket';
 import type { AccountsApi, LayawaysApi } from '../shared/accounts';
 import type { ClubApi } from '../shared/club';
@@ -51,6 +52,8 @@ declare global {
     readonly traceability: TraceabilityApi;
     /** Bridge for the transfers between branches (F4-06). */
     readonly transfers: TransfersApi;
+    /** Bridge for the tables and kitchen tickets of a restaurant (F4-19). */
+    readonly dining: DiningApi;
     /** Bridge for the ticket of each cash cut (E1-69). */
     readonly cutTicket: CutTicketApi;
     /** Bridge for the customers (F2-04, F2-05). */
