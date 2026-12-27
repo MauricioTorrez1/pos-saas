@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AddToCart } from '@/components/storefront/cart-parts';
 import {
   AvailabilityBadge,
   StorefrontPhoto,
@@ -115,7 +116,7 @@ export default async function StorefrontProductPage({ params }: ProductPageProps
           <StorefrontPrice product={item} />
           <AvailabilityBadge availability={item.availability} />
           {item.description ? <p className="store-product__description">{item.description}</p> : null}
-          <p className="field__hint">Pronto podrás pedirlo en línea. Mientras, visítanos o comunícate con la tienda.</p>
+          <AddToCart slug={storefront.slug} product={item} />
         </div>
       </article>
     </StorefrontShell>

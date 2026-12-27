@@ -118,11 +118,20 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /public/storefronts/{slug}/products` | (public) | Sí | Sí | Sí |
 | `GET /public/storefronts/{slug}/products/{id}` | (public) | Sí | Sí | Sí |
 | `GET /public/storefronts/{slug}/sitemap` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/checkout` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/orders/challenge` | (public) | Sí | Sí | Sí |
+| `POST /public/storefronts/{slug}/orders` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/orders/{id}` | (public) | Sí | Sí | Sí |
 | `GET /storefront/settings` | `storefront.manage` | Sí | — | — |
 | `PUT /storefront/settings` | `storefront.manage` | Sí | — | — |
 | `GET /storefront/products` | `storefront.manage` | Sí | — | — |
 | `PUT /storefront/products/{id}` | `storefront.manage` | Sí | — | — |
 | `DELETE /storefront/products/{id}` | `storefront.manage` | Sí | — | — |
+| `GET /storefront/order-settings` | `storefront.manage` | Sí | — | — |
+| `PUT /storefront/order-settings` | `storefront.manage` | Sí | — | — |
+| `GET /storefront/orders` | `storefront.manage` | Sí | — | — |
+| `GET /storefront/orders/{id}` | `storefront.manage` | Sí | — | — |
+| `POST /storefront/orders/{id}/cancel` | `storefront.manage` | Sí | — | — |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
 | `GET /pricing/settings` | `pricing.settings` | Sí | — | — |
@@ -215,7 +224,7 @@ Las filas «(llave `…`)» no las abre ninguna persona: solo un programa del ne
 | `accounting.manage` | Ver y capturar la contabilidad del negocio: catálogo de cuentas, pólizas (automáticas por corte, manuales y reversiones), balanza de comprobación, estado de resultados contable, IVA del periodo, el RFC para el SAT y las descargas en CSV y XML (ADR 0150). Solo el dueño, porque son los números del negocio completo |
 | `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
 | `business.setup` | Correr el asistente por giro (unidades, categorías, IVA, módulos, atajos y encabezado del ticket) y ver el plan, sus límites y sus módulos (ADR 0156). Solo el dueño, porque cambia cómo arranca todo el negocio |
-| `storefront.manage` | Encender o apagar la tienda en línea, elegir su dirección y su margen de existencia, y decidir qué productos se ven en internet (ADR 0155). Solo el dueño, porque publica el negocio |
+| `storefront.manage` | Encender o apagar la tienda en línea, elegir su dirección y su margen de existencia, y decidir qué productos se ven en internet (ADR 0155); ver y cancelar los pedidos web y decidir cómo se reciben (ADR 0162). Solo el dueño, porque publica el negocio y los pedidos traen datos de contacto de los clientes |
 | `integration.manage` | Crear y revocar llaves de la API pública y registrar webhooks (ADR 0157). Solo el dueño, porque una llave o un webhook entregan datos del negocio a otro programa |
 | `module.manage` | Encender o apagar los módulos del negocio (mesas y comandas, farmacia) y dibujar el plano de mesas y las estaciones de cocina (ADR 0158). Solo el dueño, porque cambia lo que ve cada caja |
 | `controlled.sale.view` | Ver las ventas con receta médica: médico, cédula, fecha y folio de la receta y si se retuvo (ADR 0158). Solo el dueño, porque lleva datos de los médicos |
