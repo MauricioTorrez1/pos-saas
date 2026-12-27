@@ -1,7 +1,7 @@
 import { MoneyError, parseQuantity, type Unit } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
-import { PRESCRIPTION_RULE_LABELS, PRESCRIPTION_RULES, type PrescriptionRule } from '../../shared/prescription';
+import { businessToday, PRESCRIPTION_RULE_LABELS, PRESCRIPTION_RULES, type PrescriptionRule } from '../../shared/prescription';
 import { MINIMUM_BUYER_AGE, type ProductControls, type StockTracking, type TraceabilityApi } from '../../shared/traceability';
 import { describeRefusal } from '../purchasing/order-form';
 import { EMPTY_TRACE, readTypedTrace, TraceInputs, type TypedTrace } from '../purchasing/trace-input';
@@ -23,8 +23,11 @@ interface ProductControlsSectionProps {
   readonly isOwner: boolean;
   /** The PIN of an owner typed in the panel, for a cashier. */
   readonly ownerPin: string;
-  /** The day, `YYYY-MM-DD`, to mark expired lots. */
-  readonly today: string;
+  /**
+   * The day, `YYYY-MM-DD`, to mark expired lots. By default today in the time zone of the business, the one the register
+   * picks lots with, never the time zone of the PC.
+   */
+  readonly today?: string;
 }
 
 /**
@@ -38,10 +41,10 @@ interface ProductControlsSectionProps {
  * @param props.unit its unit: a serial is one piece
  * @param props.isOwner whether the person at the register is the owner
  * @param props.ownerPin the PIN of an owner, for a cashier
- * @param props.today the day
+ * @param props.today the day; today in the time zone of the business by default
  * @returns the section
  */
-export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin, today }: ProductControlsSectionProps): ReactElement {
+export function ProductControlsSection({ api, productId, unit, isOwner, ownerPin, today = businessToday() }: ProductControlsSectionProps): ReactElement {
   const [controls, setControls] = useState<ProductControls | null>(null);
   const [tracking, setTracking] = useState<StockTracking>('none');
   const [ageRestricted, setAgeRestricted] = useState(false);

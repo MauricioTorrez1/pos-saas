@@ -3,7 +3,16 @@ import type { PanelConfig } from '../config';
 import type { BusinessType } from '../signup/signup';
 
 /** The modules a plan can turn on (ADR 0156), as the core names them. */
-export type ModuleKey = 'recipes' | 'traceability' | 'purchasing' | 'invoicing' | 'promotions' | 'repairs' | 'accounting';
+export type ModuleKey =
+  | 'recipes'
+  | 'traceability'
+  | 'purchasing'
+  | 'invoicing'
+  | 'promotions'
+  | 'repairs'
+  | 'accounting'
+  | 'dining'
+  | 'pharmacy';
 
 /** What a plan counts. */
 export type LimitedResource = 'branches' | 'registers' | 'users' | 'products';

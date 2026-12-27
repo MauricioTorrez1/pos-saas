@@ -105,6 +105,21 @@ public class PlanLimits {
     }
 
     /**
+     * Refuses turning on a module the plan of the business does not include (ADR 0160). Only turning a module on asks:
+     * a module that was already on stays on and can always be turned off.
+     *
+     * @param module the module being turned on
+     * @throws PlanModuleUnavailableException if the plan does not include it
+     */
+    @Transactional(readOnly = true)
+    public void requireModule(PlanModule module) {
+        Plan plan = currentPlan();
+        if (!plan.modules().contains(module)) {
+            throw new PlanModuleUnavailableException(plan, module);
+        }
+    }
+
+    /**
      * Puts the business of the current transaction on a plan, creating its row or replacing it.
      *
      * @param plan    the plan

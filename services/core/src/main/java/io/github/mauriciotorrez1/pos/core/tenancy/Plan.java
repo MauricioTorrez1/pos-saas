@@ -20,7 +20,7 @@ public enum Plan {
     /** One branch with a few registers. */
     BASIC("basic", "Básico", limits(1, 3, 10, 10_000),
             EnumSet.of(PlanModule.RECIPES, PlanModule.TRACEABILITY, PlanModule.PURCHASING, PlanModule.INVOICING,
-                    PlanModule.PROMOTIONS, PlanModule.REPAIRS)),
+                    PlanModule.PROMOTIONS, PlanModule.REPAIRS, PlanModule.DINING, PlanModule.PHARMACY)),
     /** Several branches and the accounting module. */
     PRO("pro", "Pro", limits(5, 15, 50, null), EnumSet.allOf(PlanModule.class)),
     /** No limits: the family businesses and every business the operator set up by hand. */

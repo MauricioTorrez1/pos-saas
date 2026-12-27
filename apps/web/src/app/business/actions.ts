@@ -12,6 +12,9 @@ function failure(status: number): string {
   if (status === 403) {
     return 'forbidden';
   }
+  if (status === 402) {
+    return 'plan';
+  }
   return status === 0 ? 'offline' : status === 409 || status === 422 ? 'invalid' : 'failed';
 }
 

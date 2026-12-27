@@ -60,6 +60,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /transfers` | `report.view` | Sí | Sí | — |
 | `GET /transfers/{id}` | `report.view` | Sí | Sí | — |
 | `GET /business/modules` | `report.view` | Sí | Sí | — |
+| `GET /business/modules/available` | `report.view` | Sí | Sí | — |
 | `PUT /business/modules/{module}` | `module.manage` | Sí | — | — |
 | `GET /dining/tables` | `report.view` | Sí | Sí | — |
 | `POST /dining/tables` | `module.manage` | Sí | — | — |

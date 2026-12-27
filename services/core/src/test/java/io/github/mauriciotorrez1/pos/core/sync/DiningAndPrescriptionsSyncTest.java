@@ -87,6 +87,38 @@ class DiningAndPrescriptionsSyncTest {
     }
 
     @Test
+    void theFreePlanCannotTurnTheModulesOnButKeepsOnesAlreadyOn() throws Exception {
+        admin.update("INSERT INTO tenant_plan (tenant_id, plan) VALUES (?, 'free')", tenant);
+        admin.update("INSERT INTO tenant_plan (tenant_id, plan) VALUES (?, 'basic')", otherTenant);
+
+        JsonNode free = read(get("/business/modules/available").with(token(tenant, "manager")));
+        assertThat(free.get("plan").asString()).isEqualTo("free");
+        assertThat(free.get("available").get("dining").asBoolean()).isFalse();
+        assertThat(free.get("available").get("pharmacy").asBoolean()).isFalse();
+        JsonNode basic = read(get("/business/modules/available").with(token(otherTenant, "owner")));
+        assertThat(basic.get("available").get("dining").asBoolean()).isTrue();
+        assertThat(basic.get("available").get("pharmacy").asBoolean()).isTrue();
+
+        var refused = mvc.perform(put("/business/modules/dining").with(token(tenant, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true}")).andReturn().getResponse();
+        assertThat(refused.getStatus()).isEqualTo(402);
+        assertThat(JSON.readTree(refused.getContentAsString()).get("code").asString()).isEqualTo("plan_module_unavailable");
+        assertThat(read(get("/business/modules").with(token(tenant, "owner"))).get("dining").asBoolean()).isFalse();
+        assertThat(status(put("/business/modules/pharmacy").with(token(otherTenant, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true}"))).isEqualTo(200);
+
+        // Turned on before the plans counted it: it stays on, the register still gets it, and it can be turned off.
+        admin.update("INSERT INTO business_module (tenant_id, module, enabled, updated_by) VALUES (?, 'pharmacy', true, ?)", tenant, owner);
+        assertThat(read(get("/business/modules").with(token(tenant, "owner"))).get("pharmacy").asBoolean()).isTrue();
+        assertThat(status(put("/business/modules/pharmacy").with(token(tenant, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true}"))).as("already on").isEqualTo(200);
+        assertThat(status(put("/business/modules/pharmacy").with(token(tenant, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":false}"))).isEqualTo(200);
+        assertThat(status(put("/business/modules/pharmacy").with(token(tenant, "owner")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true}"))).as("once off, the plan decides").isEqualTo(402);
+    }
+
+    @Test
     void theOwnerDrawsTheMapAndTheRegisterReadsOnlyItsActiveTablesAndStations() throws Exception {
         UUID tableOne = createTable("Mesa 1", null, 0, 0);
         UUID terrace = createTable("Terraza 1", "Terraza", 11, 7);

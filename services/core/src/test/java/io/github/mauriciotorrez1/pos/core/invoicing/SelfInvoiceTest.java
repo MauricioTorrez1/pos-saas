@@ -1,6 +1,7 @@
 package io.github.mauriciotorrez1.pos.core.invoicing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.github.mauriciotorrez1.pos.core.CoreApplication;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -252,6 +254,27 @@ class SelfInvoiceTest {
                 .getResponse().getStatus()).isEqualTo(404);
     }
 
+    @Test
+    void aSignedInPersonOfAnotherBusinessUsesThePortalLikeAnyone() throws Exception {
+        UUID sale = seedSale(tenant, today());
+        String code = SelfInvoiceCode.of(sale);
+        JwtRequestPostProcessor stranger = token(otherTenant);
+
+        MvcResult lookup = mvc.perform(withBody("/public/self-invoice/lookup", lookupBody(code, 11600)).with(stranger)).andReturn();
+        assertThat(lookup.getResponse().getStatus()).as(lookup.getResponse().getContentAsString()).isEqualTo(200);
+        assertThat(JSON.readTree(lookup.getResponse().getContentAsString()).get("businessName").asString())
+                .isEqualTo("Tlapaleria de prueba");
+
+        MvcResult issued = mvc.perform(withBody("/public/self-invoice", issueBody(code, 11600, receiver(RFC, null)))
+                .with(stranger)).andReturn();
+        assertThat(issued.getResponse().getStatus()).as(issued.getResponse().getContentAsString()).isEqualTo(201);
+
+        String link = JSON.readTree(issued.getResponse().getContentAsString()).get("downloadToken").asString();
+        MvcResult pdf = mvc.perform(get("/public/self-invoice/files/pdf").param("link", link).with(stranger)).andReturn();
+        assertThat(pdf.getResponse().getStatus()).isEqualTo(200);
+        assertThat(admin.queryForList("SELECT tenant_id FROM invoice WHERE sale_id = ?", UUID.class, sale)).containsExactly(tenant);
+    }
+
     // --- helpers ----------------------------------------------------------------------------------------------
 
     private static LocalDate today() {
@@ -268,9 +291,13 @@ class SelfInvoiceTest {
     }
 
     private MvcResult lookup(String code, long totalCents) throws Exception {
+        return post("/public/self-invoice/lookup", lookupBody(code, totalCents));
+    }
+
+    private ObjectNode lookupBody(String code, long totalCents) throws Exception {
         ProofOfWork.Challenge challenge = challenge();
-        return post("/public/self-invoice/lookup", JSON.createObjectNode().put("code", code).put("totalCents", totalCents)
-                .put("challenge", challenge.challenge()).put("solution", SelfInvoiceGuardsTest.solve(challenge)));
+        return JSON.createObjectNode().put("code", code).put("totalCents", totalCents)
+                .put("challenge", challenge.challenge()).put("solution", SelfInvoiceGuardsTest.solve(challenge));
     }
 
     private MvcResult issue(String code, long totalCents, ObjectNode receiver) throws Exception {
@@ -287,8 +314,20 @@ class SelfInvoiceTest {
     }
 
     private MvcResult post(String path, ObjectNode body) throws Exception {
-        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
-                .contentType(MediaType.APPLICATION_JSON).content(body.toString())).andReturn();
+        return mvc.perform(withBody(path, body)).andReturn();
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder withBody(String path, ObjectNode body) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+                .contentType(MediaType.APPLICATION_JSON).content(body.toString());
+    }
+
+    /** A signed-in owner of a business, as the panel would send it to any endpoint. */
+    private JwtRequestPostProcessor token(UUID business) {
+        String subject = "owner-" + business;
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, 'owner', 'owner', ?)"
+                + " ON CONFLICT DO NOTHING", Uuid7.next(), business, subject);
+        return jwt().jwt(token -> token.subject(subject).claim("tenant_id", business.toString()).claim("aal", "aal2"));
     }
 
     private static ObjectNode receiver(String taxId, String email) {

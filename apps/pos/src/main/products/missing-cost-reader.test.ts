@@ -15,6 +15,7 @@ import { LocalStore } from '../local-store/local-store';
 import { ProductCatalog } from '../local-store/product-catalog';
 import { SupplierCatalogService } from '../purchasing/supplier-catalog-service';
 import { SupplierService } from '../purchasing/supplier-service';
+import { retireRequestOf } from '../../shared/missing-costs';
 import { uuidV7 } from '../uuid-v7';
 import { MissingCostReader } from './missing-cost-reader';
 import { ProductReader } from './product-reader';
@@ -52,14 +53,14 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-function create(name: string, options: { unitCostE6?: number; stockMilli?: number; isActive?: boolean } = {}): string {
+function create(name: string, options: { unitCostE6?: number; stockMilli?: number; isActive?: boolean; barcodes?: string[] } = {}): string {
   const result = products.create({
     name,
     unit: 'piece',
     unitPriceE4: 125_000,
     taxRate: SIXTEEN,
     unitCostE6: options.unitCostE6 ?? null,
-    barcodes: [],
+    barcodes: options.barcodes ?? [],
     initialStockMilli: options.stockMilli ?? null,
     isActive: options.isActive ?? true,
   });
@@ -142,5 +143,23 @@ describe('the products without cost (E1-76)', () => {
 
     expect(listed?.productId).toBe(tape);
     expect(listed?.suggestion).toEqual({ supplierName: 'Distribuidora Norte', supplierCode: 'CA-34', costE6: 7_900_000, listDate: '2026-12-01' });
+  });
+});
+
+describe('giving up a product from the review of the costs (ADR 0159)', () => {
+  it('gives it up with the request of the product panel: it leaves the list, its codes are freed and it is audited and queued', () => {
+    const tape = create('Cinta de aislar negra', { stockMilli: 4_000, barcodes: ['7501234567890'] });
+    create('Cable THW calibre 12');
+    const detail = products.panelDetail(tape)!;
+
+    const result = products.update(retireRequestOf(detail, null));
+
+    expect(result.status).toBe('updated');
+    expect(reader.list(NOW).map((product) => product.name)).toEqual(['Cable THW calibre 12']);
+    expect(products.panelDetail(tape)).toMatchObject({ isActive: false, barcodes: [], releasedCodes: ['7501234567890'], stockMilli: 4_000 });
+    const audited = store.prepare("SELECT action FROM audit_log WHERE entity_id = ? AND action = 'product.update'").all(tape);
+    const queued = store.prepare("SELECT type FROM sync_outbox WHERE type = 'product.updated' AND payload LIKE ?").all(`%${tape}%`);
+    expect(audited).toHaveLength(1);
+    expect(queued).toHaveLength(1);
   });
 });
