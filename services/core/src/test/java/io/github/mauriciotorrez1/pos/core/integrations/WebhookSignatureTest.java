@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** The signature a receiver checks (ADR 0154): HMAC-SHA256 over the timestamp and the body, with a replay window. */
+/** The signature a receiver checks (ADR 0157): HMAC-SHA256 over the timestamp and the body, with a replay window. */
 class WebhookSignatureTest {
 
     private static final String SECRET = "whsec_test-secret";

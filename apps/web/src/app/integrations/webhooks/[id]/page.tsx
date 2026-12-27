@@ -17,7 +17,7 @@ interface WebhookPageProps {
 }
 
 /**
- * One webhook: its settings, a signed test event, a new secret and the log of its last 50 deliveries (F4-11, ADR 0154).
+ * One webhook: its settings, a signed test event, a new secret and the log of its last 50 deliveries (F4-11, ADR 0157).
  */
 export default async function WebhookPage({ params, searchParams }: WebhookPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);

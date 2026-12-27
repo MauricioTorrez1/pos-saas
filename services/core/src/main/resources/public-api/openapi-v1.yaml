@@ -3,7 +3,7 @@ info:
   title: pos-saas public API
   version: 1.0.0
   description: |
-    Read-only API of one business: its catalog, stock and sales (F4-10, ADR 0154).
+    Read-only API of one business: its catalog, stock and sales (F4-10, ADR 0157).
     Authenticate with `Authorization: ApiKey posk_...`. The owner creates keys in the panel («Integraciones»);
     a key is shown once and holds scopes: `catalog:read`, `stock:read`, `sales:read`.
     Each key may make 120 calls per minute; over that the API answers 429 with `Retry-After`.

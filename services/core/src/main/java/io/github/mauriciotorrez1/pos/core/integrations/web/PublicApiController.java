@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The public API, version 1 (F4-10, ADR 0154): read only, for the programs of a business with an API key and the scope
+ * The public API, version 1 (F4-10, ADR 0157): read only, for the programs of a business with an API key and the scope
  * of each endpoint. A new version gets a new path; version 1 only ever gains optional fields. The contract is
  * {@code /api/v1/openapi.yaml}.
  */

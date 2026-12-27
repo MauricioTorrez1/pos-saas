@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** The text of an API key and the backoff of the webhooks (ADR 0154). */
+/** The text of an API key and the backoff of the webhooks (ADR 0157). */
 class ApiKeyTokenTest {
 
     @Test

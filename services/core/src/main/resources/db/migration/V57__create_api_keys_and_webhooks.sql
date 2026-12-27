@@ -1,4 +1,4 @@
--- F4-10 and F4-11: the public API keys and the outgoing webhooks of a business (ADR 0154).
+-- F4-10 and F4-11: the public API keys and the outgoing webhooks of a business (ADR 0157).
 --
 -- api_key is a credential a business gives to its own programs. Only the SHA-256 of the whole key is stored; the key
 -- itself is shown once, when it is created. The prefix is the part the owner sees in the list to tell keys apart.

@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Sends deliveries with the HTTP client of the JDK. It checks the addresses of the host right before each delivery, so
- * a name that now points at a private address is refused (ADR 0154), never follows a redirect, and reads no body: a
+ * a name that now points at a private address is refused (ADR 0157), never follows a redirect, and reads no body: a
  * receiver cannot make the core download anything.
  */
 public class HttpWebhookTransport implements WebhookTransport {

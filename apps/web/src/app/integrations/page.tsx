@@ -17,7 +17,7 @@ function scopeLabel(id: string): string {
 }
 
 /**
- * The API keys of the business (F4-10, ADR 0154). Another system, such as an online store, reads the catalog, the stock
+ * The API keys of the business (F4-10, ADR 0157). Another system, such as an online store, reads the catalog, the stock
  * or the sales with one; it can only read and only what its permissions say. The key is shown once.
  */
 export default async function IntegrationsPage({ searchParams }: IntegrationsPageProps) {

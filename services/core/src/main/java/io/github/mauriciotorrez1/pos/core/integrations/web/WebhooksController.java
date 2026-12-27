@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code /webhooks}: the owner registers the URLs that receive signed events, reads their delivery log and sends a
- * test event (F4-11, ADR 0154). The signing secret is in the answer of a creation or a rotation only.
+ * test event (F4-11, ADR 0157). The signing secret is in the answer of a creation or a rotation only.
  */
 @RestController
 class WebhooksController {

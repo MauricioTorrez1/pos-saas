@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code /api-keys}: the owner creates, lists and revokes the API keys of the business (F4-10, ADR 0154). The key is in
+ * {@code /api-keys}: the owner creates, lists and revokes the API keys of the business (F4-10, ADR 0157). The key is in
  * the answer of its creation only; the list shows its prefix.
  */
 @RestController

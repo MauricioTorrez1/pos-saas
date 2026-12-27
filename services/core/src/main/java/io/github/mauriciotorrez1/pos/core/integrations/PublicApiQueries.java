@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What the public API of version 1 answers (F4-10, ADR 0154). It reads its own projections, not the internal records of
+ * What the public API of version 1 answers (F4-10, ADR 0157). It reads its own projections, not the internal records of
  * the catalog or the sales, so a change inside the core does not change the contract that programs of the business rely
  * on. Every read runs inside the business of the key, so row-level security keeps it there. Lists page by cursor: the
  * id of the last item, which is a UUIDv7 and so grows with time.

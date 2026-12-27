@@ -20,9 +20,11 @@ public class FakeIdentityProviderConfiguration {
 
         private final Map<String, UUID> accountsByEmail = new ConcurrentHashMap<>();
         private final Set<UUID> deleted = ConcurrentHashMap.newKeySet();
+        private final Map<String, Integer> invitations = new ConcurrentHashMap<>();
 
         @Override
         public UUID invite(String email) {
+            invitations.merge(email, 1, Integer::sum);
             UUID created = Uuid7.next();
             if (accountsByEmail.putIfAbsent(email, created) != null) {
                 throw new AccountAlreadyExistsException();
@@ -44,6 +46,26 @@ public class FakeIdentityProviderConfiguration {
          */
         public boolean hasAccount(String email) {
             return accountsByEmail.containsKey(email);
+        }
+
+        /**
+         * Counts the invitation e-mails an address was sent, including the ones refused because it had an account.
+         *
+         * @param email the address, in lower case
+         * @return how many times the core asked to invite it
+         */
+        public int invitationsTo(String email) {
+            return invitations.getOrDefault(email, 0);
+        }
+
+        /**
+         * Finds the account of an address.
+         *
+         * @param email the address, in lower case
+         * @return the account id, or {@code null} if it has none
+         */
+        public UUID accountOf(String email) {
+            return accountsByEmail.get(email);
         }
 
         /**

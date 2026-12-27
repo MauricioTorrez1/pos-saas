@@ -2,6 +2,8 @@ package io.github.mauriciotorrez1.pos.core.catalog;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.tenancy.LimitedResource;
+import io.github.mauriciotorrez1.pos.core.tenancy.PlanLimits;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
 import io.github.mauriciotorrez1.pos.money.MoneyException;
 import io.github.mauriciotorrez1.pos.money.TaxRate;
@@ -60,8 +62,11 @@ public class CatalogImport {
     private final SatCatalog sat;
     private final AuditLog auditLog;
     private final TransactionTemplate transaction;
+    private final PlanLimits plans;
 
-    CatalogImport(ProductCatalog catalog, SatCatalog sat, AuditLog auditLog, TransactionTemplate transaction) {
+    CatalogImport(ProductCatalog catalog, SatCatalog sat, AuditLog auditLog, TransactionTemplate transaction,
+                  PlanLimits plans) {
+        this.plans = plans;
         this.catalog = catalog;
         this.sat = sat;
         this.auditLog = auditLog;
@@ -191,6 +196,13 @@ public class CatalogImport {
 
     private Report loadRows(UUID actorId, boolean maySetPrices, List<SourceRow> table, Map<String, Integer> chosen,
                             boolean dryRun) {
+        if (!dryRun) {
+            // The plan counts products (ADR 0156): an import that does not fit is refused before it writes anything.
+            int wouldCreate = loadRows(actorId, maySetPrices, table, chosen, true).created();
+            if (wouldCreate > 0) {
+                transaction.executeWithoutResult(status -> plans.requireRoomFor(LimitedResource.PRODUCTS, wouldCreate));
+            }
+        }
         if (table.isEmpty()) {
             throw new UnreadableFileException("El archivo está vacío.");
         }

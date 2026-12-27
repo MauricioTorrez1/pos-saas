@@ -42,9 +42,11 @@ public enum Permission {
     FRAUD_ALERT_MANAGE("fraud.alert.manage", Role.OWNER),
     /** Create branches and rename them, which split the stock and the cuts of the business (F4-05, ADR 0151). */
     BRANCH_MANAGE("branch.manage", Role.OWNER),
+    /** Run the setup wizard of the business and see its plan, limits and modules (F4-02, F4-03, ADR 0156). */
+    BUSINESS_SETUP("business.setup", Role.OWNER),
     /** See and post the journal, the chart of accounts, the trial balance, the VAT and their exports (F5-12, ADR 0150). */
     ACCOUNTING_MANAGE("accounting.manage", Role.OWNER),
-    /** Create and revoke the API keys and manage the webhooks, which hand data of the business to other programs (F4-10, F4-11, ADR 0154). */
+    /** Create and revoke the API keys and manage the webhooks, which hand data of the business to other programs (F4-10, F4-11, ADR 0157). */
     INTEGRATION_MANAGE("integration.manage", Role.OWNER),
     /** See the sales reports. */
     REPORT_VIEW("report.view", Role.OWNER, Role.MANAGER),
@@ -86,7 +88,7 @@ public enum Permission {
      */
     private static final Set<Permission> OWNER_ONLY = EnumSet.of(USER_READ, USER_INVITE, USER_ROLE_CHANGE,
             USER_DEACTIVATE, ROLE_MANAGE, PROMOTION_MANAGE, PRICING_SETTINGS, INVOICE_SETTINGS, CUSTOMER_ERASE, FRAUD_ALERT_MANAGE,
-            BRANCH_MANAGE,
+            BRANCH_MANAGE, BUSINESS_SETUP,
             ACCOUNTING_MANAGE, INTEGRATION_MANAGE);
 
     private final String id;

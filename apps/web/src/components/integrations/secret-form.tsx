@@ -17,7 +17,7 @@ interface SecretFormProps {
 }
 
 /**
- * A form whose answer is a secret: an API key or a webhook signing secret (ADR 0154). The secret is shown once, in the
+ * A form whose answer is a secret: an API key or a webhook signing secret (ADR 0157). The secret is shown once, in the
  * page only, never in a URL; the core keeps only its hash or its ciphertext.
  */
 export function SecretForm({ action, label, submitLabel, pendingLabel, secretHint, children, requestId }: SecretFormProps) {

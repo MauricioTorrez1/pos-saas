@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Creates, lists and revokes the API keys of a business, and checks the key of each call to the public API (F4-10,
- * ADR 0154). Only the owner manages them; every creation and revocation is audited.
+ * ADR 0157). Only the owner manages them; every creation and revocation is audited.
  */
 @Service
 public class ApiKeys {

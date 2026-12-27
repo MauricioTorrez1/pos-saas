@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The webhooks cannot be aimed at the core, its network or the cloud metadata server (SSRF, ADR 0154). */
+/** The webhooks cannot be aimed at the core, its network or the cloud metadata server (SSRF, ADR 0157). */
 class WebhookUrlPolicyTest {
 
     private static WebhookUrlPolicy resolvingTo(String... addresses) {

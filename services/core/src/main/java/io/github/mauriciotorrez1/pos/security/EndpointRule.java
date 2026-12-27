@@ -28,7 +28,7 @@ public record EndpointRule(HttpMethod method, String pattern, Access access, Per
         AUTHENTICATED,
         /** Only the roles that hold {@link EndpointRule#permission()}. */
         PERMISSION,
-        /** Only a program with an API key of the business that holds {@link EndpointRule#scope()} (F4-10, ADR 0154). */
+        /** Only a program with an API key of the business that holds {@link EndpointRule#scope()} (F4-10, ADR 0157). */
         API_KEY
     }
 

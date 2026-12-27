@@ -2,6 +2,8 @@ package io.github.mauriciotorrez1.pos.core.identity;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.tenancy.LimitedResource;
+import io.github.mauriciotorrez1.pos.core.tenancy.PlanLimits;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
 import io.github.mauriciotorrez1.pos.tenant.TenantContext;
 import java.security.SecureRandom;
@@ -40,9 +42,12 @@ public class EnrollmentService {
     private final AuditLog auditLog;
     private final EnrollmentAttemptGuard guard;
     private final Clock clock;
+    private final PlanLimits plans;
     private final SecureRandom random = new SecureRandom();
 
-    EnrollmentService(JdbcTemplate jdbc, TransactionTemplate transaction, AuditLog auditLog, EnrollmentAttemptGuard guard, Clock clock) {
+    EnrollmentService(JdbcTemplate jdbc, TransactionTemplate transaction, AuditLog auditLog, EnrollmentAttemptGuard guard, Clock clock,
+                      PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.auditLog = auditLog;
@@ -74,6 +79,8 @@ public class EnrollmentService {
             if (registerCodeExists(registerCode)) {
                 throw new RegisterCodeTakenException(registerCode);
             }
+            // A key for a new register counts as a register (ADR 0156); enrolling with a key already issued never does.
+            plans.requireRoomFor(LimitedResource.REGISTERS, 1);
             UUID id = Uuid7.next();
             Instant expiresAt = clock.instant().plus(CODE_TTL);
             String key = insertWithFreshKey(jdbc, random,

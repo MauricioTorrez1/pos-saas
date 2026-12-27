@@ -1,10 +1,10 @@
 import { createCoreCaller, type CoreResult } from '../catalog/core-api';
 import type { PanelConfig } from '../config';
 
-/** What an API key may read (F4-10, ADR 0154). */
+/** What an API key may read (F4-10, ADR 0157). */
 export type ApiScope = 'catalog:read' | 'stock:read' | 'sales:read';
 
-/** The events a webhook may receive (F4-11, ADR 0154). */
+/** The events a webhook may receive (F4-11, ADR 0157). */
 export type WebhookEvent = 'sale.completed' | 'stock.changed' | 'product.updated';
 
 /** An API key as `GET /api-keys` lists it: never the key, only its prefix. */

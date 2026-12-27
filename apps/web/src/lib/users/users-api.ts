@@ -1,3 +1,4 @@
+import { planLimitMessage } from '../onboarding/onboarding';
 import { createCoreCaller, type CoreResult } from '../catalog/core-api';
 import type { PanelConfig } from '../config';
 import { parseRole, type AppRole } from '../identity';
@@ -104,6 +105,10 @@ export function userFailureMessage(result: Extract<CoreResult<unknown>, { ok: fa
   }
   if (code === 'identity_provider_unavailable') {
     return 'El proveedor de cuentas no respondió. Intenta de nuevo en unos minutos.';
+  }
+  const overPlan = planLimitMessage(result.status, result.problem);
+  if (overPlan !== null) {
+    return overPlan;
   }
   switch (result.status) {
     case 0:

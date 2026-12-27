@@ -12,7 +12,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Signs and verifies the deliveries of the webhooks (ADR 0154). The signature is
+ * Signs and verifies the deliveries of the webhooks (ADR 0157). The signature is
  * {@code v1=<hex HMAC-SHA256(secret, timestamp + "." + body)>}, sent in {@value #SIGNATURE_HEADER} with the Unix
  * timestamp in {@value #TIMESTAMP_HEADER}. Because the timestamp is signed, a receiver that refuses old timestamps also
  * refuses a delivery that someone captured and sends again (a replay).

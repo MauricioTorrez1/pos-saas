@@ -42,7 +42,7 @@ core:
       url: ${SUPABASE_URL:}
       secret-key: ${SUPABASE_SECRET_KEY:}
   public-api:
-    # Calls one API key may make each minute (F4-10, ADR 0154); over that the API answers 429 with Retry-After.
+    # Calls one API key may make each minute (F4-10, ADR 0157); over that the API answers 429 with Retry-After.
     calls-per-minute: ${CORE_PUBLIC_API_CALLS_PER_MINUTE:120}
 management:
   tracing:
@@ -94,7 +94,7 @@ reporting:
   # Used when the business has no owner_email yet. Empty means none.
   default-recipient: ${REPORT_DEFAULT_RECIPIENT:}
 webhooks:
-  # Outgoing webhooks (F4-11, ADR 0154). A round looks for deliveries due; each failure waits twice as long as the
+  # Outgoing webhooks (F4-11, ADR 0157). A round looks for deliveries due; each failure waits twice as long as the
   # previous one, from first-retry up to max-retry, until max-attempts; disable-after failures in a row turn the
   # endpoint off. The signing secrets are encrypted with AES-256-GCM: with CORE_WEBHOOK_ENCRYPTION_KEY (32 bytes in
   # base64) when set, or else with a key derived from the database password, so no new secret is needed.

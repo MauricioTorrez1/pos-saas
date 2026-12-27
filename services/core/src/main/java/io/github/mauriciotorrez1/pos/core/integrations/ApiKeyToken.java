@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The text of an API key (ADR 0154): {@code posk_<tenantId>_<secret>}, where the secret is 256 random bits in base64url.
+ * The text of an API key (ADR 0157): {@code posk_<tenantId>_<secret>}, where the secret is 256 random bits in base64url.
  * The business travels inside the key, as in the device credential (ADR 0054), because row-level security needs the
  * business before the key can be found. Only the SHA-256 of the whole key is stored.
  */

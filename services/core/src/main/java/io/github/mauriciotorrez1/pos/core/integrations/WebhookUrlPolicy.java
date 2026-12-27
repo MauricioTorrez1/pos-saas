@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Keeps the webhooks from being turned against the core or its network (server-side request forgery, ADR 0154). A URL
+ * Keeps the webhooks from being turned against the core or its network (server-side request forgery, ADR 0157). A URL
  * must be HTTPS, without a user or password in it, and every address its host resolves to must be public: never
  * loopback, private, link-local (where the cloud metadata server lives), carrier-grade NAT, multicast or unspecified.
  * The addresses are checked when the URL is saved and again right before every delivery, so a name that later points

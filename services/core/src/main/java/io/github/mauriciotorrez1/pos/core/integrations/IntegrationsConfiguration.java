@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Wires the address policy, the cipher of the signing secrets and the HTTP transport of the webhooks (ADR 0154). */
+/** Wires the address policy, the cipher of the signing secrets and the HTTP transport of the webhooks (ADR 0157). */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(WebhookProperties.class)
 class IntegrationsConfiguration {

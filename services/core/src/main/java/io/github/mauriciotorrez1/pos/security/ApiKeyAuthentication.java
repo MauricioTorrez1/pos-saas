@@ -4,7 +4,7 @@ import io.github.mauriciotorrez1.pos.core.integrations.ApiKeyIdentity;
 import java.util.List;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 
-/** A program of a business that proved itself with an API key (ADR 0154). It holds scopes, never permissions of a person. */
+/** A program of a business that proved itself with an API key (ADR 0157). It holds scopes, never permissions of a person. */
 final class ApiKeyAuthentication extends AbstractAuthenticationToken {
 
     private static final long serialVersionUID = 1L;

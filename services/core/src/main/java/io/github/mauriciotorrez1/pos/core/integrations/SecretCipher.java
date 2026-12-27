@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Encrypts the signing secrets of the webhooks with AES-256-GCM (ADR 0154). The key never reaches the database: a dump
+ * Encrypts the signing secrets of the webhooks with AES-256-GCM (ADR 0157). The key never reaches the database: a dump
  * of it alone does not reveal a secret. The key is a dedicated one when the deployment gives it, or else it is derived
  * with HKDF-SHA256 from the password of the database role of the core, which the deployment already holds, so no new
  * secret is needed. The version of the key is stored with each ciphertext.

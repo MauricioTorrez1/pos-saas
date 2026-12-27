@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
-/** The signing secrets are stored encrypted, never in clear (ADR 0154). */
+/** The signing secrets are stored encrypted, never in clear (ADR 0157). */
 class SecretCipherTest {
 
     private static final String SECRET = "whsec_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";

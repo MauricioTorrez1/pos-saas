@@ -2,6 +2,8 @@ package io.github.mauriciotorrez1.pos.core.branches;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.core.tenancy.LimitedResource;
+import io.github.mauriciotorrez1.pos.core.tenancy.PlanLimits;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,8 +34,10 @@ public class Branches {
 
     private final JdbcTemplate jdbc;
     private final AuditLog auditLog;
+    private final PlanLimits plans;
 
-    Branches(JdbcTemplate jdbc, AuditLog auditLog) {
+    Branches(JdbcTemplate jdbc, AuditLog auditLog, PlanLimits plans) {
+        this.plans = plans;
         this.jdbc = jdbc;
         this.auditLog = auditLog;
     }
@@ -77,6 +81,7 @@ public class Branches {
     public BranchView create(UUID actorId, String code, String name) {
         String cleanCode = requireCode(code);
         String cleanName = requireName(name);
+        plans.requireRoomFor(LimitedResource.BRANCHES, 1);
         UUID id = Uuid7.next();
         try {
             jdbc.update("INSERT INTO branch (id, tenant_id, code, name) VALUES (?, current_tenant_id(), ?, ?)", id, cleanCode, cleanName);

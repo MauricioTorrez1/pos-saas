@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The API keys and the public API over the real HTTP layer, filters and database (F4-10, ADR 0154): a key is shown once
+ * The API keys and the public API over the real HTTP layer, filters and database (F4-10, ADR 0157): a key is shown once
  * and stored as a hash, opens only its scopes and its business, stops at once when revoked and is rate limited; only
  * the owner manages keys and webhooks, and a webhook URL must be HTTPS and public.
  */

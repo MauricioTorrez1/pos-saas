@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/brand';
 
-/** Frame of the integration screens. The proxy already let in only the owner, who holds `integration.manage` (ADR 0154). */
+/** Frame of the integration screens. The proxy already let in only the owner, who holds `integration.manage` (ADR 0157). */
 export default function IntegrationsLayout({ children }: { children: ReactNode }) {
   return (
     <>

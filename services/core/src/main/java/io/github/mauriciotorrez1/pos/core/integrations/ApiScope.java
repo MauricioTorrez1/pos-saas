@@ -3,7 +3,7 @@ package io.github.mauriciotorrez1.pos.core.integrations;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** What an API key may read (ADR 0154). A key holds one or more scopes; every public endpoint asks for exactly one. */
+/** What an API key may read (ADR 0157). A key holds one or more scopes; every public endpoint asks for exactly one. */
 public enum ApiScope {
 
     /** The products of the catalog with their codes and prices. */

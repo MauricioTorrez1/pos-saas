@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * The settings of the outgoing webhooks (ADR 0154), under {@code webhooks.*}.
+ * The settings of the outgoing webhooks (ADR 0157), under {@code webhooks.*}.
  *
  * @param maxAttempts       how many times one delivery is tried before it is given up
  * @param firstRetry        the wait after the first failure; each next one doubles it

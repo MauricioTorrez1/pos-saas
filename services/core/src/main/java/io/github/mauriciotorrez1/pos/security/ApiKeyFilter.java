@@ -16,7 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Authenticates a request that carries {@code Authorization: ApiKey <key>} (F4-10, ADR 0154). A valid key pins its
+ * Authenticates a request that carries {@code Authorization: ApiKey <key>} (F4-10, ADR 0157). A valid key pins its
  * business for the rest of the request, so row-level security applies as for a person. An invalid, unknown or revoked
  * key is answered with 401, and a key over its allowance with 429; the key is never logged.
  */

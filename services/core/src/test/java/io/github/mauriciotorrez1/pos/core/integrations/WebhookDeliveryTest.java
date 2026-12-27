@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * The outgoing webhooks end to end (F4-11, ADR 0154): the database writes the event with the sale, the dispatcher signs
+ * The outgoing webhooks end to end (F4-11, ADR 0157): the database writes the event with the sale, the dispatcher signs
  * and posts it to a real local HTTP receiver, retries a failure with exponential backoff, gives up after the last
  * attempt, turns off an endpoint that keeps failing, and never mixes two businesses. Only this test lets the core
  * deliver to a local address ({@code webhooks.allow-local-targets}); the policy that forbids it in production is

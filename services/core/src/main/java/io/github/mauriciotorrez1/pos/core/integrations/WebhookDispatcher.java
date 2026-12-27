@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Sends the pending deliveries of the webhooks (F4-11, ADR 0154). Each round finds the businesses with deliveries due,
+ * Sends the pending deliveries of the webhooks (F4-11, ADR 0157). Each round finds the businesses with deliveries due,
  * and for each one claims a batch, signs every delivery and posts it. A claim pushes the next attempt ahead as a lease,
  * so a core that dies while sending leaves the delivery to be tried again, and two instances never send the same one at
  * the same time. A failure waits twice as long as the previous one (exponential backoff) until the attempts run out; too
@@ -87,7 +87,7 @@ public class WebhookDispatcher {
         }
     }
 
-    /** The businesses with a delivery due, seen through the scan policy of V54 with no business pinned. */
+    /** The businesses with a delivery due, seen through the scan policy of V57 with no business pinned. */
     List<UUID> dueTenants() {
         List<UUID> tenants = TenantContext.current().isPresent()
                 ? List.of(TenantContext.current().get())

@@ -79,7 +79,11 @@ export async function callPublicCore<T>(
   try {
     const response = await fetcher(new URL(path, coreApiUrl), {
       ...init,
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        Accept: 'application/json',
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...((init.headers as Record<string, string> | undefined) ?? {}),
+      },
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });

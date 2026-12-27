@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Creates, changes and removes the webhook endpoints of a business, and reads their delivery log (F4-11, ADR 0154).
+ * Creates, changes and removes the webhook endpoints of a business, and reads their delivery log (F4-11, ADR 0157).
  * Only the owner manages them; every change is audited, and the signing secret is shown once and stored encrypted.
  */
 @Service

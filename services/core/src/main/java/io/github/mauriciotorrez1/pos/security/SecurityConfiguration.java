@@ -43,7 +43,7 @@ public class SecurityConfiguration {
      * @param authorization the manager that applies the endpoint table
      * @param auditLog      where a denied owner without a second factor is recorded
      * @param transaction   the transaction template of the application
-     * @param apiKeys       where the API key of a program of the business is checked (ADR 0154)
+     * @param apiKeys       where the API key of a program of the business is checked (ADR 0157)
      * @param clock         the clock of the limiter of the API keys
      * @param callsPerMinute how many calls one API key may make each minute
      * @param provider      the identity provider of this deployment; only {@code supabase} is accepted

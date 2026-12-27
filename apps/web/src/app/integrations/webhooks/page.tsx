@@ -14,7 +14,7 @@ interface WebhooksPageProps {
 }
 
 /**
- * The webhooks of the business (F4-11, ADR 0154): addresses that get a signed notice when a sale is completed, the stock
+ * The webhooks of the business (F4-11, ADR 0157): addresses that get a signed notice when a sale is completed, the stock
  * changes or a product changes. The signing secret is shown once.
  */
 export default async function WebhooksPage({ searchParams }: WebhooksPageProps) {
