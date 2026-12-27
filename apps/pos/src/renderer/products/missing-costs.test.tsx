@@ -193,3 +193,94 @@ describe('the walk-through of the products without cost (E1-76)', () => {
     expect(screen.queryByRole('button', { name: /Empezar/ })).toBeNull();
   });
 });
+
+describe('giving up a product from the review of the costs (E1-76, ADR 0159)', () => {
+  it('gives up the product of the walk-through with the request of F10, and shows the next one in its place', async () => {
+    const api = apiWith([TAPE, CABLE], () => ({ status: 'updated', product: detailOf(TAPE, { isActive: false, barcodes: [], revision: 4 }) }));
+    const onClose = vi.fn();
+    render(<MissingCostsDialog productApi={api} isOwner startWalking onClose={onClose} />);
+    await screen.findByRole('heading', { name: 'Cinta de aislar negra' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+
+    const question = screen.getByRole('dialog', { name: '¿Eliminar Cinta de aislar negra?' });
+    expect(question.textContent).toContain('sus códigos quedan libres para otro producto');
+    expect(question.textContent).toContain('«Dados de baja»');
+    expect(within(question).getByRole('note').textContent).toContain('Todavía tiene 4 pza en existencia');
+    press('Enter');
+
+    expect(await screen.findByRole('heading', { name: 'Cable THW calibre 12' })).toBeDefined();
+    expect(api.updateProduct).toHaveBeenCalledTimes(1);
+    expect(api.updateProduct).toHaveBeenCalledWith({
+      productId: TAPE_ID,
+      expectedRevision: 3,
+      name: 'Cinta de aislar negra',
+      unit: 'piece',
+      taxRate: SIXTEEN,
+      unitCostE6: null,
+      isActive: false,
+      barcodes: ['7501234567890'],
+    });
+    expect(screen.queryByRole('dialog', { name: /Eliminar/ })).toBeNull();
+    expect(screen.getByRole('status', { name: 'Avance' }).textContent).toBe('1 de 1');
+    expect(screen.getByRole('note').textContent).toContain('Eliminaste «Cinta de aislar negra»');
+    press('Escape');
+
+    expect(onClose).toHaveBeenCalledWith(1);
+  });
+
+  it('gives up a product from the list, and Esc on the question writes nothing', async () => {
+    const api = apiWith([TAPE, CABLE, SEED], () => ({ status: 'updated', product: detailOf(SEED, { isActive: false, revision: 4 }) }));
+    render(<MissingCostsDialog productApi={api} isOwner onClose={vi.fn()} />);
+    await screen.findByRole('table', { name: 'Productos sin costo' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Semilla de pasto' }));
+    const question = await screen.findByRole('dialog', { name: '¿Eliminar Semilla de pasto?' });
+    expect(within(question).queryByRole('note')).toBeNull();
+    press('Escape');
+    expect(screen.queryByRole('dialog', { name: /Eliminar/ })).toBeNull();
+    expect(screen.getByRole('table', { name: 'Productos sin costo' })).toBeDefined();
+    expect(api.updateProduct).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar Semilla de pasto' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Sí, eliminar/ }));
+
+    await waitFor(() => expect(screen.queryByRole('rowheader', { name: 'Semilla de pasto' })).toBeNull());
+    const table = screen.getByRole('table', { name: 'Productos sin costo' });
+    expect(within(table).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Cinta de aislar negra', 'Cable THW calibre 12']);
+    expect(api.updateProduct).toHaveBeenCalledWith(expect.objectContaining({ productId: SEED_ID, isActive: false }));
+  });
+
+  it('asks a cashier for the PIN of the owner inside the question, and keeps the question open when it is wrong', async () => {
+    const api = apiWith([TAPE], () => ({ status: 'wrong_pin', attemptsLeft: 2 }));
+    render(<MissingCostsDialog productApi={api} isOwner={false} startWalking onClose={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Cinta de aislar negra' });
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    const question = screen.getByRole('dialog', { name: '¿Eliminar Cinta de aislar negra?' });
+
+    press('Enter');
+    expect(within(question).getByRole('alert').textContent).toBe('Pídele al dueño que escriba su PIN.');
+    expect(api.updateProduct).not.toHaveBeenCalled();
+
+    const pin = within(question).getByLabelText('PIN del dueño para eliminar');
+    fireEvent.change(pin, { target: { value: '1111' } });
+    press('Enter');
+
+    await waitFor(() => expect(within(question).getByRole('alert').textContent).toBe('PIN del dueño incorrecto. Quedan 2 intentos. Quedó anotado en la bitácora.'));
+    expect(api.updateProduct).toHaveBeenCalledWith(expect.objectContaining({ isActive: false, ownerPin: '1111' }));
+    expect((pin as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('heading', { name: 'Cinta de aislar negra' })).toBeDefined();
+  });
+
+  it('loads the product again and asks once more when it changed meanwhile', async () => {
+    const api = apiWith([TAPE], () => ({ status: 'stale', product: detailOf(TAPE, { name: 'Cinta de aislar negra 19 mm', revision: 5 }) }));
+    render(<MissingCostsDialog productApi={api} isOwner startWalking onClose={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Cinta de aislar negra' });
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    press('Enter');
+
+    const question = await screen.findByRole('dialog', { name: '¿Eliminar Cinta de aislar negra 19 mm?' });
+    expect(within(question).getByRole('alert').textContent).toContain('no se eliminó');
+    expect(screen.getByRole('heading', { name: 'Cinta de aislar negra 19 mm' })).toBeDefined();
+  });
+});

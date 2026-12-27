@@ -6,6 +6,8 @@
 
 import type { TaxRate, Unit } from '@pos-saas/money';
 
+import type { ProductDetail, UpdateProductRequest } from './product-admin';
+
 /** The cost a linked supplier price list gives for one base unit of the product (E1-51, E1-66). Only a suggestion. */
 export interface CostSuggestion {
   readonly supplierName: string;
@@ -33,3 +35,26 @@ export interface MissingCostProduct {
 
 /** The days of sales that put a product first in the list. */
 export const RECENT_SALES_DAYS = 90;
+
+/**
+ * The request that gives a product up from the review of the costs: the very request of the red button of the product
+ * panel (F10, E1-62), with every field as the product is now and only the state turned off. The codes go as they are, and
+ * the register releases them when it gives the product up (ADR 0084).
+ *
+ * @param detail the product as the register read it last
+ * @param ownerPin the PIN of an owner, when a cashier asks
+ * @returns the request for `updateProduct`
+ */
+export function retireRequestOf(detail: ProductDetail, ownerPin: string | null): UpdateProductRequest {
+  return {
+    productId: detail.id,
+    expectedRevision: detail.revision,
+    name: detail.name,
+    unit: detail.unit,
+    taxRate: detail.taxRate,
+    unitCostE6: detail.unitCostE6,
+    isActive: false,
+    barcodes: detail.barcodes,
+    ...(ownerPin === null ? {} : { ownerPin }),
+  };
+}
