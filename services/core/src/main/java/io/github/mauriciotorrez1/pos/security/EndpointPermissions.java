@@ -126,12 +126,23 @@ public final class EndpointPermissions {
             open(GET, "/public/storefronts/{slug}/products"),
             open(GET, "/public/storefronts/{slug}/products/{id}"),
             open(GET, "/public/storefronts/{slug}/sitemap"),
+            // The checkout of the storefront (ADR 0162): a bot challenge, an Idempotency-Key and limits per storefront.
+            open(GET, "/public/storefronts/{slug}/checkout"),
+            open(GET, "/public/storefronts/{slug}/orders/challenge"),
+            open(POST, "/public/storefronts/{slug}/orders"),
+            open(GET, "/public/storefronts/{slug}/orders/{id}"),
             // Turning the storefront on publishes the business on the internet, so only the owner decides it.
             requires(GET, "/storefront/settings", Permission.STOREFRONT_MANAGE),
             requires(PUT, "/storefront/settings", Permission.STOREFRONT_MANAGE),
             requires(GET, "/storefront/products", Permission.STOREFRONT_MANAGE),
             requires(PUT, "/storefront/products/{id}", Permission.STOREFRONT_MANAGE),
             requires(DELETE, "/storefront/products/{id}", Permission.STOREFRONT_MANAGE),
+            // The web orders carry the buyers' contact data, so they stay with the owner of the storefront (ADR 0162).
+            requires(GET, "/storefront/order-settings", Permission.STOREFRONT_MANAGE),
+            requires(PUT, "/storefront/order-settings", Permission.STOREFRONT_MANAGE),
+            requires(GET, "/storefront/orders", Permission.STOREFRONT_MANAGE),
+            requires(GET, "/storefront/orders/{id}", Permission.STOREFRONT_MANAGE),
+            requires(POST, "/storefront/orders/{id}/cancel", Permission.STOREFRONT_MANAGE),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
             requires(GET, "/pricing/settings", Permission.PRICING_SETTINGS),

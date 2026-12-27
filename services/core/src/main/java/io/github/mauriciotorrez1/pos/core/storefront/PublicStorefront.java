@@ -46,7 +46,7 @@ class PublicStorefront {
     private static final int MAX_QUERY_LENGTH = 80;
     private static final String ALL = "all";
     /** Which products a visitor may see: published, active, not removed and with a price. */
-    private static final String VISIBLE = """
+    static final String VISIBLE = """
             FROM storefront_product sp
             JOIN product p ON p.tenant_id = sp.tenant_id AND p.id = sp.product_id
             WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.unit_price_e4 > 0
@@ -55,23 +55,28 @@ class PublicStorefront {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final BranchStock stock;
+    private final StockReservations reservations;
+    private final Clock clock;
     private final AttemptLimiter total;
     private final AttemptLimiter perStorefront;
     private final ShortLivedCache<Object> cache;
 
-    PublicStorefront(JdbcTemplate jdbc, TransactionTemplate transaction, BranchStock stock, Clock clock,
+    PublicStorefront(JdbcTemplate jdbc, TransactionTemplate transaction, BranchStock stock,
+            StockReservations reservations, Clock clock,
             @Value("${storefront.queries-per-minute:600}") int queriesPerMinute,
             @Value("${storefront.queries-per-minute-per-storefront:300}") int queriesPerStorefront) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.stock = stock;
+        this.reservations = reservations;
+        this.clock = clock;
         this.total = new AttemptLimiter(queriesPerMinute, Duration.ofMinutes(1), clock);
         this.perStorefront = new AttemptLimiter(queriesPerStorefront, Duration.ofMinutes(1), clock);
         this.cache = new ShortLivedCache<>(Duration.ofSeconds(30), 2_000, clock);
     }
 
     /** The settings of a storefront that the public side needs; never shown as they are. */
-    private record Opened(UUID tenantId, String slug, String name, String description, long safetyMarginMilli,
+    record Opened(UUID tenantId, String slug, String name, String description, long safetyMarginMilli,
                           long lowStockMilli, Instant updatedAt) {
     }
 
@@ -199,6 +204,25 @@ class PublicStorefront {
         });
     }
 
+    /**
+     * How a storefront takes orders, shown before checking out (F3-03, ADR 0162).
+     *
+     * @param slug the name of the storefront in its address
+     * @return pickup, delivery with its fee and area, and how long an order holds its stock
+     * @throws StorefrontNotFoundException when no storefront is turned on under that slug
+     */
+    OrderViews.Checkout checkout(String slug) {
+        return cached(slug, "checkout", () -> {
+            Opened opened = open(slug);
+            return TenantContext.callAs(opened.tenantId(), () -> transaction.execute(status -> jdbc.queryForObject("""
+                    SELECT pickup_enabled, delivery_enabled, delivery_fee_cents, delivery_area, reservation_minutes
+                      FROM storefront_setting
+                    """, (rs, row) -> new OrderViews.Checkout(rs.getBoolean("pickup_enabled"),
+                    rs.getBoolean("delivery_enabled"), rs.getLong("delivery_fee_cents"), rs.getString("delivery_area"),
+                    rs.getInt("reservation_minutes")))));
+        });
+    }
+
     /** Forgets every kept answer, so a change of the owner shows at once on this instance. */
     void forget() {
         cache.clear();
@@ -219,13 +243,19 @@ class PublicStorefront {
                 rs.getTimestamp("updated_at").toInstant());
     }
 
-    /** Must run pinned to the storefront's business, inside its transaction. */
+    /**
+     * Must run pinned to the storefront's business, inside its transaction. What active web orders hold is not on
+     * offer (F3-04, ADR 0162).
+     */
     private List<PublicViews.Product> withAvailability(List<Row> rows, Opened opened) {
-        Map<UUID, Long> onHand = stock.onHandMilli(rows.stream().map(Row::id).toList());
+        List<UUID> ids = rows.stream().map(Row::id).toList();
+        Map<UUID, Long> onHand = stock.onHandMilli(ids);
+        Map<UUID, Long> reserved = reservations.activeMilli(ids, clock.instant());
         List<PublicViews.Product> products = new ArrayList<>(rows.size());
         for (Row row : rows) {
             long margin = row.safetyMarginMilli() == null ? opened.safetyMarginMilli() : row.safetyMarginMilli();
-            WebAvailability availability = WebAvailability.of(onHand.getOrDefault(row.id(), 0L), margin,
+            long free = Math.subtractExact(onHand.getOrDefault(row.id(), 0L), reserved.getOrDefault(row.id(), 0L));
+            WebAvailability availability = WebAvailability.of(free, margin,
                     opened.lowStockMilli());
             products.add(new PublicViews.Product(row.id(), row.name(), row.unit(), row.unitPriceE4(), row.category(),
                     row.imageUrl(), row.description(), availability.code(), row.updatedAt()));
@@ -238,7 +268,7 @@ class PublicStorefront {
      *
      * @throws StorefrontNotFoundException when the slug is malformed, unknown or its storefront is off
      */
-    private Opened open(String slug) {
+    Opened open(String slug) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
             throw new StorefrontNotFoundException();
         }
@@ -258,7 +288,7 @@ class PublicStorefront {
         return found.getFirst();
     }
 
-    private static void requireNoBusiness() {
+    static void requireNoBusiness() {
         if (TenantContext.current().isPresent()) {
             throw new IllegalStateException("The public storefront must find a slug without a business pinned");
         }
