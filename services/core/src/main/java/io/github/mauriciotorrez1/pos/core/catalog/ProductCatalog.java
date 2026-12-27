@@ -451,18 +451,20 @@ public class ProductCatalog {
      * @param productId     the product
      * @param tracking      {@code none}, {@code lot} or {@code serial}
      * @param ageRestricted whether the cashier confirms the age of the buyer
+     * @param prescription  {@code none}, {@code required} or {@code retained} (F4-21, ADR 0158); null keeps the rule
+     *                      the product has, as a register before 0.2.47 sends it
      * @throws ProductNotFoundException if the product does not exist or was deleted
      * @throws InvalidProductException  if a product not sold by the piece is to be followed by serial
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    void setControls(UUID actorId, UUID productId, String tracking, boolean ageRestricted) {
+    void setControls(UUID actorId, UUID productId, String tracking, boolean ageRestricted, String prescription) {
         Product product = lockLive(productId);
         if ("serial".equals(tracking) && product.unit() != Unit.PIECE) {
             throw new InvalidProductException("only a product sold by the piece is followed by serial number");
         }
         ObjectNode before = controlsOf(productId);
-        jdbc.update("UPDATE product SET tracking = ?, age_restricted = ?, updated_at = now() WHERE id = ?",
-                tracking, ageRestricted, productId);
+        jdbc.update("UPDATE product SET tracking = ?, age_restricted = ?, prescription = coalesce(?, prescription), updated_at = now() WHERE id = ?",
+                tracking, ageRestricted, prescription, productId);
         auditLog.record(new AuditEntry(actorId, "product.controls_set", "product", productId, before.toString(),
                 controlsOf(productId).toString()));
         publishToFeed(require(productId));
@@ -470,10 +472,11 @@ public class ProductCatalog {
 
     /** The controls of a product as the feed and the audit log write them. */
     private ObjectNode controlsOf(UUID productId) {
-        return jdbc.queryForObject("SELECT tracking, age_restricted FROM product WHERE id = ?", (rs, n) -> {
+        return jdbc.queryForObject("SELECT tracking, age_restricted, prescription FROM product WHERE id = ?", (rs, n) -> {
             ObjectNode controls = json.createObjectNode();
             controls.put("tracking", rs.getString("tracking"));
             controls.put("ageRestricted", rs.getBoolean("age_restricted"));
+            controls.put("prescription", rs.getString("prescription"));
             return controls;
         }, productId);
     }

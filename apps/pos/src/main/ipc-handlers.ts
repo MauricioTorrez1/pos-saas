@@ -75,6 +75,8 @@ import { registerQuoteHandlers, type QuoteServices } from './quotes/quotes-ipc';
 import { registerRepairHandlers, type RepairServices } from './repairs/repairs-ipc';
 import type { TransferBook } from './branches/transfer-book';
 import { registerTransferHandlers } from './branches/transfers-ipc';
+import type { DiningBook } from './dining/dining-book';
+import { registerDiningHandlers } from './dining/dining-ipc';
 import type { TraceabilityBook } from './traceability/traceability-book';
 import { registerTraceabilityHandlers } from './traceability/traceability-ipc';
 import { registerCutTicketHandlers, type CutTicketServices } from './cash/cut-ticket-ipc';
@@ -133,6 +135,7 @@ export interface IpcServices {
   readonly traceability?: TraceabilityBook;
   /** Goods sent to and received from the other branches (F4-06, ADR 0151). */
   readonly transfers?: TransferBook;
+  readonly dining?: DiningBook;
   /** The customers (F2-04); absent in tests that do not use them. */
   readonly customers?: CustomerBook;
   /** The customer accounts and the layaways (F2-08, F2-09, F2-10); absent in tests that do not use them. */
@@ -179,7 +182,7 @@ function requireLookupText(value: unknown): string {
  */
 export function registerIpcHandlers(
   rendererEntry: string,
-  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, coupons, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, transfers, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
+  { auth, cash, returns, admin, inventory, reports, dashboard, dashboardExporter, daySales, catalog, prices, products, packagings, missingCosts, appearance, pendingSales, coupons, salePayments, purchasing, receiving, tools, missingItems, quotes, repairs, traceability, transfers, dining, supplierCatalog, catalogExporter, expenses, reportExporter, customers, accounts, cutTicket, club, cloud }: IpcServices,
 ): void {
   const answerScreen = <Result>(channel: string, respond: (argument: unknown) => Result): void => {
     ipcMain.handle(channel, (event, argument: unknown) => {
@@ -322,6 +325,9 @@ export function registerIpcHandlers(
   }
   if (transfers !== undefined) {
     registerTransferHandlers(answerSignedIn, transfers);
+  }
+  if (dining !== undefined) {
+    registerDiningHandlers(answerSignedIn, dining);
   }
   if (customers !== undefined) {
     registerCustomerHandlers(answerSignedIn, customers);

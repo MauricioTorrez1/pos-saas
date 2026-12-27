@@ -19,6 +19,7 @@ import { clientIpFrom, type CallContext } from './supabase-auth';
 import { createUsersApi, type UsersApi } from './users/users-api';
 import { createRolesApi, type RolesApi } from './roles/roles-api';
 import { createStorefrontApi, type StorefrontApi } from './storefront/storefront-api';
+import { createBusinessApi, type BusinessApi } from './business/business-api';
 
 let cachedConfig: PanelConfig | undefined;
 
@@ -187,6 +188,16 @@ export async function getBranchesApi(): Promise<BranchesApi> {
 export async function getOnboardingApi(): Promise<OnboardingApi> {
   const session = await requireSession();
   return createOnboardingApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the modules, the tables and the controlled sales for the current session (F4-19, F4-21).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getBusinessApi(): Promise<BusinessApi> {
+  const session = await requireSession();
+  return createBusinessApi(getConfig(), session.accessToken);
 }
 
 /**

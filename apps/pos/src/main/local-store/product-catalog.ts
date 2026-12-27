@@ -9,7 +9,7 @@ import type { LocalStore } from './local-store';
 
 const PRODUCT_COLUMNS = `
   product.id, product.name, product.base_unit, product.unit_price_e4, product.tax_factor, product.tax_rate_bp,
-  product.stock_tracking, product.age_restricted, product.sellable,
+  product.stock_tracking, product.age_restricted, product.prescription, product.sellable,
   EXISTS (SELECT 1 FROM product_recipe_item r WHERE r.tenant_id = product.tenant_id AND r.product_id = product.id) AS has_recipe,
   EXISTS (SELECT 1 FROM product_modifier_group g WHERE g.tenant_id = product.tenant_id AND g.product_id = product.id) AS has_modifiers`;
 
@@ -25,6 +25,7 @@ interface ProductRow {
   readonly tax_rate_bp: number;
   readonly stock_tracking: 'none' | 'lot' | 'serial';
   readonly age_restricted: number;
+  readonly prescription: 'none' | 'required' | 'retained';
   readonly sellable: number;
   readonly has_recipe: number;
   readonly has_modifiers: number;
@@ -351,5 +352,7 @@ function toCatalogProduct(row: ProductRow): CatalogProduct {
     // Only a controlled product carries its flags, so every other product reads exactly as before (ADR 0148).
     ...(row.stock_tracking === 'none' ? {} : { tracking: row.stock_tracking }),
     ...(row.age_restricted === 1 ? { ageRestricted: true } : {}),
+    // Only a product that asks for the prescription carries it (F4-21, ADR 0158).
+    ...(row.prescription === 'none' ? {} : { prescription: row.prescription }),
   };
 }

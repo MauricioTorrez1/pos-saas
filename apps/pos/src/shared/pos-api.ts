@@ -20,6 +20,7 @@ import type {
 } from './cash-api';
 import type { PaymentPlan } from './payment-plan';
 import type { PromotionRuleRecord } from './promotions';
+import type { SalePrescription } from './prescription';
 import type { ModifierGroup, RecipeIngredient, SaleModifier } from './composition';
 
 /** Channels between the preload bridge and the main process. */
@@ -106,6 +107,8 @@ export interface CatalogProduct {
   readonly tracking?: 'lot' | 'serial';
   /** The cashier confirms the age of the buyer once per sale that has it (F4-20). */
   readonly ageRestricted?: true;
+  /** The sale asks for the medical prescription, and keeps it when `retained` (F4-21, ADR 0158). Absent for every other product. */
+  readonly prescription?: 'required' | 'retained';
   /**
    * What one unit takes out of each ingredient, for a product made at the moment such as a crepe (F4-13, ADR 0152). Its
    * own stock does not move; its ingredients do. Absent for every other product.
@@ -138,6 +141,18 @@ export interface PendingSaleRequest {
   readonly ageConfirmed?: boolean;
   /** The coupon the register holds for this sale, from `claimCoupon` (F3-15, ADR 0153). */
   readonly couponRedemptionId?: string;
+  /** The medical prescription, captured once for a sale with a product that asks for it (F4-21, ADR 0158). */
+  readonly prescription?: SalePrescription;
+  /** The open check of a table this sale charges, and which of its lines (F4-19, ADR 0158). */
+  readonly tableCheck?: TableCheckToCharge;
+}
+
+/** The part of the open check of a table a sale charges: some of its lines, or all of them. */
+export interface TableCheckToCharge {
+  /** UUIDv7 of the check. */
+  readonly orderId: string;
+  /** UUIDv7 of each line of the check the sale charges, in the order of the sale. */
+  readonly lineIds: readonly string[];
 }
 
 /** A coupon the cashier wants to use in the sale on the screen (F3-15, ADR 0153). */
@@ -263,7 +278,13 @@ export type SavePendingSaleResult =
   /** The lot chosen for a line is not a lot of its product. Nothing was saved. */
   | { readonly status: 'lot_not_found' }
   /** The coupon of the sale is no longer held, or another sale already used it (F3-15). Nothing was saved. */
-  | { readonly status: 'coupon_unavailable' };
+  | { readonly status: 'coupon_unavailable' }
+  /** A product of the sale asks for the medical prescription; `retained` when the pharmacy keeps it (F4-21). Nothing was saved. */
+  | { readonly status: 'prescription_required'; readonly retained: boolean }
+  /** The prescription has a problem the cashier can fix, in the words the cashier reads. Nothing was saved. */
+  | { readonly status: 'prescription_invalid'; readonly message: string }
+  /** The check of the table changed: a line was charged, voided or moved, or the check is closed (F4-19). Nothing was saved. */
+  | { readonly status: 'table_check_changed' };
 
 /** What the customer handed over for a saved sale. The main process works out the payments and the change itself. */
 export interface PaymentRequest {

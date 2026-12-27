@@ -3,17 +3,19 @@ import { lineTotals, quantityOf, saleTotals, taxRateOf } from '@pos-saas/money';
 import { lineIngredientsOf, modifiersE4, selectModifiers } from '../../shared/composition';
 import { MISC_PRODUCT_ID, MISC_TAX_RATE_BP } from '../../shared/miscellaneous';
 import { packagingUnitPriceE4 } from '../../shared/packaging';
+import { cleanPrescription, prescriptionProblem } from '../../shared/prescription';
 import type { CatalogProduct, PendingSale, PendingSaleRequest, SavePendingSaleResult } from '../../shared/pos-api';
 import { applySalePromotions, type PromotionRuleRecord } from '../../shared/promotions';
 import type { AuditLog } from '../audit/audit-log';
 import type { AuthService } from '../auth/auth-service';
 import type { ProductCatalog } from '../local-store/product-catalog';
+import { localDayOf } from '../reports/period';
 import type { SaleStore } from '../local-store/sale-store';
 import type { PriceHistoryReader } from '../pricing/price-change-service';
 import type { SaleCouponUse } from '../promotions/coupon-desk';
 import type { TraceabilityBook } from '../traceability/traceability-book';
 import { uuidV7 } from '../uuid-v7';
-import type { SaleLineToSave, SaleToSave } from './sale-recorder';
+import type { SaleDiningToSave, SaleLineToSave, SaleToSave } from './sale-recorder';
 
 /** Who sells, and in which cash session, so the cut can count the sale. */
 export interface SaleContext {
@@ -35,6 +37,7 @@ export class PendingSales {
   readonly #promotions: SalePromotionSource | null;
   readonly #trace: Pick<TraceabilityBook, 'problemWith'> | null;
   readonly #coupons: SaleCouponSource | null;
+  readonly #tables: TableCheckSource | null;
 
   /**
    * @param catalog where the prices come from
@@ -50,6 +53,8 @@ export class PendingSales {
    * it, the choices are kept as they came.
    * @param coupons the coupons this register holds for the sales on the screen (F3-15, ADR 0153). Without it, a sale with
    * a coupon is refused as `coupon_unavailable`.
+   * @param tables the open checks of the tables, for a sale that charges one (F4-19, ADR 0158). Without it, such a sale is
+   * refused as `table_check_changed`.
    */
   constructor(
     catalog: Pick<ProductCatalog, 'findById'>,
@@ -61,6 +66,7 @@ export class PendingSales {
     promotions: SalePromotionSource | null = null,
     trace: Pick<TraceabilityBook, 'problemWith'> | null = null,
     coupons: SaleCouponSource | null = null,
+    tables: TableCheckSource | null = null,
   ) {
     this.#catalog = catalog;
     this.#sales = sales;
@@ -71,6 +77,7 @@ export class PendingSales {
     this.#promotions = promotions;
     this.#trace = trace;
     this.#coupons = coupons;
+    this.#tables = tables;
   }
 
   /**
@@ -108,17 +115,26 @@ export class PendingSales {
     if (controlled !== null) {
       return controlled;
     }
+    const prescribed = this.#withPrescription(request, sale);
+    if ('status' in prescribed) {
+      return prescribed;
+    }
+    const dining = this.#tableCheckOf(request);
+    if (dining === 'changed') {
+      return { status: 'table_check_changed' };
+    }
     // The entries come first: if saving fails, the log says a price was typed and approved, and a sale that was saved
     // always has its entries, even when the screen asks again with the same key (ADR 0033).
     this.#recordMiscItems(sale, authorization.authorizedBy);
     this.#recordPriceOverrides(sale, overrides);
     this.#sales.savePendingPayment({
-      ...sale,
+      ...prescribed,
       ...context,
       ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
       // The cashier of the session confirmed the age, once for the whole sale (F4-20).
       ...(this.#needsAgeCheck(request) ? { ageConfirmedBy: context.cashierId } : {}),
       ...(coupon === null ? {} : { coupon: coupon.coupon }),
+      ...(dining === null ? {} : { dining }),
     });
     return { status: 'saved', sale: this.#sales.findPendingByIdempotencyKey(request.idempotencyKey)! };
   }
@@ -183,6 +199,43 @@ export class PendingSales {
       }
     }
     return null;
+  }
+
+  /**
+   * Copies the prescription to each line of a product that asks for one (F4-21, ADR 0158). A sale with such a product needs
+   * it, checked as the screen checks it, and kept by the pharmacy when one of them says so.
+   */
+  #withPrescription(
+    request: PendingSaleRequest,
+    sale: SaleToSave,
+  ): SaleToSave | Extract<SavePendingSaleResult, { status: 'prescription_required' | 'prescription_invalid' }> {
+    const rules = sale.lines.map((line) => (line.productId === MISC_PRODUCT_ID ? undefined : this.#catalog.findById(line.productId)?.prescription));
+    if (rules.every((rule) => rule === undefined)) {
+      return sale;
+    }
+    const mustRetain = rules.includes('retained');
+    if (request.prescription === undefined) {
+      return { status: 'prescription_required', retained: mustRetain };
+    }
+    const message = prescriptionProblem(request.prescription, localDayOf(Date.now()), mustRetain);
+    if (message !== null) {
+      return { status: 'prescription_invalid', message };
+    }
+    const prescription = cleanPrescription(request.prescription);
+    return { ...sale, lines: sale.lines.map((line, index) => (rules[index] === undefined ? line : { ...line, prescription })) };
+  }
+
+  /** The table whose check the sale charges; a line already charged, voided or not of the check is refused (F4-19). */
+  #tableCheckOf(request: PendingSaleRequest): SaleDiningToSave | null | 'changed' {
+    if (request.tableCheck === undefined) {
+      return null;
+    }
+    const check = this.#tables?.chargeable(request.tableCheck.orderId, request.tableCheck.lineIds) ?? null;
+    if (check === null || !sameDishes(check.lines, request.lines)) {
+      return 'changed';
+    }
+    const { tableId, tableName, covers } = check;
+    return { orderId: request.tableCheck.orderId, tableId, tableName, covers, lineIds: request.tableCheck.lineIds };
   }
 
   /** The coupon of the sale, if it has one; a use this register does not hold, or that a sale already used, is refused. */
@@ -442,6 +495,23 @@ export interface SaleCouponSource {
   use(redemptionId: string): SaleCouponUse | null;
 }
 
+/** The open checks of the tables, which a sale may charge (F4-19, ADR 0158). */
+export interface TableCheckSource {
+  /**
+   * @returns the table of the check and what those lines hold when it is open and every line is of it, sent to the
+   *   kitchen or not, and neither charged nor voided; null otherwise
+   */
+  chargeable(orderId: string, lineIds: readonly string[]): ChargeableCheck | null;
+}
+
+/** The table of a check and the dishes of the lines a sale charges. */
+export interface ChargeableCheck {
+  readonly tableId: string;
+  readonly tableName: string;
+  readonly covers: number;
+  readonly lines: readonly { readonly productId: string; readonly modifierOptionIds: readonly string[]; readonly quantityMilli: number }[];
+}
+
 /** Prices a product for a customer of the club (F2-06). */
 export interface ListPricer {
   /** @returns the price of the list of the customer, or null when the customer pays the catalog price */
@@ -451,6 +521,29 @@ export interface ListPricer {
 export interface MiscSupport {
   readonly auth: Pick<AuthService, 'currentUser' | 'authorizeWithOwnerPin'>;
   readonly audit: Pick<AuditLog, 'record'>;
+}
+
+/**
+ * Tells whether a sale holds exactly the dishes of the lines of a check it charges: the same products with the same
+ * options in the same quantities, however the screen grouped them (F4-19).
+ */
+function sameDishes(checkLines: ChargeableCheck['lines'], saleLines: PendingSaleRequest['lines']): boolean {
+  const count = (entries: readonly { readonly key: string; readonly milli: number }[]): Map<string, number> => {
+    const totals = new Map<string, number>();
+    for (const { key, milli } of entries) {
+      totals.set(key, (totals.get(key) ?? 0) + milli);
+    }
+    return totals;
+  };
+  const keyOf = (productId: string, optionIds: readonly string[]): string => `${productId}+${[...optionIds].sort().join('+')}`;
+  if (saleLines.some((line) => 'miscellaneous' in line || line.packagingId !== undefined)) {
+    return false;
+  }
+  const fromCheck = count(checkLines.map((line) => ({ key: keyOf(line.productId, line.modifierOptionIds), milli: line.quantityMilli })));
+  const fromSale = count(
+    saleLines.map((line) => ('productId' in line ? { key: keyOf(line.productId, line.modifierOptionIds ?? []), milli: line.quantityMilli } : { key: '', milli: 0 })),
+  );
+  return fromCheck.size === fromSale.size && [...fromCheck].every(([key, milli]) => fromSale.get(key) === milli);
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { Unit } from '@pos-saas/money';
 
+import type { PrescriptionRule } from './prescription';
 import type { OwnerRefusalResult } from './supplier-order';
 
 /**
@@ -168,6 +169,8 @@ export interface ProductControls {
   readonly unit: Unit;
   readonly tracking: StockTracking;
   readonly ageRestricted: boolean;
+  /** Whether a sale asks for the medical prescription, and keeps it (F4-21, ADR 0158). */
+  readonly prescription: PrescriptionRule;
   /** The stock of the product as the ledger says, in thousandths. */
   readonly stockMilli: number;
   /** Its lots with something left, FEFO order. Empty unless it is followed by lot. */
@@ -183,6 +186,8 @@ export interface SetProductControlsRequest {
   readonly productId: string;
   readonly tracking: StockTracking;
   readonly ageRestricted: boolean;
+  /** Whether a sale asks for the medical prescription (F4-21). Absent keeps the rule the product has. */
+  readonly prescription?: PrescriptionRule;
   readonly ownerPin?: string;
 }
 

@@ -56,6 +56,8 @@ import { RegisterMenuBar } from './header/RegisterMenuBar';
 import { CompactNotice } from './ui/CompactNotice';
 import { ExpiryNotice } from './products/ExpiryNotice';
 import { TransfersDialog } from './branches/TransfersDialog';
+import { TablesDialog } from './dining/TablesDialog';
+import type { DiningApi, TableCharge } from '../shared/dining';
 import { TransfersNotice } from './branches/TransfersNotice';
 
 type AppInfoState = { status: 'loading' } | { status: 'ready'; version: string } | { status: 'failed' };
@@ -158,6 +160,8 @@ interface AppProps {
   readonly traceabilityApi?: TraceabilityApi;
   /** Transfers between the branches of the business (F4-06). */
   readonly transfersApi?: TransfersApi;
+  /** The tables and kitchen tickets of a restaurant (F4-19). */
+  readonly diningApi?: DiningApi;
   /** «Conectar a la nube» in Administración (E1-82). Without it, the administration does not offer it. */
   readonly cloudApi?: CloudApi;
 }
@@ -188,7 +192,7 @@ interface AppProps {
  * @param props.cloudApi bridge to connect the register to the cloud
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, cloudApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -293,6 +297,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(clubApi === undefined ? {} : { clubApi })}
       {...(traceabilityApi === undefined ? {} : { traceabilityApi })}
       {...(transfersApi === undefined ? {} : { transfersApi })}
+      {...(diningApi === undefined ? {} : { diningApi })}
       {...(cloudApi === undefined ? {} : { cloudApi })}
       user={authState.current}
       captureDay={authState.captureDay ?? null}
@@ -331,6 +336,8 @@ interface RegisterScreenProps {
   readonly clubApi?: ClubApi;
   readonly traceabilityApi?: TraceabilityApi;
   readonly transfersApi?: TransfersApi;
+  /** The tables and kitchen tickets of a restaurant (F4-19). */
+  readonly diningApi?: DiningApi;
   readonly cloudApi?: CloudApi;
   readonly user: UserSummary;
   /** The past day this session captures, or null when it sells today (E1-60). */
@@ -344,7 +351,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -370,6 +377,24 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [transfersChanged, setTransfersChanged] = useState(0);
   // The quote taken to the register, until the sale screen rings it up.
   const [incomingQuote, setIncomingQuote] = useState<ReadyQuote | null>(null);
+  // The tables are offered only once the owner turned the restaurant module on (F4-19, ADR 0158).
+  const [isDiningEnabled, setIsDiningEnabled] = useState(false);
+  const [isViewingTables, setIsViewingTables] = useState(false);
+  const [incomingTable, setIncomingTable] = useState<TableCharge | null>(null);
+  useEffect(() => {
+    if (diningApi === undefined) {
+      return undefined;
+    }
+    const read = (): void => {
+      diningApi
+        .overview()
+        .then((overview) => setIsDiningEnabled(overview.enabled))
+        .catch(() => setIsDiningEnabled(false));
+    };
+    read();
+    const timer = window.setInterval(read, 60_000);
+    return () => window.clearInterval(timer);
+  }, [diningApi]);
   // The products without cost and their walk-through (E1-76), opened from «Inventario» or its key.
   const [isReviewingCosts, setIsReviewingCosts] = useState(false);
   const missingCostsApi = missingCostsApiOf(productApi);
@@ -467,6 +492,12 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const openQuotes = useCallback(() => setIsViewingQuotes(quotesApi !== undefined), [quotesApi]);
   const openRepairs = useCallback(() => setIsViewingRepairs(repairsApi !== undefined), [repairsApi]);
   const openTransfers = useCallback(() => setIsViewingTransfers(transfersApi !== undefined), [transfersApi]);
+  const openTables = useCallback(() => setIsViewingTables(diningApi !== undefined && isDiningEnabled), [diningApi, isDiningEnabled]);
+  const chargeTable = useCallback((charge: TableCharge) => {
+    setIsViewingTables(false);
+    setIncomingTable(charge);
+  }, []);
+  const takeIncomingTable = useCallback(() => setIncomingTable(null), []);
   const [isViewingCustomers, setIsViewingCustomers] = useState(false);
   const [isViewingLayaways, setIsViewingLayaways] = useState(false);
   const [isViewingReceivables, setIsViewingReceivables] = useState(false);
@@ -536,6 +567,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       supplierOrder: purchasingApi !== undefined,
       receiveGoods: canReceive,
       transfers: transfersApi !== undefined,
+      tables: diningApi !== undefined && isDiningEnabled,
       cash: true,
       admin: isOwner,
       dashboard: dashboardApi !== undefined,
@@ -544,7 +576,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       signOut: true,
     };
     return buildMenuSlots((action) => offered[action] === true);
-  }, [toolsApi, quotesApi, repairsApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, canReceive, transfersApi, dashboardApi, isOwner]);
+  }, [toolsApi, quotesApi, repairsApi, layawaysApi, customersApi, accountsApi, clubApi, missingApi, missingCostsApi, purchasingApi, canReceive, transfersApi, diningApi, isDiningEnabled, dashboardApi, isOwner]);
 
   // Only the owner changes how the register looks, and the main process refuses anyone else.
   const openAppearance = useCallback(() => setIsEditingAppearance(isOwner), [isOwner]);
@@ -564,6 +596,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
     supplierOrder: openOrders,
     receiveGoods: openReceiving,
     transfers: openTransfers,
+    tables: openTables,
     cash: openCash,
     admin: openAdmin,
     dashboard: openDashboard,
@@ -644,7 +677,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         posApi={posApi}
         {...(pricingApi === undefined ? {} : { pricingApi })}
         {...(productApi === undefined ? {} : { productApi })}
-        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingRepairs || isViewingTransfers || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks || isReviewingExpiry}
+        isKeyboardElsewhere={isExiting || exitCut !== undefined || isEditingAppearance || hasPendingSales || isEditingCash || isReturning || isAdministering || isViewingDashboard || ordering !== null || isEditingSettings || isViewingSales || missingFor !== null || isReviewingCosts || isViewingQuotes || isViewingRepairs || isViewingTransfers || isViewingTables || isViewingCustomers || isViewingLayaways || isViewingReceivables || isViewingClub || review.isOpen || isMenuOpen || isReviewingLinks || isReviewingExpiry}
         isOwner={isOwner}
         onOpenAppearance={openAppearance}
         onSignOut={onSignOut}
@@ -659,6 +692,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         {...(missingCostsApi === undefined ? {} : { onOpenMissingCosts: openMissingCosts })}
         {...(repairsApi === undefined ? {} : { onOpenRepairs: openRepairs })}
         {...(transfersApi === undefined ? {} : { onOpenTransfers: openTransfers })}
+        {...(diningApi === undefined ? {} : { onOpenTables: openTables, incomingTable, onIncomingTableTaken: takeIncomingTable, onTableSold: openTables })}
         {...(quotesApi === undefined ? {} : { onOpenQuotes: openQuotes, incomingQuote, onIncomingQuoteTaken: takeIncomingQuote, onQuoteSold: markQuoteSold })}
         {...(customersApi === undefined ? {} : { customersApi, user, onOpenCustomers: openCustomers })}
         {...(accountsApi === undefined ? {} : { accountsApi, onOpenReceivables: openReceivables })}
@@ -754,6 +788,18 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
       )}
       {isViewingRepairs && !hasPendingSales && repairsApi !== undefined && (
         <RepairsDialog repairsApi={repairsApi} posApi={posApi} user={user} onClose={() => setIsViewingRepairs(false)} {...(traceabilityApi === undefined ? {} : { traceSerial: traceabilityApi.traceSerial })} />
+      )}
+      {isViewingTables && !hasPendingSales && diningApi !== undefined && (
+        <TablesDialog
+          api={diningApi}
+          posApi={posApi}
+          isOwner={isOwner}
+          onCharge={chargeTable}
+          onClose={() => {
+            setIsViewingTables(false);
+            focusLookup();
+          }}
+        />
       )}
       {isViewingTransfers && !hasPendingSales && transfersApi !== undefined && (
         <TransfersDialog

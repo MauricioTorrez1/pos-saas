@@ -6,6 +6,7 @@ import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedD
 import io.github.mauriciotorrez1.pos.core.promotions.SalePromotionCheck.ClaimedLine;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountEntryException;
 import io.github.mauriciotorrez1.pos.core.receivables.AccountLedger;
+import io.github.mauriciotorrez1.pos.core.dining.DiningSales;
 import io.github.mauriciotorrez1.pos.core.traceability.ControlledStock;
 import io.github.mauriciotorrez1.pos.ingest.OperationRecorder;
 import io.github.mauriciotorrez1.pos.ingest.OperationRejectedException;
@@ -50,14 +51,16 @@ class SalesOperationRecorder implements OperationRecorder {
     private final SalePromotionCheck promotionCheck;
     private final ControlledStock controlledStock;
     private final CouponRedemptions coupons;
+    private final DiningSales diningSales;
 
     SalesOperationRecorder(JdbcTemplate jdbc, AccountLedger ledger, SalePromotionCheck promotionCheck, ControlledStock controlledStock,
-                           CouponRedemptions coupons) {
+                           CouponRedemptions coupons, DiningSales diningSales) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.promotionCheck = promotionCheck;
         this.controlledStock = controlledStock;
         this.coupons = coupons;
+        this.diningSales = diningSales;
     }
 
     @Override
@@ -133,6 +136,8 @@ class SalesOperationRecorder implements OperationRecorder {
         promotionCheck.check(saleId, completedAt, promoted, saleCoupon);
         // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0148).
         controlledStock.recordSale(operation);
+        // The table it charged (F4-19, ADR 0158).
+        diningSales.recordSale(operation);
     }
 
     /**

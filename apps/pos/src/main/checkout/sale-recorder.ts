@@ -1,6 +1,7 @@
 import type { LineTotals, Quantity } from '@pos-saas/money';
 
 import type { LineIngredient, SaleModifier } from '../../shared/composition';
+import type { SalePrescription } from '../../shared/prescription';
 import type { LinePromotion } from '../../shared/promotions';
 
 /**
@@ -67,6 +68,18 @@ export interface SaleLineToSave {
   readonly madeToOrder?: true;
   /** What the whole line takes out of each ingredient: of its recipe and of its options. Absent when it takes nothing. */
   readonly ingredients?: readonly LineIngredient[];
+  /** The medical prescription of a product that asks for one (F4-21, ADR 0158). Absent for every other line. */
+  readonly prescription?: SalePrescription;
+}
+
+/** The open check of a table a sale charges (F4-19, ADR 0158): completing the sale marks those lines charged. */
+export interface SaleDiningToSave {
+  readonly orderId: string;
+  readonly tableId: string;
+  readonly tableName: string;
+  readonly covers: number;
+  /** The lines of the check the sale charges. */
+  readonly lineIds: readonly string[];
 }
 
 /** A sale with everything that has to be on disk before anything is charged. The ticket layout arrives with E1-13. */
@@ -92,6 +105,8 @@ export interface SaleToSave {
   readonly ageConfirmedBy?: string;
   /** The coupon the sale used, which the core counts once by its use (F3-15, ADR 0153). */
   readonly coupon?: SaleCouponToSave;
+  /** The table whose check the sale charges, when it comes from one (F4-19). */
+  readonly dining?: SaleDiningToSave;
 }
 
 /** The coupon of a sale, as it is saved and sent to the core. */

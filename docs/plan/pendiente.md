@@ -235,7 +235,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 15 de 23 tareas hechas (71 h) · ⚠️ 8 faltan (39 h)
+✅ 17 de 23 tareas hechas (81 h) · ⚠️ 6 faltan (29 h)
 
 - ✅ **F4-01 · Alta de negocio** (6 h) _(En revisión, ADR 0156)_: en «Crea tu negocio» (`/alta`, desde la página de entrada) una persona da su nombre, correo, nombre del negocio, dirección corta, RFC opcional y giro; el núcleo crea negocio, sucursal principal, dueño y ajustes en una sola transacción idempotente y le manda el correo para crear su contraseña. Al entrar, el dueño registra su app de autenticación. Protegido con reto anti-robots, campo trampa y límites por IP, por correo y en total.
 - ✅ **F4-02 · Asistente por giro** (5 h) _(En revisión, ADR 0156)_: en «Giro y ajustes» el dueño elige ferretería, heladería u otro y el negocio arranca con sus unidades, categorías sugeridas, IVA, módulos, atajos de la caja y encabezado del ticket; se puede repetir sin duplicar nada y nunca cambia un margen mínimo ya capturado.
@@ -255,9 +255,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F4-16 · Lotes y caducidades** (6 h) _(En revisión, ADR 0148)_: un producto marcado «por lote y caducidad» recibe su lote y caducidad al llegar, la caja vende primero el lote que caduca antes (FEFO) y deja cambiarlo con un clic, nunca toma un lote caducado sin que lo elijan, y la barra de avisos muestra lo que caduca en 30 días para darlo de baja como merma. Funciona sin internet.
 - ✅ **F4-17 · Números de serie** (3 h) _(En revisión, ADR 0148)_: un producto «por número de serie» recibe sus series al llegar y pide escanear una por pieza al cobrar; una serie vendida o de otro producto se rechaza, la devolución la regresa y la recepción de reparaciones dice cuándo se compró y se vendió. El núcleo no acepta la misma serie dos veces en la tienda.
 - ⚠️ **F4-18 · Caja web** (6 h): un negocio sin hardware vende desde el navegador.
-- ⚠️ **F4-19 · Mesas y comandas** (6 h): un restaurante abre mesas y envía comandas.
+- ✅ **F4-19 · Mesas y comandas** (6 h) _(En revisión, ADR 0158)_: con el módulo «Restaurante» encendido en el panel («Módulos»), el dueño acomoda las mesas de cada sucursal en un mapa de 12 × 8 y crea estaciones de cocina con sus productos. La caja (Ctrl+F3 o Venta → «Mesas») abre la cuenta de una mesa, agrega platillos con sus extras y nota, manda la comanda impresa por estación (sin precios), cancela con motivo y comanda de cancelación, cambia o junta mesas, separa una pieza y cobra toda la cuenta o lo marcado en una venta normal. La cuenta abierta sobrevive a reiniciar la caja y todo funciona sin internet. Apagado, la caja de la tlapalería no cambia. Faltan: reimprimir comanda, dividir en partes iguales, propinas, reservaciones, pantalla de cocina y que dos cajas compartan la misma cuenta.
 - ✅ **F4-20 · Restricción de edad** (2 h) _(En revisión, ADR 0148)_: un producto «solo para mayores de 18» pide al cajero confirmar la edad del comprador una vez por venta, sin internet; queda registrado quién confirmó y cuándo.
-- ⚠️ **F4-21 · Farmacia y receta** (4 h): productos controlados registran su receta.
+- ✅ **F4-21 · Farmacia y receta** (4 h) _(En revisión, ADR 0158)_: un producto marcado «Pide receta» o «Pide y retiene receta» hace que la caja pida, antes de cobrar y sin internet, el nombre del médico, su cédula profesional, la fecha y el folio de la receta y si se retuvo (obligatorio en los que la retienen); queda guardado con la línea de la venta y viaja al núcleo. El dueño ve «Ventas con receta» en el panel por periodo y la descarga en CSV.
 - ⚠️ **F4-22 · Firma de código** (3 h): el instalador se ejecuta sin advertencias.
 - ⚠️ **F4-23 · Escalar infraestructura** (5 h): existe un plan probado para pasar a AWS.
 

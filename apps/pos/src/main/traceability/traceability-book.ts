@@ -2,6 +2,7 @@ import type { StatementSync } from 'node:sqlite';
 
 import type { Unit } from '@pos-saas/money';
 
+import type { PrescriptionRule } from '../../shared/prescription';
 import {
   allocateFefo,
   daysUntil,
@@ -68,6 +69,7 @@ interface ProductRow {
   readonly base_unit: Unit;
   readonly stock_tracking: StockTracking;
   readonly age_restricted: number;
+  readonly prescription: PrescriptionRule;
 }
 
 interface LotRow {
@@ -168,8 +170,8 @@ export class TraceabilityBook {
     this.#tenantId = tenantId;
     this.#deps = deps;
     this.#outbox = new SyncOutbox(store, tenantId);
-    this.#product = store.prepare('SELECT id, name, base_unit, stock_tracking, age_restricted FROM product WHERE tenant_id = ? AND id = ?');
-    this.#setFlags = store.prepare('UPDATE product SET stock_tracking = ?, age_restricted = ? WHERE tenant_id = ? AND id = ?');
+    this.#product = store.prepare('SELECT id, name, base_unit, stock_tracking, age_restricted, prescription FROM product WHERE tenant_id = ? AND id = ?');
+    this.#setFlags = store.prepare('UPDATE product SET stock_tracking = ?, age_restricted = ?, prescription = ? WHERE tenant_id = ? AND id = ?');
     this.#stockOf = store.prepare('SELECT coalesce(sum(quantity_milli), 0) AS total FROM stock_movement WHERE tenant_id = ? AND product_id = ?');
     const lotBalance = `
       SELECT stock_lot.id, stock_lot.code, stock_lot.expires_on, coalesce(sum(stock_lot_movement.quantity_milli), 0) AS quantity_milli
@@ -277,6 +279,7 @@ export class TraceabilityBook {
       unit: row.base_unit,
       tracking: row.stock_tracking,
       ageRestricted: row.age_restricted === 1,
+      prescription: row.prescription,
       stockMilli,
       lots,
       serialsInStock,
@@ -324,19 +327,24 @@ export class TraceabilityBook {
     if (isRefusal(approval)) {
       return approval;
     }
+    // Absent, the product keeps the rule it has (F4-21, ADR 0158).
+    const prescription = request.prescription ?? row.prescription;
     this.#store.transaction(() => {
       const now = new Date().toISOString();
-      this.#setFlags.run(request.tracking, request.ageRestricted ? 1 : 0, this.#tenantId, row.id);
+      this.#setFlags.run(request.tracking, request.ageRestricted ? 1 : 0, prescription, this.#tenantId, row.id);
       deps.audit.record({
         userId: user.id,
         action: 'product.controls_set',
         entity: 'product',
         entityId: row.id,
-        detail: `${row.name}: tracking ${row.stock_tracking} -> ${request.tracking}, age restricted ${String(row.age_restricted === 1)} -> ${String(request.ageRestricted)}; approved by ${approval.ownerId}`,
+        detail: `${row.name}: tracking ${row.stock_tracking} -> ${request.tracking}, age restricted ${String(row.age_restricted === 1)} -> ${String(request.ageRestricted)}, prescription ${row.prescription} -> ${prescription}; approved by ${approval.ownerId}`,
       });
       this.#outbox.enqueue(
         'product.controls_set',
-        { changeId: uuidV7(), productId: row.id, tracking: request.tracking, ageRestricted: request.ageRestricted, changedBy: user.id, authorizedBy: approval.ownerId },
+        { changeId: uuidV7(), productId: row.id, tracking: request.tracking, ageRestricted: request.ageRestricted,
+          // Only a product that asks or asked for the prescription sends it, so a core that predates F4-21 reads the rest as before.
+          ...(prescription === 'none' && row.prescription === 'none' ? {} : { prescription }),
+          changedBy: user.id, authorizedBy: approval.ownerId },
         now,
       );
     });

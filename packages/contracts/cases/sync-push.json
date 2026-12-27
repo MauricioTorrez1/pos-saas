@@ -1214,7 +1214,142 @@
     },
     {"name": "Two crepas made at the moment that take their recipe, and a waffle with two toppings, one of them free (F4-13, F4-14)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0195a000-0000-7000-8000-000000000050", "deviceSeq": 9001, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-03-01T17:00:00.000Z", "payload": {"saleId": "0195a000-0000-7000-8000-000000000030", "folio": 9001, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-03-01T17:00:00.000Z", "subtotalCents": 18535, "taxCents": 2965, "totalCents": 21500, "lines": [{"id": "0195a000-0000-7000-8000-000000000031", "lineNumber": 1, "productId": "0195a000-0000-7000-8000-000000000001", "productName": "Crepa de fresa", "unit": "piece", "quantityMilli": 2000, "unitPriceE4": 650000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 11207, "taxCents": 1793, "lineTotalCents": 13000, "madeToOrder": true, "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000003", "unit": "kilogram", "quantityMilli": 160}, {"productId": "0195a000-0000-7000-8000-000000000004", "unit": "kilogram", "quantityMilli": 100}, {"productId": "0195a000-0000-7000-8000-000000000005", "unit": "liter", "quantityMilli": 200}]}, {"id": "0195a000-0000-7000-8000-000000000032", "lineNumber": 2, "productId": "0195a000-0000-7000-8000-000000000002", "productName": "Waffle", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 850000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 7328, "taxCents": 1172, "lineTotalCents": 8500, "modifiers": [{"optionId": "0195a000-0000-7000-8000-000000000021", "groupName": "Toppings", "optionName": "Nutella", "priceCents": 1500}, {"optionId": "0195a000-0000-7000-8000-000000000022", "groupName": "Toppings", "optionName": "Chamoy", "priceCents": 0}], "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000006", "unit": "kilogram", "quantityMilli": 30}], "promotion": {"baseAmountCents": 8500, "discounts": []}}], "payments": [{"id": "0195a000-0000-7000-8000-000000000041", "method": "cash", "amountCents": 21500, "reference": null}]}}]}},
     {"name": "A return of one of the two crepas puts back half of their ingredients (F4-13)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0195a000-0000-7000-8000-000000000051", "deviceSeq": 9002, "type": "return.registered", "schemaVersion": 1, "occurredAt": "2027-03-01T18:00:00.000Z", "payload": {"returnId": "0195a000-0000-7000-8000-000000000052", "saleId": "0195a000-0000-7000-8000-000000000030", "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "requestedBy": "0193a5c0-0000-7000-8000-000000000040", "authorizedBy": "0193a5c0-0000-7000-8000-000000000041", "reason": "Se cayó", "totalCents": 6500, "lines": [{"id": "0195a000-0000-7000-8000-000000000053", "saleLineId": "0195a000-0000-7000-8000-000000000031", "quantityMilli": 1000, "refundCents": 6500, "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000003", "unit": "kilogram", "quantityMilli": 80}, {"productId": "0195a000-0000-7000-8000-000000000004", "unit": "kilogram", "quantityMilli": 50}, {"productId": "0195a000-0000-7000-8000-000000000005", "unit": "liter", "quantityMilli": 100}]}], "refunds": [{"id": "0195a000-0000-7000-8000-000000000054", "method": "cash", "amountCents": 6500, "reference": null}]}}]}},
-    {"name": "A sale with a coupon of 10% accepted offline: its line records the coupon as the rule that applied (F3-15)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000002410", "deviceSeq": 9101, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-06-15T18:00:00.000Z", "payload": {"saleId": "0193a5c0-0000-7000-8000-000000002420", "folio": 140, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-06-15T18:00:00.000Z", "subtotalCents": 19397, "taxCents": 3103, "totalCents": 22500, "lines": [{"id": "0193a5c0-0000-7000-8000-000000002411", "lineNumber": 1, "productId": "0193a5c0-0000-7000-8000-000000002302", "productName": "Martillo de uña", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 2500000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 19397, "taxCents": 3103, "lineTotalCents": 22500, "promotion": {"baseAmountCents": 25000, "discounts": [{"ruleId": "0193a5c0-0000-7000-8000-000000002401", "ruleRevision": 1, "ruleName": "Cupón VERANO10", "discountCents": 2500}]}}], "payments": [{"id": "0193a5c0-0000-7000-8000-000000002430", "method": "cash", "amountCents": 22500, "reference": null}], "coupon": {"redemptionId": "0193a5c0-0000-7000-8000-000000002440", "couponId": "0193a5c0-0000-7000-8000-000000002401", "code": "VERANO10", "couponRevision": 1, "offline": true}}}]}}
+    {"name": "A sale with a coupon of 10% accepted offline: its line records the coupon as the rule that applied (F3-15)", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000002410", "deviceSeq": 9101, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-06-15T18:00:00.000Z", "payload": {"saleId": "0193a5c0-0000-7000-8000-000000002420", "folio": 140, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-06-15T18:00:00.000Z", "subtotalCents": 19397, "taxCents": 3103, "totalCents": 22500, "lines": [{"id": "0193a5c0-0000-7000-8000-000000002411", "lineNumber": 1, "productId": "0193a5c0-0000-7000-8000-000000002302", "productName": "Martillo de uña", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 2500000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 19397, "taxCents": 3103, "lineTotalCents": 22500, "promotion": {"baseAmountCents": 25000, "discounts": [{"ruleId": "0193a5c0-0000-7000-8000-000000002401", "ruleRevision": 1, "ruleName": "Cupón VERANO10", "discountCents": 2500}]}}], "payments": [{"id": "0193a5c0-0000-7000-8000-000000002430", "method": "cash", "amountCents": 22500, "reference": null}], "coupon": {"redemptionId": "0193a5c0-0000-7000-8000-000000002440", "couponId": "0193a5c0-0000-7000-8000-000000002401", "code": "VERANO10", "couponRevision": 1, "offline": true}}}]}},
+    {
+      "name": "A pharmacy sale whose antibiotic keeps its prescription (F4-21)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005710",
+            "deviceSeq": 9501,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000005720",
+              "folio": 150,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 8621,
+              "taxCents": 1379,
+              "totalCents": 10000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005711",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Amoxicilina 500 mg 12 cápsulas",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "prescription": {
+                    "doctorName": "Dra. Laura Méndez",
+                    "doctorLicense": "12345678",
+                    "issuedOn": "2027-01-10",
+                    "folio": "RX-0042",
+                    "retained": true
+                  }
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005730",
+                  "method": "cash",
+                  "amountCents": 10000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A sale that charges part of the check of a table (F4-19)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005710",
+            "deviceSeq": 9501,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000005720",
+              "folio": 150,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 8621,
+              "taxCents": 1379,
+              "totalCents": 10000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005711",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Amoxicilina 500 mg 12 cápsulas",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005730",
+                  "method": "cash",
+                  "amountCents": 10000,
+                  "reference": null
+                }
+              ],
+              "dining": {
+                "orderId": "0193a5c0-0000-7000-8000-000000005740",
+                "tableId": "0193a5c0-0000-7000-8000-000000005741",
+                "tableName": "Mesa 4",
+                "covers": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Controls that make a product keep its prescription (F4-21)",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005750",
+            "deviceSeq": 7999,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:00:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000005751",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "tracking": "lot",
+              "ageRestricted": false,
+              "changedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "prescription": "retained"
+            }
+          }
+        ]
+      }
+    }
   ],
   "request_rejections": [
     { "name": "A batch with no operations", "reason": "minItems", "request": { "registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [] } },
@@ -4053,7 +4188,219 @@
     {"name": "An ingredient without its unit", "reason": "required", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0195a000-0000-7000-8000-000000000050", "deviceSeq": 9001, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-03-01T17:00:00.000Z", "payload": {"saleId": "0195a000-0000-7000-8000-000000000030", "folio": 9001, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-03-01T17:00:00.000Z", "subtotalCents": 18535, "taxCents": 2965, "totalCents": 21500, "lines": [{"id": "0195a000-0000-7000-8000-000000000031", "lineNumber": 1, "productId": "0195a000-0000-7000-8000-000000000001", "productName": "Crepa de fresa", "unit": "piece", "quantityMilli": 2000, "unitPriceE4": 650000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 11207, "taxCents": 1793, "lineTotalCents": 13000, "madeToOrder": true, "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000003", "quantityMilli": 160}, {"productId": "0195a000-0000-7000-8000-000000000004", "unit": "kilogram", "quantityMilli": 100}, {"productId": "0195a000-0000-7000-8000-000000000005", "unit": "liter", "quantityMilli": 200}]}, {"id": "0195a000-0000-7000-8000-000000000032", "lineNumber": 2, "productId": "0195a000-0000-7000-8000-000000000002", "productName": "Waffle", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 850000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 7328, "taxCents": 1172, "lineTotalCents": 8500, "modifiers": [{"optionId": "0195a000-0000-7000-8000-000000000021", "groupName": "Toppings", "optionName": "Nutella", "priceCents": 1500}, {"optionId": "0195a000-0000-7000-8000-000000000022", "groupName": "Toppings", "optionName": "Chamoy", "priceCents": 0}], "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000006", "unit": "kilogram", "quantityMilli": 30}], "promotion": {"baseAmountCents": 8500, "discounts": []}}], "payments": [{"id": "0195a000-0000-7000-8000-000000000041", "method": "cash", "amountCents": 21500, "reference": null}]}}]}},
     {"name": "An ingredient that takes nothing", "reason": "minimum", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0195a000-0000-7000-8000-000000000050", "deviceSeq": 9001, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-03-01T17:00:00.000Z", "payload": {"saleId": "0195a000-0000-7000-8000-000000000030", "folio": 9001, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-03-01T17:00:00.000Z", "subtotalCents": 18535, "taxCents": 2965, "totalCents": 21500, "lines": [{"id": "0195a000-0000-7000-8000-000000000031", "lineNumber": 1, "productId": "0195a000-0000-7000-8000-000000000001", "productName": "Crepa de fresa", "unit": "piece", "quantityMilli": 2000, "unitPriceE4": 650000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 11207, "taxCents": 1793, "lineTotalCents": 13000, "madeToOrder": true, "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000003", "unit": "kilogram", "quantityMilli": 0}, {"productId": "0195a000-0000-7000-8000-000000000004", "unit": "kilogram", "quantityMilli": 100}, {"productId": "0195a000-0000-7000-8000-000000000005", "unit": "liter", "quantityMilli": 200}]}, {"id": "0195a000-0000-7000-8000-000000000032", "lineNumber": 2, "productId": "0195a000-0000-7000-8000-000000000002", "productName": "Waffle", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 850000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 7328, "taxCents": 1172, "lineTotalCents": 8500, "modifiers": [{"optionId": "0195a000-0000-7000-8000-000000000021", "groupName": "Toppings", "optionName": "Nutella", "priceCents": 1500}, {"optionId": "0195a000-0000-7000-8000-000000000022", "groupName": "Toppings", "optionName": "Chamoy", "priceCents": 0}], "ingredients": [{"productId": "0195a000-0000-7000-8000-000000000006", "unit": "kilogram", "quantityMilli": 30}], "promotion": {"baseAmountCents": 8500, "discounts": []}}], "payments": [{"id": "0195a000-0000-7000-8000-000000000041", "method": "cash", "amountCents": 21500, "reference": null}]}}]}},
     {"name": "A coupon code in lower case, as the register never sends it", "reason": "pattern", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000002412", "deviceSeq": 9101, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-06-15T18:00:00.000Z", "payload": {"saleId": "0193a5c0-0000-7000-8000-000000002421", "folio": 140, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-06-15T18:00:00.000Z", "subtotalCents": 19397, "taxCents": 3103, "totalCents": 22500, "lines": [{"id": "0193a5c0-0000-7000-8000-000000002411", "lineNumber": 1, "productId": "0193a5c0-0000-7000-8000-000000002302", "productName": "Martillo de uña", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 2500000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 19397, "taxCents": 3103, "lineTotalCents": 22500, "promotion": {"baseAmountCents": 25000, "discounts": [{"ruleId": "0193a5c0-0000-7000-8000-000000002401", "ruleRevision": 1, "ruleName": "Cupón VERANO10", "discountCents": 2500}]}}], "payments": [{"id": "0193a5c0-0000-7000-8000-000000002430", "method": "cash", "amountCents": 22500, "reference": null}], "coupon": {"redemptionId": "0193a5c0-0000-7000-8000-000000002441", "couponId": "0193a5c0-0000-7000-8000-000000002401", "code": "verano10", "couponRevision": 1, "offline": false}}}]}},
-    {"name": "A coupon that does not say whether it was offline", "reason": "required", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000002413", "deviceSeq": 9101, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-06-15T18:00:00.000Z", "payload": {"saleId": "0193a5c0-0000-7000-8000-000000002422", "folio": 140, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-06-15T18:00:00.000Z", "subtotalCents": 19397, "taxCents": 3103, "totalCents": 22500, "lines": [{"id": "0193a5c0-0000-7000-8000-000000002411", "lineNumber": 1, "productId": "0193a5c0-0000-7000-8000-000000002302", "productName": "Martillo de uña", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 2500000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 19397, "taxCents": 3103, "lineTotalCents": 22500, "promotion": {"baseAmountCents": 25000, "discounts": [{"ruleId": "0193a5c0-0000-7000-8000-000000002401", "ruleRevision": 1, "ruleName": "Cupón VERANO10", "discountCents": 2500}]}}], "payments": [{"id": "0193a5c0-0000-7000-8000-000000002430", "method": "cash", "amountCents": 22500, "reference": null}], "coupon": {"redemptionId": "0193a5c0-0000-7000-8000-000000002442", "couponId": "0193a5c0-0000-7000-8000-000000002401", "code": "VERANO10", "couponRevision": 1}}}]}}
+    {"name": "A coupon that does not say whether it was offline", "reason": "required", "request": {"registerId": "0193a5c0-0000-7000-8000-000000000001", "operations": [{"opId": "0193a5c0-0000-7000-8000-000000002413", "deviceSeq": 9101, "type": "sale.completed", "schemaVersion": 1, "occurredAt": "2027-06-15T18:00:00.000Z", "payload": {"saleId": "0193a5c0-0000-7000-8000-000000002422", "folio": 140, "cashSessionId": "0193a5c0-0000-7000-8000-000000000030", "cashierId": "0193a5c0-0000-7000-8000-000000000040", "completedAt": "2027-06-15T18:00:00.000Z", "subtotalCents": 19397, "taxCents": 3103, "totalCents": 22500, "lines": [{"id": "0193a5c0-0000-7000-8000-000000002411", "lineNumber": 1, "productId": "0193a5c0-0000-7000-8000-000000002302", "productName": "Martillo de uña", "unit": "piece", "quantityMilli": 1000, "unitPriceE4": 2500000, "taxFactor": "rate", "taxRateBp": 1600, "subtotalCents": 19397, "taxCents": 3103, "lineTotalCents": 22500, "promotion": {"baseAmountCents": 25000, "discounts": [{"ruleId": "0193a5c0-0000-7000-8000-000000002401", "ruleRevision": 1, "ruleName": "Cupón VERANO10", "discountCents": 2500}]}}], "payments": [{"id": "0193a5c0-0000-7000-8000-000000002430", "method": "cash", "amountCents": 22500, "reference": null}], "coupon": {"redemptionId": "0193a5c0-0000-7000-8000-000000002442", "couponId": "0193a5c0-0000-7000-8000-000000002401", "code": "VERANO10", "couponRevision": 1}}}]}},
+    {
+      "name": "A professional license with letters",
+      "reason": "pattern",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005710",
+            "deviceSeq": 9501,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000005720",
+              "folio": 150,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 8621,
+              "taxCents": 1379,
+              "totalCents": 10000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005711",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Amoxicilina 500 mg 12 cápsulas",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "prescription": {
+                    "doctorName": "Dra. Laura Méndez",
+                    "doctorLicense": "AB12345",
+                    "issuedOn": "2027-01-10",
+                    "folio": "RX-0042",
+                    "retained": true
+                  }
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005730",
+                  "method": "cash",
+                  "amountCents": 10000,
+                  "reference": null
+                }
+              ],
+              "dining": {
+                "orderId": "0193a5c0-0000-7000-8000-000000005740",
+                "tableId": "0193a5c0-0000-7000-8000-000000005741",
+                "tableName": "Mesa 4",
+                "covers": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A prescription that does not say whether it was kept",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005710",
+            "deviceSeq": 9501,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000005720",
+              "folio": 150,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 8621,
+              "taxCents": 1379,
+              "totalCents": 10000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005711",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Amoxicilina 500 mg 12 cápsulas",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "prescription": {
+                    "doctorName": "Dra. Laura Méndez",
+                    "doctorLicense": "12345678",
+                    "issuedOn": "2027-01-10",
+                    "folio": "RX-0042"
+                  }
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005730",
+                  "method": "cash",
+                  "amountCents": 10000,
+                  "reference": null
+                }
+              ],
+              "dining": {
+                "orderId": "0193a5c0-0000-7000-8000-000000005740",
+                "tableId": "0193a5c0-0000-7000-8000-000000005741",
+                "tableName": "Mesa 4",
+                "covers": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A table without its covers",
+      "reason": "required",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005710",
+            "deviceSeq": 9501,
+            "type": "sale.completed",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-12T17:00:00.000Z",
+            "payload": {
+              "saleId": "0193a5c0-0000-7000-8000-000000005720",
+              "folio": 150,
+              "cashSessionId": "0193a5c0-0000-7000-8000-000000000030",
+              "cashierId": "0193a5c0-0000-7000-8000-000000000040",
+              "completedAt": "2027-01-12T17:00:00.000Z",
+              "subtotalCents": 8621,
+              "taxCents": 1379,
+              "totalCents": 10000,
+              "lines": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005711",
+                  "lineNumber": 1,
+                  "productId": "0193a5c0-0000-7000-8000-000000003303",
+                  "productName": "Amoxicilina 500 mg 12 cápsulas",
+                  "unit": "piece",
+                  "quantityMilli": 1000,
+                  "unitPriceE4": 1000000,
+                  "taxFactor": "rate",
+                  "taxRateBp": 1600,
+                  "subtotalCents": 8621,
+                  "taxCents": 1379,
+                  "lineTotalCents": 10000,
+                  "prescription": {
+                    "doctorName": "Dra. Laura Méndez",
+                    "doctorLicense": "12345678",
+                    "issuedOn": "2027-01-10",
+                    "folio": "RX-0042",
+                    "retained": true
+                  }
+                }
+              ],
+              "payments": [
+                {
+                  "id": "0193a5c0-0000-7000-8000-000000005730",
+                  "method": "cash",
+                  "amountCents": 10000,
+                  "reference": null
+                }
+              ],
+              "dining": {
+                "orderId": "0193a5c0-0000-7000-8000-000000005740",
+                "tableId": "0193a5c0-0000-7000-8000-000000005741",
+                "tableName": "Mesa 4"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "A prescription rule nobody knows",
+      "reason": "enum",
+      "request": {
+        "registerId": "0193a5c0-0000-7000-8000-000000000001",
+        "operations": [
+          {
+            "opId": "0193a5c0-0000-7000-8000-000000005750",
+            "deviceSeq": 7999,
+            "type": "product.controls_set",
+            "schemaVersion": 1,
+            "occurredAt": "2027-01-09T09:00:00.000Z",
+            "payload": {
+              "changeId": "0193a5c0-0000-7000-8000-000000005751",
+              "productId": "0193a5c0-0000-7000-8000-000000003301",
+              "tracking": "lot",
+              "ageRestricted": false,
+              "changedBy": "0193a5c0-0000-7000-8000-000000000040",
+              "authorizedBy": "0193a5c0-0000-7000-8000-000000000041",
+              "prescription": "sometimes"
+            }
+          }
+        ]
+      }
+    }
   ],
   "responses": [
     {

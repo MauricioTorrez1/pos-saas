@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /sync/business-setup response",
+  "description": "The setup of the business a register needs for its modules (F4-19, F4-21, ADR 0158): which modules the owner turned on, the tables of the register's branch with their place on the map, and the kitchen stations with the products each one prepares. It is read whole every time and replaces what the register had: there is no cursor. A register older than 0.2.47 never asks for it; a core older than V59 answers 404 and the register keeps what it had. Only active tables come; a table that is no longer here was turned off.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["modules", "tables", "stations"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dining", "pharmacy"],
+      "properties": {
+        "dining": { "type": "boolean", "description": "Tables and kitchen tickets. Off, the register shows no tables and its sale screen does not change." },
+        "pharmacy": { "type": "boolean", "description": "The report of sales with a prescription in the panel. A product asks for its prescription even when this is off." }
+      }
+    },
+    "tables": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/table" } },
+    "stations": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/station" } }
+  },
+  "$defs": {
+    "uuid_v7": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^\\S(.*\\S)?$" },
+    "table": {
+      "description": "A table of the map: its place is a cell of a grid of 12 columns by 8 rows, counted from 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "area", "seats", "x", "y"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid_v7" },
+        "name": { "$ref": "#/$defs/name" },
+        "area": { "oneOf": [{ "$ref": "#/$defs/name" }, { "type": "null" }], "description": "Where it is, such as «Terraza»; null when the business has one room." },
+        "seats": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "x": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 7 }
+      }
+    },
+    "station": {
+      "description": "Where a part of the order is prepared, such as «Cocina» or «Barra». A product that is in no station goes to the first one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "productIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid_v7" },
+        "name": { "$ref": "#/$defs/name" },
+        "productIds": { "type": "array", "maxItems": 5000, "uniqueItems": true, "items": { "$ref": "#/$defs/uuid_v7" } }
+      }
+    }
+  }
+}

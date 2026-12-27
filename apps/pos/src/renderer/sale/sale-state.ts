@@ -1,6 +1,7 @@
 import { lineTotals, MoneyError, quantityOf, saleTotals, type LineTotals, type Quantity, type SaleTotals } from '@pos-saas/money';
 
 import { modifiersE4, type SaleModifier } from '../../shared/composition';
+import type { TableSaleLine } from '../../shared/dining';
 import type { SalePackaging } from '../../shared/packaging';
 import type { CatalogProduct } from '../../shared/pos-api';
 import type { LinePromotion } from '../../shared/promotions';
@@ -93,6 +94,8 @@ export type SaleAction =
   | { readonly type: 'set-line-price'; readonly unitPriceE4: number }
   /** Replaces the sale with the products of a quote (F2-07), each at the price it is charged at. */
   | { readonly type: 'load-quote'; readonly lines: readonly QuoteSaleLine[] }
+  /** Replaces the sale with the lines of the check of a table (F4-19), with their options, at today's prices. */
+  | { readonly type: 'load-table'; readonly lines: readonly TableSaleLine[] }
   /** Adds prices of the list of the customer and charges every line at them; null puts every line back at its public price. */
   | { readonly type: 'set-list-prices'; readonly listPrices: SaleListPrices | null }
   | { readonly type: 'clear' }
@@ -142,6 +145,11 @@ export function saleReducer(sale: SaleState, action: SaleAction): SaleState {
         action.lines.map(({ product, quantityMilli, chargedPriceE4 }) =>
           buildLine({ ...product, unitPriceE4: chargedPriceE4 }, quantityMilli, chargedPriceE4 === product.unitPriceE4 ? undefined : product.unitPriceE4),
         ),
+      );
+    case 'load-table':
+      return action.lines.reduce(
+        (loaded, line) => addProduct(loaded, line.product, line.quantityMilli, undefined, line.modifiers),
+        EMPTY_SALE,
       );
     case 'set-list-prices':
       return setListPrices(sale, action.listPrices);

@@ -53,7 +53,8 @@ public class ControlledStock {
     }
 
     /**
-     * Writes what a completed sale took from each lot and which serials it sold, and its age check, when it has them.
+     * Writes what a completed sale took from each lot and which serials it sold, its age check and the prescriptions of
+     * its lines, when it has them.
      *
      * @param operation the {@code sale.completed} operation, already stored by the sales
      * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
@@ -68,12 +69,26 @@ public class ControlledStock {
             UUID productId = Payload.uuid(line, "productId");
             forEach(line.get("lots"), take -> moveLot(productId, take, Movement.SALE, "sale_line", lineId, -Payload.number(take, "quantityMilli"), operation));
             forEach(line.get("serials"), serial -> moveSerial(productId, serial.asString(), Movement.SALE, "sale_line", lineId, operation, cashierId));
+            recordPrescription(saleId, lineId, line.get("prescription"));
         }
         JsonNode ageCheck = sale.get("ageCheck");
         if (ageCheck != null && !ageCheck.isNull()) {
             jdbc.update("INSERT INTO sale_age_check (sale_id, confirmed_by, confirmed_at) VALUES (?, ?, ?)",
                     saleId, Payload.uuid(ageCheck, "confirmedBy"), Payload.moment(ageCheck, "confirmedAt"));
         }
+    }
+
+    /** Writes the medical prescription a line was sold with, when it has one (F4-21, ADR 0158). */
+    private void recordPrescription(UUID saleId, UUID lineId, JsonNode prescription) {
+        if (prescription == null || prescription.isNull()) {
+            return;
+        }
+        jdbc.update("""
+                INSERT INTO sale_line_prescription (sale_line_id, sale_id, doctor_name, doctor_license, issued_on, folio, retained)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, lineId, saleId, Payload.text(prescription, "doctorName"), Payload.text(prescription, "doctorLicense"),
+                LocalDate.parse(Payload.text(prescription, "issuedOn")), Payload.nullableText(prescription, "folio"),
+                prescription.get("retained").booleanValue());
     }
 
     /**

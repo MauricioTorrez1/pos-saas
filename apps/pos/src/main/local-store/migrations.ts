@@ -2620,4 +2620,184 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 54,
+    name: 'create_tables_and_prescriptions',
+    // F4-19 and F4-21 (ADR 0158). The setup the core sends whole (modules, tables of this branch, kitchen stations) is a
+    // copy replaced on each read. The open check of a table lives here and survives a restart; when a sale that charges
+    // some of its lines is completed, a trigger marks them charged in the same transaction, and the check closes itself
+    // once nothing is left open. A product may ask for the medical prescription, which each line it sold keeps.
+    sql: `
+      CREATE TABLE business_setup (
+        tenant_id TEXT PRIMARY KEY,
+        dining INTEGER NOT NULL CHECK (dining IN (0, 1)),
+        pharmacy INTEGER NOT NULL CHECK (pharmacy IN (0, 1)),
+        read_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE dining_table (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+        area TEXT,
+        seats INTEGER NOT NULL CHECK (seats BETWEEN 1 AND 30),
+        grid_x INTEGER NOT NULL CHECK (grid_x BETWEEN 0 AND 11),
+        grid_y INTEGER NOT NULL CHECK (grid_y BETWEEN 0 AND 7)
+      ) STRICT;
+
+      CREATE TABLE kitchen_station (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+        position INTEGER NOT NULL CHECK (position >= 1)
+      ) STRICT;
+
+      CREATE TABLE kitchen_station_product (
+        tenant_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        station_id TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, product_id)
+      ) STRICT;
+
+      -- Chosen on this register: the shared printer of each station. Without one, its tickets go to the ticket printer.
+      CREATE TABLE kitchen_station_printer (
+        tenant_id TEXT NOT NULL,
+        station_id TEXT NOT NULL,
+        share_path TEXT NOT NULL CHECK (length(share_path) BETWEEN 1 AND 200),
+        PRIMARY KEY (tenant_id, station_id)
+      ) STRICT;
+
+      CREATE TABLE table_order (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        table_id TEXT NOT NULL,
+        table_name TEXT NOT NULL,
+        covers INTEGER NOT NULL CHECK (covers BETWEEN 1 AND 99),
+        status TEXT NOT NULL CHECK (status IN ('open', 'closed', 'merged', 'cancelled')),
+        opened_by TEXT NOT NULL,
+        opened_at TEXT NOT NULL,
+        merged_into TEXT REFERENCES table_order (id),
+        closed_at TEXT,
+        CHECK ((status = 'merged') = (merged_into IS NOT NULL)),
+        CHECK ((status = 'open') = (closed_at IS NULL))
+      ) STRICT;
+
+      -- One open check per table.
+      CREATE UNIQUE INDEX table_order_one_open ON table_order (tenant_id, table_id) WHERE status = 'open';
+
+      CREATE TABLE kitchen_ticket (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES table_order (id),
+        station_id TEXT,
+        station_name TEXT NOT NULL,
+        number INTEGER NOT NULL CHECK (number >= 1),
+        kind TEXT NOT NULL CHECK (kind IN ('order', 'void')),
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        printed_at TEXT
+      ) STRICT;
+
+      CREATE INDEX kitchen_ticket_by_order ON kitchen_ticket (tenant_id, order_id);
+
+      CREATE TABLE table_order_line (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES table_order (id),
+        product_id TEXT NOT NULL,
+        product_name TEXT NOT NULL,
+        quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+        -- The options the customer chose (ADR 0152), as the sale prices them again: a JSON array of option ids.
+        modifier_option_ids TEXT NOT NULL DEFAULT '[]',
+        note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 120),
+        added_by TEXT NOT NULL,
+        added_at TEXT NOT NULL,
+        ticket_id TEXT REFERENCES kitchen_ticket (id),
+        voided_at TEXT,
+        voided_by TEXT,
+        void_reason TEXT,
+        charged_sale_id TEXT REFERENCES sale (id),
+        CHECK ((voided_at IS NULL) = (voided_by IS NULL)),
+        CHECK (voided_at IS NULL OR charged_sale_id IS NULL)
+      ) STRICT;
+
+      CREATE INDEX table_order_line_by_order ON table_order_line (tenant_id, order_id);
+
+      -- The lines a void ticket cancels; an order ticket's lines are the ones whose ticket_id is it.
+      CREATE TABLE kitchen_ticket_void (
+        ticket_id TEXT NOT NULL REFERENCES kitchen_ticket (id),
+        line_id TEXT NOT NULL REFERENCES table_order_line (id),
+        PRIMARY KEY (ticket_id, line_id)
+      ) STRICT;
+
+      -- A charged line, and a check that is no longer open, never change again.
+      CREATE TRIGGER table_order_line_charged_never_changes BEFORE UPDATE ON table_order_line
+      WHEN OLD.charged_sale_id IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'a charged line never changes'); END;
+      CREATE TRIGGER table_order_line_is_never_deleted_once_sent BEFORE DELETE ON table_order_line
+      WHEN OLD.ticket_id IS NOT NULL OR OLD.charged_sale_id IS NOT NULL
+      BEGIN SELECT RAISE(ABORT, 'a line sent to the kitchen is voided, never deleted'); END;
+      CREATE TRIGGER table_order_closed_never_changes BEFORE UPDATE ON table_order
+      WHEN OLD.status <> 'open'
+      BEGIN SELECT RAISE(ABORT, 'a check that is no longer open never changes'); END;
+      CREATE TRIGGER table_order_is_never_deleted BEFORE DELETE ON table_order BEGIN SELECT RAISE(ABORT, 'a check is never deleted'); END;
+      CREATE TRIGGER kitchen_ticket_is_never_deleted BEFORE DELETE ON kitchen_ticket BEGIN SELECT RAISE(ABORT, 'a kitchen ticket is never deleted'); END;
+
+      -- The table a pending sale charges, and which of its lines.
+      CREATE TABLE sale_dining (
+        sale_id TEXT PRIMARY KEY REFERENCES sale (id),
+        tenant_id TEXT NOT NULL,
+        order_id TEXT NOT NULL REFERENCES table_order (id),
+        table_id TEXT NOT NULL,
+        table_name TEXT NOT NULL,
+        covers INTEGER NOT NULL CHECK (covers BETWEEN 1 AND 99)
+      ) STRICT;
+
+      CREATE TABLE sale_dining_line (
+        sale_id TEXT NOT NULL REFERENCES sale_dining (sale_id),
+        line_id TEXT NOT NULL REFERENCES table_order_line (id),
+        PRIMARY KEY (sale_id, line_id)
+      ) STRICT;
+
+      CREATE TRIGGER sale_dining_only_while_pending BEFORE INSERT ON sale_dining
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'a table can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_dining_never_changes BEFORE UPDATE ON sale_dining BEGIN SELECT RAISE(ABORT, 'the table of a sale never changes'); END;
+      CREATE TRIGGER sale_dining_is_never_deleted BEFORE DELETE ON sale_dining BEGIN SELECT RAISE(ABORT, 'the table of a sale is never deleted'); END;
+      CREATE TRIGGER sale_dining_line_never_changes BEFORE UPDATE ON sale_dining_line BEGIN SELECT RAISE(ABORT, 'a charged line of a table never changes'); END;
+      CREATE TRIGGER sale_dining_line_is_never_deleted BEFORE DELETE ON sale_dining_line BEGIN SELECT RAISE(ABORT, 'a charged line of a table is never deleted'); END;
+
+      -- Completing the sale charges its lines of the table, and closes the check once nothing of it is left open.
+      CREATE TRIGGER sale_dining_charges_its_lines AFTER UPDATE OF status ON sale
+      WHEN NEW.status = 'completed' AND OLD.status <> 'completed' AND EXISTS (SELECT 1 FROM sale_dining WHERE sale_id = NEW.id)
+      BEGIN
+        UPDATE table_order_line SET charged_sale_id = NEW.id
+        WHERE id IN (SELECT line_id FROM sale_dining_line WHERE sale_id = NEW.id) AND charged_sale_id IS NULL AND voided_at IS NULL;
+        UPDATE table_order SET status = 'closed', closed_at = NEW.resolved_at
+        WHERE id = (SELECT order_id FROM sale_dining WHERE sale_id = NEW.id) AND status = 'open'
+          AND NOT EXISTS (SELECT 1 FROM table_order_line l WHERE l.order_id = table_order.id AND l.voided_at IS NULL AND l.charged_sale_id IS NULL);
+      END;
+
+      ALTER TABLE product ADD COLUMN prescription TEXT NOT NULL DEFAULT 'none' CHECK (prescription IN ('none', 'required', 'retained'));
+
+      CREATE TABLE sale_line_prescription (
+        sale_line_id TEXT PRIMARY KEY REFERENCES sale_line (id),
+        tenant_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sale (id),
+        doctor_name TEXT NOT NULL CHECK (length(doctor_name) BETWEEN 3 AND 120),
+        doctor_license TEXT NOT NULL CHECK (length(doctor_license) BETWEEN 7 AND 8 AND doctor_license NOT GLOB '*[^0-9]*'),
+        issued_on TEXT NOT NULL CHECK (issued_on GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+        folio TEXT CHECK (folio IS NULL OR length(folio) BETWEEN 1 AND 40),
+        retained INTEGER NOT NULL CHECK (retained IN (0, 1))
+      ) STRICT;
+
+      CREATE INDEX sale_line_prescription_by_sale ON sale_line_prescription (sale_id);
+
+      CREATE TRIGGER sale_line_prescription_only_while_pending BEFORE INSERT ON sale_line_prescription
+      WHEN (SELECT status FROM sale WHERE id = NEW.sale_id) IS NOT 'pending_payment'
+      BEGIN SELECT RAISE(ABORT, 'a prescription can only be added to a pending sale'); END;
+      CREATE TRIGGER sale_line_prescription_never_changes BEFORE UPDATE ON sale_line_prescription BEGIN SELECT RAISE(ABORT, 'a prescription never changes'); END;
+      CREATE TRIGGER sale_line_prescription_is_never_deleted BEFORE DELETE ON sale_line_prescription BEGIN SELECT RAISE(ABORT, 'a prescription is never deleted'); END;
+    `,
+  },
 ];
