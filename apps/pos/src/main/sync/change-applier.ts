@@ -252,7 +252,7 @@ export class ChangeApplier {
       if (tracking !== undefined && ageRestricted !== undefined) {
         this.#saveControls.run(tracking, ageRestricted ? 1 : 0, this.#tenantId, change.entityId);
       }
-      // A core older than V58 sends no prescription rule, so the register keeps its own (ADR 0157).
+      // A core older than V59 sends no prescription rule, so the register keeps its own (ADR 0158).
       if (prescription !== undefined) {
         this.#savePrescription.run(prescription, this.#tenantId, change.entityId);
       }

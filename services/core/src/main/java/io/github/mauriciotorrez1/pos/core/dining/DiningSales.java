@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Writes the table a completed sale charged (F4-19, ADR 0157). The sales call it in the transaction of their own
+ * Writes the table a completed sale charged (F4-19, ADR 0158). The sales call it in the transaction of their own
  * operation. Like the lines of a sale, it does not reference the table: a sale is never sent to quarantine because the
  * owner turned its table off.
  */

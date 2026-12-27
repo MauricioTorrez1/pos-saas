@@ -13,7 +13,7 @@ export function businessToday(now: Date = new Date()): string {
   return BUSINESS_DAY.format(now);
 }
 
-/** Whether a sale of a product asks for the medical prescription, and keeps it (F4-21, ADR 0157). */
+/** Whether a sale of a product asks for the medical prescription, and keeps it (F4-21, ADR 0158). */
 export type PrescriptionRule = 'none' | 'required' | 'retained';
 
 /** Every rule, in the order the panel of the product offers them. */

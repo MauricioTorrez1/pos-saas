@@ -1,6 +1,6 @@
 import { EscPosBuilder } from '../checkout/ticket/escpos';
 
-/** What a kitchen ticket says: no prices, only what to prepare and for which table (ADR 0157). */
+/** What a kitchen ticket says: no prices, only what to prepare and for which table (ADR 0158). */
 export interface KitchenTicketContent {
   readonly kind: 'order' | 'void';
   readonly stationName: string;

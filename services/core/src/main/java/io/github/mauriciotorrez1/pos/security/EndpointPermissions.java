@@ -26,7 +26,7 @@ public final class EndpointPermissions {
             device(POST, "/sync/push"),
             device(GET, "/sync/pull"),
             device(GET, "/sync/branch-pull"),
-            // The modules, tables and kitchen stations a register reads whole (F4-19, ADR 0157).
+            // The modules, tables and kitchen stations a register reads whole (F4-19, ADR 0158).
             device(GET, "/sync/business-setup"),
             // A register claims a coupon before charging and gives the claim back (F3-15, ADR 0153).
             device(POST, "/coupons/redemptions"),
@@ -58,7 +58,7 @@ public final class EndpointPermissions {
             requires(GET, "/plan", Permission.BUSINESS_SETUP),
             requires(GET, "/transfers", Permission.REPORT_VIEW),
             requires(GET, "/transfers/{id}", Permission.REPORT_VIEW),
-            // The modules of the business and its tables and stations (F4-19, F4-21, ADR 0157): only the owner shapes them.
+            // The modules of the business and its tables and stations (F4-19, F4-21, ADR 0158): only the owner shapes them.
             requires(GET, "/business/modules", Permission.REPORT_VIEW),
             requires(PUT, "/business/modules/{module}", Permission.MODULE_MANAGE),
             requires(GET, "/dining/tables", Permission.REPORT_VIEW),

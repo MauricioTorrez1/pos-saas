@@ -53,7 +53,7 @@ export class PendingSales {
    * it, the choices are kept as they came.
    * @param coupons the coupons this register holds for the sales on the screen (F3-15, ADR 0153). Without it, a sale with
    * a coupon is refused as `coupon_unavailable`.
-   * @param tables the open checks of the tables, for a sale that charges one (F4-19, ADR 0157). Without it, such a sale is
+   * @param tables the open checks of the tables, for a sale that charges one (F4-19, ADR 0158). Without it, such a sale is
    * refused as `table_check_changed`.
    */
   constructor(
@@ -202,7 +202,7 @@ export class PendingSales {
   }
 
   /**
-   * Copies the prescription to each line of a product that asks for one (F4-21, ADR 0157). A sale with such a product needs
+   * Copies the prescription to each line of a product that asks for one (F4-21, ADR 0158). A sale with such a product needs
    * it, checked as the screen checks it, and kept by the pharmacy when one of them says so.
    */
   #withPrescription(
@@ -495,7 +495,7 @@ export interface SaleCouponSource {
   use(redemptionId: string): SaleCouponUse | null;
 }
 
-/** The open checks of the tables, which a sale may charge (F4-19, ADR 0157). */
+/** The open checks of the tables, which a sale may charge (F4-19, ADR 0158). */
 export interface TableCheckSource {
   /**
    * @returns the table of the check and what those lines hold when it is open and every line is of it, sent to the

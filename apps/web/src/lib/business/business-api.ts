@@ -1,7 +1,7 @@
 import { createCoreCaller, type CoreResult } from '../catalog/core-api';
 import type { PanelConfig } from '../config';
 
-/** The modules the owner turns on (F4-19, F4-21, ADR 0157). */
+/** The modules the owner turns on (F4-19, F4-21, ADR 0158). */
 export type BusinessModule = 'dining' | 'pharmacy';
 
 /** Which modules are on, as `GET /business/modules` returns them. */

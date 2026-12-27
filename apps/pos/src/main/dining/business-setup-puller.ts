@@ -5,13 +5,13 @@ import { SyncTransportError } from '../sync/sync-transport';
 export interface BusinessSetupTransport {
   /**
    * @returns the modules, the tables of this branch and the kitchen stations
-   * @throws SyncTransportError if there was no usable answer: 404 while the core predates V58
+   * @throws SyncTransportError if there was no usable answer: 404 while the core predates V59
    */
   businessSetup(): Promise<BusinessSetup>;
 }
 
 /**
- * Reads the setup of the modules whole and replaces the copy of the register (ADR 0157). A core that predates it answers
+ * Reads the setup of the modules whole and replaces the copy of the register (ADR 0158). A core that predates it answers
  * 404: the register keeps what it had, so the core and the registers can be updated in any order.
  */
 export class BusinessSetupPuller {

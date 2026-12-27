@@ -327,7 +327,7 @@ export class TraceabilityBook {
     if (isRefusal(approval)) {
       return approval;
     }
-    // Absent, the product keeps the rule it has (F4-21, ADR 0157).
+    // Absent, the product keeps the rule it has (F4-21, ADR 0158).
     const prescription = request.prescription ?? row.prescription;
     this.#store.transaction(() => {
       const now = new Date().toISOString();

@@ -169,7 +169,7 @@ export interface ProductControls {
   readonly unit: Unit;
   readonly tracking: StockTracking;
   readonly ageRestricted: boolean;
-  /** Whether a sale asks for the medical prescription, and keeps it (F4-21, ADR 0157). */
+  /** Whether a sale asks for the medical prescription, and keeps it (F4-21, ADR 0158). */
   readonly prescription: PrescriptionRule;
   /** The stock of the product as the ledger says, in thousandths. */
   readonly stockMilli: number;

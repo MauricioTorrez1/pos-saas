@@ -135,7 +135,7 @@ export function parseSetStationPrinterRequest(value: unknown): SetStationPrinter
 }
 
 /**
- * Answers the screen «Mesas» (F4-19, ADR 0157). Every channel needs a person signed in; choosing a printer needs an
+ * Answers the screen «Mesas» (F4-19, ADR 0158). Every channel needs a person signed in; choosing a printer needs an
  * owner, which the book checks.
  *
  * @param answerSignedIn registers a channel that only answers a person signed in

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The modules the owner turned on for the business (ADR 0157). Every module starts off, so a business that turns none on
+ * The modules the owner turned on for the business (ADR 0158). Every module starts off, so a business that turns none on
  * sells exactly as the hardware store does.
  */
 @Service

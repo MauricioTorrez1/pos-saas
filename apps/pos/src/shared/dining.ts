@@ -74,7 +74,7 @@ export interface DiningOverview {
   readonly stations: readonly KitchenStationView[];
 }
 
-/** What the setup the core sends holds, as the register keeps it (ADR 0157). */
+/** What the setup the core sends holds, as the register keeps it (ADR 0158). */
 export interface BusinessSetup {
   readonly modules: { readonly dining: boolean; readonly pharmacy: boolean };
   readonly tables: readonly { readonly id: string; readonly name: string; readonly area: string | null; readonly seats: number; readonly x: number; readonly y: number }[];
@@ -219,7 +219,7 @@ export const DINING_CHANNELS = {
   pharmacyEnabled: 'dining:pharmacy-enabled',
 } as const;
 
-/** What the window can ask about tables and kitchen tickets (F4-19, ADR 0157). */
+/** What the window can ask about tables and kitchen tickets (F4-19, ADR 0158). */
 export interface DiningApi {
   overview(): Promise<DiningOverview>;
   check(orderId: string): Promise<TableCheckView | null>;

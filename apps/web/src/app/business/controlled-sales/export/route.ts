@@ -7,7 +7,7 @@ import { getConfig, getSession } from '@/lib/server';
 export const dynamic = 'force-dynamic';
 
 /**
- * Downloads the sales with a prescription as CSV (F4-21, ADR 0157). This handler asks the core with the token of the
+ * Downloads the sales with a prescription as CSV (F4-21, ADR 0158). This handler asks the core with the token of the
  * session, so the token never reaches the browser; the proxy already let in only the owner.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {

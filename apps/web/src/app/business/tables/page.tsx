@@ -29,7 +29,7 @@ function CellSelect({ name, max, value, label }: { name: string; max: number; va
 }
 
 /**
- * The map of the tables of a branch and the kitchen stations (F4-19, ADR 0157). The owner places each table on a grid of
+ * The map of the tables of a branch and the kitchen stations (F4-19, ADR 0158). The owner places each table on a grid of
  * 12 columns by 8 rows, and says which station prepares each product; the registers of the branch receive it on their
  * next sync.
  */

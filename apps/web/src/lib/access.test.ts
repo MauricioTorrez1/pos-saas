@@ -14,7 +14,7 @@ describe('canAccess', () => {
     expect(canAccess('/catalog', null)).toBe(false);
   });
 
-  it('lets only the owner open the modules, the tables and the controlled sales (ADR 0157)', () => {
+  it('lets only the owner open the modules, the tables and the controlled sales (ADR 0158)', () => {
     expect(canAccess('/business', 'owner')).toBe(true);
     expect(canAccess('/business/controlled-sales', 'owner')).toBe(true);
     expect(canAccess('/business/tables', 'manager')).toBe(false);

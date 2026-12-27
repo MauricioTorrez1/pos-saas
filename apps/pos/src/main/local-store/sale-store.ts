@@ -445,7 +445,7 @@ export class SaleStore implements SaleRecorder {
           ...(line.ingredients === undefined
             ? {}
             : { ingredients: line.ingredients.map(({ productId, unit, quantityMilli }) => ({ productId, unit, quantityMilli })) }),
-          // Only a line of a product that asks for the prescription carries it, so a plain sale reads as before (ADR 0157).
+          // Only a line of a product that asks for the prescription carries it, so a plain sale reads as before (ADR 0158).
           ...(prescriptions.has(line.id) ? { prescription: prescriptions.get(line.id) } : {}),
         })),
         ...(ageCheck === null ? {} : { ageCheck }),
@@ -461,7 +461,7 @@ export class SaleStore implements SaleRecorder {
                 offline: coupon.offline === 1,
               },
             }),
-        // Only a sale that charges a table carries it, so a core that predates F4-19 never sees the field (ADR 0157).
+        // Only a sale that charges a table carries it, so a core that predates F4-19 never sees the field (ADR 0158).
         ...(dining === undefined
           ? {}
           : { dining: { orderId: dining.order_id, tableId: dining.table_id, tableName: dining.table_name, covers: dining.covers } }),

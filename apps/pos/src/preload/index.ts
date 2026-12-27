@@ -234,7 +234,7 @@ const transfersApi: TransfersApi = {
   incomingCount: () => ipcRenderer.invoke(TRANSFER_CHANNELS.incomingCount),
 };
 
-/** The tables and the kitchen tickets of a restaurant (F4-19, ADR 0157). */
+/** The tables and the kitchen tickets of a restaurant (F4-19, ADR 0158). */
 const diningApi: DiningApi = {
   overview: () => ipcRenderer.invoke(DINING_CHANNELS.overview),
   check: (orderId) => ipcRenderer.invoke(DINING_CHANNELS.check, orderId),

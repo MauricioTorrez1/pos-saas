@@ -35,7 +35,7 @@ function integer(value: unknown, min: number, max: number, what: string): number
 }
 
 /**
- * Checks the answer of `GET /sync/business-setup` as the shared contract describes it (ADR 0157).
+ * Checks the answer of `GET /sync/business-setup` as the shared contract describes it (ADR 0158).
  *
  * @param body the parsed JSON
  * @returns the setup

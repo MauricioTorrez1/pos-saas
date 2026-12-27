@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code GET /reports/controlled-sales}: the sales with a medical prescription, only for the owner
- * ({@code controlled.sale.view}), because it carries the data of the doctors (F4-21, ADR 0157).
+ * ({@code controlled.sale.view}), because it carries the data of the doctors (F4-21, ADR 0158).
  */
 @RestController
 class PrescriptionReportController {

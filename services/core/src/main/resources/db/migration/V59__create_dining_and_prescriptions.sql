@@ -1,4 +1,4 @@
--- F4-19, F4-21: tables and kitchen tickets for a restaurant, and the medical prescription of a pharmacy (ADR 0157).
+-- F4-19, F4-21: tables and kitchen tickets for a restaurant, and the medical prescription of a pharmacy (ADR 0158).
 --
 -- The owner turns modules on per business: with none on, a business sells exactly as before. The map of tables and the
 -- kitchen stations are configuration the owner edits in the panel; the open check of a table lives in the register,

@@ -33,7 +33,7 @@ export interface ProductState {
   readonly tracking?: 'none' | 'lot' | 'serial';
   /** Whether the buyer's age is confirmed (F4-20); absent from a core older than F4-20. */
   readonly ageRestricted?: boolean;
-  /** Whether a sale asks for the prescription (F4-21, ADR 0157); absent from a core older than V58. */
+  /** Whether a sale asks for the prescription (F4-21, ADR 0158); absent from a core older than V59. */
   readonly prescription?: 'none' | 'required' | 'retained';
   /**
    * Whether it is rung up, its recipe and its groups of options (F4-13, F4-14, ADR 0152); absent from a core older than

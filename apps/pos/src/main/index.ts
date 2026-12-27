@@ -206,7 +206,7 @@ async function start(): Promise<void> {
     gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
     traceability,
   });
-  // The tables of a restaurant and their kitchen tickets, kept here so an open check survives a restart (F4-19, ADR 0157).
+  // The tables of a restaurant and their kitchen tickets, kept here so an open check survives a restart (F4-19, ADR 0158).
   // A station without a printer of its own prints on the ticket printer.
   const dining = new DiningBook(store, LOCAL_TENANT_ID, {
     catalog,

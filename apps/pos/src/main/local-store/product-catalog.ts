@@ -352,7 +352,7 @@ function toCatalogProduct(row: ProductRow): CatalogProduct {
     // Only a controlled product carries its flags, so every other product reads exactly as before (ADR 0148).
     ...(row.stock_tracking === 'none' ? {} : { tracking: row.stock_tracking }),
     ...(row.age_restricted === 1 ? { ageRestricted: true } : {}),
-    // Only a product that asks for the prescription carries it (F4-21, ADR 0157).
+    // Only a product that asks for the prescription carries it (F4-21, ADR 0158).
     ...(row.prescription === 'none' ? {} : { prescription: row.prescription }),
   };
 }

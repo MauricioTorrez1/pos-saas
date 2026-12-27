@@ -39,7 +39,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // (branch.manage), which the core checks (ADR 0151).
   { prefix: '/branches', roles: ['owner', 'manager'] },
   // module.manage and controlled.sale.view: the modules, the map of tables and the sales with a prescription are the
-  // owner's (ADR 0157).
+  // owner's (ADR 0158).
   { prefix: '/business', roles: ['owner'] },
   // receivables.read: the owner and the manager see what customers owe (ADR 0097).
   { prefix: '/receivables', roles: ['owner', 'manager'] },

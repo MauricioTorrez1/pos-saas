@@ -25,7 +25,7 @@ export interface SyncObserver {
 export interface BranchFeedTargets {
   readonly transfers: Pick<TransferBook, 'saveDirectoryWithinTransaction' | 'applyFromCoreWithinTransaction'>;
   readonly traceability: Pick<TraceabilityBook, 'applyLotMovementFromCore' | 'applySerialMovementFromCore'>;
-  /** Where the setup of the modules is written (F4-19, ADR 0157); without it the register does not read it. */
+  /** Where the setup of the modules is written (F4-19, ADR 0158); without it the register does not read it. */
   readonly businessSetup?: (setup: BusinessSetup) => void;
 }
 

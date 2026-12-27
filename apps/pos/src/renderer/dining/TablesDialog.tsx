@@ -53,7 +53,7 @@ export function describeTickets(tickets: readonly { readonly stationName: string
 }
 
 /**
- * The screen «Mesas» of a restaurant (F4-19, ADR 0157): the map of the tables, and the open check of the one chosen. The
+ * The screen «Mesas» of a restaurant (F4-19, ADR 0158): the map of the tables, and the open check of the one chosen. The
  * waiter adds dishes with their options and a note, sends the new ones to the kitchen (one ticket per station), voids a
  * dish already sent with a reason, splits a line, moves or joins checks, and charges all or some lines in the normal
  * sale screen. Everything lives in this register, so it works without internet and survives a restart.

@@ -377,7 +377,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
   const [transfersChanged, setTransfersChanged] = useState(0);
   // The quote taken to the register, until the sale screen rings it up.
   const [incomingQuote, setIncomingQuote] = useState<ReadyQuote | null>(null);
-  // The tables are offered only once the owner turned the restaurant module on (F4-19, ADR 0157).
+  // The tables are offered only once the owner turned the restaurant module on (F4-19, ADR 0158).
   const [isDiningEnabled, setIsDiningEnabled] = useState(false);
   const [isViewingTables, setIsViewingTables] = useState(false);
   const [incomingTable, setIncomingTable] = useState<TableCharge | null>(null);

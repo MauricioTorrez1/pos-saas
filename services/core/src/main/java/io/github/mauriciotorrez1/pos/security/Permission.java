@@ -46,9 +46,9 @@ public enum Permission {
     BUSINESS_SETUP("business.setup", Role.OWNER),
     /** Turn the public storefront on and off, name it and pick which products are public (F3-01, ADR 0155). */
     STOREFRONT_MANAGE("storefront.manage", Role.OWNER),
-    /** Turn the modules of the business on or off and draw its tables and kitchen stations (F4-19, ADR 0157). */
+    /** Turn the modules of the business on or off and draw its tables and kitchen stations (F4-19, ADR 0158). */
     MODULE_MANAGE("module.manage", Role.OWNER),
-    /** See the sales with a medical prescription, with the data of the doctors (F4-21, ADR 0157). */
+    /** See the sales with a medical prescription, with the data of the doctors (F4-21, ADR 0158). */
     CONTROLLED_SALE_VIEW("controlled.sale.view", Role.OWNER),
     /** See and post the journal, the chart of accounts, the trial balance, the VAT and their exports (F5-12, ADR 0150). */
     ACCOUNTING_MANAGE("accounting.manage", Role.OWNER),

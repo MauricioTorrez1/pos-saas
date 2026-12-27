@@ -12,7 +12,7 @@ import {
   testSalePaths,
 } from './register-harness.ts';
 
-/** A restaurant with a pharmacy corner: tacos for the kitchen, and an antibiotic that keeps its prescription (ADR 0157). */
+/** A restaurant with a pharmacy corner: tacos for the kitchen, and an antibiotic that keeps its prescription (ADR 0158). */
 const TACO = { id: '0194f000-0000-7000-8000-00000000d001', code: '4000000000501', name: 'Taco al pastor', priceE4: 250_000, prescription: 'none' };
 const AMOXICILLIN = { id: '0194f000-0000-7000-8000-00000000d003', code: '4000000000525', name: 'Amoxicilina 500 mg', priceE4: 1_200_000, prescription: 'retained' };
 const TABLE_1 = '0194f000-0000-7000-8000-00000000a001';

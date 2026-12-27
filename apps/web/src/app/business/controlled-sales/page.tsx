@@ -11,7 +11,7 @@ interface ControlledSalesPageProps {
 }
 
 /**
- * Every product sold with a medical prescription over a range of days (F4-21, ADR 0157): who prescribed it, the license,
+ * Every product sold with a medical prescription over a range of days (F4-21, ADR 0158): who prescribed it, the license,
  * the date and whether the paper was kept, for the book the pharmacy must keep. Only the owner sees it.
  */
 export default async function ControlledSalesPage({ searchParams }: ControlledSalesPageProps) {

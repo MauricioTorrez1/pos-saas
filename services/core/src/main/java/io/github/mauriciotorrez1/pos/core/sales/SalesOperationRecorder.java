@@ -136,7 +136,7 @@ class SalesOperationRecorder implements OperationRecorder {
         promotionCheck.check(saleId, completedAt, promoted, saleCoupon);
         // The lots, serials and age check of controlled products (F4-16, F4-17, F4-20, ADR 0148).
         controlledStock.recordSale(operation);
-        // The table it charged (F4-19, ADR 0157).
+        // The table it charged (F4-19, ADR 0158).
         diningSales.recordSale(operation);
     }
 

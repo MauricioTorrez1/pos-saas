@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The modules of the business, the map of tables and the kitchen stations (F4-19, F4-21, ADR 0157). The owner and the
+ * The modules of the business, the map of tables and the kitchen stations (F4-19, F4-21, ADR 0158). The owner and the
  * manager read them ({@code report.view}); only the owner changes them ({@code module.manage}). A register reads its
  * setup whole from {@code GET /sync/business-setup} with its device credential.
  */

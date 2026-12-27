@@ -21,7 +21,7 @@ interface SaleControlsDialogProps {
   readonly serialLines: readonly SerialLineNeed[];
   readonly checkSerial: (productId: string, serialNumber: string) => Promise<SerialCheck>;
   /**
-   * Whether the sale needs the medical prescription, and whether the pharmacy keeps it (F4-21, ADR 0157); null when it
+   * Whether the sale needs the medical prescription, and whether the pharmacy keeps it (F4-21, ADR 0158); null when it
    * does not.
    */
   readonly prescription?: { readonly retained: boolean } | null;

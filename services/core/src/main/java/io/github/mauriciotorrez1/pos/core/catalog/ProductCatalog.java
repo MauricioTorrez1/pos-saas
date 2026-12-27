@@ -451,7 +451,7 @@ public class ProductCatalog {
      * @param productId     the product
      * @param tracking      {@code none}, {@code lot} or {@code serial}
      * @param ageRestricted whether the cashier confirms the age of the buyer
-     * @param prescription  {@code none}, {@code required} or {@code retained} (F4-21, ADR 0157); null keeps the rule
+     * @param prescription  {@code none}, {@code required} or {@code retained} (F4-21, ADR 0158); null keeps the rule
      *                      the product has, as a register before 0.2.47 sends it
      * @throws ProductNotFoundException if the product does not exist or was deleted
      * @throws InvalidProductException  if a product not sold by the piece is to be followed by serial

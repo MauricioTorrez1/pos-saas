@@ -68,11 +68,11 @@ export interface SaleLineToSave {
   readonly madeToOrder?: true;
   /** What the whole line takes out of each ingredient: of its recipe and of its options. Absent when it takes nothing. */
   readonly ingredients?: readonly LineIngredient[];
-  /** The medical prescription of a product that asks for one (F4-21, ADR 0157). Absent for every other line. */
+  /** The medical prescription of a product that asks for one (F4-21, ADR 0158). Absent for every other line. */
   readonly prescription?: SalePrescription;
 }
 
-/** The open check of a table a sale charges (F4-19, ADR 0157): completing the sale marks those lines charged. */
+/** The open check of a table a sale charges (F4-19, ADR 0158): completing the sale marks those lines charged. */
 export interface SaleDiningToSave {
   readonly orderId: string;
   readonly tableId: string;

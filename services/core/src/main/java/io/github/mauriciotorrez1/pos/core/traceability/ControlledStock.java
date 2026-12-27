@@ -78,7 +78,7 @@ public class ControlledStock {
         }
     }
 
-    /** Writes the medical prescription a line was sold with, when it has one (F4-21, ADR 0157). */
+    /** Writes the medical prescription a line was sold with, when it has one (F4-21, ADR 0158). */
     private void recordPrescription(UUID saleId, UUID lineId, JsonNode prescription) {
         if (prescription == null || prescription.isNull()) {
             return;

@@ -328,7 +328,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
   const [newProduct, setNewProduct] = useState<{ readonly initial: ProductFormValues; readonly lookedFor: string | null } | null>(null);
   /** The quote this sale comes from (F2-07), until it is collected or dropped. */
   const [fromQuote, setFromQuote] = useState<{ readonly id: string; readonly folio: string } | null>(null);
-  // The check of the table this sale charges, which the main process checks again before saving it (F4-19, ADR 0157).
+  // The check of the table this sale charges, which the main process checks again before saving it (F4-19, ADR 0158).
   const [fromTable, setFromTable] = useState<{ readonly orderId: string; readonly tableName: string; readonly lineIds: readonly string[] } | null>(null);
   /** The serials or lot chosen for each line, by its key. A ref as well, so a checkout right after a choice reads it. */
   const [traceChoices, setTraceChoices] = useState<Readonly<Record<string, LineTraceChoice>>>({});
@@ -345,7 +345,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
     readonly serialLines: readonly SerialLineNeed[];
     readonly prescription: { readonly retained: boolean } | null;
   } | null>(null);
-  // The prescription captured for this sale, once, for every product of it that asks for one (F4-21, ADR 0157).
+  // The prescription captured for this sale, once, for every product of it that asks for one (F4-21, ADR 0158).
   const prescriptionRef = useRef<SalePrescription | null>(null);
   /** The line whose lot is being chosen (F4-16). */
   const [pickingLot, setPickingLot] = useState<{ readonly lineKey: string; readonly product: CatalogProduct } | null>(null);

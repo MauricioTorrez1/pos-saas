@@ -198,8 +198,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
 | `business.setup` | Correr el asistente por giro (unidades, categorías, IVA, módulos, atajos y encabezado del ticket) y ver el plan, sus límites y sus módulos (ADR 0156). Solo el dueño, porque cambia cómo arranca todo el negocio |
 | `storefront.manage` | Encender o apagar la tienda en línea, elegir su dirección y su margen de existencia, y decidir qué productos se ven en internet (ADR 0155). Solo el dueño, porque publica el negocio |
-| `module.manage` | Encender o apagar los módulos del negocio (mesas y comandas, farmacia) y dibujar el plano de mesas y las estaciones de cocina (ADR 0157). Solo el dueño, porque cambia lo que ve cada caja |
-| `controlled.sale.view` | Ver las ventas con receta médica: médico, cédula, fecha y folio de la receta y si se retuvo (ADR 0157). Solo el dueño, porque lleva datos de los médicos |
+| `module.manage` | Encender o apagar los módulos del negocio (mesas y comandas, farmacia) y dibujar el plano de mesas y las estaciones de cocina (ADR 0158). Solo el dueño, porque cambia lo que ve cada caja |
+| `controlled.sale.view` | Ver las ventas con receta médica: médico, cédula, fecha y folio de la receta y si se retuvo (ADR 0158). Solo el dueño, porque lleva datos de los médicos |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |

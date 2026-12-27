@@ -107,7 +107,7 @@ export interface CatalogProduct {
   readonly tracking?: 'lot' | 'serial';
   /** The cashier confirms the age of the buyer once per sale that has it (F4-20). */
   readonly ageRestricted?: true;
-  /** The sale asks for the medical prescription, and keeps it when `retained` (F4-21, ADR 0157). Absent for every other product. */
+  /** The sale asks for the medical prescription, and keeps it when `retained` (F4-21, ADR 0158). Absent for every other product. */
   readonly prescription?: 'required' | 'retained';
   /**
    * What one unit takes out of each ingredient, for a product made at the moment such as a crepe (F4-13, ADR 0152). Its
@@ -141,9 +141,9 @@ export interface PendingSaleRequest {
   readonly ageConfirmed?: boolean;
   /** The coupon the register holds for this sale, from `claimCoupon` (F3-15, ADR 0153). */
   readonly couponRedemptionId?: string;
-  /** The medical prescription, captured once for a sale with a product that asks for it (F4-21, ADR 0157). */
+  /** The medical prescription, captured once for a sale with a product that asks for it (F4-21, ADR 0158). */
   readonly prescription?: SalePrescription;
-  /** The open check of a table this sale charges, and which of its lines (F4-19, ADR 0157). */
+  /** The open check of a table this sale charges, and which of its lines (F4-19, ADR 0158). */
   readonly tableCheck?: TableCheckToCharge;
 }
 

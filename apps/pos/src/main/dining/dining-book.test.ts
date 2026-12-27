@@ -292,7 +292,7 @@ describe('the tables of a restaurant (F4-19)', () => {
   });
 });
 
-describe('the setup the core sends (ADR 0157)', () => {
+describe('the setup the core sends (ADR 0158)', () => {
   it('replaces the tables and keeps the name an open check had', () => {
     const check = checkOf(book.open({ tableId: TABLE_1, covers: 2 }));
     book.replaceSetup({ modules: { dining: true, pharmacy: false }, tables: [{ id: TABLE_2, name: '2', area: null, seats: 2, x: 1, y: 0 }], stations: [] });

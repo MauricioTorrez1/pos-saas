@@ -90,7 +90,7 @@ interface TicketToPrint {
 
 /**
  * The open checks of the tables, kept on this register so they survive a restart and work without internet (F4-19,
- * ADR 0157). A line sent to the kitchen is voided with a reason, never deleted; a charged line and a closed check never
+ * ADR 0158). A line sent to the kitchen is voided with a reason, never deleted; a charged line and a closed check never
  * change, which the triggers of the local database enforce as well.
  */
 export class DiningBook implements TableCheckSource {

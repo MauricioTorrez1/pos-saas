@@ -1,5 +1,5 @@
 /**
- * The module, table and controlled-sales endpoints of the core (F4-19, F4-21, ADR 0157), in memory, for the Playwright
+ * The module, table and controlled-sales endpoints of the core (F4-19, F4-21, ADR 0158), in memory, for the Playwright
  * tests. It keeps the contract the panel relies on: only the owner changes or reads them (403 otherwise), a table name
  * and a cell are unique among the active tables of a branch (409), and the report needs a range in order.
  * The rules behind them are the core's own, tested by DiningAndPrescriptionsSyncTest.

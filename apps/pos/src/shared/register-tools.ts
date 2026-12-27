@@ -35,7 +35,7 @@ export const KEY_ACTIONS = [
   'signOut',
   // New actions go last, so the spare keys an older keymap hands out keep their order (F4-06).
   'transfers',
-  // The tables of a restaurant, offered only when the owner turned the module on (F4-19, ADR 0157).
+  // The tables of a restaurant, offered only when the owner turned the module on (F4-19, ADR 0158).
   'tables',
 ] as const;
 

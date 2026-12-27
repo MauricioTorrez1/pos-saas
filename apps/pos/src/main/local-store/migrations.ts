@@ -2623,7 +2623,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 54,
     name: 'create_tables_and_prescriptions',
-    // F4-19 and F4-21 (ADR 0157). The setup the core sends whole (modules, tables of this branch, kitchen stations) is a
+    // F4-19 and F4-21 (ADR 0158). The setup the core sends whole (modules, tables of this branch, kitchen stations) is a
     // copy replaced on each read. The open check of a table lives here and survives a restart; when a sale that charges
     // some of its lines is completed, a trigger marks them charged in the same transaction, and the check closes itself
     // once nothing is left open. A product may ask for the medical prescription, which each line it sold keeps.

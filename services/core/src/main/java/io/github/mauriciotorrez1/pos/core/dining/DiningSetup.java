@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What a register reads whole from {@code GET /sync/business-setup} (ADR 0157, {@code business-setup-response.schema.json}):
+ * What a register reads whole from {@code GET /sync/business-setup} (ADR 0158, {@code business-setup-response.schema.json}):
  * the modules of the business, the active tables of the register's branch and the active stations with their products.
  */
 @Service
