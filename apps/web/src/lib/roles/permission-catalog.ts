@@ -84,6 +84,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'user.role.change', description: 'Cambiar el rol de una persona' },
       { id: 'user.deactivate', description: 'Dar de baja a una persona' },
       { id: 'role.manage', description: 'Crear, cambiar y borrar roles personalizados' },
+      { id: 'integration.manage', description: 'Crear llaves de la API y webhooks para conectar otros sistemas' },
     ],
   },
 ];

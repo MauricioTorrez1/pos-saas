@@ -37,7 +37,7 @@ CREATE TABLE webhook_endpoint
 (
     id                   uuid        PRIMARY KEY,
     tenant_id            uuid        NOT NULL DEFAULT current_tenant_id() REFERENCES tenant (id),
-    url                  text        NOT NULL CHECK (url ~ '^https://' AND length(url) <= 2000),
+    url                  text        NOT NULL CHECK (url ~ '^https?://' AND length(url) <= 2000), -- https is enforced by WebhookUrlPolicy; http only for local tests
     description          text        CHECK (description IS NULL OR length(description) <= 200),
     events               text[]      NOT NULL CHECK (cardinality(events) >= 1
         AND events <@ ARRAY ['sale.completed', 'stock.changed', 'product.updated']::text[]),
