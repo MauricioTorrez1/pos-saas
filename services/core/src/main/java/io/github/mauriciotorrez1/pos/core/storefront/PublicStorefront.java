@@ -264,14 +264,17 @@ class PublicStorefront {
         }
     }
 
-    /** Serves a kept answer, or counts one query against the limits and computes it. */
+    /**
+     * Serves a kept answer, or counts one query against the limits and computes it with no business
+     * pinned, because the slug alone decides which business answers.
+     */
     @SuppressWarnings("unchecked")
     private <T> T cached(String slug, String what, java.util.function.Supplier<T> compute) {
         return (T) cache.get(slug + "|" + what, () -> {
             if (!total.tryAcquire(ALL) || !perStorefront.tryAcquire(String.valueOf(slug))) {
                 throw new TooManyRequestsException();
             }
-            return compute.get();
+            return TenantContext.callWithout(compute);
         });
     }
 

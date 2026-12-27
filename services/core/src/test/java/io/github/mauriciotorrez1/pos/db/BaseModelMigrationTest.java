@@ -50,7 +50,7 @@ class BaseModelMigrationTest {
                 "purchase_receipt_line", "register", "register_device", "repair_delivery", "repair_order", "repair_part", "repair_payment", "repair_status_change", "review_resolution", "sale",
                 "sale_age_check", "sale_day_move", "sale_line", "sale_line_ingredient", "sale_line_modifier", "sale_line_promotion", "sale_payment", "sale_return", "sale_return_line",
                 "sale_return_line_ingredient", "sale_return_refund", "serial_movement", "staff_role", "staff_role_permission", "stock_lot", "stock_lot_movement", "stock_movement", "stock_receipt",
-                "stock_transfer", "stock_transfer_line", "stock_transfer_receipt", "stock_transfer_receipt_line", "supplier", "supplier_payable", "supplier_payment", "supplier_product_code",
+                "stock_transfer", "stock_transfer_line", "stock_transfer_receipt", "stock_transfer_receipt_line", "storefront_product", "storefront_setting", "supplier", "supplier_payable", "supplier_payment", "supplier_product_code",
                 "sync_change", "sync_change_counter", "sync_operation",
                 "tenant", "tenant_plan", "tenant_setup", "user_pin");
         assertThat(latestState).isEqualTo("true");

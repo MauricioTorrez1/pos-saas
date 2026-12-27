@@ -156,6 +156,16 @@ class StorefrontApiTest {
     }
 
     @Test
+    void aSignedInVisitorSeesTheSameStorefrontAsAnyone() throws Exception {
+        assertThat(status(get("/public/storefronts/" + slug + "/products").with(token(otherTenant, "owner"))))
+                .isEqualTo(200);
+        assertThat(names(JSON.readTree(mvc.perform(get("/public/storefronts/" + slug + "/products")
+                .with(token(otherTenant, "owner"))).andReturn().getResponse().getContentAsString())))
+                .doesNotContain("Martillo de otro negocio");
+        assertThat(status(get("/public/storefronts").with(token(tenant, "owner")))).isEqualTo(200);
+    }
+
+    @Test
     void theWebKeepsTheSafetyMarginBack() throws Exception {
         // Hammer: 20 on hand, storefront margin 2, "few" at 3: 18 left, available.
         assertThat(availability(hammer)).isEqualTo("in_stock");
