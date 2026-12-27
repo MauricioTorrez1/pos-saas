@@ -139,6 +139,33 @@ public class BranchStock {
         return List.copyOf(rows);
     }
 
+    /**
+     * The stock on hand of some products in the whole business: every branch, without what is in transit between two
+     * of them, because nobody can sell a piece that is on a truck. The public storefront reads it (F3-02, ADR 0155).
+     * Joins the caller's transaction, so it sees the business pinned there.
+     *
+     * @param productIds the products, at most {@link #MAX_ROWS}
+     * @return the stock of each product in thousandths of its base unit; a product that never moved is 0
+     */
+    public Map<UUID, Long> onHandMilli(List<UUID> productIds) {
+        if (productIds.size() > MAX_ROWS) {
+            throw new IllegalArgumentException("At most " + MAX_ROWS + " products at a time");
+        }
+        Map<UUID, Long> stock = new LinkedHashMap<>();
+        productIds.forEach(product -> stock.put(product, 0L));
+        if (productIds.isEmpty()) {
+            return stock;
+        }
+        jdbc.query("""
+                WITH ledger AS (%s)
+                SELECT product_id, coalesce(sum(quantity_milli), 0) AS quantity
+                  FROM ledger WHERE product_id = ANY (CAST(string_to_array(?, ',') AS uuid[])) GROUP BY product_id
+                """.formatted(BRANCH_LEDGER), rs -> {
+            stock.put(rs.getObject("product_id", UUID.class), rs.getLong("quantity"));
+        }, String.join(",", productIds.stream().map(UUID::toString).toList()));
+        return stock;
+    }
+
     private static int compareNames(String a, String b) {
         if (a == null || b == null) {
             return a == null ? (b == null ? 0 : 1) : -1;

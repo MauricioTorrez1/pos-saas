@@ -21,6 +21,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   // business.setup: the setup wizard and the plan shape the whole business, so only the owner (ADR 0156).
   { prefix: '/setup', roles: ['owner'] },
   { prefix: '/plan', roles: ['owner'] },
+  // storefront.manage: turning the storefront on publishes the business on the internet, so only the owner (ADR 0155).
+  { prefix: '/storefront', roles: ['owner'] },
   // promotion.manage: a rule changes what every register charges, so only the owner (ADR 0141).
   { prefix: '/promotions', roles: ['owner'] },
   // fraud.alert.manage: the alerts speak about the staff, so only the owner sees them (ADR 0146).

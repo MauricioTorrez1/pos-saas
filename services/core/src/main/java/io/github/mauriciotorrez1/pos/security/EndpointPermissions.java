@@ -105,6 +105,18 @@ public final class EndpointPermissions {
             // The self-service sign-up (ADR 0156): no session; a solved bot challenge, and the core limits how many.
             open(GET, "/public/signup/challenge"),
             open(POST, "/public/signup"),
+            // The public storefront (ADR 0155): no session, read only, a narrow read model, limited and cached.
+            open(GET, "/public/storefronts"),
+            open(GET, "/public/storefronts/{slug}"),
+            open(GET, "/public/storefronts/{slug}/products"),
+            open(GET, "/public/storefronts/{slug}/products/{id}"),
+            open(GET, "/public/storefronts/{slug}/sitemap"),
+            // Turning the storefront on publishes the business on the internet, so only the owner decides it.
+            requires(GET, "/storefront/settings", Permission.STOREFRONT_MANAGE),
+            requires(PUT, "/storefront/settings", Permission.STOREFRONT_MANAGE),
+            requires(GET, "/storefront/products", Permission.STOREFRONT_MANAGE),
+            requires(PUT, "/storefront/products/{id}", Permission.STOREFRONT_MANAGE),
+            requires(DELETE, "/storefront/products/{id}", Permission.STOREFRONT_MANAGE),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
             requires(GET, "/pricing/settings", Permission.PRICING_SETTINGS),
