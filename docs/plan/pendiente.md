@@ -211,10 +211,10 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 3 · Venta en línea, bot y promociones
 
-✅ 7 de 19 tareas hechas · ⚠️ 12 faltan (60 h)
+✅ 9 de 19 tareas hechas · ⚠️ 10 faltan (51 h)
 
-- ⚠️ **F3-01 · Catálogo público** (6 h): los productos se ven en línea con SEO básico.
-- ⚠️ **F3-02 · Existencia web con margen** (3 h): la web no promete lo que quizá ya se vendió sin internet.
+- ✅ **F3-01 · Catálogo público** (6 h) _(En revisión, ADR 0155)_: cada negocio tiene su tienda en `/tienda/{dirección}`, armada en el servidor, con los productos que el dueño publicó (nombre, foto opcional, precio con IVA, categoría y búsqueda), página de cada producto, título y descripción, Open Graph, URL canónica, JSON-LD `Product` y `Store`, `robots.txt` y `sitemap.xml`. El dueño la enciende o apaga y elige qué se publica en «Tienda en línea» (`storefront.manage`). Sin inicio de sesión y sin carrito todavía.
+- ✅ **F3-02 · Existencia web con margen** (3 h) _(En revisión, ADR 0155)_: la tienda dice «Disponible», «Pocas piezas» o «Agotado» con la existencia del libro (sin lo que va en tránsito) menos un margen de la tienda o del producto; nunca muestra el número, el costo ni datos internos.
 - ⚠️ **F3-03 · Carrito y pago** (6 h): el cliente arma un pedido y elige entrega.
 - ⚠️ **F3-04 · Reserva con expiración** (5 h): el inventario se reserva durante el pago y se libera al vencer.
 - ⚠️ **F3-05 · Link de pago** (6 h): un pedido se paga con un link y se confirma por webhook.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 181 de 207 tareas hechas (783 h de 909 h) · ⚠️ 26 faltan (126 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 183 de 207 tareas hechas (792 h de 909 h) · ⚠️ 24 faltan (117 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

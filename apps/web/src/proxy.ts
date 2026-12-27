@@ -147,6 +147,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 export const config = {
   // Everything except the home page, the auth routes (but the two that a signed-in person uses, so their token is
   // renewed and their activity counted), the no-permission page, the public self-invoicing portal
-  // (ADR 0091), the public status page of a repair (ADR 0137), and Next's own files.
-  matcher: ['/((?!$|auth/(?!new-password$|mfa/enroll$)|forbidden|factura(?:/|$)|reparacion(?:/|$)|alta(?:/|$)|_next/|favicon\\.ico|icon\\.).+)'],
+  // (ADR 0091), the public status page of a repair (ADR 0137), the self-service sign-up (ADR 0156), the public storefronts with their robots.txt and sitemap.xml
+  // (ADR 0155), and Next's own files.
+  matcher: ['/((?!$|auth/(?!new-password$|mfa/enroll$)|forbidden|factura(?:/|$)|reparacion(?:/|$)|alta(?:/|$)|tienda(?:/|$)|robots\\.txt$|sitemap\\.xml$|_next/|favicon\\.ico|icon\\.).+)'],
 };

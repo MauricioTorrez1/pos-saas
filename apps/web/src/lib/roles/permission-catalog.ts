@@ -28,6 +28,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'product.write', description: 'Dar de alta, editar y borrar productos (sin cambiar su precio)' },
       { id: 'catalog.import', description: 'Cargar el catálogo desde un archivo, por ejemplo el de Eleventa o un Excel' },
       { id: 'price.change', description: 'Cambiar precios, uno por uno o en bloque' },
+      { id: 'storefront.manage', description: 'Encender la tienda en línea y elegir qué productos se ven en internet' },
       { id: 'pricing.settings', description: 'Cambiar los ajustes de precios, como el margen mínimo de los combos' },
       { id: 'promotion.manage', description: 'Crear, cambiar y quitar promociones, que cambian lo que cobra cada caja' },
     ],

@@ -54,6 +54,29 @@ public final class TenantContext {
     }
 
     /**
+     * Runs an action with no tenant pinned and restores the previous one afterwards, even on failure.
+     * Public reads that find their business by themselves use it, so a caller that happens to be
+     * signed in does not leak its own business into the lookup.
+     *
+     * @param action the action to run
+     * @param <T>    the result type
+     * @return the result of the action
+     */
+    public static <T> T callWithout(Supplier<T> action) {
+        UUID previous = CURRENT.get();
+        CURRENT.remove();
+        MDC.remove(MDC_KEY);
+        try {
+            return action.get();
+        } finally {
+            if (previous != null) {
+                CURRENT.set(previous);
+                MDC.put(MDC_KEY, previous.toString());
+            }
+        }
+    }
+
+    /**
      * Runs an action without a result for a tenant.
      *
      * @param tenantId the tenant the action works for

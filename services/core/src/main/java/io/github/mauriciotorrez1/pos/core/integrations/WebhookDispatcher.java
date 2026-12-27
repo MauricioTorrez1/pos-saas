@@ -87,7 +87,7 @@ public class WebhookDispatcher {
         }
     }
 
-    /** The businesses with a delivery due, seen through the scan policy of V57 with no business pinned. */
+    /** The businesses with a delivery due, seen through the scan policy of V58 with no business pinned. */
     List<UUID> dueTenants() {
         List<UUID> tenants = TenantContext.current().isPresent()
                 ? List.of(TenantContext.current().get())

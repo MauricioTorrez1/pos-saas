@@ -44,6 +44,8 @@ public enum Permission {
     BRANCH_MANAGE("branch.manage", Role.OWNER),
     /** Run the setup wizard of the business and see its plan, limits and modules (F4-02, F4-03, ADR 0156). */
     BUSINESS_SETUP("business.setup", Role.OWNER),
+    /** Turn the public storefront on and off, name it and pick which products are public (F3-01, ADR 0155). */
+    STOREFRONT_MANAGE("storefront.manage", Role.OWNER),
     /** See and post the journal, the chart of accounts, the trial balance, the VAT and their exports (F5-12, ADR 0150). */
     ACCOUNTING_MANAGE("accounting.manage", Role.OWNER),
     /** Create and revoke the API keys and manage the webhooks, which hand data of the business to other programs (F4-10, F4-11, ADR 0157). */
@@ -83,13 +85,13 @@ public enum Permission {
 
     /**
      * The permissions that only an owner may ever hold: who enters the business and with what powers, the rules that
-     * change what every register charges, the fraud alerts about the staff, the branches, the books of the whole business, the programs that read it, and the settings that decide a fiscal or pricing rule (ADR 0142). Granting
+     * change what every register charges, the fraud alerts about the staff, the branches, the books of the whole business, the public storefront, the programs that read it, and the settings that decide a fiscal or pricing rule (ADR 0142). Granting
      * one to a custom role would let a non-owner make itself an owner in all but name.
      */
     private static final Set<Permission> OWNER_ONLY = EnumSet.of(USER_READ, USER_INVITE, USER_ROLE_CHANGE,
             USER_DEACTIVATE, ROLE_MANAGE, PROMOTION_MANAGE, PRICING_SETTINGS, INVOICE_SETTINGS, CUSTOMER_ERASE, FRAUD_ALERT_MANAGE,
             BRANCH_MANAGE, BUSINESS_SETUP,
-            ACCOUNTING_MANAGE, INTEGRATION_MANAGE);
+            ACCOUNTING_MANAGE, STOREFRONT_MANAGE, INTEGRATION_MANAGE);
 
     private final String id;
     private final Set<Role> roles;

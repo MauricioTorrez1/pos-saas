@@ -3,7 +3,7 @@ package io.github.mauriciotorrez1.pos.core.integrations;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** The events a webhook endpoint may subscribe to (ADR 0157). The database triggers of V57 write them. */
+/** The events a webhook endpoint may subscribe to (ADR 0157). The database triggers of V58 write them. */
 public enum WebhookEventType {
 
     /** A sale reached the core from a register. */
