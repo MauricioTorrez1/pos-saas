@@ -18,6 +18,7 @@ import { sessionEnd, type Session } from './session';
 import { clientIpFrom, type CallContext } from './supabase-auth';
 import { createUsersApi, type UsersApi } from './users/users-api';
 import { createRolesApi, type RolesApi } from './roles/roles-api';
+import { createWebOrdersApi, type WebOrdersApi } from './storefront/orders';
 import { createStorefrontApi, type StorefrontApi } from './storefront/storefront-api';
 import { createBusinessApi, type BusinessApi } from './business/business-api';
 
@@ -228,4 +229,14 @@ export async function getAccountingApi(): Promise<AccountingApi> {
 export async function getStorefrontApi(): Promise<StorefrontApi> {
   const session = await requireSession();
   return createStorefrontApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the owner's web order endpoints for the current session (F3-03, F3-04, ADR 0162).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getWebOrdersApi(): Promise<WebOrdersApi> {
+  const session = await requireSession();
+  return createWebOrdersApi(getConfig(), session.accessToken);
 }

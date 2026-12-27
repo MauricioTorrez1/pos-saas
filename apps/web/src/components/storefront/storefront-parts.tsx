@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CartLink } from './cart-parts';
 import {
   availabilityLabel,
   formatStorefrontPrice,
@@ -49,7 +50,7 @@ export function StorefrontPhoto({ product, large = false }: { product: Pick<Stor
 }
 
 /**
- * A product in the list of a storefront. It carries the id and the unit an order will need (F3-03).
+ * A product in the list of a storefront, with the id and the unit an order needs (F3-03).
  *
  * @param props.slug - The slug of the storefront.
  * @param props.product - The product.
@@ -93,10 +94,11 @@ export function StorefrontShell({ slug, name, query, children }: { slug: string;
             Buscar
           </button>
         </form>
+        <CartLink slug={slug} />
       </header>
       <main className="store__main">{children}</main>
       <footer className="store__footer">
-        <p>Precios con IVA incluido. La existencia puede cambiar: confirma con la tienda antes de ir.</p>
+        <p>Precios con IVA incluido. Al hacer un pedido apartamos tus productos mientras se paga.</p>
       </footer>
     </div>
   );

@@ -12,6 +12,7 @@ export default function StorefrontSettingsLayout({ children }: { children: React
         </Link>
         <nav className="shell__nav" aria-label="Tienda en línea">
           <Link href="/storefront">Tienda en línea</Link>
+          <Link href="/storefront/pedidos">Pedidos web</Link>
           <Link href="/dashboard">Inicio</Link>
         </nav>
         <form method="post" action="/auth/logout">
