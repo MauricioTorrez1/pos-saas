@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { DiningResult, TableCheckView } from '../../shared/dining';
 import { CashSessionStore } from '../cash/cash-session-store';
@@ -218,6 +218,38 @@ describe('the tables of a restaurant (F4-19)', () => {
     expect(joined.lines.map((line) => line.productName)).toEqual(['Cerveza clara', 'Taco al pastor']);
     expect(book.check(second.id)).toMatchObject({ lines: [] });
     expect(book.overview().tables.find((table) => table.id === TABLE_1)?.check).toBeNull();
+  });
+
+  it('keeps the lines in the order they were added, even within the same millisecond, and a split piece after its line', () => {
+    // A frozen clock gives every line, and every UUIDv7, the same millisecond; before, the random part of the ids decided
+    // the order, so nine lines came out as written once in 9! tries.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T20:00:00.000Z'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const frozen = new DiningBook(store, TENANT, { catalog, currentUser: () => user, printerFor: () => ticketPrinter });
+    const check = checkOf(frozen.open({ tableId: TABLE_1, covers: 4 }));
+    const notes = ['1', '2', '3', '4', '5', '6', '7', '8'];
+    let last = check;
+    for (const [index, note] of notes.entries()) {
+      last = checkOf(frozen.addLine({ orderId: check.id, productId: index % 2 === 0 ? TACO : BEER, quantityMilli: 2000, modifierOptionIds: [], note }));
+    }
+    expect(last.lines.map((line) => line.note)).toEqual(notes);
+    // Within one millisecond the piece a split takes out was written last, so it goes last.
+    const split = checkOf(frozen.splitLine({ orderId: check.id, lineId: last.lines[0]!.id, quantityMilli: 1000 }));
+    expect(split.lines.map((line) => line.note)).toEqual([...notes, '1']);
+    expect(split.lines[0]!.id).toBe(last.lines[0]!.id);
+  });
+
+  it('puts the piece a split takes out right after its line when the dishes came in at different times', () => {
+    let tick = Date.parse('2026-12-26T20:00:00.000Z');
+    const ticking = new DiningBook(store, TENANT, { catalog, currentUser: () => user, printerFor: () => ticketPrinter, now: () => new Date((tick += 1000)) });
+    const check = checkOf(ticking.open({ tableId: TABLE_1, covers: 2 }));
+    ticking.addLine({ orderId: check.id, productId: TACO, quantityMilli: 2000, modifierOptionIds: [], note: 'a' });
+    const both = checkOf(ticking.addLine({ orderId: check.id, productId: BEER, quantityMilli: 2000, modifierOptionIds: [], note: 'b' }));
+    const split = checkOf(ticking.splitLine({ orderId: check.id, lineId: both.lines[0]!.id, quantityMilli: 1000 }));
+    expect(split.lines.map((line) => `${line.note}:${line.quantityMilli}`)).toEqual(['a:1000', 'a:1000', 'b:2000']);
   });
 
   it('charges part of a check in a normal sale, then the rest, and closes the check by itself', () => {
