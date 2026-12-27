@@ -312,11 +312,11 @@ describe('the setup the core sends (ADR 0157)', () => {
 });
 
 describe('the medical prescription (F4-21)', () => {
-  const prescription = { doctorName: 'Dra. Ana López', doctorLicense: '1234567', issuedOn: today(), folio: 'R-88', retained: true };
+  // Ten days ago is a valid date in any time zone the test runs in, and well inside the 180 days.
+  const prescription = { doctorName: 'Dra. Ana López', doctorLicense: '1234567', issuedOn: tenDaysAgo(), folio: 'R-88', retained: true };
 
-  function today(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  function tenDaysAgo(): string {
+    return new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
   }
 
   it('asks for it, insists on keeping it for an antibiotic, and sends it with the line', () => {
