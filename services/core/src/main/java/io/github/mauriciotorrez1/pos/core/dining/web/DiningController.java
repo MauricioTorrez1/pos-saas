@@ -1,7 +1,7 @@
 package io.github.mauriciotorrez1.pos.core.dining.web;
 
 import io.github.mauriciotorrez1.pos.core.dining.BusinessModules;
-import io.github.mauriciotorrez1.pos.core.dining.BusinessSetup;
+import io.github.mauriciotorrez1.pos.core.dining.DiningSetup;
 import io.github.mauriciotorrez1.pos.core.dining.DiningLayout;
 import io.github.mauriciotorrez1.pos.core.dining.InvalidDiningException;
 import io.github.mauriciotorrez1.pos.core.dining.UnknownDiningEntityException;
@@ -37,10 +37,10 @@ class DiningController {
 
     private final BusinessModules modules;
     private final DiningLayout layout;
-    private final BusinessSetup setup;
+    private final DiningSetup setup;
     private final UserDirectory directory;
 
-    DiningController(BusinessModules modules, DiningLayout layout, BusinessSetup setup, UserDirectory directory) {
+    DiningController(BusinessModules modules, DiningLayout layout, DiningSetup setup, UserDirectory directory) {
         this.modules = modules;
         this.layout = layout;
         this.setup = setup;
@@ -159,9 +159,9 @@ class DiningController {
      * @return its modules, the tables of its branch and the stations
      */
     @GetMapping(path = "/sync/business-setup", produces = MediaType.APPLICATION_JSON_VALUE)
-    SetupResponse businessSetup(Authentication authentication) {
+    SetupResponse diningSetup(Authentication authentication) {
         DeviceIdentity device = (DeviceIdentity) authentication.getPrincipal();
-        BusinessSetup.Setup found = setup.forRegister(device.registerId());
+        DiningSetup.Setup found = setup.forRegister(device.registerId());
         return new SetupResponse(new ModulesResponse(found.modules().get(BusinessModules.DINING), found.modules().get(BusinessModules.PHARMACY)),
                 found.tables(), found.stations());
     }
@@ -211,7 +211,7 @@ class DiningController {
      * @param tables   the active tables of the branch
      * @param stations the active stations
      */
-    record SetupResponse(ModulesResponse modules, List<BusinessSetup.Table> tables, List<BusinessSetup.Station> stations) {
+    record SetupResponse(ModulesResponse modules, List<DiningSetup.Table> tables, List<DiningSetup.Station> stations) {
     }
 
     /**

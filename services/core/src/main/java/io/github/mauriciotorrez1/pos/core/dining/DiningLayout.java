@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The map of tables of each branch and the kitchen stations, as the owner draws them in the panel (F4-19, ADR 0157). A
  * table or a station is turned off, never deleted, because past sales and tickets name it. The registers read the
- * result through {@link BusinessSetup}.
+ * result through {@link DiningSetup}.
  */
 @Service
 public class DiningLayout {

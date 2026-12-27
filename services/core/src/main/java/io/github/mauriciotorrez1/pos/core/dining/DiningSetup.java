@@ -12,13 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
  * the modules of the business, the active tables of the register's branch and the active stations with their products.
  */
 @Service
-public class BusinessSetup {
+public class DiningSetup {
 
     private final JdbcTemplate jdbc;
     private final BusinessModules modules;
     private final DiningLayout layout;
 
-    BusinessSetup(JdbcTemplate jdbc, BusinessModules modules, DiningLayout layout) {
+    DiningSetup(JdbcTemplate jdbc, BusinessModules modules, DiningLayout layout) {
         this.jdbc = jdbc;
         this.modules = modules;
         this.layout = layout;
