@@ -39,6 +39,7 @@ export class ChangeApplier {
   readonly #writeCursor: StatementSync;
   readonly #saveProduct: StatementSync;
   readonly #saveControls: StatementSync;
+  readonly #savePrescription: StatementSync;
   readonly #removeProduct: StatementSync;
   readonly #clearBarcodes: StatementSync;
   readonly #saveBarcode: StatementSync;
@@ -73,6 +74,7 @@ export class ChangeApplier {
     `);
     // A product that arrives is the state of the core, so it also stops being a sample product.
     this.#saveControls = store.prepare('UPDATE product SET stock_tracking = ?, age_restricted = ? WHERE tenant_id = ? AND id = ?');
+    this.#savePrescription = store.prepare('UPDATE product SET prescription = ? WHERE tenant_id = ? AND id = ?');
     this.#saveProduct = store.prepare(`
       INSERT INTO product (id, tenant_id, name, base_unit, unit_price_e4, tax_factor, tax_rate_bp, is_sample)
       VALUES (?, ?, ?, ?, ?, ?, ?, 0)
@@ -244,11 +246,15 @@ export class ChangeApplier {
         this.#compositions.clear(change.entityId);
         return;
       }
-      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted, composition } = change.payload;
+      const { name, baseUnit, unitPriceE4, taxFactor, taxRateBp, barcodes, tracking, ageRestricted, prescription, composition } = change.payload;
       this.#saveProduct.run(change.entityId, this.#tenantId, name, baseUnit, unitPriceE4, taxFactor, taxRateBp);
       // A core older than F4-16 sends no controls, so the register keeps the ones it has (ADR 0148).
       if (tracking !== undefined && ageRestricted !== undefined) {
         this.#saveControls.run(tracking, ageRestricted ? 1 : 0, this.#tenantId, change.entityId);
+      }
+      // A core older than V58 sends no prescription rule, so the register keeps its own (ADR 0157).
+      if (prescription !== undefined) {
+        this.#savePrescription.run(prescription, this.#tenantId, change.entityId);
       }
       // A core older than V51 sends no composition, so the register keeps the one it has (ADR 0152).
       if (composition !== undefined) {

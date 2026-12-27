@@ -15,6 +15,7 @@ import {
   type WriteOffLotResult,
   MAX_SERIAL_LENGTH,
 } from '../../shared/traceability';
+import { PRESCRIPTION_RULES, type PrescriptionRule } from '../../shared/prescription';
 import type { AnswerSignedIn } from '../catalog-export/catalog-export-ipc';
 import { parseProductId } from '../inventory/inventory-request';
 import { parseOwnerPin } from '../products/product-request';
@@ -54,7 +55,18 @@ export function parseSetControlsRequest(value: unknown): SetProductControlsReque
   if (typeof request.ageRestricted !== 'boolean') {
     throw new TypeError('Expected whether the product asks for the age of the buyer');
   }
-  return withPin({ productId: parseProductId(request.productId), tracking: request.tracking as StockTracking, ageRestricted: request.ageRestricted }, parseOwnerPin(request.ownerPin));
+  if (request.prescription !== undefined && (typeof request.prescription !== 'string' || !(PRESCRIPTION_RULES as readonly string[]).includes(request.prescription))) {
+    throw new TypeError('Expected none, required or retained');
+  }
+  return withPin(
+    {
+      productId: parseProductId(request.productId),
+      tracking: request.tracking as StockTracking,
+      ageRestricted: request.ageRestricted,
+      ...(request.prescription === undefined ? {} : { prescription: request.prescription as PrescriptionRule }),
+    },
+    parseOwnerPin(request.ownerPin),
+  );
 }
 
 /**

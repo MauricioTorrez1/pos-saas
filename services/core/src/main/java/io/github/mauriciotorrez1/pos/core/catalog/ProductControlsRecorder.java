@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Applies the controls the owner set on a product at a register ({@code product.controls_set}, F4-16, F4-17, F4-20,
- * ADR 0148): whether it is followed by lot, by serial or as a plain quantity, and whether it asks for the age of the
- * buyer. The change is kept once by its {@code changeId}, and a product the core does not have, or a serial on a product
+ * ADR 0148): whether it is followed by lot, by serial or as a plain quantity, whether it asks for the age of the
+ * buyer, and whether it asks for the medical prescription (F4-21, ADR 0157). The change is kept once by its {@code changeId}, and a product the core does not have, or a serial on a product
  * not sold by the piece, goes to quarantine for the owner.
  */
 @Component
@@ -44,19 +44,21 @@ class ProductControlsRecorder implements OperationRecorder {
         UUID changedBy = Payload.uuid(payload, "changedBy");
         String tracking = Payload.text(payload, "tracking");
         boolean ageRestricted = payload.get("ageRestricted").booleanValue();
+        // A register before 0.2.47 does not send it: the product keeps its rule (F4-21, ADR 0157).
+        String prescription = payload.has("prescription") ? Payload.text(payload, "prescription") : null;
         if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM product_controls_change WHERE id = ?)", Boolean.class, changeId))) {
             throw new OperationRejectedException("The change of controls was already recorded by another operation");
         }
         try {
-            catalog.setControls(changedBy, productId, tracking, ageRestricted);
+            catalog.setControls(changedBy, productId, tracking, ageRestricted, prescription);
         } catch (ProductNotFoundException | InvalidProductException refused) {
             throw new OperationRejectedException(refused.getMessage());
         }
         jdbc.update("""
-                INSERT INTO product_controls_change (id, op_id, product_id, tracking, age_restricted, changed_by,
+                INSERT INTO product_controls_change (id, op_id, product_id, tracking, age_restricted, prescription, changed_by,
                                                      authorized_by, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, changeId, operation.opId(), productId, tracking, ageRestricted, changedBy,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, changeId, operation.opId(), productId, tracking, ageRestricted, prescription, changedBy,
                 Payload.uuid(payload, "authorizedBy"), Payload.at(operation.occurredAt()));
     }
 }

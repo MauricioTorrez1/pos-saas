@@ -39,6 +39,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
     permissions: [
       { id: 'report.view', description: 'Ver los reportes de ventas y lo que aún no se puede facturar' },
       { id: 'fraud.alert.manage', description: 'Ver y revisar las alertas de posible fraude y elegir sus umbrales' },
+      { id: 'controlled.sale.view', description: 'Ver las ventas con receta médica y los datos de los médicos' },
       { id: 'discrepancy.view', description: 'Ver las diferencias entre la caja y el servidor, y lo apartado en cuarentena' },
       { id: 'discrepancy.resolve', description: 'Resolver esas diferencias: aplicarlas, corregirlas o rechazarlas' },
     ],
@@ -75,6 +76,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'register.revoke', description: 'Dar de baja una caja perdida, robada o reemplazada' },
       { id: 'branch.manage', description: 'Dar de alta sucursales y cambiarles el nombre' },
       { id: 'business.setup', description: 'Correr el asistente por giro y ver el plan del negocio' },
+      { id: 'module.manage', description: 'Encender módulos como mesas o farmacia y dibujar las mesas y las estaciones' },
     ],
   },
   {

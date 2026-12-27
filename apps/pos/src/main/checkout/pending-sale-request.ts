@@ -1,5 +1,6 @@
 import { MAX_MISC_NAME_LENGTH } from '../../shared/miscellaneous';
-import type { ClaimCouponRequest, PaymentRequest, PendingSaleRequest } from '../../shared/pos-api';
+import type { ClaimCouponRequest, PaymentRequest, PendingSaleRequest, TableCheckToCharge } from '../../shared/pos-api';
+import type { SalePrescription } from '../../shared/prescription';
 import { MAX_UNIT_PRICE_E4 } from '../../shared/pricing';
 import { MAX_SERIAL_LENGTH, MAX_TRACE_ENTRIES } from '../../shared/traceability';
 
@@ -125,7 +126,44 @@ export function parsePendingSaleRequest(value: unknown): PendingSaleRequest {
     ...(request.couponRedemptionId === undefined || request.couponRedemptionId === null
       ? {}
       : { couponRedemptionId: requireMatch(request.couponRedemptionId, UUID_V7_TEXT, 'the UUIDv7 of a coupon use') }),
+    ...(request.prescription === undefined || request.prescription === null ? {} : { prescription: parsePrescription(request.prescription) }),
+    ...(request.tableCheck === undefined || request.tableCheck === null ? {} : { tableCheck: parseTableCheck(request.tableCheck) }),
   };
+}
+
+function requireText(value: unknown, maxLength: number, description: string): string {
+  if (typeof value !== 'string' || value.length > maxLength) {
+    throw new TypeError(`Expected ${description} of at most ${maxLength} characters`);
+  }
+  return value;
+}
+
+/** The prescription as the cashier typed it; the sale checks what it says and answers with a message (F4-21). */
+function parsePrescription(value: unknown): SalePrescription {
+  const prescription = requireRecord(value, 'a prescription');
+  if (typeof prescription.retained !== 'boolean') {
+    throw new TypeError('Expected whether the prescription is retained');
+  }
+  return {
+    doctorName: requireText(prescription.doctorName, 200, 'the name of the doctor'),
+    doctorLicense: requireText(prescription.doctorLicense, 20, 'the license of the doctor'),
+    issuedOn: requireText(prescription.issuedOn, 10, 'the day of the prescription'),
+    ...(prescription.folio === undefined || prescription.folio === null ? {} : { folio: requireText(prescription.folio, 60, 'the folio of the prescription') }),
+    retained: prescription.retained,
+  };
+}
+
+/** The check of a table and the lines of it a sale charges (F4-19). */
+function parseTableCheck(value: unknown): TableCheckToCharge {
+  const check = requireRecord(value, 'the check of a table');
+  if (!Array.isArray(check.lineIds) || check.lineIds.length === 0 || check.lineIds.length > MAX_SALE_LINES) {
+    throw new TypeError(`Expected between 1 and ${MAX_SALE_LINES} lines of the check`);
+  }
+  const lineIds = check.lineIds.map((lineId) => requireMatch(lineId, UUID_V7_TEXT, 'the UUIDv7 of a line of the check'));
+  if (new Set(lineIds).size !== lineIds.length) {
+    throw new TypeError('Expected each line of the check once');
+  }
+  return { orderId: requireMatch(check.orderId, UUID_V7_TEXT, 'the UUIDv7 of a check'), lineIds };
 }
 
 /** Longest code the screen may send: codes have at most 24 characters, and the spaces around them are trimmed. */

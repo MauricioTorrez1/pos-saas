@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 import amountSumCases from "../cases/amount-sum.json" with { type: "json" };
+import businessSetupCases from "../cases/business-setup.json" with { type: "json" };
 import couponDefinitionCases from "../cases/coupon-definition.json" with { type: "json" };
 import lineAmountCases from "../cases/line-amount.json" with { type: "json" };
 import lineTaxCases from "../cases/line-tax.json" with { type: "json" };
@@ -14,6 +15,7 @@ import syncPullCases from "../cases/sync-pull.json" with { type: "json" };
 import syncPushCases from "../cases/sync-push.json" with { type: "json" };
 import textInputCases from "../cases/text-input.json" with { type: "json" };
 import amountSumSchema from "../schemas/amount-sum-cases.schema.json" with { type: "json" };
+import businessSetupResponseSchema from "../schemas/business-setup-response.schema.json" with { type: "json" };
 import couponClaimRequestSchema from "../schemas/coupon-claim-request.schema.json" with { type: "json" };
 import couponClaimResponseSchema from "../schemas/coupon-claim-response.schema.json" with { type: "json" };
 import couponDefinitionSchema from "../schemas/coupon-definition-cases.schema.json" with { type: "json" };
@@ -55,6 +57,7 @@ const validateSyncPushResponse = ajv.compile(syncPushResponseSchema);
 const validateSyncPullQuery = ajv.compile(syncPullQuerySchema);
 const validateSyncPullResponse = ajv.compile(syncPullResponseSchema);
 const validateSyncBranchPullResponse = ajv.compile(syncBranchPullResponseSchema);
+const validateBusinessSetupResponse = ajv.compile(businessSetupResponseSchema);
 
 describe.each([
   ["text input cases", validateTextInputCases, textInputCases],
@@ -305,6 +308,24 @@ describe("sync branch pull response", () => {
     for (const entry of syncBranchPullCases.response_rejections) {
       validateSyncBranchPullResponse(entry.response);
       const keywords = (validateSyncBranchPullResponse.errors ?? []).map((error) => error.keyword);
+
+      expect(keywords, entry.name).toContain(entry.reason);
+    }
+  });
+});
+
+describe("business setup response", () => {
+  test.each(businessSetupCases.responses.map((entry) => [entry.name, entry.response] as const))("accepts %s", (_name, response) => {
+    const isValid = validateBusinessSetupResponse(response);
+
+    expect(validateBusinessSetupResponse.errors).toBeNull();
+    expect(isValid).toBe(true);
+  });
+
+  test("names the keyword that rejects each bad response", () => {
+    for (const entry of businessSetupCases.response_rejections) {
+      expect(validateBusinessSetupResponse(entry.response), entry.name).toBe(false);
+      const keywords = (validateBusinessSetupResponse.errors ?? []).map((error) => error.keyword);
 
       expect(keywords, entry.name).toContain(entry.reason);
     }

@@ -110,7 +110,8 @@
         "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sale_line" } },
         "payments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/money_flow" } },
         "ageCheck": { "$ref": "#/$defs/age_check" },
-        "coupon": { "$ref": "#/$defs/sale_coupon" }
+        "coupon": { "$ref": "#/$defs/sale_coupon" },
+        "dining": { "$ref": "#/$defs/sale_dining" }
       },
       "if": { "properties": { "payments": { "contains": { "properties": { "method": { "enum": ["account", "points"] } }, "required": ["method"] } } }, "required": ["payments"] },
       "then": { "required": ["customerId"] }
@@ -137,7 +138,33 @@
         "serials": { "$ref": "#/$defs/serial_numbers", "description": "One serial per piece of a line of a product followed by serial (F4-17, ADR 0148)." },
         "madeToOrder": { "const": true, "description": "The product has a recipe (F4-13, ADR 0152): it is made at the moment, so its own stock does not move and its ingredients do. Only such a line carries it, and no register before 0.2.46." },
         "modifiers": { "$ref": "#/$defs/line_modifiers" },
-        "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What the whole line took out of the stock of its ingredients: the recipe and the modifiers, added by ingredient (F4-13, F4-14, ADR 0152)." }
+        "ingredients": { "$ref": "#/$defs/line_ingredients", "description": "What the whole line took out of the stock of its ingredients: the recipe and the modifiers, added by ingredient (F4-13, F4-14, ADR 0152)." },
+        "prescription": { "$ref": "#/$defs/line_prescription" }
+      }
+    },
+    "line_prescription": {
+      "description": "The medical prescription the cashier captured for a line of a product that asks for one (F4-21, ADR 0157): the doctor, the professional license, the day it was written, its folio when it has one, and whether the pharmacy kept it. Captured once per sale and copied to each such line. Only such a line carries it, and no register before 0.2.47.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doctorName", "doctorLicense", "issuedOn", "retained"],
+      "properties": {
+        "doctorName": { "type": "string", "minLength": 3, "maxLength": 120, "pattern": "^\\S(.*\\S)?$" },
+        "doctorLicense": { "type": "string", "pattern": "^[0-9]{7,8}$" },
+        "issuedOn": { "$ref": "#/$defs/business_date" },
+        "folio": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^\\S(.*\\S)?$" },
+        "retained": { "type": "boolean" }
+      }
+    },
+    "sale_dining": {
+      "description": "The table a sale charged, all of its open check or a part of it (F4-19, ADR 0157). orderId is the check the register opened for the table; a check charged in parts gives several sales with the same orderId. tableName is the name the table had then. Only such a sale carries it, and no register before 0.2.47.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orderId", "tableId", "tableName", "covers"],
+      "properties": {
+        "orderId": { "$ref": "#/$defs/uuid_v7" },
+        "tableId": { "$ref": "#/$defs/uuid_v7" },
+        "tableName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "covers": { "type": "integer", "minimum": 1, "maximum": 99 }
       }
     },
     "line_modifiers": {
@@ -393,6 +420,7 @@
         "productId": { "$ref": "#/$defs/uuid_v7" },
         "tracking": { "enum": ["none", "lot", "serial"] },
         "ageRestricted": { "type": "boolean" },
+        "prescription": { "enum": ["none", "required", "retained"], "description": "Whether a sale asks for the medical prescription, and keeps it (F4-21, ADR 0157). Absent from a register before 0.2.47: the core keeps the one it has." },
         "changedBy": { "$ref": "#/$defs/uuid_v7" },
         "authorizedBy": { "$ref": "#/$defs/uuid_v7" }
       }

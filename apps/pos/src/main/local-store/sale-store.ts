@@ -4,6 +4,7 @@ import { taxRateOf, type TaxFactor, type Unit } from '@pos-saas/money';
 
 import type { LineIngredient, SaleModifier } from '../../shared/composition';
 import type { PendingSale, PendingSaleLine } from '../../shared/pos-api';
+import type { SalePrescription } from '../../shared/prescription';
 import type { AppliedPromotion } from '../../shared/promotions';
 import {
   SaleAlreadyCompletedError,
@@ -155,6 +156,11 @@ export class SaleStore implements SaleRecorder {
   readonly #insertCoupon: StatementSync;
   readonly #couponOf: StatementSync;
   readonly #completedWithCoupon: StatementSync;
+  readonly #insertPrescription: StatementSync;
+  readonly #prescriptionsOf: StatementSync;
+  readonly #insertDining: StatementSync;
+  readonly #insertDiningLine: StatementSync;
+  readonly #diningOf: StatementSync;
   readonly #outbox: SyncOutbox;
   readonly #trace: TraceabilityBook;
   #cardFolios: CardFolioBook;
@@ -178,6 +184,16 @@ export class SaleStore implements SaleRecorder {
     this.#completedWithCoupon = store.prepare(
       "SELECT 1 FROM sale_coupon c JOIN sale s ON s.id = c.sale_id WHERE c.tenant_id = ? AND c.redemption_id = ? AND s.status = 'completed' LIMIT 1",
     );
+    this.#insertPrescription = store.prepare(`
+      INSERT INTO sale_line_prescription (sale_line_id, tenant_id, sale_id, doctor_name, doctor_license, issued_on, folio, retained)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.#prescriptionsOf = store.prepare(
+      'SELECT sale_line_id, doctor_name, doctor_license, issued_on, folio, retained FROM sale_line_prescription WHERE tenant_id = ? AND sale_id = ?',
+    );
+    this.#insertDining = store.prepare('INSERT INTO sale_dining (sale_id, tenant_id, order_id, table_id, table_name, covers) VALUES (?, ?, ?, ?, ?, ?)');
+    this.#insertDiningLine = store.prepare('INSERT INTO sale_dining_line (sale_id, line_id) VALUES (?, ?)');
+    this.#diningOf = store.prepare('SELECT order_id, table_id, table_name, covers FROM sale_dining WHERE tenant_id = ? AND sale_id = ?');
     this.#sessionOf = store.prepare('SELECT cash_session_id, cashier_id, business_day, customer_id FROM sale WHERE tenant_id = ? AND id = ?');
     this.#sessionDay = store.prepare('SELECT business_day, session_day FROM cash_session WHERE tenant_id = ? AND id = ?');
     this.#findState = store.prepare('SELECT status, total_cents FROM sale WHERE tenant_id = ? AND id = ?');
@@ -380,6 +396,8 @@ export class SaleStore implements SaleRecorder {
     const lines = this.#readLines(saleId);
     const ageCheck = this.#trace.ageCheckOf(saleId);
     const coupon = this.#couponOf.get(this.#tenantId, saleId) as unknown as SaleCouponRow | undefined;
+    const prescriptions = this.#prescriptionsByLine(saleId);
+    const dining = this.#diningOf.get(this.#tenantId, saleId) as unknown as SaleDiningRow | undefined;
     this.#outbox.enqueue(
       'sale.completed',
       {
@@ -427,6 +445,8 @@ export class SaleStore implements SaleRecorder {
           ...(line.ingredients === undefined
             ? {}
             : { ingredients: line.ingredients.map(({ productId, unit, quantityMilli }) => ({ productId, unit, quantityMilli })) }),
+          // Only a line of a product that asks for the prescription carries it, so a plain sale reads as before (ADR 0157).
+          ...(prescriptions.has(line.id) ? { prescription: prescriptions.get(line.id) } : {}),
         })),
         ...(ageCheck === null ? {} : { ageCheck }),
         // Only a sale with a coupon carries it, so a core that predates F3-15 never sees the field (ADR 0153).
@@ -441,6 +461,10 @@ export class SaleStore implements SaleRecorder {
                 offline: coupon.offline === 1,
               },
             }),
+        // Only a sale that charges a table carries it, so a core that predates F4-19 never sees the field (ADR 0157).
+        ...(dining === undefined
+          ? {}
+          : { dining: { orderId: dining.order_id, tableId: dining.table_id, tableName: dining.table_name, covers: dining.covers } }),
         payments: payments.map((payment, index) => ({
           id: paymentIds[index],
           method: payment.method,
@@ -624,6 +648,36 @@ export class SaleStore implements SaleRecorder {
       const { redemptionId, couponId, code, couponRevision, offline } = sale.coupon;
       this.#insertCoupon.run(saleId, this.#tenantId, redemptionId, couponId, code, couponRevision, offline ? 1 : 0);
     }
+    for (const line of sale.lines) {
+      if (line.prescription !== undefined) {
+        const { doctorName, doctorLicense, issuedOn, folio, retained } = line.prescription;
+        this.#insertPrescription.run(line.id, this.#tenantId, saleId, doctorName, doctorLicense, issuedOn, folio ?? null, retained ? 1 : 0);
+      }
+    }
+    if (sale.dining !== undefined) {
+      const { orderId, tableId, tableName, covers, lineIds } = sale.dining;
+      this.#insertDining.run(saleId, this.#tenantId, orderId, tableId, tableName, covers);
+      for (const lineId of lineIds) {
+        this.#insertDiningLine.run(saleId, lineId);
+      }
+    }
+  }
+
+  /** The prescriptions of the lines of a sale, as the contract sends them (F4-21). */
+  #prescriptionsByLine(saleId: string): Map<string, SalePrescription> {
+    const rows = this.#prescriptionsOf.all(this.#tenantId, saleId) as unknown as SalePrescriptionRow[];
+    return new Map(
+      rows.map((row) => [
+        row.sale_line_id,
+        {
+          doctorName: row.doctor_name,
+          doctorLicense: row.doctor_license,
+          issuedOn: row.issued_on,
+          ...(row.folio === null ? {} : { folio: row.folio }),
+          retained: row.retained === 1,
+        },
+      ]),
+    );
   }
 
   #insertSaleLine(saleId: string, line: SaleLineToSave, lineNumber: number): void {
@@ -751,6 +805,22 @@ function wireLineTrace(trace: LineTrace | undefined): ReturnType<typeof wireTrac
 }
 
 /** The coupon of a sale as `sale_coupon` keeps it (F3-15). */
+interface SalePrescriptionRow {
+  sale_line_id: string;
+  doctor_name: string;
+  doctor_license: string;
+  issued_on: string;
+  folio: string | null;
+  retained: number;
+}
+
+interface SaleDiningRow {
+  order_id: string;
+  table_id: string;
+  table_name: string;
+  covers: number;
+}
+
 interface SaleCouponRow {
   redemption_id: string;
   coupon_id: string;

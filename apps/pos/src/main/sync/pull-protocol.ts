@@ -16,6 +16,7 @@ const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const UNITS: readonly string[] = ['piece', 'meter', 'kilogram', 'liter'];
 const TAX_FACTORS: readonly string[] = ['rate', 'exempt'];
 const TRACKINGS: readonly string[] = ['none', 'lot', 'serial'];
+const PRESCRIPTIONS = ['none', 'required', 'retained'] as const;
 const ROLES: readonly string[] = ['owner', 'manager', 'cashier'];
 const RESOLVED_AT = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$/;
 const PERMISSION_ID = /^[a-z]+(\.[a-z]+)+$/;
@@ -32,6 +33,8 @@ export interface ProductState {
   readonly tracking?: 'none' | 'lot' | 'serial';
   /** Whether the buyer's age is confirmed (F4-20); absent from a core older than F4-20. */
   readonly ageRestricted?: boolean;
+  /** Whether a sale asks for the prescription (F4-21, ADR 0157); absent from a core older than V58. */
+  readonly prescription?: 'none' | 'required' | 'retained';
   /**
    * Whether it is rung up, its recipe and its groups of options (F4-13, F4-14, ADR 0152); absent from a core older than
    * V51, so the register keeps what it has.
@@ -194,6 +197,9 @@ function parseProduct(value: unknown): ProductState {
   if ((body.tracking === undefined) !== (body.ageRestricted === undefined)) {
     throw new SyncProtocolError('tracking and ageRestricted come together');
   }
+  if (body.prescription !== undefined && body.tracking === undefined) {
+    throw new SyncProtocolError('prescription comes with tracking');
+  }
   return {
     name: text(body.name, 'name', 200),
     baseUnit: oneOf<Unit>(body.baseUnit, UNITS, 'baseUnit'),
@@ -203,6 +209,7 @@ function parseProduct(value: unknown): ProductState {
     barcodes,
     ...(body.tracking === undefined ? {} : { tracking: oneOf<'none' | 'lot' | 'serial'>(body.tracking, TRACKINGS, 'tracking') }),
     ...(body.ageRestricted === undefined ? {} : { ageRestricted: flag(body.ageRestricted, 'ageRestricted') }),
+    ...(body.prescription === undefined ? {} : { prescription: oneOf<'none' | 'required' | 'retained'>(body.prescription, PRESCRIPTIONS, 'prescription') }),
     ...parseComposition(body),
   };
 }

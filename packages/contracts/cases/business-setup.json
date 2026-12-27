@@ -1,0 +1,47 @@
+{
+  "responses": [
+    {
+      "name": "A hardware store with no module on",
+      "response": { "modules": { "dining": false, "pharmacy": false }, "tables": [], "stations": [] }
+    },
+    {
+      "name": "An ice-cream shop with a terrace and a kitchen and a bar",
+      "response": {
+        "modules": { "dining": true, "pharmacy": false },
+        "tables": [
+          { "id": "0193a5c0-0000-7000-8000-000000005801", "name": "Mesa 1", "area": null, "seats": 4, "x": 0, "y": 0 },
+          { "id": "0193a5c0-0000-7000-8000-000000005802", "name": "Terraza 1", "area": "Terraza", "seats": 2, "x": 11, "y": 7 }
+        ],
+        "stations": [
+          { "id": "0193a5c0-0000-7000-8000-000000005811", "name": "Cocina", "productIds": ["0193a5c0-0000-7000-8000-000000005821"] },
+          { "id": "0193a5c0-0000-7000-8000-000000005812", "name": "Barra", "productIds": [] }
+        ]
+      }
+    }
+  ],
+  "response_rejections": [
+    {
+      "name": "A table outside the grid",
+      "reason": "maximum",
+      "response": {
+        "modules": { "dining": true, "pharmacy": false },
+        "tables": [{ "id": "0193a5c0-0000-7000-8000-000000005801", "name": "Mesa 1", "area": null, "seats": 4, "x": 12, "y": 0 }],
+        "stations": []
+      }
+    },
+    {
+      "name": "Modules without the pharmacy",
+      "reason": "required",
+      "response": { "modules": { "dining": true }, "tables": [], "stations": [] }
+    },
+    {
+      "name": "A station name with spaces at its ends",
+      "reason": "pattern",
+      "response": {
+        "modules": { "dining": true, "pharmacy": false },
+        "tables": [],
+        "stations": [{ "id": "0193a5c0-0000-7000-8000-000000005811", "name": " Cocina", "productIds": [] }]
+      }
+    }
+  ]
+}

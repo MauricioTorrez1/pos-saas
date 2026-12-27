@@ -26,6 +26,8 @@ public final class EndpointPermissions {
             device(POST, "/sync/push"),
             device(GET, "/sync/pull"),
             device(GET, "/sync/branch-pull"),
+            // The modules, tables and kitchen stations a register reads whole (F4-19, ADR 0157).
+            device(GET, "/sync/business-setup"),
             // A register claims a coupon before charging and gives the claim back (F3-15, ADR 0153).
             device(POST, "/coupons/redemptions"),
             device(DELETE, "/coupons/redemptions/{id}"),
@@ -56,6 +58,17 @@ public final class EndpointPermissions {
             requires(GET, "/plan", Permission.BUSINESS_SETUP),
             requires(GET, "/transfers", Permission.REPORT_VIEW),
             requires(GET, "/transfers/{id}", Permission.REPORT_VIEW),
+            // The modules of the business and its tables and stations (F4-19, F4-21, ADR 0157): only the owner shapes them.
+            requires(GET, "/business/modules", Permission.REPORT_VIEW),
+            requires(PUT, "/business/modules/{module}", Permission.MODULE_MANAGE),
+            requires(GET, "/dining/tables", Permission.REPORT_VIEW),
+            requires(POST, "/dining/tables", Permission.MODULE_MANAGE),
+            requires(PUT, "/dining/tables/{id}", Permission.MODULE_MANAGE),
+            requires(GET, "/dining/stations", Permission.REPORT_VIEW),
+            requires(POST, "/dining/stations", Permission.MODULE_MANAGE),
+            requires(PUT, "/dining/stations/{id}", Permission.MODULE_MANAGE),
+            // The sales with a prescription carry the data of the doctors: only the owner reads them.
+            requires(GET, "/reports/controlled-sales", Permission.CONTROLLED_SALE_VIEW),
             requires(GET, "/products", Permission.PRODUCT_READ),
             requires(POST, "/products", Permission.PRODUCT_WRITE),
             requires(GET, "/products/{id}", Permission.PRODUCT_READ),

@@ -131,6 +131,7 @@
         "barcodes": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
         "tracking": { "enum": ["none", "lot", "serial"], "description": "How its stock is followed (F4-16, F4-17, ADR 0148). A core before V45 does not send it, and the register then keeps its own." },
         "ageRestricted": { "type": "boolean", "description": "Whether the cashier confirms the age of the buyer (F4-20). Sent together with tracking." },
+        "prescription": { "enum": ["none", "required", "retained"], "description": "Whether a sale asks for the medical prescription, and keeps it (F4-21, ADR 0157). A core before V57 does not send it, and the register then keeps its own. Sent only with tracking." },
         "sellable": { "type": "boolean", "description": "False for an ingredient that is bought and counted but never rung up (F4-13, ADR 0152). Sent together with recipe and modifierGroups; a core before V51 sends none of them and the register keeps what it has." },
         "recipe": { "$ref": "#/$defs/ingredients", "description": "What one unit sold takes out of each ingredient. Empty for a product without a recipe." },
         "modifierGroups": {
@@ -166,7 +167,7 @@
           }
         }
       },
-      "dependentRequired": { "tracking": ["ageRestricted"], "ageRestricted": ["tracking"], "sellable": ["recipe", "modifierGroups"], "recipe": ["sellable", "modifierGroups"], "modifierGroups": ["sellable", "recipe"] },
+      "dependentRequired": { "tracking": ["ageRestricted"], "ageRestricted": ["tracking"], "prescription": ["tracking"], "sellable": ["recipe", "modifierGroups"], "recipe": ["sellable", "modifierGroups"], "modifierGroups": ["sellable", "recipe"] },
       "if": { "properties": { "taxFactor": { "const": "exempt" } }, "required": ["taxFactor"] },
       "then": { "properties": { "taxRateBp": { "const": 0 } } }
     },
