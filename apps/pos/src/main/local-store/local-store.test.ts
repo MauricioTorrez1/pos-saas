@@ -222,7 +222,8 @@ describe('when a migration fails', () => {
     openStore([...MIGRATIONS, ADD_NOTES, ADD_NOTE_AUTHOR]).close();
 
     expect(readSchemaVersion(databasePath)).toBe(ADD_NOTE_AUTHOR.version);
-  });
+    // It builds every migration twice; with the whole suite running at once that passes the default 5 s.
+  }, 20_000);
 
   it('releases the database file', () => {
     expect(() => openStore([...MIGRATIONS, ADD_NOTES, HALF_BROKEN])).toThrow(MigrationFailedError);

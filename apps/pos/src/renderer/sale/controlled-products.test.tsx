@@ -131,7 +131,7 @@ describe('SaleControlsDialog (F4-17, F4-20)', () => {
     await scan('tp-3');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Número de serie' })).toBeNull());
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(onConfirm).toHaveBeenCalledWith({ drill: ['TP-1', 'TP-3'] });
+    expect(onConfirm).toHaveBeenCalledWith({ drill: ['TP-1', 'TP-3'] }, null);
   });
 
   it('asks only for the age of the buyer when the sale has no serials, and Esc goes back', () => {
@@ -142,6 +142,6 @@ describe('SaleControlsDialog (F4-17, F4-20)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCancel).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Es mayor de edad/u }));
-    expect(onConfirm).toHaveBeenCalledWith({});
+    expect(onConfirm).toHaveBeenCalledWith({}, null);
   });
 });

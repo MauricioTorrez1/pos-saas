@@ -90,7 +90,8 @@ describe('the copy kept before an update', () => {
     expect(copies()).toHaveLength(PRE_MIGRATION_BACKUPS_KEPT);
     expect(copies()[0]).toContain('T19-02-00');
     expect(readdirSync(directory)).toContain('pos-notes.txt');
-  });
+    // It builds every migration once per update; with the whole suite running at once that passes the default 5 s.
+  }, 20_000);
 
   it('stays beside a database whose update failed, and the failed migration leaves no trace in it', () => {
     seedPreviousRelease();
