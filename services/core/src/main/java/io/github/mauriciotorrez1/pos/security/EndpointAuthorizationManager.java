@@ -38,6 +38,11 @@ final class EndpointAuthorizationManager implements AuthorizationManager<Request
             return new AuthorizationDecision(true);
         }
         Authentication current = authentication.get();
+        if (current instanceof ApiKeyAuthentication key) {
+            // A program of the business opens only the public API, and only with the scope the endpoint asks for.
+            return new AuthorizationDecision(rule.isPresent() && rule.get().access() == EndpointRule.Access.API_KEY
+                    && key.key().can(rule.get().scope()));
+        }
         if (current instanceof DeviceAuthentication) {
             // A register opens only the endpoints made for registers, and nothing else.
             return new AuthorizationDecision(rule.isPresent() && rule.get().access() == EndpointRule.Access.DEVICE);
@@ -56,6 +61,10 @@ final class EndpointAuthorizationManager implements AuthorizationManager<Request
         }
         if (rule.get().access() == EndpointRule.Access.DEVICE) {
             auditor.record(user, request.getMethod(), rule.get(), "device_credential_required");
+            return new AuthorizationDecision(false);
+        }
+        if (rule.get().access() == EndpointRule.Access.API_KEY) {
+            auditor.record(user, request.getMethod(), rule.get(), "api_key_required");
             return new AuthorizationDecision(false);
         }
         if (user == null) {

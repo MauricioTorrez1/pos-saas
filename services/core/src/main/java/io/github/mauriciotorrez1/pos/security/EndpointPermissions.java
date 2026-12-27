@@ -1,5 +1,6 @@
 package io.github.mauriciotorrez1.pos.security;
 
+import static io.github.mauriciotorrez1.pos.security.EndpointRule.apiKey;
 import static io.github.mauriciotorrez1.pos.security.EndpointRule.authenticated;
 import static io.github.mauriciotorrez1.pos.security.EndpointRule.device;
 import static io.github.mauriciotorrez1.pos.security.EndpointRule.open;
@@ -10,6 +11,7 @@ import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
+import io.github.mauriciotorrez1.pos.core.integrations.ApiScope;
 import java.util.List;
 
 /**
@@ -150,7 +152,25 @@ public final class EndpointPermissions {
             requires(GET, "/customers/{id}/history", Permission.CUSTOMER_PRIVATE_READ),
             requires(PUT, "/customers/{id}/credit-limit", Permission.CUSTOMER_CREDIT),
             requires(GET, "/customers/{id}/statement", Permission.RECEIVABLES_READ),
-            requires(GET, "/receivables/aging", Permission.RECEIVABLES_READ));
+            requires(GET, "/receivables/aging", Permission.RECEIVABLES_READ),
+            // The API keys and webhooks hand data of the whole business to other programs (F4-10, F4-11, ADR 0154).
+            requires(GET, "/api-keys", Permission.INTEGRATION_MANAGE),
+            requires(POST, "/api-keys", Permission.INTEGRATION_MANAGE),
+            requires(POST, "/api-keys/{id}/revoke", Permission.INTEGRATION_MANAGE),
+            requires(GET, "/webhooks", Permission.INTEGRATION_MANAGE),
+            requires(POST, "/webhooks", Permission.INTEGRATION_MANAGE),
+            requires(PUT, "/webhooks/{id}", Permission.INTEGRATION_MANAGE),
+            requires(DELETE, "/webhooks/{id}", Permission.INTEGRATION_MANAGE),
+            requires(POST, "/webhooks/{id}/rotate-secret", Permission.INTEGRATION_MANAGE),
+            requires(POST, "/webhooks/{id}/test", Permission.INTEGRATION_MANAGE),
+            requires(GET, "/webhooks/{id}/deliveries", Permission.INTEGRATION_MANAGE),
+            // The public API, version 1: read only, with an API key of the business and its scope. Its contract is open.
+            open(GET, "/api/v1/openapi.yaml"),
+            apiKey(GET, "/api/v1/products", ApiScope.CATALOG_READ),
+            apiKey(GET, "/api/v1/products/{id}", ApiScope.CATALOG_READ),
+            apiKey(GET, "/api/v1/stock", ApiScope.STOCK_READ),
+            apiKey(GET, "/api/v1/sales", ApiScope.SALES_READ),
+            apiKey(GET, "/api/v1/sales/{id}", ApiScope.SALES_READ));
 
     private EndpointPermissions() {
     }

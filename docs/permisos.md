@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage` y `branch.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage`, `branch.manage` e `integration.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -151,7 +151,25 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `PUT /customers/{id}/credit-limit` | `customer.credit` | Sí | — | — |
 | `GET /customers/{id}/statement` | `receivables.read` | Sí | Sí | — |
 | `GET /receivables/aging` | `receivables.read` | Sí | Sí | — |
+| `GET /api-keys` | `integration.manage` | Sí | — | — |
+| `POST /api-keys` | `integration.manage` | Sí | — | — |
+| `POST /api-keys/{id}/revoke` | `integration.manage` | Sí | — | — |
+| `GET /webhooks` | `integration.manage` | Sí | — | — |
+| `POST /webhooks` | `integration.manage` | Sí | — | — |
+| `PUT /webhooks/{id}` | `integration.manage` | Sí | — | — |
+| `DELETE /webhooks/{id}` | `integration.manage` | Sí | — | — |
+| `POST /webhooks/{id}/rotate-secret` | `integration.manage` | Sí | — | — |
+| `POST /webhooks/{id}/test` | `integration.manage` | Sí | — | — |
+| `GET /webhooks/{id}/deliveries` | `integration.manage` | Sí | — | — |
+| `GET /api/v1/openapi.yaml` | (public) | Sí | Sí | Sí |
+| `GET /api/v1/products` | (llave `catalog:read`) | — | — | — |
+| `GET /api/v1/products/{id}` | (llave `catalog:read`) | — | — | — |
+| `GET /api/v1/stock` | (llave `stock:read`) | — | — | — |
+| `GET /api/v1/sales` | (llave `sales:read`) | — | — | — |
+| `GET /api/v1/sales/{id}` | (llave `sales:read`) | — | — | — |
 <!-- matrix:end -->
+
+Las filas «(llave `…`)» no las abre ninguna persona: solo un programa del negocio con una llave de API (`Authorization: ApiKey posk_…`) que tenga ese alcance (F4-10, ADR 0154). Una llave no abre ningún otro endpoint.
 
 ## Qué significa cada permiso
 
@@ -171,6 +189,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `fraud.alert.manage` | Ver las alertas de posible fraude (devoluciones, faltantes en el corte, bajadas de precio y movimientos a deshoras), marcarlas como revisadas o descartadas y elegir sus umbrales (ADR 0146). Solo el dueño, porque hablan del personal |
 | `accounting.manage` | Ver y capturar la contabilidad del negocio: catálogo de cuentas, pólizas (automáticas por corte, manuales y reversiones), balanza de comprobación, estado de resultados contable, IVA del periodo, el RFC para el SAT y las descargas en CSV y XML (ADR 0150). Solo el dueño, porque son los números del negocio completo |
 | `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
+| `integration.manage` | Crear y revocar llaves de la API pública y registrar webhooks (ADR 0154). Solo el dueño, porque una llave o un webhook entregan datos del negocio a otro programa |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
