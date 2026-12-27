@@ -42,7 +42,7 @@ class RoleAuthorizationTest extends SecuredApiTest {
     void everyRoleGetsWhatTheMatrixSaysOnEveryEndpoint(Role role, EndpointRule rule) {
         boolean allowed = switch (rule.access()) {
             case PUBLIC, AUTHENTICATED -> true;
-            case DEVICE -> false;
+            case DEVICE, API_KEY -> false;
             case PERMISSION -> rule.permission().grantedTo(role);
         };
 

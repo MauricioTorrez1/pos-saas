@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage`, `branch.manage`, `business.setup`, `storefront.manage`, `module.manage` y `controlled.sale.view`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage`, `branch.manage`, `business.setup`, `storefront.manage`, `integration.manage`, `module.manage` y `controlled.sale.view`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -176,7 +176,25 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `PUT /customers/{id}/credit-limit` | `customer.credit` | Sí | — | — |
 | `GET /customers/{id}/statement` | `receivables.read` | Sí | Sí | — |
 | `GET /receivables/aging` | `receivables.read` | Sí | Sí | — |
+| `GET /api-keys` | `integration.manage` | Sí | — | — |
+| `POST /api-keys` | `integration.manage` | Sí | — | — |
+| `POST /api-keys/{id}/revoke` | `integration.manage` | Sí | — | — |
+| `GET /webhooks` | `integration.manage` | Sí | — | — |
+| `POST /webhooks` | `integration.manage` | Sí | — | — |
+| `PUT /webhooks/{id}` | `integration.manage` | Sí | — | — |
+| `DELETE /webhooks/{id}` | `integration.manage` | Sí | — | — |
+| `POST /webhooks/{id}/rotate-secret` | `integration.manage` | Sí | — | — |
+| `POST /webhooks/{id}/test` | `integration.manage` | Sí | — | — |
+| `GET /webhooks/{id}/deliveries` | `integration.manage` | Sí | — | — |
+| `GET /api/v1/openapi.yaml` | (public) | Sí | Sí | Sí |
+| `GET /api/v1/products` | (llave `catalog:read`) | — | — | — |
+| `GET /api/v1/products/{id}` | (llave `catalog:read`) | — | — | — |
+| `GET /api/v1/stock` | (llave `stock:read`) | — | — | — |
+| `GET /api/v1/sales` | (llave `sales:read`) | — | — | — |
+| `GET /api/v1/sales/{id}` | (llave `sales:read`) | — | — | — |
 <!-- matrix:end -->
+
+Las filas «(llave `…`)» no las abre ninguna persona: solo un programa del negocio con una llave de API (`Authorization: ApiKey posk_…`) que tenga ese alcance (F4-10, ADR 0157). Una llave no abre ningún otro endpoint.
 
 ## Qué significa cada permiso
 
@@ -198,6 +216,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
 | `business.setup` | Correr el asistente por giro (unidades, categorías, IVA, módulos, atajos y encabezado del ticket) y ver el plan, sus límites y sus módulos (ADR 0156). Solo el dueño, porque cambia cómo arranca todo el negocio |
 | `storefront.manage` | Encender o apagar la tienda en línea, elegir su dirección y su margen de existencia, y decidir qué productos se ven en internet (ADR 0155). Solo el dueño, porque publica el negocio |
+| `integration.manage` | Crear y revocar llaves de la API pública y registrar webhooks (ADR 0157). Solo el dueño, porque una llave o un webhook entregan datos del negocio a otro programa |
 | `module.manage` | Encender o apagar los módulos del negocio (mesas y comandas, farmacia) y dibujar el plano de mesas y las estaciones de cocina (ADR 0158). Solo el dueño, porque cambia lo que ve cada caja |
 | `controlled.sale.view` | Ver las ventas con receta médica: médico, cédula, fecha y folio de la receta y si se retuvo (ADR 0158). Solo el dueño, porque lleva datos de los médicos |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |

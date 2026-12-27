@@ -87,6 +87,9 @@ export default async function DashboardPage() {
                 </Link>{' '}
                 <Link className="button button--quiet" href="/business">
                   Módulos
+                </Link>{' '}
+                <Link className="button button--quiet" href="/integrations">
+                  Integraciones
                 </Link>
               </>
             )}

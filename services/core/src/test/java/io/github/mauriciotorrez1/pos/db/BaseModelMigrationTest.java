@@ -41,7 +41,7 @@ class BaseModelMigrationTest {
         String latestState = jdbc.queryForObject("""
                 SELECT success::text FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1
                 """, String.class);
-        assertThat(tables).containsExactly("account_entry", "accounting_setting", "app_user", "audit_log", "auth_identity", "branch", "business_module", "cash_cut", "cash_cut_revision", "cash_movement", "cash_session",
+        assertThat(tables).containsExactly("account_entry", "accounting_setting", "api_key", "app_user", "audit_log", "auth_identity", "branch", "business_module", "cash_cut", "cash_cut_revision", "cash_movement", "cash_session",
                 "combo_decision", "coupon", "coupon_redemption", "credit_note", "customer", "cut_report_delivery", "dining_table", "enrollment_code", "event_publication", "fraud_alert", "fraud_alert_setting", "global_invoice",
                 "global_invoice_sale", "invoice", "invoice_payment", "invoicing_setting", "journal_entry", "journal_line", "kitchen_station", "kitchen_station_product", "ledger_account", "loyalty_entry", "pricing_setting", "product",
                 "product_code", "product_code_history", "product_controls_change", "product_cost_history", "product_modifier_group", "product_modifier_option", "product_modifier_option_ingredient",
@@ -52,7 +52,7 @@ class BaseModelMigrationTest {
                 "sale_return_line_ingredient", "sale_return_refund", "serial_movement", "staff_role", "staff_role_permission", "stock_lot", "stock_lot_movement", "stock_movement", "stock_receipt",
                 "stock_transfer", "stock_transfer_line", "stock_transfer_receipt", "stock_transfer_receipt_line", "storefront_product", "storefront_setting", "supplier", "supplier_payable", "supplier_payment", "supplier_product_code",
                 "sync_change", "sync_change_counter", "sync_operation",
-                "tenant", "tenant_plan", "tenant_setup", "user_pin");
+                "tenant", "tenant_plan", "tenant_setup", "user_pin", "webhook_delivery", "webhook_endpoint", "webhook_event");
         assertThat(latestState).isEqualTo("true");
     }
 
