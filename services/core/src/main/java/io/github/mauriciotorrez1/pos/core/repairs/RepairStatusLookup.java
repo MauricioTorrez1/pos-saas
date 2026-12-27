@@ -73,6 +73,11 @@ class RepairStatusLookup {
      * @throws RepairStatusFailures.TooManyAttemptsException if the folio failed too often, or the page is flooded
      */
     RepairStatusView find(String typedFolio, String typedPhone) {
+        // A signed-in customer sends their own business with the request; the folio alone decides which one answers.
+        return TenantContext.callWithout(() -> lookUp(typedFolio, typedPhone));
+    }
+
+    private RepairStatusView lookUp(String typedFolio, String typedPhone) {
         if (!lookups.tryAcquire(ALL)) {
             throw new RepairStatusFailures.TooManyAttemptsException();
         }

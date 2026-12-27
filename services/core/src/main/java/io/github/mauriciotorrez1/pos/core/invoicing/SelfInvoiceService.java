@@ -86,7 +86,7 @@ public class SelfInvoiceService {
      * @throws TooManyAttemptsException if the code was tried with wrong totals too many times
      */
     public SelfInvoiceTicket lookup(String typedCode, long totalCents) {
-        Located sale = locate(typedCode, totalCents);
+        Located sale = locateUnpinned(typedCode, totalCents);
         return TenantContext.callAs(sale.tenantId(), () -> describe(sale.saleId()));
     }
 
@@ -106,7 +106,7 @@ public class SelfInvoiceService {
         if (!stampings.tryAcquire(ALL)) {
             throw new TooManyAttemptsException();
         }
-        Located sale = locate(typedCode, totalCents);
+        Located sale = locateUnpinned(typedCode, totalCents);
         return TenantContext.callAs(sale.tenantId(), () -> issueFor(sale, receiver));
     }
 
@@ -159,6 +159,11 @@ public class SelfInvoiceService {
     }
 
     private record Candidate(UUID tenantId, UUID saleId, long totalCents) {
+    }
+
+    /** Finds the sale with no business pinned: a signed-in buyer sends their own, and the code alone decides. */
+    private Located locateUnpinned(String typedCode, long totalCents) {
+        return TenantContext.callWithout(() -> locate(typedCode, totalCents));
     }
 
     private Located locate(String typedCode, long totalCents) {

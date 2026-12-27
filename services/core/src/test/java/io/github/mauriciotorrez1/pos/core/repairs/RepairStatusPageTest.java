@@ -15,6 +15,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import io.github.mauriciotorrez1.pos.core.identity.Role;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
@@ -83,6 +85,19 @@ class RepairStatusPageTest extends SecuredApiTest {
 
         assertThat(body.get("status").asString()).isEqualTo("delivered");
         assertThat(body.get("warrantyUntil").asString()).isEqualTo("2027-01-23");
+    }
+
+    @Test
+    void aSignedInPersonOfAnotherBusinessSeesTheStateLikeAnyone() {
+        UUID tenant = seedTenant();
+        String folio = newFolio();
+        seedOrder(tenant, folio, PHONE);
+        Actor stranger = seedActor(seedTenant(), Role.CASHIER, true);
+
+        Reply answer = call(stranger, HttpMethod.POST, "/public/repair-status/lookup", solvedBody(folio, PHONE).toString());
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        assertThat(json.readTree(answer.body()).get("status").asString()).isEqualTo("received");
     }
 
     @Test

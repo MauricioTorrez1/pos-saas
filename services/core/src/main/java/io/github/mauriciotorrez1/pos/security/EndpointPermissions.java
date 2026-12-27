@@ -62,6 +62,7 @@ public final class EndpointPermissions {
             requires(GET, "/transfers/{id}", Permission.REPORT_VIEW),
             // The modules of the business and its tables and stations (F4-19, F4-21, ADR 0158): only the owner shapes them.
             requires(GET, "/business/modules", Permission.REPORT_VIEW),
+            requires(GET, "/business/modules/available", Permission.REPORT_VIEW),
             requires(PUT, "/business/modules/{module}", Permission.MODULE_MANAGE),
             requires(GET, "/dining/tables", Permission.REPORT_VIEW),
             requires(POST, "/dining/tables", Permission.MODULE_MANAGE),

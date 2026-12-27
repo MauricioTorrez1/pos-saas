@@ -236,3 +236,27 @@ test('an order typed with the cost with VAT shows the right costs, the stock and
   await page.getByRole('textbox', { name: 'Subtotal de la factura s/IVA' }).fill('50');
   await expect(page.getByRole('textbox', { name: 'Total de la factura c/IVA' })).toHaveValue('58.00');
 });
+
+test('a product without cost that will not be sold any more is given up from the review, audited and queued (ADR 0159)', async ({ userDataDir, launch }) => {
+  const register = await launch();
+  const page = await signInWindow(register);
+  const { databasePath } = testSalePaths(userDataDir);
+  const missingCosts = page.locator('dialog[aria-labelledby="missing-costs-title"]');
+
+  await page.keyboard.press('Shift+F1');
+  await missingCosts.getByRole('button', { name: `Eliminar ${HAMMER_NAME}` }).click();
+  const question = page.getByRole('dialog', { name: `¿Eliminar ${HAMMER_NAME}?` });
+  await expect(question).toContainText('«Dados de baja»');
+  await page.keyboard.press('Enter');
+
+  await expect(question).toHaveCount(0);
+  await expect(missingCosts.getByRole('note')).toContainText(`Eliminaste «${HAMMER_NAME}»`);
+  await expect(missingCosts.getByRole('rowheader', { name: HAMMER_NAME })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(missingCosts).toHaveCount(0);
+
+  expect(await readRows(register, databasePath, `SELECT is_active FROM product WHERE name = '${HAMMER_NAME}'`)).toEqual([{ is_active: 0 }]);
+  expect(await readRows(register, databasePath, `SELECT count(*) AS codes FROM product_barcode WHERE code = '${HAMMER_CODE}'`)).toEqual([{ codes: 0 }]);
+  expect(await readRows(register, databasePath, "SELECT count(*) AS entries FROM audit_log WHERE action = 'product.update'")).toEqual([{ entries: 1 }]);
+  expect(await readRows(register, databasePath, "SELECT count(*) AS queued FROM sync_outbox WHERE type = 'product.updated'")).toEqual([{ queued: 1 }]);
+});

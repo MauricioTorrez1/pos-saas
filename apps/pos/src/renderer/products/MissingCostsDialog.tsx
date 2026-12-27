@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 
-import type { MissingCostProduct } from '../../shared/missing-costs';
+import { retireRequestOf, type MissingCostProduct } from '../../shared/missing-costs';
 import { costWithTaxE6 } from '../../shared/pricing';
 import { formatUnitCost, type ProductAdminApi, type ProductPanelDetail, type UpdateProductResult } from '../../shared/product-admin';
 import { formatQuantity, formatTaxLabel } from '../sale/format';
@@ -8,10 +8,12 @@ import { Message, useAction } from '../ui/form-parts';
 import { ModalDialog } from '../ui/ModalDialog';
 import { keepNumeric } from '../ui/numeric';
 import { useWindowKeys } from '../ui/use-window-keys';
+import { RetireMissingCostDialog } from './RetireMissingCostDialog';
 import { costBoxesOf, EMPTY_COST_BOXES, readCostBoxes, typeCostWithoutVat, typeCostWithVat, type CostBoxes } from './missing-cost-form';
 
 /** The most products the list draws at once; the walk-through still visits all of them. */
 const LISTED_LIMIT = 200;
+const RETIRE_STALE = 'Este producto cambió mientras lo veías, así que no se eliminó. Ya cargué cómo está ahora: si sigues de acuerdo, oprime «Sí, eliminar».';
 const LIST_FAILED = 'No se pudo leer la lista de productos sin costo. Cierra y vuelve a abrir; si sigue fallando, reinicia la caja.';
 
 /** The bridge the review needs: the list, and the same reading and saving as the product panel (F10). */
@@ -33,7 +35,7 @@ interface MissingCostsDialogProps {
   readonly isOwner: boolean;
   /** From a notice the walk-through starts at once, and «Terminar luego» closes; from the menu it goes back to the list. */
   readonly startWalking?: boolean;
-  /** Called when the person closes, with how many costs were saved, so the screen behind can read its figures again. */
+  /** Called when the person closes, with how many products got a cost or were given up, so the screen behind can read its figures again. */
   readonly onClose: (savedCount: number) => void;
 }
 
@@ -41,6 +43,12 @@ interface MissingCostsDialogProps {
 interface Walk {
   readonly queue: readonly MissingCostProduct[];
   readonly position: number;
+}
+
+/** The product the person asked to give up, as the register read it last, and why the last try wrote nothing. */
+interface Retiring {
+  readonly detail: ProductPanelDetail;
+  readonly problem: string | null;
 }
 
 /** What to tell the person when saving wrote nothing. */
@@ -83,12 +91,14 @@ function suggestionText(product: MissingCostProduct): string | null {
  * with its stock, both boxes of the cost (typing one works out the other with the VAT of the product) and the cheapest linked
  * supplier price as a suggestion. «Listo» (Enter) saves with the same request as the product panel (F10), so the PIN, the
  * audit log, the revision lock and the outbox are the ones of F10, and moves on; «Saltar» (F3) leaves the product for later;
- * «Terminar luego» (Esc) stops and keeps the rest.
+ * «Terminar luego» (Esc) stops and keeps the rest. «Eliminar», in the list and in the walk-through, gives up a product that
+ * will not be sold any more with the request of the red button of F10 (E1-62, ADR 0084, ADR 0159): it leaves the list and the
+ * walk-through goes on with the next one.
  *
  * @param props.productApi the list, and the reading and saving of the product panel
  * @param props.isOwner whether the person at the register is the owner
  * @param props.startWalking whether the walk-through starts at once
- * @param props.onClose called when the person is done, with how many costs were saved
+ * @param props.onClose called when the person is done, with how many products got a cost or were given up
  * @returns the dialog
  */
 export function MissingCostsDialog({ productApi, isOwner, startWalking = false, onClose }: MissingCostsDialogProps): ReactElement {
@@ -100,6 +110,9 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
   const [savedCount, setSavedCount] = useState(0);
   const [roundSaved, setRoundSaved] = useState(0);
   const [roundSkipped, setRoundSkipped] = useState(0);
+  const [retiredCount, setRetiredCount] = useState(0);
+  const [roundRetired, setRoundRetired] = useState(0);
+  const [retiring, setRetiring] = useState<Retiring | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
 
@@ -125,6 +138,7 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
   const startRound = async (list: readonly MissingCostProduct[], index: number): Promise<void> => {
     setRoundSaved(0);
     setRoundSkipped(0);
+    setRoundRetired(0);
     setNote(null);
     await seek([...list.slice(index), ...list.slice(0, index)], 0);
   };
@@ -208,7 +222,7 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
   /** Stops the walk-through. From a notice it closes; from the menu it goes back to the list, read again. */
   const later = (): void => {
     if (startWalking) {
-      onClose(savedCount);
+      onClose(savedCount + retiredCount);
       return;
     }
     setWalk(null);
@@ -224,7 +238,78 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
     }
   };
 
-  const close = (): void => onClose(savedCount);
+  const close = (): void => onClose(savedCount + retiredCount);
+
+  /** Takes a product out of the list and of the walk, and shows the one that comes after it in the same place. */
+  const dropFromReview = async (productId: string): Promise<void> => {
+    setProducts((list) => list?.filter((product) => product.productId !== productId) ?? null);
+    if (walk !== null) {
+      await seek(
+        walk.queue.filter((product) => product.productId !== productId),
+        walk.position,
+      );
+    }
+  };
+
+  /** Asks before giving up a product of the list, read again so the question shows it as it is now. */
+  const askRetire = (productId: string): void => {
+    run(async () => {
+      const loaded = await productApi.getProductDetail(productId);
+      if (loaded === null || !loaded.isActive) {
+        await dropFromReview(productId);
+        setMessage('El producto ya no está en el catálogo de venta.');
+        return;
+      }
+      setRetiring({ detail: loaded, problem: null });
+    });
+  };
+
+  /** Gives the product up with the request of the red button of F10, so the PIN, the audit log and the outbox are the same. */
+  const confirmRetire = (): void => {
+    if (retiring === null) {
+      return;
+    }
+    if (!isOwner && pin === '') {
+      setRetiring({ ...retiring, problem: 'Pídele al dueño que escriba su PIN.' });
+      return;
+    }
+    const { detail: asked } = retiring;
+    run(async () => {
+      const result = await productApi.updateProduct(retireRequestOf(asked, isOwner ? null : pin));
+      if (result.status === 'updated' || result.status === 'not_found') {
+        setRetiring(null);
+        if (result.status === 'updated') {
+          setRetiredCount((count) => count + 1);
+          setRoundRetired((count) => count + 1);
+          setNote(`Eliminaste «${asked.name}»: ya no sale en la venta y sus códigos quedaron libres. Sus ventas y su historial se conservan; puedes reactivarlo desde «Dados de baja» (F6 en el panel de productos).`);
+        } else {
+          setMessage('El producto ya no está en el catálogo.');
+        }
+        await dropFromReview(asked.id);
+        return;
+      }
+      if (result.status === 'unchanged') {
+        // Nothing to write: someone gave it up already.
+        setRetiring(null);
+        await dropFromReview(asked.id);
+        return;
+      }
+      if (result.status === 'stale') {
+        if (current?.productId === result.product.id) {
+          setDetail(result.product);
+        }
+        setRetiring({ detail: result.product, problem: RETIRE_STALE });
+        return;
+      }
+      if (result.status === 'wrong_pin' || result.status === 'locked') {
+        setPin('');
+        setRetiring({ ...retiring, problem: describeRefusal(result) });
+        return;
+      }
+      setRetiring(null);
+      setMessage(describeRefusal(result));
+    });
+  };
 
   useWindowKeys(
     walk === null
@@ -232,18 +317,19 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
       : isFinished
         ? { Enter: later, Escape: later }
         : { Enter: done, Escape: later, F3: skip, F4: current?.suggestion == null ? undefined : useSuggestion },
-    isBusy,
+    // While the question to give a product up is open, Enter and Esc belong to it.
+    isBusy || retiring !== null,
   );
 
   return (
     <ModalDialog titleId="missing-costs-title" className="cash missing-costs">
       <h2 id="missing-costs-title">Productos sin costo</h2>
       {walk === null ? (
-        <ListView products={products} isBusy={isBusy} onStart={start} onClose={close} />
+        <ListView products={products} isBusy={isBusy} onStart={start} onRetire={askRetire} onClose={close} />
       ) : isFinished ? (
         <section aria-label="Fin del recorrido">
           <p className="notice notice-info" role="status">
-            Terminaste esta vuelta: guardaste {roundSaved} costo(s) y saltaste {roundSkipped}. Los productos que saltaste siguen en la lista.
+            Terminaste esta vuelta: guardaste {roundSaved} costo(s){roundRetired > 0 ? `, saltaste ${roundSkipped} y eliminaste ${roundRetired}` : ` y saltaste ${roundSkipped}`}. Los productos que saltaste siguen en la lista.
           </p>
           <div className="payment-actions">
             <button type="button" className="button button-primary" onClick={later}>
@@ -286,6 +372,9 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
               <button type="button" className="button button-later" disabled={isBusy} onClick={later}>
                 Terminar luego <kbd>Esc</kbd>
               </button>
+              <button type="button" className="button button-danger" disabled={isBusy} onClick={() => setRetiring({ detail, problem: null })}>
+                Eliminar
+              </button>
               <button type="button" className="button" disabled={isBusy} onClick={skip}>
                 Saltar <kbd>F3</kbd>
               </button>
@@ -302,6 +391,17 @@ export function MissingCostsDialog({ productApi, isOwner, startWalking = false, 
         </p>
       )}
       <Message text={message} />
+      {retiring !== null && (
+        <RetireMissingCostDialog
+          detail={retiring.detail}
+          isOwner={isOwner}
+          pin={pin}
+          onPinChange={setPin}
+          problem={retiring.problem}
+          onConfirm={confirmRetire}
+          onCancel={() => setRetiring(null)}
+        />
+      )}
     </ModalDialog>
   );
 }
@@ -337,11 +437,12 @@ interface ListViewProps {
   readonly products: readonly MissingCostProduct[] | null;
   readonly isBusy: boolean;
   readonly onStart: (index: number) => void;
+  readonly onRetire: (productId: string) => void;
   readonly onClose: () => void;
 }
 
-/** Every product without cost in the order the walk-through visits them, with a button to start from any of them. */
-function ListView({ products, isBusy, onStart, onClose }: ListViewProps): ReactElement {
+/** Every product without cost in the order the walk-through visits them, with a button to start from any of them and one to give it up. */
+function ListView({ products, isBusy, onStart, onRetire, onClose }: ListViewProps): ReactElement {
   if (products === null) {
     return <p role="status">Buscando los productos sin costo…</p>;
   }
@@ -384,6 +485,9 @@ function ListView({ products, isBusy, onStart, onClose }: ListViewProps): ReactE
                     <td>
                       <button type="button" className="button button-small" disabled={isBusy} aria-label={`Colocar costo a ${product.name}`} onClick={() => onStart(index)}>
                         Colocar costo
+                      </button>{' '}
+                      <button type="button" className="button button-small button-danger" disabled={isBusy} aria-label={`Eliminar ${product.name}`} onClick={() => onRetire(product.productId)}>
+                        Eliminar
                       </button>
                     </td>
                   </tr>

@@ -1,4 +1,4 @@
-import type { BusinessModule, ControlledSale, DiningTable, TableDraft } from './business-api';
+import type { BusinessModule, ControlledSale, DiningTable, ModuleAvailability, TableDraft } from './business-api';
 
 /** The columns and rows of the map, as the contract fixes them. */
 export const GRID = { columns: 12, rows: 8 } as const;
@@ -8,6 +8,34 @@ export const MODULE_LABELS: Readonly<Record<BusinessModule, { title: string; det
   dining: { title: 'Restaurante: mesas y comandas', detail: 'La caja muestra el mapa de mesas, abre cuentas y manda comandas a cocina.' },
   pharmacy: { title: 'Farmacia: ventas con receta', detail: 'El panel muestra el reporte de ventas con receta. La caja pide la receta siempre que el producto lo diga.' },
 };
+
+/** What the row of a module in «Módulos» lets the owner do. */
+export interface ModuleRow {
+  /** Whether the button to turn it on or off is shown. */
+  canToggle: boolean;
+  /** Why it cannot be turned on, or what happens if it is turned off; null when the plan includes it. */
+  planNote: string | null;
+}
+
+/**
+ * Decides the row of a module by the plan (ADR 0160). A module the plan leaves out cannot be turned on; one that was
+ * already on stays on and can be turned off, but not back on. When the panel cannot read the plan, the core still
+ * refuses a module the plan leaves out, so the row stays as it was.
+ *
+ * @param module - The module.
+ * @param enabled - Whether it is on.
+ * @param availability - What the plan allows, or null when it could not be read.
+ * @returns What the row shows.
+ */
+export function moduleRow(module: BusinessModule, enabled: boolean, availability: ModuleAvailability | null): ModuleRow {
+  if (availability === null || availability.available[module] !== false) {
+    return { canToggle: true, planNote: null };
+  }
+  if (enabled) {
+    return { canToggle: true, planNote: `Tu plan ${availability.planName} ya no lo incluye: sigue encendido, pero si lo apagas no podrás volver a encenderlo.` };
+  }
+  return { canToggle: false, planNote: `No está incluido en tu plan ${availability.planName}.` };
+}
 
 const NAME = /^\S(.*\S)?$/u;
 

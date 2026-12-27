@@ -7,6 +7,15 @@ export type BusinessModule = 'dining' | 'pharmacy';
 /** Which modules are on, as `GET /business/modules` returns them. */
 export type BusinessModules = Record<BusinessModule, boolean>;
 
+/** Which modules the plan lets the owner turn on (ADR 0160), as `GET /business/modules/available` returns them. */
+export interface ModuleAvailability {
+  /** The code of the plan, such as `free`. */
+  plan: string;
+  /** Its name, such as `Gratis`. */
+  planName: string;
+  available: Record<BusinessModule, boolean>;
+}
+
 /** A table of the map of a branch, on a grid of 12 columns by 8 rows counted from 0. */
 export interface DiningTable {
   id: string;
@@ -61,6 +70,7 @@ export interface ControlledSale {
 /** A client of the modules, the tables and the controlled sales, bound to one request's token. Server-side only. */
 export interface BusinessApi {
   modules(): Promise<CoreResult<BusinessModules>>;
+  availableModules(): Promise<CoreResult<ModuleAvailability>>;
   setModule(module: BusinessModule, enabled: boolean): Promise<CoreResult<BusinessModules>>;
   tables(branchId: string): Promise<CoreResult<DiningTable[]>>;
   createTable(draft: TableDraft): Promise<CoreResult<DiningTable>>;
@@ -72,7 +82,7 @@ export interface BusinessApi {
 }
 
 /**
- * Creates a client of `/business/modules`, `/dining/*` and `/reports/controlled-sales`. Only the owner changes them or
+ * Creates a client of `/business/modules` (and what the plan allows of them), `/dining/*` and `/reports/controlled-sales`. Only the owner changes them or
  * reads the controlled sales; the core answers 403 to anyone else whatever the panel shows.
  *
  * @param config - Panel settings; only `coreApiUrl` is used.
@@ -84,6 +94,7 @@ export function createBusinessApi(config: PanelConfig, accessToken: string, fetc
   const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
   return {
     modules: () => call<BusinessModules>('/business/modules'),
+    availableModules: () => call<ModuleAvailability>('/business/modules/available'),
     setModule: (module, enabled) => call<BusinessModules>(`/business/modules/${encodeURIComponent(module)}`, json('PUT', { enabled })),
     tables: (branchId) => call<DiningTable[]>(`/dining/tables?${new URLSearchParams({ branchId })}`),
     createTable: (draft) => call<DiningTable>('/dining/tables', json('POST', draft)),
