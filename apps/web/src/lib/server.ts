@@ -17,6 +17,7 @@ import { sessionEnd, type Session } from './session';
 import { clientIpFrom, type CallContext } from './supabase-auth';
 import { createUsersApi, type UsersApi } from './users/users-api';
 import { createRolesApi, type RolesApi } from './roles/roles-api';
+import { createStorefrontApi, type StorefrontApi } from './storefront/storefront-api';
 
 let cachedConfig: PanelConfig | undefined;
 
@@ -195,4 +196,14 @@ export async function getOnboardingApi(): Promise<OnboardingApi> {
 export async function getAccountingApi(): Promise<AccountingApi> {
   const session = await requireSession();
   return createAccountingApi(getConfig(), session.accessToken);
+}
+
+/**
+ * Creates the client of the owner's storefront endpoints for the current session (F3-01, ADR 0155).
+ *
+ * @returns A client bound to the session's access token; redirects home without a session.
+ */
+export async function getStorefrontApi(): Promise<StorefrontApi> {
+  const session = await requireSession();
+  return createStorefrontApi(getConfig(), session.accessToken);
 }

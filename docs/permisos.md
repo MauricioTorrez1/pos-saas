@@ -18,7 +18,7 @@ Además de los tres de siempre, el dueño puede crear roles a su medida en el pa
 
 - Cada rol se basa en **Encargado** o en **Cajero**. La base decide lo que no está en la tabla: qué hace la persona en la caja sin internet y de quién puede cambiar el PIN. Los permisos se eligen uno por uno de la lista de abajo.
 - Los tres roles de siempre no se pueden cambiar. Encargado y Cajero se pueden **copiar** para empezar uno nuevo.
-- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage`, `branch.manage` y `business.setup`. Así nadie puede darse más poder ni volverse dueño de hecho.
+- Algunos permisos son **solo del dueño** y ningún otro rol los puede tener: `user.read`, `user.invite`, `user.role.change`, `user.deactivate`, `role.manage`, `promotion.manage`, `pricing.settings`, `invoice.settings`, `customer.erase`, `fraud.alert.manage`, `accounting.manage`, `branch.manage`, `business.setup` y `storefront.manage`. Así nadie puede darse más poder ni volverse dueño de hecho.
 - Un cambio de rol, o de los permisos de un rol, aplica en la siguiente acción de la persona, sin que tenga que volver a entrar.
 - Un rol que alguien todavía tiene no se puede borrar: primero se le da otro rol a esa persona.
 
@@ -103,6 +103,16 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `POST /public/repair-status/lookup` | (public) | Sí | Sí | Sí |
 | `GET /public/signup/challenge` | (public) | Sí | Sí | Sí |
 | `POST /public/signup` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/products` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/products/{id}` | (public) | Sí | Sí | Sí |
+| `GET /public/storefronts/{slug}/sitemap` | (public) | Sí | Sí | Sí |
+| `GET /storefront/settings` | `storefront.manage` | Sí | — | — |
+| `PUT /storefront/settings` | `storefront.manage` | Sí | — | — |
+| `GET /storefront/products` | `storefront.manage` | Sí | — | — |
+| `PUT /storefront/products/{id}` | `storefront.manage` | Sí | — | — |
+| `DELETE /storefront/products/{id}` | `storefront.manage` | Sí | — | — |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |
 | `GET /pricing/settings` | `pricing.settings` | Sí | — | — |
@@ -177,6 +187,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `accounting.manage` | Ver y capturar la contabilidad del negocio: catálogo de cuentas, pólizas (automáticas por corte, manuales y reversiones), balanza de comprobación, estado de resultados contable, IVA del periodo, el RFC para el SAT y las descargas en CSV y XML (ADR 0150). Solo el dueño, porque son los números del negocio completo |
 | `branch.manage` | Crear sucursales y cambiarles el nombre (ADR 0151). Solo el dueño, porque una sucursal reparte el inventario y los cortes |
 | `business.setup` | Correr el asistente por giro (unidades, categorías, IVA, módulos, atajos y encabezado del ticket) y ver el plan, sus límites y sus módulos (ADR 0156). Solo el dueño, porque cambia cómo arranca todo el negocio |
+| `storefront.manage` | Encender o apagar la tienda en línea, elegir su dirección y su margen de existencia, y decidir qué productos se ven en internet (ADR 0155). Solo el dueño, porque publica el negocio |
 | `report.view` | Ver los reportes de ventas y el de productos que aún no se pueden facturar |
 | `user.read` | Ver a las personas del negocio y si tienen cuenta en el panel |
 | `user.invite` | Invitar a una persona al panel por correo, con su rol |
