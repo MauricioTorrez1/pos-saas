@@ -1114,3 +1114,87 @@ textarea[aria-invalid='true'] {
     grid-template-columns: 1fr;
   }
 }
+
+/* Cart and checkout of the storefront (F3-03, ADR 0162): one column on a phone, the amount always at the right. */
+.store__cart {
+  white-space: nowrap;
+}
+
+.store-add {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 24rem;
+}
+
+.store-add__row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.store-add__row input {
+  width: 6rem;
+}
+
+.store-cart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.store-cart__line {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  grid-template-areas:
+    'name qty amount remove'
+    'price price price price';
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.store-cart__line--flagged {
+  border-left: 4px solid var(--danger);
+  padding-left: 0.5rem;
+}
+
+.store-cart__name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.store-cart__line > .field__hint {
+  grid-column: 1 / -1;
+}
+
+.store-cart__qty {
+  grid-area: qty;
+  width: 5.5rem;
+}
+
+.store-cart__amount {
+  grid-area: amount;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.store-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.store-totals dd {
+  margin: 0;
+  text-align: right;
+}
+
+.store-totals dt:last-of-type,
+.store-totals dd:last-of-type {
+  font-weight: 700;
+  font-size: 1.1rem;
+}

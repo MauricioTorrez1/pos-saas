@@ -37,6 +37,39 @@ interface StoredProduct {
 
 let settings: Settings = initialSettings();
 let products: StoredProduct[] = initialProducts();
+let orderSettings: OrderSettings = initialOrderSettings();
+let orders: StoredOrder[] = [];
+/** What the web may still offer of each product before any order (the core computes it from the ledger). */
+const OFFERABLE_MILLI: Record<string, number> = { [HAMMER_ID]: 3000, [WIRE_ID]: 0, [SCREW_ID]: 500_000 };
+
+interface OrderSettings {
+  reservationMinutes: number;
+  pickupEnabled: boolean;
+  deliveryEnabled: boolean;
+  deliveryFeeCents: number;
+  deliveryArea: string | null;
+}
+
+interface StoredOrder {
+  id: string;
+  key: string;
+  status: 'awaiting_payment' | 'paid' | 'expired' | 'cancelled';
+  fulfilment: 'pickup' | 'delivery';
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string | null;
+  deliveryAddress: string | null;
+  notes: string | null;
+  lines: { productId: string; name: string; unit: string; unitPriceE4: number; quantityMilli: number; lineTotalCents: number }[];
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  placedAt: string;
+  expiresAt: string;
+}
+
+function initialOrderSettings(): OrderSettings {
+  return { reservationMinutes: 30, pickupEnabled: true, deliveryEnabled: true, deliveryFeeCents: 5000, deliveryArea: 'Centro' };
+}
 
 function initialSettings(): Settings {
   return {
@@ -64,6 +97,8 @@ function initialProducts(): StoredProduct[] {
 export function resetStorefront(): void {
   settings = initialSettings();
   products = initialProducts();
+  orderSettings = initialOrderSettings();
+  orders = [];
 }
 
 const UPDATED_AT = '2026-12-26T12:00:00Z';
@@ -177,6 +212,201 @@ async function handleOwner(request: IncomingMessage, url: URL, context: CoreCont
   return true;
 }
 
+function reserved(productId: string): number {
+  return orders
+    .filter((order) => order.status === 'awaiting_payment' || order.status === 'paid')
+    .flatMap((order) => order.lines)
+    .filter((line) => line.productId === productId)
+    .reduce((sum, line) => sum + line.quantityMilli, 0);
+}
+
+function publicOrder(order: StoredOrder) {
+  return {
+    id: order.id,
+    status: order.status,
+    fulfilment: order.fulfilment,
+    contactName: order.contactName,
+    lines: order.lines,
+    subtotalCents: order.subtotalCents,
+    deliveryFeeCents: order.deliveryFeeCents,
+    totalCents: order.subtotalCents + order.deliveryFeeCents,
+    placedAt: order.placedAt,
+    expiresAt: order.expiresAt,
+    paymentUrl: null,
+  };
+}
+
+function summary(order: StoredOrder) {
+  return {
+    id: order.id,
+    status: order.status,
+    fulfilment: order.fulfilment,
+    contactName: order.contactName,
+    contactPhone: order.contactPhone,
+    totalCents: order.subtotalCents + order.deliveryFeeCents,
+    lineCount: order.lines.length,
+    placedAt: order.placedAt,
+    expiresAt: order.expiresAt,
+  };
+}
+
+function detail(order: StoredOrder) {
+  const closed = order.status === 'expired' || order.status === 'cancelled';
+  return {
+    summary: summary(order),
+    contactEmail: order.contactEmail,
+    deliveryAddress: order.deliveryAddress,
+    notes: order.notes,
+    lines: order.lines,
+    reservations: order.lines.map((line, index) => ({
+      id: `${order.id.slice(0, -2)}${String(index).padStart(2, '0')}`,
+      productId: line.productId,
+      productName: line.name,
+      quantityMilli: line.quantityMilli,
+      expiresAt: order.expiresAt,
+      state: closed ? 'released' : 'active',
+      releaseReason: closed ? order.status : null,
+      releasedAt: closed ? order.expiresAt : null,
+    })),
+    subtotalCents: order.subtotalCents,
+    deliveryFeeCents: order.deliveryFeeCents,
+    paymentProvider: 'fake',
+    paymentReference: `fake_${order.id}`,
+    paidAt: null,
+    closedAt: null,
+  };
+}
+
+/** Line amount with the rounding of ADR 0011: e4 × milli / 100,000, half up. */
+function lineCents(unitPriceE4: number, quantityMilli: number): number {
+  return Number((BigInt(unitPriceE4) * BigInt(quantityMilli) + 50_000n) / 100_000n);
+}
+
+async function placeOrder(request: IncomingMessage, context: CoreContext): Promise<void> {
+  const key = String(request.headers['idempotency-key'] ?? '');
+  const body = JSON.parse(await context.readBody()) as {
+    lines: { productId: string; quantityMilli: number }[];
+    fulfilment: 'pickup' | 'delivery';
+    contactName: string;
+    contactPhone: string;
+    contactEmail: string | null;
+    deliveryAddress: string | null;
+    notes: string | null;
+    challenge?: string;
+    solution?: string;
+  };
+  const replay = orders.find((order) => order.key === key);
+  if (replay) {
+    context.send(200, publicOrder(replay));
+    return;
+  }
+  if (body.challenge !== 'e2e-challenge' || !body.solution) {
+    context.send(403, { code: 'challenge_failed' });
+    return;
+  }
+  const offered = products.filter((product) => product.published);
+  const missing = body.lines.filter((line) => !offered.some((product) => product.id === line.productId)).map((line) => line.productId);
+  if (missing.length > 0) {
+    context.send(409, { code: 'product_unavailable', productIds: missing });
+    return;
+  }
+  const short = body.lines
+    .filter((line) => line.quantityMilli > (OFFERABLE_MILLI[line.productId] ?? 0) - reserved(line.productId))
+    .map((line) => line.productId);
+  if (short.length > 0) {
+    context.send(409, { code: 'insufficient_stock', productIds: short });
+    return;
+  }
+  const lines = body.lines.map((line) => {
+    const product = offered.find((candidate) => candidate.id === line.productId)!;
+    return {
+      productId: product.id,
+      name: product.name,
+      unit: product.unit,
+      unitPriceE4: product.unitPriceE4,
+      quantityMilli: line.quantityMilli,
+      lineTotalCents: lineCents(product.unitPriceE4, line.quantityMilli),
+    };
+  });
+  const placedAt = new Date();
+  const order: StoredOrder = {
+    id: `0192f3a4-7b1c-7e2d-8a3f-${String(orders.length + 1).padStart(12, '0')}`,
+    key,
+    status: 'awaiting_payment',
+    fulfilment: body.fulfilment,
+    contactName: body.contactName,
+    contactPhone: body.contactPhone,
+    contactEmail: body.contactEmail,
+    deliveryAddress: body.deliveryAddress,
+    notes: body.notes,
+    lines,
+    subtotalCents: lines.reduce((sum, line) => sum + line.lineTotalCents, 0),
+    deliveryFeeCents: body.fulfilment === 'delivery' ? orderSettings.deliveryFeeCents : 0,
+    placedAt: placedAt.toISOString(),
+    expiresAt: new Date(placedAt.getTime() + orderSettings.reservationMinutes * 60_000).toISOString(),
+  };
+  orders.push(order);
+  context.send(201, publicOrder(order));
+}
+
+/** The checkout (public) and the owner's web orders (ADR 0162). */
+async function handleOrders(request: IncomingMessage, url: URL, context: CoreContext): Promise<boolean> {
+  const open = /^\/public\/storefronts\/([^/]+)\/(checkout|orders)(?:\/([^/]+))?$/.exec(url.pathname);
+  if (open) {
+    const [, slug, what, rest] = open;
+    if (!settings.enabled || slug !== settings.slug) {
+      context.send(404, { code: 'storefront_not_found' });
+    } else if (what === 'checkout') {
+      const { pickupEnabled, deliveryEnabled, deliveryFeeCents, deliveryArea, reservationMinutes } = orderSettings;
+      context.send(200, { pickupEnabled, deliveryEnabled, deliveryFeeCents, deliveryArea, reservationMinutes });
+    } else if (rest === 'challenge') {
+      context.send(200, { challenge: 'e2e-challenge', bits: 1 });
+    } else if (rest && request.method === 'GET') {
+      const order = orders.find((candidate) => candidate.id === rest);
+      context.send(order ? 200 : 404, order ? publicOrder(order) : { code: 'order_not_found' });
+    } else if (!rest && request.method === 'POST') {
+      await placeOrder(request, context);
+    } else {
+      context.send(405);
+    }
+    return true;
+  }
+  if (!url.pathname.startsWith('/storefront/order')) {
+    return false;
+  }
+  if (context.role !== 'owner') {
+    context.send(context.role === null ? 401 : 403, { code: 'forbidden' });
+    return true;
+  }
+  if (url.pathname === '/storefront/order-settings') {
+    if (request.method === 'PUT') {
+      orderSettings = JSON.parse(await context.readBody()) as OrderSettings;
+    }
+    context.send(200, orderSettings);
+    return true;
+  }
+  if (url.pathname === '/storefront/orders') {
+    const status = url.searchParams.get('status');
+    context.send(200, [...orders].reverse().filter((order) => !status || order.status === status).map(summary));
+    return true;
+  }
+  const owned = /^\/storefront\/orders\/([^/]+)(\/cancel)?$/.exec(url.pathname);
+  const order = owned ? orders.find((candidate) => candidate.id === owned[1]) : undefined;
+  if (!order) {
+    context.send(404, { code: 'order_not_found' });
+  } else if (owned?.[2] && request.method === 'POST') {
+    if (order.status !== 'awaiting_payment') {
+      context.send(409, { code: 'order_closed' });
+    } else {
+      order.status = 'cancelled';
+      context.send(200, detail(order));
+    }
+  } else {
+    context.send(200, detail(order));
+  }
+  return true;
+}
+
 /**
  * Answers a request if it is one of the storefront endpoints.
  *
@@ -186,6 +416,9 @@ async function handleOwner(request: IncomingMessage, url: URL, context: CoreCont
  * @returns whether it answered
  */
 export async function handleStorefront(request: IncomingMessage, url: URL, context: CoreContext): Promise<boolean> {
+  if (await handleOrders(request, url, context)) {
+    return true;
+  }
   if (request.method === 'GET' && handlePublic(url, context)) {
     return true;
   }

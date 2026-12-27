@@ -49,10 +49,10 @@ class BaseModelMigrationTest {
                 "promotion_discrepancy", "promotion_discrepancy_review", "promotion_rule", "promotion_rule_revision", "purchase_order", "purchase_order_line", "purchase_receipt",
                 "purchase_receipt_line", "register", "register_device", "repair_delivery", "repair_order", "repair_part", "repair_payment", "repair_photo", "repair_status_change", "review_resolution", "sale",
                 "sale_age_check", "sale_day_move", "sale_dining", "sale_line", "sale_line_ingredient", "sale_line_modifier", "sale_line_prescription", "sale_line_promotion", "sale_payment", "sale_return", "sale_return_line",
-                "sale_return_line_ingredient", "sale_return_refund", "serial_movement", "staff_role", "staff_role_permission", "stock_lot", "stock_lot_movement", "stock_movement", "stock_receipt",
+                "sale_return_line_ingredient", "sale_return_refund", "serial_movement", "staff_role", "staff_role_permission", "stock_lot", "stock_lot_movement", "stock_movement", "stock_receipt", "stock_reservation", "stock_reservation_release",
                 "stock_transfer", "stock_transfer_line", "stock_transfer_receipt", "stock_transfer_receipt_line", "storefront_product", "storefront_setting", "supplier", "supplier_payable", "supplier_payment", "supplier_product_code",
                 "sync_change", "sync_change_counter", "sync_operation",
-                "tenant", "tenant_plan", "tenant_setup", "user_pin", "webhook_delivery", "webhook_endpoint", "webhook_event");
+                "tenant", "tenant_plan", "tenant_setup", "user_pin", "web_order", "web_order_line", "webhook_delivery", "webhook_endpoint", "webhook_event");
         assertThat(latestState).isEqualTo("true");
     }
 
