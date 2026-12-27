@@ -22,6 +22,7 @@ import { BusinessSetupPuller } from './business-setup-puller';
 import { DiningBook } from './dining-book';
 import { parseAddTableLineRequest, parseSetStationPrinterRequest, parseVoidTableLineRequest } from './dining-ipc';
 import { SyncTransportError } from '../sync/sync-transport';
+import { businessToday } from '../../shared/prescription';
 
 const TENANT = 'tenant-a';
 const WAITER = { id: uuidV7(), name: 'Rosa', role: 'cashier' as const };
@@ -318,6 +319,12 @@ describe('the medical prescription (F4-21)', () => {
   function tenDaysAgo(): string {
     return new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
   }
+
+  it('takes today in the zone of the business, the one the register checks the date with', () => {
+    // At 01:40 UTC it is still the day before in Mexico: a screen on UTC would offer a day the register refuses.
+    expect(businessToday(new Date('2026-12-27T01:40:00Z'))).toBe('2026-12-26');
+    expect(businessToday(new Date('2026-12-27T07:00:00Z'))).toBe('2026-12-27');
+  });
 
   it('asks for it, insists on keeping it for an antibiotic, and sends it with the line', () => {
     const base = { idempotencyKey: crypto.randomUUID(), lines: [{ productId: AMOXICILLIN, quantityMilli: 1000 }], expectedTotalCents: 12_000 };

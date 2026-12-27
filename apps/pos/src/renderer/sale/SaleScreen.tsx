@@ -11,7 +11,7 @@ import { actionOf, comboLabel, DEFAULT_KEYMAP, type KeyAction, type Keymap, type
 import type { ProductAdminApi, ProductDetail } from '../../shared/product-admin';
 import type { PrepareConversionResult } from '../../shared/quotes';
 import type { TableCharge } from '../../shared/dining';
-import type { SalePrescription } from '../../shared/prescription';
+import { businessToday, type SalePrescription } from '../../shared/prescription';
 import type { UserSummary } from '../../shared/auth';
 import type { ClubApi } from '../../shared/club';
 import type { CustomerSummary, CustomersApi } from '../../shared/customers';
@@ -1331,7 +1331,7 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
           unit={pickingLot.product.unit}
           lots={lotsByProduct[pickingLot.product.id] ?? []}
           chosenLotId={traceChoices[pickingLot.lineKey]?.lotId ?? null}
-          today={localToday()}
+          today={businessToday()}
           onChoose={(lotId) => {
             const { lotId: _previous, ...rest } = traceChoicesRef.current[pickingLot.lineKey] ?? {};
             updateTraceChoices({ ...traceChoicesRef.current, [pickingLot.lineKey]: lotId === null ? rest : { ...rest, lotId } });

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 
-import { prescriptionProblem, type SalePrescription } from '../../shared/prescription';
+import { businessToday, prescriptionProblem, type SalePrescription } from '../../shared/prescription';
 import { MAX_SERIAL_LENGTH, MINIMUM_BUYER_AGE, normalizeSerial, type SerialCheck } from '../../shared/traceability';
 
 /** A line of a product sold by serial number, with the serials it needs. */
@@ -64,7 +64,7 @@ export function serialProblem(check: SerialCheck, serial: string): string | null
  * @param props.onCancel goes back to the sale
  * @returns the dialog
  */
-export function SaleControlsDialog({ needsAge, serialLines, checkSerial, prescription = null, today = localToday(), onConfirm, onCancel }: SaleControlsDialogProps): ReactElement {
+export function SaleControlsDialog({ needsAge, serialLines, checkSerial, prescription = null, today = businessToday(), onConfirm, onCancel }: SaleControlsDialogProps): ReactElement {
   const [doctorName, setDoctorName] = useState('');
   const [doctorLicense, setDoctorLicense] = useState('');
   const [issuedOn, setIssuedOn] = useState(today);
@@ -234,10 +234,4 @@ export function SaleControlsDialog({ needsAge, serialLines, checkSerial, prescri
       </div>
     </dialog>
   );
-}
-
-/** The local day of this computer, `YYYY-MM-DD`. */
-function localToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }

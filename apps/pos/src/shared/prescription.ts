@@ -1,3 +1,18 @@
+import { DASHBOARD_TIME_ZONE } from './dashboard-api';
+
+const BUSINESS_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: DASHBOARD_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * Today in the time zone of the business, the one the main process checks the prescription date with, so the screen
+ * never offers a day the register would refuse as one that has not come yet.
+ *
+ * @param now - The moment; the clock by default.
+ * @returns The day as `YYYY-MM-DD`.
+ */
+export function businessToday(now: Date = new Date()): string {
+  return BUSINESS_DAY.format(now);
+}
+
 /** Whether a sale of a product asks for the medical prescription, and keeps it (F4-21, ADR 0157). */
 export type PrescriptionRule = 'none' | 'required' | 'retained';
 
