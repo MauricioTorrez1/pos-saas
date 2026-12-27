@@ -10,6 +10,7 @@ import type { CatalogExportApi } from '../shared/catalog-export';
 import type { ExpensesApi } from '../shared/expenses';
 import type { MissingItemsApi } from '../shared/missing-items';
 import type { QuotesApi } from '../shared/quotes';
+import type { RepairPhotosApi } from '../shared/repair-photos';
 import type { RepairsApi } from '../shared/repairs';
 import type { SupplierCatalogApi } from '../shared/supplier-catalog';
 import type { PurchasingApi } from '../shared/supplier-order';
@@ -149,6 +150,8 @@ interface AppProps {
   readonly quotesApi?: QuotesApi;
   /** The repair orders (F2-17, F2-19). Without it, the register offers no repairs. */
   readonly repairsApi?: RepairsApi;
+  /** The photos of the repairs (F2-18). Without it, an order shows no photos. */
+  readonly repairPhotosApi?: RepairPhotosApi;
   readonly customersApi?: CustomersApi;
   /** The customer accounts (F2-09, F2-10). Without it, nobody buys on credit. */
   readonly accountsApi?: AccountsApi;
@@ -192,7 +195,7 @@ interface AppProps {
  * @param props.cloudApi bridge to connect the register to the cloud
  * @returns the screen
  */
-export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi }: AppProps): ReactElement {
+export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, exitApi, catalogExportApi, expensesApi, quotesApi, repairsApi, repairPhotosApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi }: AppProps): ReactElement {
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -291,6 +294,7 @@ export function App({ posApi, pricingApi, productApi, dashboardApi, purchasingAp
       {...(expensesApi === undefined ? {} : { expensesApi })}
       {...(quotesApi === undefined ? {} : { quotesApi })}
       {...(repairsApi === undefined ? {} : { repairsApi })}
+      {...(repairPhotosApi === undefined ? {} : { repairPhotosApi })}
       {...(customersApi === undefined ? {} : { customersApi })}
       {...(accountsApi === undefined ? {} : { accountsApi })}
       {...(layawaysApi === undefined ? {} : { layawaysApi })}
@@ -329,6 +333,7 @@ interface RegisterScreenProps {
   readonly expensesApi?: ExpensesApi;
   readonly quotesApi?: QuotesApi;
   readonly repairsApi?: RepairsApi;
+  readonly repairPhotosApi?: RepairPhotosApi;
   readonly customersApi?: CustomersApi;
   readonly accountsApi?: AccountsApi;
   readonly layawaysApi?: LayawaysApi;
@@ -351,7 +356,7 @@ interface RegisterScreenProps {
   readonly exitCut?: { readonly onDone: () => void; readonly onCancel: () => void };
 }
 
-function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
+function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasingApi, receivingApi, orderReviewApi, catalogApi, toolsApi, missingApi, catalogExportApi, expensesApi, quotesApi, repairsApi, repairPhotosApi, customersApi, accountsApi, layawaysApi, clubApi, traceabilityApi, transfersApi, diningApi, cloudApi, user, captureDay, appearance, onAppearanceSaved, onSignOut, isExiting, exitCut }: RegisterScreenProps): ReactElement {
   const [appInfo, setAppInfo] = useState<AppInfoState>({ status: 'loading' });
   const [isEditingAppearance, setIsEditingAppearance] = useState(false);
   const [cash, setCash] = useState<CashStatus | null>(null);
@@ -787,7 +792,7 @@ function RegisterScreen({ posApi, pricingApi, productApi, dashboardApi, purchasi
         <QuotesDialog posApi={posApi} quotesApi={quotesApi} user={user} {...(customersApi === undefined ? {} : { customersApi })} onConvert={convertQuote} onClose={closeQuotes} />
       )}
       {isViewingRepairs && !hasPendingSales && repairsApi !== undefined && (
-        <RepairsDialog repairsApi={repairsApi} posApi={posApi} user={user} onClose={() => setIsViewingRepairs(false)} {...(traceabilityApi === undefined ? {} : { traceSerial: traceabilityApi.traceSerial })} />
+        <RepairsDialog repairsApi={repairsApi} posApi={posApi} user={user} onClose={() => setIsViewingRepairs(false)} {...(traceabilityApi === undefined ? {} : { traceSerial: traceabilityApi.traceSerial })} {...(repairPhotosApi === undefined ? {} : { photosApi: repairPhotosApi })} />
       )}
       {isViewingTables && !hasPendingSales && diningApi !== undefined && (
         <TablesDialog

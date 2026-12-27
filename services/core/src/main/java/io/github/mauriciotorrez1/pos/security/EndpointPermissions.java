@@ -115,6 +115,10 @@ public final class EndpointPermissions {
             open(POST, "/public/self-invoice/lookup"),
             open(POST, "/public/self-invoice"),
             open(GET, "/public/self-invoice/files/{kind}"),
+            // The photos of a repair (F2-18, ADR 0164): the register uploads them; the owner and the manager read them
+            // through addresses signed for five minutes. The public status page never shows them.
+            device(PUT, "/repairs/{orderId}/photos/{photoId}"),
+            requires(GET, "/repairs/{orderId}/photos", Permission.REPAIR_PHOTO_VIEW),
             // The status page of a repair (ADR 0137): no session; a solved bot challenge plus the folio and the phone.
             open(GET, "/public/repair-status/challenge"),
             open(POST, "/public/repair-status/lookup"),

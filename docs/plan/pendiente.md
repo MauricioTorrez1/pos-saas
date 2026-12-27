@@ -52,7 +52,7 @@ Pendiente de operación (tú, sin código):
 - ✅ **Simulacro de restauración** (paso 13): aprobado el 2026-12-19 con el respaldo real (52 tablas, 51 políticas, 30 migraciones). El siguiente toca en marzo de 2027.
 - ⚠️ **Borrar los tokens de Terraform** (`terraform` en Cloudflare R2 y el *legacy* de Supabase): se crean de nuevo cuando vuelvas a cambiar la infraestructura.
 - ✅ **Deploy del núcleo con V43 a V53** (2026-12-26). Los Deploy #47 y #48 fallaron porque la V50 llegó después de la V51; se renombró a V53 y el Deploy de `e60bc5a` pasó. Los Deploy del panel y de analítica dependen de los pasos 22 y 23.
-- ⚠️ **Caja 0.2.47 en la tienda** (`apps/pos/dist/Caja Setup 0.2.47.exe`): aprobar antes el Deploy del núcleo con V56 a V59 e instalarla en todas las cajas, abrirla una sola vez (ADR 0108) y recorrer las listas de pruebas de `progreso.md` (E1-83 a E1-85, F2-17 a F2-25, F4-12, «Probar promociones en la tienda», F4-09, F4-16 a F4-20, F5-08, «Probar la revisión de descuentos y los resultados», F4-05/F4-06, F4-13/F4-14, F3-15, la lista de contabilidad con la contadora, F4-01 a F4-03, F3-01/F3-02, F4-10/F4-11 y F4-19/F4-21). No crees promociones ni marques productos con lote o serie hasta que todas las cajas la tengan.
+- ⚠️ **Caja 0.2.47 en la tienda** (`apps/pos/dist/Caja Setup 0.2.47.exe`): aprobar antes el Deploy del núcleo con V56 a V59 e instalarla en todas las cajas, abrirla una sola vez (ADR 0108) y recorrer las listas de pruebas de `progreso.md` (E1-83 a E1-85, F2-17 a F2-25, F4-12, «Probar promociones en la tienda», F4-09, F4-16 a F4-20, F5-08, «Probar la revisión de descuentos y los resultados», F4-05/F4-06, F4-13/F4-14, F3-15, la lista de contabilidad con la contadora, F4-01 a F4-03, F3-01/F3-02, F4-10/F4-11, F4-19/F4-21 y F2-18). No crees promociones ni marques productos con lote o serie hasta que todas las cajas la tengan.
 - ⚠️ **Panel en la nube** (paso 22): Turnstile, dos `terraform apply`, secretos con `gcloud`, **Deploy web** y vincular al primer dueño. Enciende el panel, `/factura` y `/reparacion`.
 - ⚠️ **Analítica en la nube** (paso 23, después del 19 y del 22): `analytics_api_enabled = true`, `apply`, variables de GitHub y **Deploy analytics**. Enciende «Salud del modelo» y «Combos».
 - ⚠️ **Revisión con el contador** de la factura global (E1-32) y los motivos de cancelación (E1-33).
@@ -180,7 +180,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 2 · Clientes, crédito, compras y reparaciones
 
-✅ 23 de 26 tareas hechas · ⚠️ 3 faltan (14 h)
+✅ 24 de 26 tareas hechas · ⚠️ 2 faltan (10 h)
 
 - ✅ **F2-01 · Portal de autofactura** (6 h) _(En revisión)_: un cliente factura su ticket con el código impreso, el total y sus datos fiscales, sin iniciar sesión.
 - ✅ **F2-02 · Autofactura de una venta en global** (3 h) _(En revisión)_: cada negocio elige qué hacer con una venta que ya va en una global; por omisión, solo la tienda la factura.
@@ -199,7 +199,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F2-15 · Comparativo de proveedores** (3 h) _(Cubierta por E1-52)_: se compara el costo de cada proveedor por unidad del producto.
 - ✅ **F2-16 · Conteos cíclicos y reorden** (5 h) _(En revisión)_: un conteo ciego por búsqueda, clase A, al azar o lo bajo crea ajustes al aprobarse, y los mínimos y máximos se guardan en bloque.
 - ✅ **F2-17 · Orden de reparación y folio** (5 h) _(En revisión)_: un equipo recibido obtiene un folio `TLAP-RC1-00001` sin internet, con comprobante impreso.
-- ⚠️ **F2-18 · Fotos de recepción** (4 h): las fotos se guardan fuera de la base de datos y con acceso privado.
+- ✅ **F2-18 · Fotos de recepción** (4 h) _(En revisión, ADR 0164)_: la caja toma la foto con la cámara o de un archivo, la vuelve JPEG sin ubicación y la guarda en su carpeta, fuera de SQLite; sube sola al bucket privado de Supabase Storage al haber internet. La base guarda solo los datos de la foto (V62); el dueño y el encargado la ven con enlaces firmados de 5 minutos y la página pública no la muestra. Falta la pantalla de reparaciones del panel.
 - ✅ **F2-19 · Estados de reparación** (3 h) _(En revisión)_: solo se permiten transiciones válidas, en la caja y en el núcleo.
 - ⚠️ **F2-20 · WhatsApp Cloud API** (6 h): el sistema envía avisos con plantillas aprobadas.
 - ⚠️ **F2-21 · Aprobación por WhatsApp** (4 h): el cliente aprueba o rechaza su cotización de reparación.
@@ -211,7 +211,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 3 · Venta en línea, bot y promociones
 
-✅ 9 de 19 tareas hechas · ⚠️ 10 faltan (51 h)
+✅ 11 de 19 tareas hechas · ⚠️ 8 faltan (40 h)
 
 - ✅ **F3-01 · Catálogo público** (6 h) _(En revisión, ADR 0155)_: cada negocio tiene su tienda en `/tienda/{dirección}`, armada en el servidor, con los productos que el dueño publicó (nombre, foto opcional, precio con IVA, categoría y búsqueda), página de cada producto, título y descripción, Open Graph, URL canónica, JSON-LD `Product` y `Store`, `robots.txt` y `sitemap.xml`. El dueño la enciende o apaga y elige qué se publica en «Tienda en línea» (`storefront.manage`). Sin inicio de sesión y sin carrito todavía.
 - ✅ **F3-02 · Existencia web con margen** (3 h) _(En revisión, ADR 0155)_: la tienda dice «Disponible», «Pocas piezas» o «Agotado» con la existencia del libro (sin lo que va en tránsito) menos un margen de la tienda o del producto; nunca muestra el número, el costo ni datos internos.
@@ -289,4 +289,4 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Total
 
-✅ 183 de 207 tareas hechas (792 h de 909 h) · ⚠️ 24 faltan (117 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 186 de 207 tareas hechas (807 h de 909 h) · ⚠️ 21 faltan (102 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

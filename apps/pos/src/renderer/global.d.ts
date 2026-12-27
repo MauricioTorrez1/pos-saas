@@ -7,6 +7,7 @@ import type { PosApi } from '../shared/pos-api';
 import type { PricingApi } from '../shared/pricing';
 import type { ProductAdminApi } from '../shared/product-admin';
 import type { QuotesApi } from '../shared/quotes';
+import type { RepairPhotosApi } from '../shared/repair-photos';
 import type { RepairsApi } from '../shared/repairs';
 import type { TraceabilityApi } from '../shared/traceability';
 import type { TransfersApi } from '../shared/branches';
@@ -48,6 +49,7 @@ declare global {
     readonly quotes: QuotesApi;
     /** Bridge for the repair orders (F2-17, F2-19). */
     readonly repairs: RepairsApi;
+    readonly repairPhotos: RepairPhotosApi;
     /** Bridge for the lots, the serials and the products for adults (F4-16, F4-17, F4-20). */
     readonly traceability: TraceabilityApi;
     /** Bridge for the transfers between branches (F4-06). */

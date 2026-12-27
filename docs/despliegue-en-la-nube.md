@@ -809,6 +809,18 @@ gh variable set GCP_ANALYTICS_RETRAIN_JOB --body (terraform -chdir=infra/terrafo
 
 **Lo que queda fuera:** sin `ANTHROPIC_API_KEY` las explicaciones de «Lento movimiento» salen de plantillas ($0) y la lectura de catálogos en papel dice que falta la llave (sería la séptima versión activa de Secret Manager). La caja no usa esta API en la nube: sigue con su analítica local.
 
+## 24. Fotos de recepción de reparaciones (F2-18)
+
+Las fotos que la caja toma al recibir un equipo van a un bucket **privado** de Supabase Storage del mismo proyecto ([ADR 0164](adr/0164-fotos-de-recepcion-en-almacenamiento-privado.md)). No hay secreto nuevo: el núcleo usa `SUPABASE_URL` y `SUPABASE_SECRET_KEY`, los mismos de las invitaciones (paso 20), y crea el bucket solo con la primera foto. No hay Terraform que aplicar: el proveedor de Supabase no maneja buckets.
+
+1. **Confirma que las invitaciones están encendidas** (`core_invitations_enabled = true` en `terraform.tfvars`, paso 20). Sin ellas el núcleo responde 503 a las fotos y la caja las guarda hasta que haya llave; no se pierde ninguna.
+2. **Aprueba el Deploy del núcleo** con la migración **V62** antes de instalar la caja con la migración local 55.
+3. **Toma una foto de prueba** en la caja conectada (Reparaciones → una orden → «Elegir archivo»). En un minuto debe decir «Respaldada en la nube».
+4. **Revisa que el bucket sea privado:** Supabase → proyecto → **Storage** → `repair-photos` debe mostrar el candado (*Private*), con límite de 2 MB y solo `image/jpeg`, `image/png` e `image/webp`. En **Storage → Policies** no debe haber ninguna política para `repair-photos`: así solo el núcleo, con la llave secreta, lee y escribe. Si ves *Public*, cámbialo a privado en *Edit bucket* y avisa.
+5. **Comprueba que no hay acceso directo:** abre en una ventana privada `https://<ref>.supabase.co/storage/v1/object/public/repair-photos/<cualquier ruta>`; debe responder un error, nunca una imagen.
+
+Para otro ambiente (pruebas), usa otro proyecto o pon `CORE_REPAIR_PHOTOS_BUCKET` con otro nombre. El respaldo diario de la base **no** copia las fotos (1 GB gratis en Storage, sin respaldo propio).
+
 ## Mantenimiento
 - **Rotar la contraseña de `pos_app`:** `terraform -chdir=infra/terraform apply -replace=random_password.app`, repite el `ALTER ROLE` del paso 8 y despliega una revisión nueva para que Cloud Run lea el secreto nuevo.
 - **Rotar la contraseña de `pos_analytics`:** repite el `ALTER ROLE` del paso 8 y agrega la nueva con `gcloud secrets versions add analytics-db-password --data-file=-`. Después desactiva la versión anterior (`gcloud secrets versions disable <número> --secret analytics-db-password`) para no pasar de las 6 versiones activas gratis. El job lee `latest` en cada corrida.

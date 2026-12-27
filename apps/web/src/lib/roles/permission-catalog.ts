@@ -64,6 +64,7 @@ export const PERMISSION_MODULES: readonly PermissionModule[] = [
       { id: 'customer.erase', description: 'Borrar los datos personales de un cliente que lo pidió (no se deshace)' },
       { id: 'customer.credit', description: 'Poner o quitar el límite de crédito de un cliente' },
       { id: 'receivables.read', description: 'Ver lo que deben los clientes y su estado de cuenta' },
+      { id: 'repair.photo.view', description: 'Ver las fotos de recepción de las reparaciones' },
     ],
   },
   {

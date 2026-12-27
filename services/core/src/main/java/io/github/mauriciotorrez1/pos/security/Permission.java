@@ -85,7 +85,9 @@ public enum Permission {
     /** Set what a customer may owe on credit (F2-09, ADR 0097). */
     CUSTOMER_CREDIT("customer.credit", Role.OWNER),
     /** Read the aging of balances and the statement of a customer (F2-10). */
-    RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER);
+    RECEIVABLES_READ("receivables.read", Role.OWNER, Role.MANAGER),
+    /** See the photos a register took when it received a device for repair (F2-18, ADR 0164). */
+    REPAIR_PHOTO_VIEW("repair.photo.view", Role.OWNER, Role.MANAGER);
 
     /**
      * The permissions that only an owner may ever hold: who enters the business and with what powers, the rules that

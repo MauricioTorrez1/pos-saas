@@ -30,6 +30,8 @@ import { DaySalesService } from './reports/day-sales-service';
 import { MissingItemsLog } from './missing/missing-items-log';
 import { QuoteBook } from './quotes/quote-book';
 import { RepairBook } from './repairs/repair-book';
+import { REPAIR_PHOTOS_FOLDER, RepairPhotoBook } from './repairs/repair-photo-book';
+import { combineLoops, HttpPhotoUploadTransport, startRepairPhotoUploads } from './repairs/repair-photo-uploader';
 import { TraceabilityBook } from './traceability/traceability-book';
 import { TransferBook } from './branches/transfer-book';
 import { DiningBook } from './dining/dining-book';
@@ -216,6 +218,8 @@ async function start(): Promise<void> {
   // The owner connects the register from Administración (E1-82, ADR 0117); POS_SYNC_URL still wins for development and
   // tests. Without either the register sells as usual and keeps its operations until it is connected.
   let couponClient: HttpCouponClient | null = null;
+  // Built below, once the repair book exists; the upload loop reads it when it runs.
+  let repairPhotos: RepairPhotoBook | null = null;
   const coupons = new CouponDesk(store, LOCAL_TENANT_ID, () => couponClient);
   const cloud = new CloudLink({
     store,
@@ -225,7 +229,10 @@ async function start(): Promise<void> {
     startSync: (coreUrl, deviceToken, observer) => {
       // The coupons ask the same core with the same credential the sync uses (F3-15, ADR 0153).
       couponClient = new HttpCouponClient({ baseUrl: coreUrl.trim(), ...(deviceToken === undefined ? {} : { deviceToken }) });
-      return startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer, { transfers, traceability, businessSetup: (setup) => dining.replaceSetup(setup) });
+      const loops = startSyncIfConfigured(store, LOCAL_TENANT_ID, coreUrl, deviceToken, customers, observer, { transfers, traceability, businessSetup: (setup) => dining.replaceSetup(setup) });
+      // The photos of the repairs go up in a loop of their own, with the same credential (F2-18, ADR 0164).
+      const photoUploads = startRepairPhotoUploads(() => repairPhotos, new HttpPhotoUploadTransport({ baseUrl: coreUrl.trim(), ...(deviceToken === undefined ? {} : { deviceToken }) }));
+      return combineLoops(loops, photoUploads);
     },
     audit: new AuditLog(store, LOCAL_TENANT_ID),
   });
@@ -238,6 +245,20 @@ async function start(): Promise<void> {
   });
   sales.useCardFolios(cardFolios);
   const cashStore = new CashSessionStore(store, LOCAL_TENANT_ID);
+  const repairBook = new RepairBook(store, LOCAL_TENANT_ID, {
+    folioPrefix: () => cardFolios.prefix(),
+    registerCode: () => cloud.registerCode(),
+    cash: cashStore,
+    audit: new AuditLog(store, LOCAL_TENANT_ID),
+    gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
+    // A spare part takes its stock out of the ledger; the balance of a delivery enters the drawer (F2-22, F2-23, ADR 0135).
+    catalog,
+    stock: new StockStore(store, LOCAL_TENANT_ID),
+    // A balance paid by card takes the next local folio of the sales (F2-23b, ADR 0138).
+    cardFolios,
+  });
+  // The photos of a received device live in their own folder, never in the database (F2-18, ADR 0164).
+  repairPhotos = new RepairPhotoBook(store, LOCAL_TENANT_ID, { directory: join(app.getPath('userData'), REPAIR_PHOTOS_FOLDER), orders: repairBook });
   const cash = new CashService(cashStore, auth, new AuditLog(store, LOCAL_TENANT_ID));
   // Credit is checked against the copy of the accounts this register has; with a core, a copy older than five minutes
   // needs the owner (F2-09, ADR 0097). The payments on account and the layaway deposits land in today's drawer.
@@ -438,18 +459,8 @@ async function start(): Promise<void> {
     // A repair folio shares the prefix of the card folio and its register segment, with its own series and counter; a
     // deposit enters today's drawer as a cash entry (F2-17, F2-19, ADR 0132).
     repairs: {
-      book: new RepairBook(store, LOCAL_TENANT_ID, {
-        folioPrefix: () => cardFolios.prefix(),
-        registerCode: () => cloud.registerCode(),
-        cash: cashStore,
-        audit: new AuditLog(store, LOCAL_TENANT_ID),
-        gate: new OwnerGate(auth, new AuditLog(store, LOCAL_TENANT_ID)),
-        // A spare part takes its stock out of the ledger; the balance of a delivery enters the drawer (F2-22, F2-23, ADR 0135).
-        catalog,
-        stock: new StockStore(store, LOCAL_TENANT_ID),
-        // A balance paid by card takes the next local folio of the sales (F2-23b, ADR 0138).
-        cardFolios,
-      }),
+      book: repairBook,
+      photos: repairPhotos,
       cardFolios,
       printer,
       ticketDesign: () => tools.ticketDesign(),
