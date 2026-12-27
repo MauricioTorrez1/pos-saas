@@ -225,7 +225,9 @@ describe('the tables of a restaurant (F4-19)', () => {
     // the order, so nine lines came out as written once in 9! tries.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-26T20:00:00.000Z'));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const frozen = new DiningBook(store, TENANT, { catalog, currentUser: () => user, printerFor: () => ticketPrinter });
     const check = checkOf(frozen.open({ tableId: TABLE_1, covers: 4 }));
     const notes = ['1', '2', '3', '4', '5', '6', '7', '8'];
