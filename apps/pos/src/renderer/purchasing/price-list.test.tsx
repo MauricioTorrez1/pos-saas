@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { compareCatalogItems, milliText, type CatalogItem, type PriceListPreview, type SupplierCatalogApi } from '../../shared/supplier-catalog';
 import type { OrderCandidate, PurchasingApi, Supplier } from '../../shared/supplier-order';
+import { BUSINESS_DAY_OF_LATE_EVENING, onAPcInUtcLateInTheEvening } from '../test-clock';
 import { SupplierOrderDialog } from './SupplierOrderDialog';
 
 const SUPPLIER: Supplier = { id: '019a5f2e-7c40-7b1a-9d2e-aaaaaaaaaaa1', name: 'Ferretera del Centro', contact: null, notes: null, isActive: true, paymentTermsDays: 0, leadTimeDays: null, revision: 1 };
@@ -83,9 +84,13 @@ beforeAll(() => {
   };
 });
 
+let restoreClock: (() => void) | null = null;
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  restoreClock?.();
+  restoreClock = null;
 });
 
 function purchasing(): PurchasingApi {
@@ -146,6 +151,18 @@ describe('the price list of a supplier', () => {
     await waitFor(() => expect(catalog.linkCatalogItem).toHaveBeenCalledWith({ itemId: ITEM.id, productId: PRODUCT.productId }));
     await screen.findByText(/la próxima lista lo recordará/);
   });
+
+  it('dates a new list with the day of the business, not with the date of the PC', async () => {
+    restoreClock = onAPcInUtcLateInTheEvening();
+    await openSupplier(catalogApi(), true);
+    fireEvent.click(await screen.findByRole('button', { name: /Lista de precios/ }));
+    await screen.findByText(/1 artículos, 0 ligados a tus productos/);
+
+    fireEvent.click(screen.getByRole('button', { name: /Importar lista/ }));
+
+    const listDate = await screen.findByRole<HTMLInputElement>('textbox', { name: /Fecha de la lista/ });
+    expect(listDate.value).toBe(BUSINESS_DAY_OF_LATE_EVENING);
+  });
 });
 
 describe('the price comparator', () => {
@@ -200,6 +217,19 @@ describe('the price comparator', () => {
     await waitFor(() => expect(catalog.confirmCart).toHaveBeenCalledWith({ lines: [{ productId: PRODUCT.productId, quantityMilli: 3_000, itemId: DEAR.id }] }));
     await screen.findByText(/PED-0003 para Eléctrica del Norte/);
     expect(screen.queryByRole('table', { name: 'Productos del carrito' })).toBeNull();
+  });
+
+  it('counts the age of a list from the day of the business, not from the date of the PC', async () => {
+    restoreClock = onAPcInUtcLateInTheEvening();
+    // 90 days before the day of the business is not stale yet; 91 days before the date of a PC on UTC would be.
+    const catalog = { ...catalogApi(), compareItems: vi.fn(() => Promise.resolve(compareCatalogItems([{ ...CHEAP, listDate: '2026-09-28' }, { ...DEAR, listDate: '2026-09-28' }]))) };
+    await openSupplier(catalog, true);
+    fireEvent.click(await screen.findByRole('button', { name: /Comparar precios/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar en las listas' }), { target: { value: 'cinta de aislar' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Buscar en las listas' }), { key: 'Enter' });
+
+    await screen.findByText(/^CA-34 ·/);
+    expect(screen.queryByText('Lista vieja')).toBeNull();
   });
 
   it('is not offered to a cashier', async () => {

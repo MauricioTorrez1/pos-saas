@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GENERAL_VAT, compareCatalogItems, listCostsE6, percentText, shareBp, type CatalogItem, type ComparisonGroup } from './supplier-catalog';
-import { arrangeComparison, isStaleList, localDay, savingsPerUnitE6, spreadE6, summarizeComparison, suppliersOf } from './supplier-comparison';
+import { arrangeComparison, isStaleList, savingsPerUnitE6, spreadE6, summarizeComparison, suppliersOf } from './supplier-comparison';
 
 const EXEMPT = { factor: 'exempt', rateBp: 0 } as const;
 const BORDER = { factor: 'rate', rateBp: 800 } as const;
@@ -142,9 +142,5 @@ describe('stale lists', () => {
     expect(isStaleList('2026-09-06', '2026-12-05')).toBe(false);
     expect(isStaleList('2026-09-05', '2026-12-05')).toBe(true);
     expect(isStaleList('not a day', '2026-12-05')).toBe(false);
-  });
-
-  it('writes today as the lists write their day', () => {
-    expect(localDay(new Date(2026, 0, 7, 23, 30))).toBe('2026-01-07');
   });
 });

@@ -173,13 +173,6 @@ interface LineTraceChoice {
   readonly lotId?: string;
 }
 
-/** Today in the time zone of the register, as `YYYY-MM-DD`, to tell expired lots apart. */
-function localToday(): string {
-  const now = new Date();
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** How many serials a line needs: one per piece. */
 function serialCountOf(quantityMilli: number): number {
   return Math.floor(quantityMilli / 1000);
@@ -668,7 +661,8 @@ export function SaleScreen({ posApi, pricingApi, productApi, isKeyboardElsewhere
       return null;
     }
     const lineKey = lineKeyOf(line);
-    const today = localToday();
+    // The day of the business, as the main process allocates lots with, not the day of the PC clock.
+    const today = businessToday();
     const first = allocateFefo(lots, line.quantity.milli, today, traceChoices[lineKey]?.lotId ?? null)[0];
     return (
       <button

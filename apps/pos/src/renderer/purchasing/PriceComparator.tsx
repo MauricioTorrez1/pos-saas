@@ -1,6 +1,7 @@
 import { formatCents, parseQuantity, type Unit } from '@pos-saas/money';
 import { useMemo, useState, type ReactElement } from 'react';
 
+import { businessToday } from '../../shared/prescription';
 import { formatUnitCost } from '../../shared/product-admin';
 import {
   MAX_CART_LINES,
@@ -11,7 +12,7 @@ import {
   type ExportCartResult,
   type SupplierCatalogApi,
 } from '../../shared/supplier-catalog';
-import { arrangeComparison, localDay, summarizeComparison, suppliersOf, type ComparisonSort, type ComparisonSummary } from '../../shared/supplier-comparison';
+import { arrangeComparison, summarizeComparison, suppliersOf, type ComparisonSort, type ComparisonSummary } from '../../shared/supplier-comparison';
 import { formatFolio, orderLineCents, MAX_ORDER_QUANTITY_MILLI } from '../../shared/supplier-order';
 import { CheckField, Field, Message, SelectField, useAction } from '../ui/form-parts';
 import { useWindowKeys } from '../ui/use-window-keys';
@@ -185,7 +186,7 @@ export function PriceComparator({ catalogApi, onBack, now = () => new Date() }: 
 
   useWindowKeys({ F2: cart.length === 0 ? undefined : confirm, F5: cart.length === 0 ? undefined : exportPdf, Escape: onBack }, isBusy);
 
-  const today = localDay(now());
+  const today = businessToday(now());
   const summary = useMemo(() => (groups === null ? null : summarizeComparison(groups)), [groups]);
   const suppliers = useMemo(() => (groups === null ? [] : suppliersOf(groups)), [groups]);
   const shown = useMemo(
