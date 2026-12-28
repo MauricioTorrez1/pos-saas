@@ -175,12 +175,15 @@ public class SignupService {
         return found == null || found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
     }
 
-    /** No business is pinned: the lookup policy of V56 shows only the business with this slug, if any. */
+    /**
+     * With no business pinned, the lookup policy of V56 shows only the business with this slug, if any. A visitor signed
+     * in to another business sends that one with the request, and it would hide every slug but its own, so it is unpinned.
+     */
     private boolean slugTaken(String slug) {
-        Integer count = transaction.execute(status -> {
+        Integer count = TenantContext.callWithout(() -> transaction.execute(status -> {
             jdbc.queryForObject("SELECT set_config('app.signup_slug', ?, true)", String.class, slug);
             return jdbc.queryForObject("SELECT count(*) FROM tenant WHERE slug = ?", Integer.class, slug);
-        });
+        }));
         return count != null && count > 0;
     }
 

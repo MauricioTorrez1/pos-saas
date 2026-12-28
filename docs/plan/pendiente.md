@@ -293,8 +293,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **Servicios públicos con sesión** (#249): `RepairStatusLookup`, `EnrollmentService` y `SelfInvoiceService` respondían 500 si quien llamaba tenía sesión de otro negocio; ya usan `TenantContext.callWithout`.
 - ✅ **Mesas y farmacia en los planes** (#249, ADR 0160): desde el plan Básico; Gratis no los incluye y el núcleo responde 402 al encenderlos.
 - ✅ **Caducidad de lotes por el día del negocio** (#249) y **orden de las líneas de una cuenta de mesa** (#247).
-- ⚠️ **Revisar `SignupService`, `DeviceCredentialService` y `ApiKeys`** (1 h): buscan un negocio antes de fijarlo; podrían fallar igual con un token de sesión.
-- ⚠️ **«Hoy» por la zona del negocio en tres pantallas más** (1 h): `ReportView.tsx`, `PriceListScreen.tsx` y `SaleScreen.tsx` todavía toman la fecha de la PC.
+- ✅ **Revisar `SignupService`, `DeviceCredentialService` y `ApiKeys`**: el alta con sesión de otro negocio mandaba el correo aunque el slug estuviera ocupado; ya usa `callWithout`. Los otros dos ya fijaban su negocio y quedan con prueba de guardia.
+- ✅ **«Hoy» por la zona del negocio en cuatro pantallas más**: «Reporte del día», la lista de precios, los lotes de la venta y el comparador usan `businessToday()`.
+- ⚠️ **«Hoy» por la zona del negocio en cotizaciones y garantías** (2 h): `QuoteEditor`, `RepairsDialog` y `RepairWarrantyClaim` usan `localDay` (fecha de la PC), igual que `quote-book`, `repair-book` y `layaway-book` en el proceso principal; hay que cambiar los dos lados juntos.
 - ⚠️ **Fotos de reparación en el panel** (3 h): el núcleo ya da enlaces firmados (`GET /repairs/{orden}/photos`), falta la pantalla.
 - ⚠️ **Borrar las fotos al borrar los datos de un cliente** (2 h): hoy la baja de datos no toca el bucket.
 - ⚠️ **Carpetas de trabajo que pierden su `.git`**: dos sesiones vieron desaparecer su worktree en `.claude/worktrees` a media tarea; no se perdió nada porque ya estaba en GitHub.

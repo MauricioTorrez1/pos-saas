@@ -14,5 +14,6 @@
     "noEmit": true
   },
   "include": ["src/renderer", "src/shared"],
-  "exclude": ["src/renderer/**/*.test.ts", "src/renderer/**/*.test.tsx", "src/shared/**/*.test.ts"]
+  // The clock helper of the tests moves the time zone of Node, so only the tests compile it.
+  "exclude": ["src/renderer/**/*.test.ts", "src/renderer/**/*.test.tsx", "src/shared/**/*.test.ts", "src/renderer/test-clock.ts"]
 }

@@ -13,15 +13,12 @@ export const BUSINESS_DAY_OF_LATE_EVENING = '2026-12-27';
  * @returns a function that gives back the real clock and the time zone of the PC
  */
 export function onAPcInUtcLateInTheEvening(): () => void {
-  const zone = process.env.TZ;
+  // Deleting TZ afterwards would not bring the zone of the system back, so the zone it resolved to is written back.
+  const zone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   process.env.TZ = 'UTC';
   vi.useFakeTimers({ now: LATE_EVENING_IN_MEXICO, toFake: ['Date'] });
   return () => {
     vi.useRealTimers();
-    if (zone === undefined) {
-      delete process.env.TZ;
-    } else {
-      process.env.TZ = zone;
-    }
+    process.env.TZ = zone;
   };
 }
