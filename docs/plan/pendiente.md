@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Actualizado el 2026-12-26 desde `docs/plan/progreso.md` y los roadmaps.
+Actualizado el 2026-12-28 desde `docs/plan/progreso.md` y los roadmaps.
 
 Leyenda: ✅ hecha (incluye las «en revisión» del modo automático, ya fusionadas en `main`) · ⚠️ falta · ✖️ cancelada (no cuenta en los totales). Las horas son la estimación del plan.
 
@@ -155,6 +155,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **E1-74 · Mover una venta a otro día** (5 h) _(En revisión)_: en «Ventas» una venta cobrada en el día equivocado se pasa a hoy o a un día de la captura atrasada sin tocar su dinero ni ningún corte, y una venta cancelada dentro de una captura atrasada ya no deja el neto de hoy en negativo.
 - ✅ **E1-75 · Venta por kilo o por pieza** (4 h) _(En revisión)_: un producto en kilos, como los clavos, tiene una presentación «Pieza» con su peso (calibrado pesando varias) y su precio; al venderlo se elige kilo o se cuentan piezas, y el inventario baja su peso.
 - ✅ **E1-76 · Colocar costo a los productos sin costo** (3 h) _(En revisión)_: desde cada aviso de productos sin costo o desde Inventario → «Productos sin costo» se recorren uno por uno, con costo con y sin IVA y la lista del proveedor como sugerencia, y se guardan igual que en F10.
+  - ✅ **E1-76b · «Eliminar» en la revisión** _(Fusionado en `3465abf6`, ADR 0159)_: cada producto sin costo tiene un «Eliminar» rojo que lo da de baja con la misma petición que F10 (PIN del dueño, bitácora, códigos libres, reactivable desde «Dados de baja»); la lista sigue con el siguiente. Falta probarlo en la tienda (paso 5 de E1-76).
 - ✅ **E1-79 · Vincular los productos que ya existen con las listas** (5 h) _(En revisión)_: en F10 un código agregado que está en una lista pregunta «¿Vincularlo?», y una revisión (con aviso único al actualizar) vincula los productos que ya existían viendo el costo de hoy contra el de la lista.
 - ✅ **E1-78 · Confirmar el conteo y corregir cortes** (6 h) _(En revisión)_: antes de cerrar la caja pregunta si el conteo es correcto y deja volver a contar; el dueño corrige un corte de hasta 7 días o lo anula y lo vuelve a contar, sin perder el original.
 - ✅ **E1-77 · Recepción rápida de pedidos con escáner** (6 h) _(En revisión)_: en Inventario → «Recibir mercancía» se escanea lo que llega con o sin pedido, se comparan los costos con y sin IVA y el total contra la factura, se guarda a medias y se termina como una recepción de F2-13; «Recibir todo lo pedido» e importar la factura XML lo hacen más rápido.
@@ -286,6 +287,17 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F5-19 · Pantalla «Análisis» del panel** (4 h) _(En revisión)_: el dueño ve en el panel web el pronóstico por producto con buscador, la clasificación ABC por utilidad o venta con su rotación, los productos de lento movimiento con su explicación en español y una tarjeta de salud del modelo (campeón contra método simple, WAPE, semanas de historia y último entrenamiento). Solo el dueño y solo su negocio: el panel llama a la analítica desde su servidor con el token de la sesión.
 - ✅ **F5-20 · API de analítica en la nube** (3 h) _(En revisión, ADR 0133)_: servicio privado de Cloud Run `pos-analytics` que escala a cero y solo el panel puede invocar (*ID token* en `X-Serverless-Authorization`); reutiliza la imagen, el secreto y el *bucket* del reentrenamiento; workflow **Deploy analytics**. Falta que el dueño haga el paso 23 de `docs/despliegue-en-la-nube.md`.
 - ✅ **F5-21 · Combos y margen mínimo en el panel** (3 h) _(En revisión, ADR 0136)_: el dueño guarda su margen mínimo en el núcleo (auditado, solo él) y ve en «Análisis» → «Combos» los pares que se compran juntos explicados en español, con su precio sin IVA y el precio más bajo que respeta el margen; los que no tienen costo se cuentan y se listan para capturarlo en la caja.
+
+## Seguimientos encontrados (fuera del plan, no cuentan en los totales)
+
+- ✅ **Servicios públicos con sesión** (#249): `RepairStatusLookup`, `EnrollmentService` y `SelfInvoiceService` respondían 500 si quien llamaba tenía sesión de otro negocio; ya usan `TenantContext.callWithout`.
+- ✅ **Mesas y farmacia en los planes** (#249, ADR 0160): desde el plan Básico; Gratis no los incluye y el núcleo responde 402 al encenderlos.
+- ✅ **Caducidad de lotes por el día del negocio** (#249) y **orden de las líneas de una cuenta de mesa** (#247).
+- ⚠️ **Revisar `SignupService`, `DeviceCredentialService` y `ApiKeys`** (1 h): buscan un negocio antes de fijarlo; podrían fallar igual con un token de sesión.
+- ⚠️ **«Hoy» por la zona del negocio en tres pantallas más** (1 h): `ReportView.tsx`, `PriceListScreen.tsx` y `SaleScreen.tsx` todavía toman la fecha de la PC.
+- ⚠️ **Fotos de reparación en el panel** (3 h): el núcleo ya da enlaces firmados (`GET /repairs/{orden}/photos`), falta la pantalla.
+- ⚠️ **Borrar las fotos al borrar los datos de un cliente** (2 h): hoy la baja de datos no toca el bucket.
+- ⚠️ **Carpetas de trabajo que pierden su `.git`**: dos sesiones vieron desaparecer su worktree en `.claude/worktrees` a media tarea; no se perdió nada porque ya estaba en GitHub.
 
 ## Total
 
