@@ -2,6 +2,7 @@ package io.github.mauriciotorrez1.pos.core.onboarding;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.github.mauriciotorrez1.pos.core.CoreApplication;
@@ -26,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -121,6 +123,28 @@ class SignupTest {
     }
 
     @Test
+    void aSignedInPersonOfAnotherBusinessSignsUpTheNewBusinessAndATakenSlugStillSendsNoEmail() throws Exception {
+        UUID stranger = Uuid7.next();
+        admin.update("INSERT INTO tenant (id, name) VALUES (?, 'Otro negocio')", stranger);
+        String subject = "cashier-" + stranger;
+        admin.update("INSERT INTO app_user (id, tenant_id, display_name, role, idp_subject) VALUES (?, ?, 'Cajero', 'cashier', ?)",
+                Uuid7.next(), stranger, subject);
+        RequestPostProcessor session = jwt().jwt(token -> token.subject(subject).claim("tenant_id", stranger.toString()));
+        String slug = newSlug("con-sesion");
+        UUID key = Uuid7.next();
+
+        MockHttpServletResponse created = post(key.toString(), solved(body("Ana", newEmail(), "Nuevo", slug, null, "other")), session);
+        String second = newEmail();
+        MockHttpServletResponse taken = post(Uuid7.next().toString(), solved(body("Beto", second, "Repetido", slug, null, "other")), session);
+
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+        assertThat(admin.queryForObject("SELECT slug FROM tenant WHERE id = ?", String.class, key)).isEqualTo(slug);
+        assertThat(taken.getStatus()).as(taken.getContentAsString()).isEqualTo(409);
+        assertThat(codeOf(taken)).isEqualTo("slug_taken");
+        assertThat(provider.invitationsTo(second)).as("the slug of another business is seen even with a session").isZero();
+    }
+
+    @Test
     void aFailureInsideTheTransactionLeavesNothingBehindAndDeletesTheAccount() throws Exception {
         UUID key = Uuid7.next();
         String email = newEmail();
@@ -187,7 +211,11 @@ class SignupTest {
     }
 
     private MockHttpServletResponse post(String key, ObjectNode body) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.post("/public/signup")
+        return post(key, body, request -> request);
+    }
+
+    private MockHttpServletResponse post(String key, ObjectNode body, RequestPostProcessor caller) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post("/public/signup").with(caller)
                 .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andReturn().getResponse();
     }

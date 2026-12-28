@@ -168,6 +168,17 @@ class IntegrationsApiTest {
     }
 
     @Test
+    void aKeyAnswersForItsOwnBusinessEvenWhenTheCallAlsoCarriesASessionOfAnother() throws Exception {
+        String key = issueKey(tenant, "catalog:read");
+
+        MvcResult answer = mvc.perform(get("/api/v1/products").with(token(otherTenant, "cashier"))
+                .header("Authorization", "ApiKey " + key)).andReturn();
+
+        assertThat(status(answer)).as(body(answer)).isEqualTo(200);
+        assertThat(body(answer)).contains(product.toString()).doesNotContain(otherProduct.toString());
+    }
+
+    @Test
     void aRevokedMalformedOrMissingKeyIsRefusedAndAPersonCannotUseThePublicApi() throws Exception {
         UUID id = Uuid7.next();
         String key = secretOf(createKey(tenant, "owner", id, "Para revocar", "catalog:read"));

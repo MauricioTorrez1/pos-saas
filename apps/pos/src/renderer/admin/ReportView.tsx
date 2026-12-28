@@ -2,6 +2,7 @@ import { formatCents } from '@pos-saas/money';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import type { PosApi } from '../../shared/pos-api';
+import { businessToday } from '../../shared/prescription';
 import type { DailyReport, StockAlert } from '../../shared/report-api';
 import { formatQuantity } from '../sale/format';
 import { Field, Message, useAction } from '../ui/form-parts';
@@ -16,13 +17,6 @@ interface ReportViewProps {
   readonly missingCostsApi?: MissingCostsProductApi;
 }
 
-/** Today in the time zone of the register, as `YYYY-MM-DD`. */
-function today(): string {
-  const now = new Date();
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /**
  * The report of a day for the owner. It opens on today and reads another day when the owner types it and presses F2.
  *
@@ -32,7 +26,7 @@ function today(): string {
  * @returns the view
  */
 export function ReportView({ posApi, onBack, missingCostsApi }: ReportViewProps): ReactElement {
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(() => businessToday());
   const [isReviewingCosts, setIsReviewingCosts] = useState(false);
   const [report, setReport] = useState<DailyReport | null>(null);
   const { isBusy, message, setMessage, run } = useAction();
