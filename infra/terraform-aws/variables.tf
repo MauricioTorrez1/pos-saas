@@ -223,6 +223,12 @@ variable "panel_forward_ip_enabled" {
   default     = false
 }
 
+variable "operator_access_enabled" {
+  description = "Allows ECS Exec into the core, for the owner's port forward to RDS during a restore. Off otherwise."
+  type        = bool
+  default     = false
+}
+
 variable "backup_task_enabled" {
   description = "Schedules the daily dump from inside the VPC. Needs backup-to-s3.sh (ADR 0168, P4) in the image."
   type        = bool

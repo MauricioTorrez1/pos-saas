@@ -63,6 +63,29 @@ resource "aws_iam_role_policy" "task" {
   policy = var.task_policy_json
 }
 
+# ECS Exec: the owner's port forward to RDS for the restore of the cutover (docs/migrar-a-aws.md, step 7).
+data "aws_iam_policy_document" "execute_command" {
+  count = var.execute_command_enabled ? 1 : 0
+
+  statement {
+    actions = [
+      "ssmmessages:CreateControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:OpenDataChannel",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "execute_command" {
+  count = var.execute_command_enabled ? 1 : 0
+
+  name   = "execute-command"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.execute_command[0].json
+}
+
 resource "aws_ecs_task_definition" "main" {
   family                   = var.family
   requires_compatibilities = ["FARGATE"]

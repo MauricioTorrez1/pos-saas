@@ -586,7 +586,7 @@ No detienen el tramo de caja, pero deben estar resueltos antes de vender en para
 | F4-20 | Restricción de edad | 2 | En revisión |
 | F4-21 | Farmacia y receta | 4 | En revisión |
 | F4-22 | Firma de código | 3 | Pendiente |
-| F4-23 | Escalar infraestructura | 5 | Pendiente |
+| F4-23 | Escalar infraestructura | 5 | En revisión |
 
 ## Fase 5
 | Tarea | Título | Horas | Estado |

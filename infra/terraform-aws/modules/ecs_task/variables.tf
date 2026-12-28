@@ -61,3 +61,9 @@ variable "log_retention_days" {
   description = "Days the logs are kept."
   type        = number
 }
+
+variable "execute_command_enabled" {
+  description = "Lets the task role open ECS Exec sessions, for the owner's port forward to the database."
+  type        = bool
+  default     = false
+}

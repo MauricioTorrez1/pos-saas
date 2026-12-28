@@ -101,6 +101,9 @@ resource "aws_ecs_service" "service" {
   desired_count   = var.desired_count
   launch_type     = "FARGATE"
 
+  # Only while the owner needs a port forward to the database (operator_access_enabled in the root).
+  enable_execute_command = var.execute_command_enabled
+
   # A JVM needs time before /actuator/health/readiness answers; the load balancer waits for it.
   health_check_grace_period_seconds = local.public ? var.health_check_grace_seconds : null
 

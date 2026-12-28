@@ -78,6 +78,8 @@ module "core_task" {
   task_policy_json   = data.aws_iam_policy_document.core_task.json
   efs_volume         = null
   log_retention_days = var.log_retention_days
+
+  execute_command_enabled = var.operator_access_enabled
 }
 
 module "core_service" {
@@ -97,6 +99,7 @@ module "core_service" {
   health_check_path          = "/actuator/health/readiness"
   health_check_grace_seconds = 120
   discovery_namespace_id     = null
+  execute_command_enabled    = var.operator_access_enabled
 
   load_balancer = {
     listener_arn = module.edge.https_listener_arn

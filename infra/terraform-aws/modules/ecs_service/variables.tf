@@ -81,3 +81,9 @@ variable "discovery_namespace_id" {
   description = "Cloud Map namespace for a private DNS name, or null for none."
   type        = string
 }
+
+variable "execute_command_enabled" {
+  description = "Allows ECS Exec sessions into the tasks; the task definition must grant them too."
+  type        = bool
+  default     = false
+}
