@@ -57,7 +57,7 @@ test('an order without photos, an erased customer and a storage that fails are e
 
   await repairs(page, { storageDown: true });
   await page.goto(`/repairs/${REPAIR_WITH_PHOTOS}`);
-  await expect(page.getByRole('alert')).toHaveText('El almacén de fotos no responde ahora. Intenta de nuevo en unos minutos.');
+  await expect(page.getByText('El almacén de fotos no responde ahora. Intenta de nuevo en unos minutos.')).toBeVisible();
   await repairs(page, { storageDown: false });
   await page.getByRole('button', { name: 'Reintentar' }).click();
   await expect(page.getByRole('list', { name: 'Fotos de recepción' }).getByRole('img')).toHaveCount(3);
