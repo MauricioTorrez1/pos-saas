@@ -8,6 +8,7 @@ import io.github.mauriciotorrez1.pos.core.repairs.photos.RepairPhotos.Upload;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -80,7 +81,8 @@ class RepairPhotoController {
      */
     @GetMapping("/repairs/{orderId}/photos")
     PhotoList list(@PathVariable UUID orderId) {
-        return new PhotoList(photos.list(orderId));
+        RepairPhotos.PhotoListing listing = photos.list(orderId);
+        return new PhotoList(listing.photos(), listing.erasedAt());
     }
 
     @ExceptionHandler(PhotoRejectedException.class)
@@ -124,8 +126,9 @@ class RepairPhotoController {
     /**
      * The photos of an order.
      *
-     * @param photos oldest first
+     * @param photos   oldest first; empty once they were erased
+     * @param erasedAt when they were erased because the customer asked to erase their data, or {@code null}
      */
-    record PhotoList(List<PhotoView> photos) {
+    record PhotoList(List<PhotoView> photos, Instant erasedAt) {
     }
 }

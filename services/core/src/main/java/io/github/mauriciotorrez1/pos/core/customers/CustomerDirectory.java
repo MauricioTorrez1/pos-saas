@@ -2,8 +2,10 @@ package io.github.mauriciotorrez1.pos.core.customers;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
+import io.github.mauriciotorrez1.pos.events.CustomerErased;
 import io.github.mauriciotorrez1.pos.feed.ChangePublisher;
 import io.github.mauriciotorrez1.pos.id.Uuid7;
+import io.github.mauriciotorrez1.pos.tenant.TenantContext;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,12 +45,14 @@ public class CustomerDirectory {
     private final AuditLog auditLog;
     private final ChangePublisher feed;
     private final JsonMapper json;
+    private final ApplicationEventPublisher events;
 
-    CustomerDirectory(JdbcTemplate jdbc, AuditLog auditLog, ChangePublisher feed, JsonMapper json) {
+    CustomerDirectory(JdbcTemplate jdbc, AuditLog auditLog, ChangePublisher feed, JsonMapper json, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
         this.feed = feed;
         this.json = json;
+        this.events = events;
     }
 
     /**
@@ -218,6 +223,7 @@ public class CustomerDirectory {
                 """, CustomerRules.ERASED_NAME, id);
         Customer after = get(id);
         auditLog.record(new AuditEntry(actorId, "customer.erased", "customer", id, revisionJson(before.revision()), fieldsJson(presentFields(before))));
+        announceErasure(id, actorId);
         publish(after);
         return after;
     }
@@ -241,6 +247,7 @@ public class CustomerDirectory {
                     incoming.privacyRecordedBy(), incoming.revision(), null);
             if (incoming.erased()) {
                 jdbc.update("UPDATE customer SET is_active = false, erased_at = now() WHERE id = ?", incoming.id());
+                announceErasure(incoming.id(), incoming.savedBy());
             }
             receiveCreditLimit(incoming, null);
             Customer created = get(incoming.id());
@@ -263,6 +270,7 @@ public class CustomerDirectory {
                     """, CustomerRules.ERASED_NAME, incoming.revision(), incoming.id());
             auditLog.record(new AuditEntry(incoming.savedBy(), "customer.erased", "customer", incoming.id(),
                     revisionJson(current.revision()), fieldsJson(presentFields(current))));
+            announceErasure(incoming.id(), incoming.savedBy());
         } else {
             List<String> changed = changedFields(current, clean);
             Object[] values = values(clean, incoming.id());
@@ -351,6 +359,15 @@ public class CustomerDirectory {
                 fiscal == null ? null : fiscal.legalName(), fiscal == null ? null : fiscal.taxRegime(),
                 fiscal == null ? null : fiscal.postalCode(), fiscal == null ? null : fiscal.cfdiUse(), clean.notes(),
                 clean.active(), noticeVersion, Timestamp.from(acceptedAt), recordedBy, revision, idempotencyKey);
+    }
+
+    /**
+     * Tells the other modules, through the outbox, that the customer was erased, so they erase what they keep of it too
+     * (ADR 0167). It runs in the transaction of the erasure: both are saved or neither is.
+     */
+    private void announceErasure(UUID customerId, UUID erasedBy) {
+        UUID tenant = TenantContext.current().orElseThrow(() -> new IllegalStateException("An erasure needs the business of the transaction"));
+        events.publishEvent(CustomerErased.of(Uuid7.next(), tenant, customerId, erasedBy));
     }
 
     private static CustomerDraft erasedDraft() {
