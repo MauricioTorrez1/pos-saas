@@ -36,7 +36,7 @@ Lo que ya existe: la existencia de una sucursal se calcula de `sale_line` unida 
 - **Día.** La venta cuenta el día del pago en la zona de las cajas (`America/Mexico_City`); no tiene corte de caja porque no movió efectivo.
 - **La caja física no recibe las ventas web.** Hoy ninguna venta de otra caja baja a la caja (el feed solo trae catálogo, clientes, promociones, traspasos y lotes), y agregar un tipo nuevo al feed por sucursal detendría a las cajas que no lo conocen. La existencia que muestra la caja es la suya; los reportes del dueño, la existencia por sucursal y el panel ya incluyen la venta web. Avisar a la caja (por ejemplo, un movimiento de salida en el feed con versión mínima de caja) queda pendiente.
 - **Panel.** El detalle del pedido trae `sale` (id, código de caja, folio, día y total) y enlaza a `/storefront/pedidos/{id}/venta`, que lee `GET /storefront/orders/{id}/sale` (permiso `storefront.manage`) con el IVA por renglón y el pago.
-- **V63** agrega `register.kind`, el índice de una caja de tienda por negocio, los disparadores que la protegen y el método `web`. Sin cambios de contratos: la venta web no viaja por la sincronización.
+- **V66** agrega `register.kind`, el índice de una caja de tienda por negocio, los disparadores que la protegen y el método `web`. Sin cambios de contratos: la venta web no viaja por la sincronización.
 
 ## Consecuencias
 - Reportes, ventas del día, existencia por sucursal, API pública (`GET /sales`), webhook `sale.completed` y factura global cuentan las ventas web sin tocarlos.
