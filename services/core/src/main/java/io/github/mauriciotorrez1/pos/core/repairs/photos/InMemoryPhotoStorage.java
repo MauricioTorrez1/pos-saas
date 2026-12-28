@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,6 +34,11 @@ final class InMemoryPhotoStorage implements PhotoStorage {
     @Override
     public URI signedUrl(String key, Duration ttl) {
         return URI.create("memory:" + URLEncoder.encode(key, StandardCharsets.UTF_8) + "?expiresIn=" + ttl.toSeconds());
+    }
+
+    @Override
+    public void delete(List<String> keys) {
+        keys.forEach(objects::remove);
     }
 
     /**

@@ -295,8 +295,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **Caducidad de lotes por el día del negocio** (#249) y **orden de las líneas de una cuenta de mesa** (#247).
 - ⚠️ **Revisar `SignupService`, `DeviceCredentialService` y `ApiKeys`** (1 h): buscan un negocio antes de fijarlo; podrían fallar igual con un token de sesión.
 - ⚠️ **«Hoy» por la zona del negocio en tres pantallas más** (1 h): `ReportView.tsx`, `PriceListScreen.tsx` y `SaleScreen.tsx` todavía toman la fecha de la PC.
-- ⚠️ **Fotos de reparación en el panel** (3 h): el núcleo ya da enlaces firmados (`GET /repairs/{orden}/photos`), falta la pantalla.
-- ⚠️ **Borrar las fotos al borrar los datos de un cliente** (2 h): hoy la baja de datos no toca el bucket.
+- ✅ **Fotos de reparación en el panel** (ADR 0167): «Reparaciones» con lista, detalle y galería; los enlaces se renuevan antes de vencer.
+- ✅ **Borrar las fotos al borrar los datos de un cliente** (ADR 0167, V65): el evento `CustomerErased` marca las órdenes y borra los archivos del bucket, con reintento.
+- ⚠️ **Borrar el nombre y el teléfono de `repair_order`** (2 h): el panel ya no los muestra tras el borrado, pero siguen en la tabla de solo agregar y la página pública busca con ellos (ADR 0167).
 - ⚠️ **Carpetas de trabajo que pierden su `.git`**: dos sesiones vieron desaparecer su worktree en `.claude/worktrees` a media tarea; no se perdió nada porque ya estaba en GitHub.
 
 ## Total

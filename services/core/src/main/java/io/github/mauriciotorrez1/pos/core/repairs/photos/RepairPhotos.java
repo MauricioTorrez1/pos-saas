@@ -36,6 +36,7 @@ public class RepairPhotos {
 
     private static final String LOCK_ORDER = "SELECT pg_advisory_xact_lock(hashtextextended(?::text, 1))";
     private static final String ORDER_EXISTS = "SELECT count(*) FROM repair_order WHERE id = ?";
+    private static final String ERASED_AT = "SELECT erased_at FROM repair_photo_erasure WHERE order_id = ?";
     private static final String PHOTO_SHA = "SELECT sha256 FROM repair_photo WHERE id = ? AND order_id = ?";
     private static final String PHOTO_ID_TAKEN = "SELECT count(*) FROM repair_photo WHERE id = ?";
     private static final String PHOTO_COUNT = "SELECT count(*) FROM repair_photo WHERE order_id = ?";
@@ -103,6 +104,15 @@ public class RepairPhotos {
             String url, Instant urlExpiresAt) {
     }
 
+    /**
+     * The photos of an order as a reader sees them.
+     *
+     * @param photos   the photos, oldest first; empty once they were erased
+     * @param erasedAt when they were erased because the customer asked to erase their data (ADR 0167), or {@code null}
+     */
+    public record PhotoListing(List<PhotoView> photos, Instant erasedAt) {
+    }
+
     /** An upload the core refuses, with the status and the code the register reads. */
     public static final class PhotoRejectedException extends RuntimeException {
 
@@ -153,6 +163,11 @@ public class RepairPhotos {
 
         jdbc.queryForObject(LOCK_ORDER, Object.class, upload.orderId().toString());
         requireOrder(upload.orderId());
+        if (erasedAt(upload.orderId()) != null) {
+            // 409 is final for the register: it stops retrying a photo of a customer who asked to be erased.
+            throw new PhotoRejectedException(HttpStatus.CONFLICT, "photos_erased",
+                    "The customer of the order asked to erase their data, so no photo of it is kept");
+        }
         List<String> existing = jdbc.queryForList(PHOTO_SHA, String.class, upload.photoId(), upload.orderId());
         if (!existing.isEmpty()) {
             if (existing.getFirst().equals(sha256)) {
@@ -179,19 +194,28 @@ public class RepairPhotos {
      * Lists the photos of an order with addresses signed for {@link #URL_LIFETIME}.
      *
      * @param orderId the repair order
-     * @return the photos, oldest first
+     * @return the photos, oldest first, or none with the moment they were erased
      * @throws PhotoRejectedException with 404 if the business has no such order
      * @throws PhotoStorageUnavailableException if the storage cannot sign now
      */
     @Transactional(readOnly = true)
-    public List<PhotoView> list(UUID orderId) {
+    public PhotoListing list(UUID orderId) {
         requireOrder(orderId);
+        Instant erasedAt = erasedAt(orderId);
+        if (erasedAt != null) {
+            return new PhotoListing(List.of(), erasedAt);
+        }
         Instant expiresAt = clock.instant().plus(URL_LIFETIME);
-        return jdbc.query(LIST_PHOTOS, (row, index) -> new PhotoView(row.getObject("id", UUID.class), row.getString("content_type"),
+        return new PhotoListing(jdbc.query(LIST_PHOTOS, (row, index) -> new PhotoView(row.getObject("id", UUID.class), row.getString("content_type"),
                 row.getInt("size_bytes"), row.getString("sha256"),
                 row.getObject("taken_at", OffsetDateTime.class).withOffsetSameInstant(ZoneOffset.UTC),
                 row.getObject("taken_by", UUID.class),
-                storage.signedUrl(row.getString("object_key"), URL_LIFETIME).toString(), expiresAt), orderId);
+                storage.signedUrl(row.getString("object_key"), URL_LIFETIME).toString(), expiresAt), orderId), null);
+    }
+
+    private Instant erasedAt(UUID orderId) {
+        return jdbc.queryForList(ERASED_AT, OffsetDateTime.class, orderId).stream().findFirst().map(OffsetDateTime::toInstant)
+                .orElse(null);
     }
 
     private static Kind checkedKind(Upload upload) {

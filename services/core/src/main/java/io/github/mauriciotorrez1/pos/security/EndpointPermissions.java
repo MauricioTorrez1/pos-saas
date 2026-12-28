@@ -119,6 +119,9 @@ public final class EndpointPermissions {
             // through addresses signed for five minutes. The public status page never shows them.
             device(PUT, "/repairs/{orderId}/photos/{photoId}"),
             requires(GET, "/repairs/{orderId}/photos", Permission.REPAIR_PHOTO_VIEW),
+            // The repair orders in the panel (ADR 0167): the owner and the manager list them and read one.
+            requires(GET, "/repairs", Permission.REPAIR_READ),
+            requires(GET, "/repairs/{orderId}", Permission.REPAIR_READ),
             // The status page of a repair (ADR 0137): no session; a solved bot challenge plus the folio and the phone.
             open(GET, "/public/repair-status/challenge"),
             open(POST, "/public/repair-status/lookup"),
