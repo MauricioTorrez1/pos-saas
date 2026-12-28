@@ -10,13 +10,18 @@ import {
   setQuantity,
   type CartLine,
 } from './cart';
+import type { PanelConfig } from '../config';
 import {
   checkOrderBody,
+  createWebOrdersApi,
   orderProblemOf,
   orderProblemMessage,
   placeOrder,
   readOrderSettingsForm,
   reservationLabel,
+  saleFolioLabel,
+  salePaymentLabel,
+  saleTaxLabel,
   type PlaceOrderBody,
 } from './orders';
 
@@ -147,5 +152,32 @@ describe('the order settings form (ADR 0162)', () => {
     expect(readOrderSettingsForm(form({ reservationMinutes: '2', pickupEnabled: 'on' }))).toEqual({ ok: false, field: 'reservationMinutes' });
     expect(readOrderSettingsForm(form({ reservationMinutes: '30' }))).toEqual({ ok: false, field: 'fulfilment' });
     expect(readOrderSettingsForm(form({ reservationMinutes: '30', pickupEnabled: 'on', deliveryFee: 'gratis' }))).toEqual({ ok: false, field: 'deliveryFee' });
+  });
+});
+
+describe('the sale of a paid web order (F3-06, ADR 0165)', () => {
+  it('names the sale by the folio of the register of the online shop', () => {
+    expect(saleFolioLabel({ registerCode: 'WEB', folio: 12 })).toBe('WEB-000012');
+    expect(saleFolioLabel({ registerCode: 'WEB2', folio: 1_234_567 })).toBe('WEB2-1234567');
+  });
+
+  it('says the VAT of each line and how it was paid', () => {
+    expect(saleTaxLabel({ taxFactor: 'rate', taxRateBp: 1600 })).toBe('IVA 16%');
+    expect(saleTaxLabel({ taxFactor: 'rate', taxRateBp: 0 })).toBe('IVA 0%');
+    expect(saleTaxLabel({ taxFactor: 'exempt', taxRateBp: 0 })).toBe('Exento');
+    expect(salePaymentLabel('web')).toBe('Pago en línea');
+    expect(reservationLabel({ state: 'released', releaseReason: 'fulfilled' })).toBe('Liberado: se volvió venta');
+  });
+
+  it('reads the sale of an order from the core with the session token', async () => {
+    const calls: string[] = [];
+    const fetcher = (async (url: URL, init: RequestInit) => {
+      calls.push(`${url.toString()} ${(init.headers as Record<string, string>).Authorization}`);
+      return new Response('{"id":"x"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as unknown as typeof fetch;
+    const api = createWebOrdersApi({ coreApiUrl: new URL('http://core.test') } as PanelConfig, 'token', fetcher);
+    const sale = await api.sale(HAMMER);
+    expect(sale.ok).toBe(true);
+    expect(calls).toEqual([`http://core.test/storefront/orders/${HAMMER}/sale Bearer token`]);
   });
 });

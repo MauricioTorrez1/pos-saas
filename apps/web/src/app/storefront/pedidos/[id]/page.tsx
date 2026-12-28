@@ -9,6 +9,7 @@ import {
   fulfilmentLabel,
   orderStatusLabel,
   reservationLabel,
+  saleFolioLabel,
 } from '@/lib/storefront/orders';
 import { formatStorefrontPrice, perUnitLabel } from '@/lib/storefront/storefront';
 import { cancelWebOrderAction } from '../actions';
@@ -143,6 +144,24 @@ export default async function WebOrderPage({ params, searchParams }: WebOrderPag
           {order.paidAt ? ` · pagado el ${formatOrderTime(order.paidAt)}` : ''}
         </p>
       </section>
+
+      {order.sale && (
+        <section className="panel stack" aria-labelledby="order-sale">
+          <h2 id="order-sale">Venta</h2>
+          <p>
+            El pago se registró como la venta{' '}
+            <Link href={`/storefront/pedidos/${summary.id}/venta`} data-testid="web-order-sale-link">
+              {saleFolioLabel(order.sale)}
+            </Link>{' '}
+            de la tienda en línea por {formatOrderCents(order.sale.totalCents)}. Ya salió del inventario y cuenta en tus reportes.
+          </p>
+        </section>
+      )}
+      {summary.status === 'paid' && !order.sale && (
+        <p className="notice" role="status">
+          Pagado. Estamos registrando su venta; recarga en unos segundos.
+        </p>
+      )}
 
       {summary.status === 'awaiting_payment' && (
         <form action={cancelWebOrderAction}>

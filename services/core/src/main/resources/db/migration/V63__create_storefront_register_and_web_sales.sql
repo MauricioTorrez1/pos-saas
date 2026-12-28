@@ -30,7 +30,12 @@ $$
 DECLARE
     target uuid;
 BEGIN
-    target := CASE WHEN TG_TABLE_NAME = 'register_device' THEN NEW.register_id ELSE NEW.target_register_id END;
+    -- Each table names the register in its own column; NEW only has the fields of its table.
+    IF TG_TABLE_NAME = 'register_device' THEN
+        target := NEW.register_id;
+    ELSE
+        target := NEW.target_register_id;
+    END IF;
     IF target IS NOT NULL AND EXISTS (SELECT 1 FROM register r WHERE r.id = target AND r.kind = 'storefront') THEN
         RAISE EXCEPTION 'the register of the online shop is never enrolled on a device' USING ERRCODE = 'check_violation';
     END IF;

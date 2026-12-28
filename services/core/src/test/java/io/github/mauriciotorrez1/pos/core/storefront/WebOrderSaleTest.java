@@ -153,8 +153,9 @@ class WebOrderSaleTest {
                  WHERE r.order_id = ?""", String.class, orderId)).containsExactly("fulfilled", "fulfilled");
 
         assertThat(onHand()).as("the sale took the stock").containsEntry(hammer, 18_000L).containsEntry(wire, 98_500L);
-        assertThat(TenantContext.callAs(tenant, () -> transaction.execute(status ->
-                reservations.activeMilli(List.of(hammer, wire), Instant.now()))))
+        Map<UUID, Long> active = TenantContext.callAs(tenant, () -> transaction.execute(status ->
+                reservations.activeMilli(List.of(hammer, wire), Instant.now())));
+        assertThat(active)
                 .as("and the reservations stopped holding it, so it is not counted twice")
                 .containsEntry(hammer, 0L).containsEntry(wire, 0L);
         LocalDate today = LocalDate.now(REGISTER_ZONE);
@@ -204,7 +205,7 @@ class WebOrderSaleTest {
     void simultaneousDeliveriesSellTheOrderOnce() throws Exception {
         UUID orderId = place(Map.of(hammer, 1_000L));
         // Paid by hand, without the event, so only the four deliveries below compete.
-        admin.update("UPDATE web_order SET status = 'paid', paid_at = now(), payment_reference = 'ref-1' WHERE id = ?", orderId);
+        admin.update("UPDATE web_order SET status = 'paid', paid_at = now() WHERE id = ?", orderId);
         int deliveries = 4;
         ExecutorService pool = Executors.newFixedThreadPool(deliveries);
         try {
