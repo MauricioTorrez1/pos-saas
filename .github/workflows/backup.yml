@@ -1,6 +1,7 @@
 name: Backups
 
-# Daily encrypted backup of Supabase to Cloudflare R2, and a restore test with the same tools (ADR 0083).
+# Daily encrypted backup of Supabase to Cloudflare R2, a restore test with the same tools (ADR 0083) and the
+# rehearsal of the move to RDS (ADR 0168).
 # The backup is skipped, not failed, until the owner sets the repository variables and secrets and commits the
 # public age key (docs/despliegue-en-la-nube.md). The restore test needs nothing and always runs.
 on:
@@ -35,6 +36,19 @@ jobs:
       # compares rows, policies, migrations and RLS.
       - name: Back up and restore a migrated database
         run: bash infra/backup/test-round-trip.sh
+
+  aws-rehearsal:
+    name: AWS cutover rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The move of ADR 0168 with the same backup: restores into an RDS stand-in as a master user without
+      # superuser or BYPASSRLS, checks that Flyway continues and RLS holds, and prints how long the restore took.
+      - name: Rehearse the move from Supabase to RDS
+        run: bash infra/backup/test-aws-rehearsal.sh
 
   backup:
     name: Daily backup

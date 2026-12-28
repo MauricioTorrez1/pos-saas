@@ -236,7 +236,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 
 ## Fase 4 · SaaS multi-negocio y otros giros
 
-✅ 17 de 23 tareas hechas (81 h) · ⚠️ 6 faltan (29 h)
+✅ 18 de 23 tareas hechas (86 h) · ⚠️ 5 faltan (24 h)
 
 - ✅ **F4-01 · Alta de negocio** (6 h) _(En revisión, ADR 0156)_: en «Crea tu negocio» (`/alta`, desde la página de entrada) una persona da su nombre, correo, nombre del negocio, dirección corta, RFC opcional y giro; el núcleo crea negocio, sucursal principal, dueño y ajustes en una sola transacción idempotente y le manda el correo para crear su contraseña. Al entrar, el dueño registra su app de autenticación. Protegido con reto anti-robots, campo trampa y límites por IP, por correo y en total.
 - ✅ **F4-02 · Asistente por giro** (5 h) _(En revisión, ADR 0156)_: en «Giro y ajustes» el dueño elige ferretería, heladería u otro y el negocio arranca con sus unidades, categorías sugeridas, IVA, módulos, atajos de la caja y encabezado del ticket; se puede repetir sin duplicar nada y nunca cambia un margen mínimo ya capturado.
@@ -260,7 +260,8 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F4-20 · Restricción de edad** (2 h) _(En revisión, ADR 0148)_: un producto «solo para mayores de 18» pide al cajero confirmar la edad del comprador una vez por venta, sin internet; queda registrado quién confirmó y cuándo.
 - ✅ **F4-21 · Farmacia y receta** (4 h) _(En revisión, ADR 0158)_: un producto marcado «Pide receta» o «Pide y retiene receta» hace que la caja pida, antes de cobrar y sin internet, el nombre del médico, su cédula profesional, la fecha y el folio de la receta y si se retuvo (obligatorio en los que la retienen); queda guardado con la línea de la venta y viaja al núcleo. El dueño ve «Ventas con receta» en el panel por periodo y la descarga en CSV.
 - ⚠️ **F4-22 · Firma de código** (3 h): el instalador se ejecuta sin advertencias.
-- ⚠️ **F4-23 · Escalar infraestructura** (5 h): existe un plan probado para pasar a AWS.
+- ✅ **F4-23 · Escalar infraestructura** (5 h) _(En revisión, ADR 0168)_: plan probado para pasar a AWS cuando se cumplan sus disparadores (40 negocios, 15 peticiones/s, 6 GB de base, 110 USD al mes o un cliente que pida datos en México): ECS Fargate con un ALB, RDS PostgreSQL 17 con la misma RLS, S3, Secrets Manager y CloudWatch en `infra/terraform-aws/` (CI corre `fmt`, `validate` y `tflint`, sin credenciales); Supabase Auth se queda con el hook del token por HTTP; costo de ~99, ~302 y ~700 USD al mes en tres tamaños (2.50 a 1.40 USD por negocio). El ensayo diario de CI restaura el respaldo real en un PostgreSQL que imita a RDS, sin superusuario, y comprueba filas, Flyway y RLS. Guía: `docs/migrar-a-aws.md`.
+  - ⚠️ Paso del dueño, **solo al cumplirse los disparadores**: confirmar el costo en la calculadora de AWS, crear la cuenta con IAM Identity Center y el bucket del estado, `plan`/`apply` de `infra/terraform-aws` y el ensayo en el RDS vacío (pasos 1 a 7 de la guía). Nada de esto se corrió: no hay cuenta de AWS.
 
 ## Fase 5 · Analítica, IA y contabilidad
 
@@ -299,8 +300,9 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **Fotos de reparación en el panel** (ADR 0167): «Reparaciones» con lista, detalle y galería; los enlaces se renuevan antes de vencer.
 - ✅ **Borrar las fotos al borrar los datos de un cliente** (ADR 0167, V65): el evento `CustomerErased` marca las órdenes y borra los archivos del bucket, con reintento.
 - ⚠️ **Borrar el nombre y el teléfono de `repair_order`** (2 h): el panel ya no los muestra tras el borrado, pero siguen en la tabla de solo agregar y la página pública busca con ellos (ADR 0167).
+- ⚠️ **Prerrequisitos del paso a AWS** (ADR 0168; solo cuando se cumplan sus disparadores): P1 dominio propio del núcleo y reconectar cada caja (3 h), P2 hook del token por HTTP en el núcleo (4 h), P3 fotos en S3 (3 h), P4 `backup-to-s3.sh` con dos orígenes (2 h) y P5 workflow de despliegue a ECS (4 h).
 - ⚠️ **Carpetas de trabajo que pierden su `.git`**: dos sesiones vieron desaparecer su worktree en `.claude/worktrees` a media tarea; no se perdió nada porque ya estaba en GitHub.
 
 ## Total
 
-✅ 186 de 207 tareas hechas (807 h de 909 h) · ⚠️ 21 faltan (102 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).
+✅ 187 de 207 tareas hechas (812 h de 909 h) · ⚠️ 20 faltan (97 h). Cuentan también las tareas de «Producción y despliegue» (E1-82 y AUTH-01 a AUTH-08). No cuentan las 9 tareas canceladas de la Entrega 2 (34 h).

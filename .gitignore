@@ -78,6 +78,7 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 infra/terraform/backend.tf
+infra/terraform-aws/backend.tf
 
 # Logs
 logs/

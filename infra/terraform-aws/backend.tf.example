@@ -1,0 +1,12 @@
+# Remote state in S3 with native locking (Terraform 1.10+). Copy this file to backend.tf (ignored by Git), put
+# the name of the bucket created in docs/migrar-a-aws.md, step 3, and run `terraform init -migrate-state`.
+# The bucket has versioning, encryption, public access blocked, and only the owner's role can read it.
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE-WITH-YOUR-ACCOUNT-ID-pos-saas-tfstate"
+    key          = "pos-saas/aws/production.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

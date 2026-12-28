@@ -1,0 +1,56 @@
+# Copy to terraform.tfvars (ignored by Git). No value here is a secret: passwords and keys go in Secrets Manager
+# with the AWS CLI (docs/migrar-a-aws.md, step 6).
+
+environment = "production"
+
+# Own domains, in Cloudflare. The registers must already use core_host_name before the cutover (ADR 0168, P1).
+core_host_name  = "api.example.mx"
+panel_host_name = "panel.example.mx"
+
+# The Supabase project that keeps Auth.
+supabase_project_ref           = "abcdefghijklmnopqrst"
+supabase_pooler_host           = "aws-0-us-east-1.pooler.supabase.com"
+panel_supabase_publishable_key = "sb_publishable_REPLACE"
+
+alert_email = "owner@example.mx"
+
+# First images, pushed by hand once (step 5); the Deploy workflow replaces them later.
+core_image         = "123456789012.dkr.ecr.us-east-1.amazonaws.com/pos-core:REPLACE"
+web_image          = "123456789012.dkr.ecr.us-east-1.amazonaws.com/pos-web:REPLACE"
+analytics_image    = "123456789012.dkr.ecr.us-east-1.amazonaws.com/pos-analytics:REPLACE"
+migrations_image   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/pos-migrations:REPLACE"
+backup_tools_image = "123456789012.dkr.ecr.us-east-1.amazonaws.com/pos-backup-tools:REPLACE"
+
+# --- Small size (default, up to about 40 businesses): about 95 USD a month --------------------------------
+monthly_budget_usd = 120
+
+# --- Medium size (40 to 150 businesses): about 300 USD a month --------------------------------------------
+# core_cpu                = 1024
+# core_memory             = 2048
+# core_desired_count      = 2
+# web_cpu                 = 512
+# web_memory              = 1024
+# web_desired_count       = 2
+# analytics_cpu           = 512
+# analytics_memory        = 1024
+# db_instance_class       = "db.t4g.medium"
+# db_allocated_storage_gb = 50
+# db_multi_az             = true
+# monthly_budget_usd      = 350
+
+# --- Large size (150 to 500 businesses): about 700 USD a month --------------------------------------------
+# core_cpu                    = 1024
+# core_memory                 = 2048
+# core_desired_count          = 4
+# web_cpu                     = 1024
+# web_memory                  = 2048
+# web_desired_count           = 2
+# analytics_cpu               = 1024
+# analytics_memory            = 2048
+# analytics_desired_count     = 2
+# db_instance_class           = "db.m7g.large"
+# db_allocated_storage_gb     = 200
+# db_max_allocated_storage_gb = 500
+# db_multi_az                 = true
+# db_backup_retention_days    = 14
+# monthly_budget_usd          = 800
