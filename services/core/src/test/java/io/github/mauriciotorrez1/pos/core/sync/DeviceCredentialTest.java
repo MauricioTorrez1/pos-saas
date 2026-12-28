@@ -86,6 +86,20 @@ class DeviceCredentialTest {
     }
 
     @Test
+    void aCredentialSendsForItsOwnBusinessEvenWhenASessionOfAnotherIsPresent() throws Exception {
+        String credential = credential();
+        RequestPostProcessor stranger = personOf(otherTenant, "cashier");
+
+        int status = mvc.perform(post("/sync/push").with(stranger).header("Authorization", "Device " + credential)
+                        .contentType(MediaType.APPLICATION_JSON).content(batch(register, SyncFixtures.sale(Uuid7.next())).toString()))
+                .andReturn().getResponse().getStatus();
+
+        assertThat(status).isEqualTo(200);
+        assertThat(sales(tenant)).isOne();
+        assertThat(sales(otherTenant)).isZero();
+    }
+
+    @Test
     void withoutCredentialOrWithAnInvalidOneTheAnswerIs401AndNothingIsStored() throws Exception {
         String valid = credential();
         String wrongSecret = tenant + "." + "A".repeat(43);

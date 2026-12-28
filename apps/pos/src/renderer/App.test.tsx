@@ -8,7 +8,9 @@ import type { ReturnableSale } from '../shared/returns-api';
 import type { CatalogProduct, CheckoutSaleResult, PendingSale, PosApi } from '../shared/pos-api';
 import type { CustomersApi } from '../shared/customers';
 import type { LayawaysApi } from '../shared/accounts';
+import type { TraceabilityApi } from '../shared/traceability';
 import { App, shiftMomentLabel } from './App';
+import { BUSINESS_DAY_OF_LATE_EVENING, onAPcInUtcLateInTheEvening } from './test-clock';
 
 const HAMMER: CatalogProduct = {
   id: 'hammer',
@@ -426,6 +428,31 @@ describe('selling', () => {
     typeText('m');
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});
+
+describe('products followed by lot (F4-16)', () => {
+  let restoreClock: (() => void) | null = null;
+
+  afterEach(() => {
+    restoreClock?.();
+    restoreClock = null;
+  });
+
+  it('tells an expired lot by the day of the business, not by the date of the PC', async () => {
+    restoreClock = onAPcInUtcLateInTheEvening();
+    const lotted: CatalogProduct = { ...HAMMER, tracking: 'lot' };
+    const traceabilityApi = {
+      lotsOf: () => Promise.resolve([{ lotId: 'lot-27', code: 'L-27', expiresOn: BUSINESS_DAY_OF_LATE_EVENING, quantityMilli: 10_000 }]),
+      expiryAlerts: () => Promise.resolve([]),
+    } as unknown as TraceabilityApi;
+    render(<App posApi={fakePosApi({ findProductByCode: () => Promise.resolve(lotted) })} traceabilityApi={traceabilityApi} />);
+    await screen.findByRole('combobox', { name: 'Buscar producto' });
+
+    scan(HAMMER_CODE);
+
+    // A PC on UTC already reads the 28th and would call the lot of the 27th expired, while the register still sells it.
+    expect((await screen.findByRole('button', { name: /Lote L-27/u })).textContent).toBe(`Lote L-27 · caduca el ${BUSINESS_DAY_OF_LATE_EVENING} · cambiar`);
   });
 });
 

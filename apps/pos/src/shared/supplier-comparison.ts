@@ -164,15 +164,3 @@ export function isStaleList(listDate: string, today: string): boolean {
   const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${listDate}T00:00:00Z`)) / MILLISECONDS_PER_DAY;
   return Number.isFinite(days) && days > STALE_LIST_DAYS;
 }
-
-/**
- * Writes today's date as the lists write theirs, in the time of the register.
- *
- * @param now the moment
- * @returns the day as YYYY-MM-DD
- */
-export function localDay(now: Date): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${String(now.getFullYear())}-${month}-${day}`;
-}

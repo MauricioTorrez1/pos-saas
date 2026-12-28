@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { businessToday } from '../../shared/prescription';
 import { formatUnitCost } from '../../shared/product-admin';
 import {
   PRICE_LIST_FIELDS,
@@ -26,11 +27,6 @@ interface PriceListScreenProps {
 }
 
 const LINK_LABELS = { supplier_code: 'por su código', barcode: 'por código de barras', manual: 'a mano' } as const;
-
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 function describeImport(result: ImportPriceListResult): string {
   switch (result.status) {
@@ -63,7 +59,7 @@ export function PriceListScreen({ api, catalogApi, supplier, onBack }: PriceList
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [includesVat, setIncludesVat] = useState(false);
   const [source, setSource] = useState<PriceListSource>('file');
-  const [listDate, setListDate] = useState(today());
+  const [listDate, setListDate] = useState(() => businessToday());
   const [skipped, setSkipped] = useState<readonly { rowNumber: number; reason: string }[]>([]);
   const [items, setItems] = useState<readonly CatalogItem[]>([]);
   const [onlyUnlinked, setOnlyUnlinked] = useState(true);
