@@ -34,8 +34,8 @@ describe('photoLoadOf', () => {
 
   it('hides the gallery for a role without the permission and explains every other failure in plain words', () => {
     expect(photoLoadOf(failure(403))).toEqual({ kind: 'forbidden' });
-    expect(photoLoadOf(failure(503))).toEqual({ kind: 'error', message: expect.stringContaining('almacÃ©n de fotos') });
-    expect(photoLoadOf(failure(0))).toEqual({ kind: 'error', message: expect.stringContaining('conexiÃ³n') });
+    expect(photoLoadOf(failure(503))).toEqual({ kind: 'error', message: expect.stringContaining('almacén de fotos') });
+    expect(photoLoadOf(failure(0))).toEqual({ kind: 'error', message: expect.stringContaining('conexión') });
     expect(photoLoadOf(failure(500))).toEqual({ kind: 'error', message: 'No pudimos cargar las fotos. Intenta de nuevo.' });
   });
 });
