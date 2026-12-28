@@ -53,6 +53,7 @@ public class Branches {
         jdbc.query("""
                 SELECT r.id, r.branch_id, r.code, r.name, d.register_id IS NOT NULL AS enrolled, d.revoked_at IS NOT NULL AS revoked
                 FROM register r LEFT JOIN register_device d ON d.tenant_id = r.tenant_id AND d.register_id = r.id
+                WHERE r.kind = 'device'
                 ORDER BY r.code
                 """, rs -> {
             registers.computeIfAbsent(rs.getObject("branch_id", UUID.class), key -> new ArrayList<>())

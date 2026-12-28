@@ -147,6 +147,7 @@ public final class EndpointPermissions {
             requires(PUT, "/storefront/order-settings", Permission.STOREFRONT_MANAGE),
             requires(GET, "/storefront/orders", Permission.STOREFRONT_MANAGE),
             requires(GET, "/storefront/orders/{id}", Permission.STOREFRONT_MANAGE),
+            requires(GET, "/storefront/orders/{id}/sale", Permission.STOREFRONT_MANAGE),
             requires(POST, "/storefront/orders/{id}/cancel", Permission.STOREFRONT_MANAGE),
             requires(GET, "/reports/sales", Permission.REPORT_VIEW),
             requires(GET, "/reports/fiscal-pending", Permission.REPORT_VIEW),
