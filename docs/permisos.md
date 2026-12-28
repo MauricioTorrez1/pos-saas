@@ -112,6 +112,8 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `GET /public/self-invoice/files/{kind}` | (public) | Sí | Sí | Sí |
 | `PUT /repairs/{orderId}/photos/{photoId}` | (device) | — | — | — |
 | `GET /repairs/{orderId}/photos` | `repair.photo.view` | Sí | Sí | — |
+| `GET /repairs` | `repair.read` | Sí | Sí | — |
+| `GET /repairs/{orderId}` | `repair.read` | Sí | Sí | — |
 | `GET /public/repair-status/challenge` | (public) | Sí | Sí | Sí |
 | `POST /public/repair-status/lookup` | (public) | Sí | Sí | Sí |
 | `GET /public/signup/challenge` | (public) | Sí | Sí | Sí |
@@ -248,6 +250,7 @@ Las filas «(llave `…`)» no las abre ninguna persona: solo un programa del ne
 | `customer.credit` | Poner o quitar el límite de crédito de un cliente (cuánto se le puede fiar) |
 | `receivables.read` | Ver lo que deben los clientes: la antigüedad de saldos y el estado de cuenta de cada uno |
 | `repair.photo.view` | Ver las fotos que la caja tomó al recibir un equipo para reparar, con enlaces que duran cinco minutos (ADR 0164). La página pública de reparaciones nunca las muestra |
+| `repair.read` | Ver en el panel las órdenes de reparación, su estado y su cliente (ADR 0167). Si el cliente pidió borrar sus datos, la orden ya no muestra su nombre ni su teléfono |
 
 ## Reglas que no están en la tabla
 

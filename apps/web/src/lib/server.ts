@@ -13,6 +13,7 @@ import { createAlertsApi, type AlertsApi } from './alerts/alerts-api';
 import { createPromotionsApi, type PromotionsApi } from './promotions/promotions-api';
 import { createCouponsApi, type CouponsApi } from './promotions/coupons-api';
 import { createCustomersApi, type CustomersApi } from './customers/customers-api';
+import { createRepairsApi, type RepairsApi } from './repairs/repairs-api';
 import { readSession } from './session-cookies';
 import { sessionEnd, type Session } from './session';
 import { clientIpFrom, type CallContext } from './supabase-auth';
@@ -119,6 +120,16 @@ export async function getInvoicingApi(): Promise<InvoicingApi> {
 export async function getCustomersApi(): Promise<CustomersApi> {
   const session = await requireSession();
   return createCustomersApi(getConfig(), session.accessToken);
+}
+
+/**
+ * A client of the repair endpoints with the token of this request (ADR 0167).
+ *
+ * @returns The client; it lives only on the server.
+ */
+export async function getRepairsApi(): Promise<RepairsApi> {
+  const session = await requireSession();
+  return createRepairsApi(getConfig(), session.accessToken);
 }
 
 /**

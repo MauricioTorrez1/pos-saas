@@ -43,6 +43,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: '/business', roles: ['owner'] },
   // integration.manage: only the owner creates API keys and webhooks (ADR 0157).
   { prefix: '/integrations', roles: ['owner'] },
+  // repair.read: the owner and the manager follow the repair orders; the photos also need repair.photo.view (ADR 0167).
+  { prefix: '/repairs', roles: ['owner', 'manager'] },
   // receivables.read: the owner and the manager see what customers owe (ADR 0097).
   { prefix: '/receivables', roles: ['owner', 'manager'] },
 ];
