@@ -1,12 +1,13 @@
 name: Infrastructure
 
-# Checks the Terraform code and that the core and panel images build. Nothing here touches a cloud account: there is no
+# Checks the Terraform code (Google Cloud and the AWS target of ADR 0168) and that the core and panel images build. Nothing here touches a cloud account: there is no
 # apply, no plan against real providers, and no credential (ADR 0081). These checks are not required by the
 # branch rules, so the path filter never leaves a pull request waiting for them.
 on:
   pull_request:
     paths:
       - infra/terraform/**
+      - infra/terraform-aws/**
       - services/core/**
       - packages/contracts/schemas/**
       - scripts/smoke-core-image.sh
@@ -19,6 +20,7 @@ on:
     branches: [main]
     paths:
       - infra/terraform/**
+      - infra/terraform-aws/**
       - services/core/**
       - packages/contracts/schemas/**
       - scripts/smoke-core-image.sh
@@ -58,6 +60,41 @@ jobs:
           init -backend=false -input=false -lockfile=readonly
       - name: Validate
         run: docker run --rm -v "$PWD/infra/terraform:/tf" -w /tf "$TERRAFORM_IMAGE" validate
+
+  # The AWS target of ADR 0168: never planned or applied here, and no AWS credential exists in the repository.
+  terraform-aws:
+    name: Terraform AWS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TFLINT_VERSION: v0.66.0
+      TFLINT_SHA256: 22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check formatting
+        run: docker run --rm -v "$PWD/infra/terraform-aws:/tf" -w /tf "$TERRAFORM_IMAGE" fmt -check -recursive -diff
+      - name: Download the pinned providers
+        run: >-
+          docker run --rm -v "$PWD/infra/terraform-aws:/tf" -w /tf "$TERRAFORM_IMAGE"
+          init -backend=false -input=false -lockfile=readonly
+      - name: Validate
+        run: docker run --rm -v "$PWD/infra/terraform-aws:/tf" -w /tf "$TERRAFORM_IMAGE" validate
+      - name: Install tflint
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/tflint.zip" \
+            "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          echo "${TFLINT_SHA256}  $RUNNER_TEMP/tflint.zip" | sha256sum --check --strict
+          unzip -q "$RUNNER_TEMP/tflint.zip" -d "$RUNNER_TEMP/tflint"
+      # The token only raises the GitHub rate limit for the download of the AWS ruleset; it has read access.
+      - name: Lint the root and its modules
+        working-directory: infra/terraform-aws
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/tflint/tflint" --init
+          "$RUNNER_TEMP/tflint/tflint" --recursive --config="$PWD/.tflint.hcl" --format=compact
 
   core-image:
     name: Core image
