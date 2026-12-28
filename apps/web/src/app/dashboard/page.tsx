@@ -57,6 +57,9 @@ export default async function DashboardPage() {
             </Link>{' '}
             <Link className="button button--quiet" href="/branches">
               Sucursales
+            </Link>{' '}
+            <Link className="button button--quiet" href="/repairs">
+              Reparaciones
             </Link>
             {me.role === 'owner' && (
               <>
