@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -75,6 +76,30 @@ final class SupabasePhotoStorage implements PhotoStorage {
                 throw new PhotoStorageUnavailableException("The storage did not sign the photo");
             }
             return URI.create(storageRoot() + signed.signedURL());
+        } catch (RestClientException failure) {
+            throw new PhotoStorageUnavailableException("The storage did not answer");
+        }
+    }
+
+    @Override
+    public void delete(List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        requireConfigured();
+        try {
+            // One call removes every object of the list; a key that is not there is simply not in the answer.
+            restClient.method(HttpMethod.DELETE).uri("/object/" + properties.bucket())
+                    .header("apikey", properties.secretKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prefixes", keys))
+                    .exchange((request, response) -> {
+                        // 404: the bucket was never created, so there is nothing to remove.
+                        if (!response.getStatusCode().is2xxSuccessful() && response.getStatusCode().value() != 404) {
+                            throw new PhotoStorageUnavailableException("The storage did not remove the photos");
+                        }
+                        return null;
+                    });
         } catch (RestClientException failure) {
             throw new PhotoStorageUnavailableException("The storage did not answer");
         }

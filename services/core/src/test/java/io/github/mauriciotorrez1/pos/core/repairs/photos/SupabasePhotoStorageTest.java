@@ -118,6 +118,31 @@ class SupabasePhotoStorageTest {
     }
 
     @Test
+    void theFilesOfAnErasureLeaveInOneCallAndAMissingBucketIsNothingToRemove() {
+        storage().delete(List.of("t/o/p1.jpg", "t/o/p2.webp"));
+
+        Seen removal = seen.getFirst();
+        assertThat(removal.method()).isEqualTo("DELETE");
+        assertThat(removal.path()).isEqualTo("/storage/v1/object/repair-photos-test");
+        assertThat(removal.apikey()).isEqualTo(SECRET);
+        assertThat(removal.body()).isEqualTo("{\"prefixes\":[\"t/o/p1.jpg\",\"t/o/p2.webp\"]}");
+
+        objectStatus = 404;
+        storage().delete(List.of("t/o/p1.jpg"));
+        storage().delete(List.of());
+        assertThat(seen).hasSize(2);
+    }
+
+    @Test
+    void aRefusedRemovalIsUnavailableSoTheOutboxRetriesIt() {
+        objectStatus = 503;
+
+        assertThatThrownBy(() -> storage().delete(List.of("t/o/p.jpg")))
+                .isInstanceOf(PhotoStorageUnavailableException.class)
+                .satisfies(failure -> assertThat(failure.getMessage()).doesNotContain(SECRET));
+    }
+
+    @Test
     void withoutItsKeyTheStorageIsUnavailableAndCallsNobody() {
         SupabasePhotoStorage storage = new SupabasePhotoStorage(new PhotoStorageProperties("supabase", "", "", "repair-photos",
                 Duration.ofSeconds(1), Duration.ofSeconds(1)));
