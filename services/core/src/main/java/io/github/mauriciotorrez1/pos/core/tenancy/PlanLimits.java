@@ -142,7 +142,7 @@ public class PlanLimits {
             case BRANCHES -> jdbc.queryForObject("SELECT count(*) FROM branch", Long.class);
             case REGISTERS -> jdbc.queryForObject("""
                     SELECT (SELECT count(*) FROM register r
-                            WHERE NOT EXISTS (SELECT 1 FROM register_device d
+                            WHERE r.kind = 'device' AND NOT EXISTS (SELECT 1 FROM register_device d
                                               WHERE d.register_id = r.id AND d.revoked_at IS NOT NULL))
                          + (SELECT count(*) FROM enrollment_code c
                             WHERE c.redeemed_at IS NULL AND c.register_id IS NULL AND c.expires_at > ?)

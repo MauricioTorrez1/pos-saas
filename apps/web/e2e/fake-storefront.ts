@@ -65,6 +65,8 @@ interface StoredOrder {
   deliveryFeeCents: number;
   placedAt: string;
   expiresAt: string;
+  /** The folio of its sale once paid (F3-06), as the register of the online shop numbers them. */
+  saleFolio?: number;
 }
 
 function initialOrderSettings(): OrderSettings {
@@ -264,17 +266,58 @@ function detail(order: StoredOrder) {
       productName: line.name,
       quantityMilli: line.quantityMilli,
       expiresAt: order.expiresAt,
-      state: closed ? 'released' : 'active',
-      releaseReason: closed ? order.status : null,
-      releasedAt: closed ? order.expiresAt : null,
+      state: closed || order.saleFolio ? 'released' : 'active',
+      releaseReason: closed ? order.status : order.saleFolio ? 'fulfilled' : null,
+      releasedAt: closed || order.saleFolio ? order.expiresAt : null,
     })),
     subtotalCents: order.subtotalCents,
     deliveryFeeCents: order.deliveryFeeCents,
     paymentProvider: 'fake',
     paymentReference: `fake_${order.id}`,
-    paidAt: null,
+    paidAt: order.status === 'paid' ? order.placedAt : null,
     closedAt: null,
+    sale: order.saleFolio
+      ? { id: order.id, registerCode: 'WEB', folio: order.saleFolio, businessDate: order.placedAt.slice(0, 10), totalCents: order.subtotalCents }
+      : null,
   };
+}
+
+/** The sale of a paid order with its VAT per line at 16%, split as the register does. */
+function sale(order: StoredOrder & { saleFolio: number }) {
+  const lines = order.lines.map((line) => {
+    const subtotalCents = Math.round((line.lineTotalCents * 10_000) / 11_600);
+    return {
+      productName: line.name,
+      unit: line.unit,
+      quantityMilli: line.quantityMilli,
+      unitPriceE4: line.unitPriceE4,
+      taxFactor: 'rate',
+      taxRateBp: 1600,
+      subtotalCents,
+      taxCents: line.lineTotalCents - subtotalCents,
+      lineTotalCents: line.lineTotalCents,
+    };
+  });
+  const subtotalCents = lines.reduce((sum, line) => sum + line.subtotalCents, 0);
+  return {
+    id: order.id,
+    registerCode: 'WEB',
+    folio: order.saleFolio,
+    businessDate: order.placedAt.slice(0, 10),
+    subtotalCents,
+    taxCents: order.subtotalCents - subtotalCents,
+    totalCents: order.subtotalCents,
+    lines,
+    payments: [{ method: 'web', amountCents: order.subtotalCents, reference: `fake_${order.id}` }],
+  };
+}
+
+/** Pays every order awaiting payment, and each becomes a sale of the online shop (F3-06, ADR 0165). */
+export function payWebOrders(): void {
+  for (const order of orders.filter((candidate) => candidate.status === 'awaiting_payment')) {
+    order.status = 'paid';
+    order.saleFolio = orders.filter((candidate) => candidate.saleFolio).length + 1;
+  }
 }
 
 /** Line amount with the rounding of ADR 0011: e4 × milli / 100,000, half up. */
@@ -390,10 +433,12 @@ async function handleOrders(request: IncomingMessage, url: URL, context: CoreCon
     context.send(200, [...orders].reverse().filter((order) => !status || order.status === status).map(summary));
     return true;
   }
-  const owned = /^\/storefront\/orders\/([^/]+)(\/cancel)?$/.exec(url.pathname);
+  const owned = /^\/storefront\/orders\/([^/]+)(\/cancel|\/sale)?$/.exec(url.pathname);
   const order = owned ? orders.find((candidate) => candidate.id === owned[1]) : undefined;
   if (!order) {
     context.send(404, { code: 'order_not_found' });
+  } else if (owned?.[2] === '/sale') {
+    context.send(order.saleFolio ? 200 : 404, order.saleFolio ? sale({ ...order, saleFolio: order.saleFolio }) : { code: 'order_not_found' });
   } else if (owned?.[2] && request.method === 'POST') {
     if (order.status !== 'awaiting_payment') {
       context.send(409, { code: 'order_closed' });

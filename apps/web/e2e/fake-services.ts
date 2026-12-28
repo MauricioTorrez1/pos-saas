@@ -21,7 +21,7 @@ import { handlePromotions, resetPromotions } from './fake-promotions.ts';
 import { handleRepairStatus } from './fake-repair-status.ts';
 import { handleRepairFiles, handleRepairs, resetRepairs } from './fake-repairs.ts';
 import { handleSelfInvoice, resetSelfInvoice } from './fake-self-invoice.ts';
-import { handleStorefront, resetStorefront } from './fake-storefront.ts';
+import { handleStorefront, payWebOrders, resetStorefront } from './fake-storefront.ts';
 import { handleSupabase, resetSupabase, supabaseStats, verifySupabaseToken } from './fake-supabase.ts';
 import { handleUsers, resetUsers, usersStatsOf } from './fake-users.ts';
 
@@ -237,7 +237,9 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (url.pathname === '/__control' && request.method === 'POST') {
-      const { reset, seed, supabaseFactor, analyticsCatalog, iceCreamCatalog, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+      const { reset, seed, supabaseFactor, analyticsCatalog, iceCreamCatalog, payWebOrders: paid, ...patch } = JSON.parse(await readBody(request)) as Partial<Control> & {
+        /** Pays every web order awaiting payment, so each becomes a sale (F3-06). */
+        payWebOrders?: boolean;
         /** Puts the products of the fake analysis in the catalog, so the screen names them. */
         analyticsCatalog?: boolean;
         /** Puts a waffle and its ingredients in the catalog, for the recipe editor (F4-13, F4-14). */
@@ -265,6 +267,9 @@ const server = createServer(async (request, response) => {
         resetUsers();
         resetAnalytics();
         resetComboDecisions();
+      }
+      if (paid) {
+        payWebOrders();
       }
       if (supabaseFactor) {
         resetSupabase(true);

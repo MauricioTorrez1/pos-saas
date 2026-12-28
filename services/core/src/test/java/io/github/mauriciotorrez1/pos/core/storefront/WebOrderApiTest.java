@@ -252,7 +252,11 @@ class WebOrderApiTest {
 
         Instant later = Instant.parse(order.get("expiresAt").asString()).plus(Duration.ofHours(1));
         assertThat(TenantContext.callAs(tenant, () -> expiry.expireDue(later))).isEmpty();
-        assertThat(reservedAt(later)).containsEntry(hammer, 5_000L);
+        // Its sale (F3-06, ADR 0165) takes the stock over from the reservation: the ledger holds it, not the reservation.
+        awaitReleased(orderId);
+        assertThat(reservedAt(later)).containsEntry(hammer, 0L);
+        assertThat(admin.queryForObject("SELECT sum(quantity_milli) FROM sale_line WHERE sale_id = ?", Long.class, orderId))
+                .isEqualTo(5_000L);
         assertThat(ok("/public/storefronts/" + slug + "/orders/" + orderId).get("status").asString()).isEqualTo("paid");
         assertThat(events.stream(WebOrderEvent.Paid.class)).hasSize(1);
         assertThat(code(owner(post("/storefront/orders/" + orderId + "/cancel"), 409))).isEqualTo("order_closed");
@@ -339,6 +343,20 @@ class WebOrderApiTest {
     private Map<UUID, Long> reservedAt(Instant at) {
         return TenantContext.callAs(tenant, () -> transaction.execute(status ->
                 reservations.activeMilli(List.of(hammer), at)));
+    }
+
+    /** The sale of a paid order is stored on its own thread after the payment commits. */
+    private void awaitReleased(UUID orderId) throws InterruptedException {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            Long released = admin.queryForObject("""
+                    SELECT count(*) FROM stock_reservation_release x JOIN stock_reservation r ON r.id = x.reservation_id
+                     WHERE r.order_id = ? AND x.reason = 'fulfilled'""", Long.class, orderId);
+            if (released != null && released > 0) {
+                return;
+            }
+            Thread.sleep(200);
+        }
+        throw new AssertionError("The paid order never became a sale");
     }
 
     private void assertRefused(Runnable statement) {

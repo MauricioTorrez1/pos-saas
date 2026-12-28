@@ -58,3 +58,30 @@ test('the checkout refuses an order the stock cannot cover and keeps the cart', 
   await expect(page).toHaveURL(new RegExp(`/tienda/${STOREFRONT_SLUG}/carrito$`));
   await expect(page.getByRole('link', { name: 'Carrito (1)' })).toBeVisible();
 });
+
+test('a paid order links to its sale of the online shop with the VAT of each line (F3-06)', async ({ page }) => {
+  await page.goto(`/tienda/${STOREFRONT_SLUG}/producto/${HAMMER_ID}`);
+  await page.getByLabel(/Cantidad/).fill('2');
+  await page.getByRole('button', { name: 'Agregar al carrito' }).click();
+  await page.getByRole('link', { name: 'Carrito (1)' }).click();
+  await page.getByLabel('Tu nombre').fill('Ana López');
+  await page.getByLabel('Tu teléfono').fill('55 1234 5678');
+  await page.getByRole('button', { name: 'Hacer pedido' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pedido de Ana López');
+  await control(page, { payWebOrders: true });
+
+  await signIn(page);
+  await page.goto('/storefront/pedidos');
+  await page.getByTestId('web-order').first().getByRole('link').click();
+  await expect(page.getByTestId('web-order-line')).toContainText('se volvió venta');
+  await expect(page.getByRole('button', { name: 'Cancelar pedido y liberar productos' })).toHaveCount(0);
+  await page.getByTestId('web-order-sale-link').click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Venta WEB-000001');
+  await expect(page.getByTestId('web-sale-line')).toContainText('Martillo de uña');
+  await expect(page.getByTestId('web-sale-line')).toContainText('IVA 16%');
+  await expect(page.getByTestId('web-sale-total')).toHaveText('$378.00');
+  await expect(page.getByText('Pago en línea: $378.00')).toBeVisible();
+  await page.getByRole('link', { name: '← Pedido web' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pedido de Ana López');
+});

@@ -1,6 +1,7 @@
 package io.github.mauriciotorrez1.pos.core.storefront;
 
 import io.github.mauriciotorrez1.pos.core.reporting.AuditEntry;
+import io.github.mauriciotorrez1.pos.core.sales.WebSales;
 import io.github.mauriciotorrez1.pos.core.reporting.AuditLog;
 import io.github.mauriciotorrez1.pos.core.storefront.StorefrontFailures.InvalidStorefrontException;
 import io.github.mauriciotorrez1.pos.core.storefront.WebOrderFailures.OrderClosedException;
@@ -41,9 +42,10 @@ class WebOrderAdmin {
     private final PublicStorefront publicSide;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final WebOrderSales orderSales;
 
     WebOrderAdmin(JdbcTemplate jdbc, TransactionTemplate transaction, WebOrderReader reader, AuditLog auditLog,
-            PublicStorefront publicSide, ApplicationEventPublisher events, Clock clock) {
+            PublicStorefront publicSide, ApplicationEventPublisher events, Clock clock, WebOrderSales orderSales) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.reader = reader;
@@ -51,6 +53,7 @@ class WebOrderAdmin {
         this.publicSide = publicSide;
         this.events = events;
         this.clock = clock;
+        this.orderSales = orderSales;
     }
 
     /**
@@ -128,11 +131,27 @@ class WebOrderAdmin {
                 new OrderViews.Detail(row.summary(), row.contactEmail(), row.deliveryAddress(), row.notes(),
                         reader.lines(orderId), reader.reservations(orderId, now), row.subtotalCents(),
                         row.deliveryFeeCents(), row.paymentProvider(), row.paymentReference(), row.paidAt(),
-                        row.closedAt())).orElse(null));
+                        row.closedAt(), saleLink(orderId))).orElse(null));
         if (detail == null) {
             throw new OrderNotFoundException();
         }
         return detail;
+    }
+
+    /**
+     * Shows the sale a paid order became, with its VAT per line (F3-06, ADR 0165).
+     *
+     * @param orderId the order
+     * @return the sale
+     * @throws OrderNotFoundException when the business has no such order or the order has no sale yet
+     */
+    WebSales.WebSaleView sale(UUID orderId) {
+        return transaction.execute(status -> orderSales.saleOf(orderId)).orElseThrow(OrderNotFoundException::new);
+    }
+
+    private OrderViews.SaleLink saleLink(UUID orderId) {
+        return orderSales.saleOf(orderId).map(sale -> new OrderViews.SaleLink(sale.id(), sale.registerCode(), sale.folio(),
+                sale.businessDate(), sale.totalCents())).orElse(null);
     }
 
     /**

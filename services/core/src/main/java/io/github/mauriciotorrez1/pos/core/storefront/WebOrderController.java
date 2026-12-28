@@ -2,6 +2,7 @@ package io.github.mauriciotorrez1.pos.core.storefront;
 
 import io.github.mauriciotorrez1.pos.core.identity.AppUser;
 import io.github.mauriciotorrez1.pos.core.identity.UserDirectory;
+import io.github.mauriciotorrez1.pos.core.sales.WebSales;
 import io.github.mauriciotorrez1.pos.core.storefront.StorefrontFailures.InvalidStorefrontException;
 import io.github.mauriciotorrez1.pos.core.storefront.WebOrderFailures.OrderClosedException;
 import io.github.mauriciotorrez1.pos.core.storefront.WebOrderFailures.OrderNotFoundException;
@@ -83,6 +84,17 @@ class WebOrderController {
     @GetMapping("/storefront/orders/{id}")
     OrderViews.Detail order(@PathVariable UUID id) {
         return admin.order(id);
+    }
+
+    /**
+     * Shows the sale a paid web order became, with its VAT per line (F3-06, ADR 0165).
+     *
+     * @param id the order
+     * @return the sale
+     */
+    @GetMapping("/storefront/orders/{id}/sale")
+    WebSales.WebSaleView sale(@PathVariable UUID id) {
+        return admin.sale(id);
     }
 
     /**

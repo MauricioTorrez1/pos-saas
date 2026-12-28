@@ -219,7 +219,7 @@ Falta para que la nube sirva a la tienda (por planear como tareas):
 - ✅ **F3-03 · Carrito y pago** (6 h) _(En revisión, ADR 0162)_: el comprador arma un carrito sin cuenta, elige recoger en tienda o entrega a domicilio (con costo y zona del dueño) y deja el pedido «Esperando pago» con su página para consultarlo. El dueño lo ve en «Pedidos web» y lo puede cancelar. Falta el cobro en línea (F3-05).
 - ✅ **F3-04 · Reserva con expiración** (5 h) _(En revisión, ADR 0162)_: cada pedido aparta sus productos (30 minutos por omisión, el dueño lo cambia) sin tocar el inventario; al vencer, una tarea cada minuto los libera una sola vez. Dos compradores nunca se quedan con la misma última pieza.
 - ⚠️ **F3-05 · Link de pago** (6 h): un pedido se paga con un link y se confirma por webhook.
-- ⚠️ **F3-06 · Pedido a venta** (4 h): un pedido pagado se vuelve venta y descuenta inventario.
+- ✅ **F3-06 · Pedido a venta** (4 h) _(En revisión, ADR 0165)_: al pagarse, el pedido se vuelve venta de la caja «Tienda en línea» (folio WEB-000001), con IVA por renglón y pago en línea; sale del inventario de la sucursal principal, suelta sus apartados en la misma transacción y cuenta en los reportes. El panel enlaza el pedido con su venta. Falta que la caja física se entere de la venta web y la póliza contable de la venta web.
 - ⚠️ **F3-07 · Entrega y avisos** (4 h): el cliente recibe avisos de entrega o recolección.
 - ⚠️ **F3-08 · Bot: consultas** (6 h): el bot del negocio responde precio y existencia.
 - ⚠️ **F3-09 · Bot: pedidos** (6 h): el cliente arma un pedido y recibe link de pago por WhatsApp.

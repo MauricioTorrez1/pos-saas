@@ -136,6 +136,7 @@ Cada fila es un endpoint de la API. «Sí» quiere decir que el rol puede llamar
 | `PUT /storefront/order-settings` | `storefront.manage` | Sí | — | — |
 | `GET /storefront/orders` | `storefront.manage` | Sí | — | — |
 | `GET /storefront/orders/{id}` | `storefront.manage` | Sí | — | — |
+| `GET /storefront/orders/{id}/sale` | `storefront.manage` | Sí | — | — |
 | `POST /storefront/orders/{id}/cancel` | `storefront.manage` | Sí | — | — |
 | `GET /reports/sales` | `report.view` | Sí | Sí | — |
 | `GET /reports/fiscal-pending` | `report.view` | Sí | Sí | — |

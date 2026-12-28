@@ -93,6 +93,75 @@ export interface OrderDetail {
   paymentReference: string | null;
   paidAt: string | null;
   closedAt: string | null;
+  /** The sale the paid order became (F3-06, ADR 0165), or null while it has none. */
+  sale: OrderSaleLink | null;
+}
+
+/** The sale of a paid order, enough to name it and link to it. */
+export interface OrderSaleLink {
+  id: string;
+  registerCode: string;
+  folio: number;
+  businessDate: string;
+  totalCents: number;
+}
+
+/** A line of the sale of a web order, with its VAT split out as the register does. */
+export interface WebSaleLine {
+  productName: string;
+  unit: string;
+  quantityMilli: number;
+  unitPriceE4: number;
+  taxFactor: 'rate' | 'exempt';
+  taxRateBp: number;
+  subtotalCents: number;
+  taxCents: number;
+  lineTotalCents: number;
+}
+
+/** The sale a paid web order became. */
+export interface WebSale {
+  id: string;
+  registerCode: string;
+  folio: number;
+  businessDate: string;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  lines: WebSaleLine[];
+  payments: { method: string; amountCents: number; reference: string | null }[];
+}
+
+const FOLIO_DIGITS = 6;
+
+/**
+ * The folio of a sale as the tickets print it: the code of its register and six digits.
+ *
+ * @param sale - The register code and the folio number.
+ * @returns For example «WEB-000012».
+ */
+export function saleFolioLabel(sale: Pick<OrderSaleLink, 'registerCode' | 'folio'>): string {
+  return `${sale.registerCode}-${String(sale.folio).padStart(FOLIO_DIGITS, '0')}`;
+}
+
+/**
+ * The VAT of a sale line in words.
+ *
+ * @param line - The factor and rate of the line.
+ * @returns «IVA 16%», «IVA 0%» or «Exento».
+ */
+export function saleTaxLabel(line: Pick<WebSaleLine, 'taxFactor' | 'taxRateBp'>): string {
+  return line.taxFactor === 'exempt' ? 'Exento' : `IVA ${line.taxRateBp / 100}%`;
+}
+
+/**
+ * How a sale was paid, in words.
+ *
+ * @param method - The payment method the core stores.
+ * @returns For example «Pago en línea».
+ */
+export function salePaymentLabel(method: string): string {
+  return method === 'web' ? 'Pago en línea' : method;
 }
 
 /** How the storefront takes orders, as the owner sets it. */
@@ -376,6 +445,7 @@ export interface WebOrdersApi {
   orders(status: OrderStatus | null, page: number): Promise<CoreResult<OrderSummary[]>>;
   order(orderId: string): Promise<CoreResult<OrderDetail>>;
   cancel(orderId: string): Promise<CoreResult<OrderDetail>>;
+  sale(orderId: string): Promise<CoreResult<WebSale>>;
 }
 
 /**
@@ -406,6 +476,9 @@ export function createWebOrdersApi(config: PanelConfig, accessToken: string, fet
     },
     cancel(orderId) {
       return call<OrderDetail>(`/storefront/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
+    },
+    sale(orderId) {
+      return call<WebSale>(`/storefront/orders/${encodeURIComponent(orderId)}/sale`);
     },
   };
 }

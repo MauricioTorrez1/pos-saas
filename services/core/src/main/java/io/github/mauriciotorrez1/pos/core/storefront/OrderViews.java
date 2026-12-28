@@ -1,6 +1,7 @@
 package io.github.mauriciotorrez1.pos.core.storefront;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -131,10 +132,23 @@ final class OrderViews {
      * @param paymentReference its reference there, or {@code null}
      * @param paidAt when it was paid, or {@code null}
      * @param closedAt when it expired or was cancelled, or {@code null}
+     * @param sale the sale the paid order became (F3-06), or {@code null} while it has none
      */
     record Detail(Summary summary, String contactEmail, String deliveryAddress, String notes, List<Line> lines,
                   List<Reservation> reservations, long subtotalCents, long deliveryFeeCents, String paymentProvider,
-                  String paymentReference, Instant paidAt, Instant closedAt) {
+                  String paymentReference, Instant paidAt, Instant closedAt, SaleLink sale) {
+    }
+
+    /**
+     * The sale of a paid order, enough for the panel to name it and link to it (ADR 0165).
+     *
+     * @param id the sale, which is the id of the order
+     * @param registerCode the code of the register of the online shop
+     * @param folio its folio within that register
+     * @param businessDate the day it counts on
+     * @param totalCents what it charged; the goods, without the delivery fee
+     */
+    record SaleLink(UUID id, String registerCode, long folio, LocalDate businessDate, long totalCents) {
     }
 
     /**

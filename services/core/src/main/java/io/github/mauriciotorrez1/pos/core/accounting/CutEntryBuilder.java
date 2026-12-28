@@ -326,7 +326,7 @@ class CutEntryBuilder {
     static SystemAccount accountOf(String method) {
         return switch (method) {
             case "cash" -> SystemAccount.CASH;
-            case "transfer", "card", "card_manual" -> SystemAccount.BANK;
+            case "transfer", "card", "card_manual", "web" -> SystemAccount.BANK;
             case "account" -> SystemAccount.CUSTOMERS;
             case "layaway" -> SystemAccount.CUSTOMER_ADVANCES;
             case "points" -> SystemAccount.LOYALTY_POINTS;
@@ -343,6 +343,7 @@ class CutEntryBuilder {
             case "account" -> "a cuenta de clientes";
             case "layaway" -> "pagadas con apartado";
             case "points" -> "pagadas con puntos";
+            case "web" -> "pagadas en línea";
             default -> "(" + method + ")";
         };
     }
