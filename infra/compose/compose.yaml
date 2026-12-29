@@ -9,7 +9,7 @@ name: pos-saas
 # No service sets restart, so the stack does not take up RAM until someone starts it.
 services:
   postgres:
-    image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
     profiles: [core]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
@@ -29,7 +29,7 @@ services:
   # One-shot: gives plain PostgreSQL the auth schema and the supabase_auth_admin login that a Supabase project has.
   # It runs on every start and is idempotent, so a volume created before AUTH-06 also gets them.
   supabase-auth-db:
-    image: postgres:16.16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
     profiles: [core]
     entrypoint: ["sh", "-c"]
     command:
